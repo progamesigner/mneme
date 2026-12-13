@@ -16,16 +16,21 @@ Do not upload logs, publish, deploy, or push without a request.
   malformed timestamps, unknown kinds, invalid UTF-8 recovery, BOM offsets and reused reader buffers.
 - npm run check passes: Biome, all three workspace typechecks, 25 tests (22 source-act) and the Vite build.
   For isolated input tests use npm test -w @review/source-act.
-- No real ACT fixtures or regional support have been verified. The roadmap is not a list of shipped features.
+- Verified on three real ACT 3.0.3.7 network logs (517 MB, 4.83M lines, CRLF, no BOM, valid UTF-8) kept in ignored private/:
+  every physical line decodes to one record and the only diagnostic is unknown-record-type (one per non-00/01 line).
+  An independent Python line scanner (not shared with the decoder) matched line, byte offset, kind, timestamp,
+  field count and a CRC of the fields for every record, at 64 KiB, 4097 B and 1 MiB reused-buffer chunks.
+  The decoder needed no fix. decodeAct still returns every record in memory (peak RSS 2.6 GB for the largest log).
+- The region, game version and ACT format version of these logs are not recorded. Region is not inferred from the log.
+- Typed decoding and summarize are unverified. The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Verify one anonymized encounter against independently prepared expected events before connecting to summarize.
-Keep the input in ignored private/ only; do not check in raw logs, names or identifiers.
-Record the explicit region, game and ACT format versions, and expected event order, timestamps and counts.
-Add only the required typed record decoding with synthetic regression tests, without guessing damage from text
-or inferring the region from the UI locale. Pass when decoded events match the independent expectations,
-chunking invariance still holds and npm run check passes. Keep the Vue sample separate until that verification.
+Get the region and game version from the user, then add typed decoding for 01 ChangeZone and 260 InCombat only.
+Expected values come from an independent script over one anonymized encounter in private/: zone id, combat flags, order and counts.
+Write a failing synthetic test first; keep raw logs, names and identifiers out of git.
+Pass when typed output matches the independent expectations, chunking invariance holds and npm run check passes.
+Keep the Vue sample separate until damage events are verified.
 
 ## Working agreement
 
