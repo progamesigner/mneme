@@ -47,3 +47,71 @@ export function summarize(
     Object.freeze({ damage, dps: damage / seconds, rows: Object.freeze(rows) }),
   );
 }
+
+export type WindowInput =
+  | Readonly<{
+      type: "damage";
+      windowId: number;
+      actor: ActorId;
+      timeMs: number;
+      amount: number;
+    }>
+  | Readonly<{
+      type: "window";
+      windowId: number;
+      startMs: number;
+      endMs: number | undefined;
+    }>;
+export type WindowResult = Readonly<{
+  windowId: number;
+  startMs: number;
+  endMs: number | undefined;
+  skills: Readonly<
+    | { status: "summary"; summary: Summary }
+    // No damage row arrived for this window; nothing is known about skills.
+    | { status: "no-skill-data" }
+    // Unterminated, empty or inverted window, or a bad damage row: no trustworthy denominator.
+    | { status: "invalid"; reason: "invalid-window" | "invalid-event" }
+  >;
+}>;
+
+// Damage rows arrive before their window, which comes at its end. Only the open window's rows are held.
+export function* summarizeWindows(
+  items: Iterable<WindowInput>,
+): Generator<WindowResult, void, undefined> {
+  const pending = new Map<number, Damage[]>();
+  for (const item of items) {
+    if (item.type === "damage") {
+      const list = pending.get(item.windowId) ?? [];
+      list.push(item);
+      pending.set(item.windowId, list);
+      continue;
+    }
+    const rows = pending.get(item.windowId);
+    pending.delete(item.windowId);
+    const { windowId, startMs, endMs } = item;
+    let skills: WindowResult["skills"];
+    if (rows === undefined) skills = { status: "no-skill-data" };
+    else {
+      const result =
+        endMs === undefined
+          ? err("invalid-window" as const)
+          : summarize(rows, startMs, endMs);
+      skills = result.isOk
+        ? { status: "summary", summary: result.value }
+        : { status: "invalid", reason: result.error };
+    }
+    // An empty window with a bad span is still invalid, not "no data".
+    if (
+      skills.status === "no-skill-data" &&
+      (endMs === undefined || !(startMs < endMs))
+    )
+      skills = { status: "invalid", reason: "invalid-window" };
+    yield Object.freeze({
+      windowId,
+      startMs,
+      endMs,
+      skills: Object.freeze(skills),
+    });
+  }
+}

@@ -29,7 +29,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 67 tests (64 source-act) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 80 tests (71 source-act, 8 combat, 1 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -57,18 +57,27 @@ Do not upload logs, publish, deploy, or push without a request.
   13103, 30294 and 25710 credited effects (102, 506, 547 via owner), 32, 8 and 8 players; 24 friendly-fire effects in 1207 and none in the others.
   A corrupted expectation row is reported as 1 mismatch. Owner field and 03 ownerId agree on all 2058 owned lines; see private/attribution-research.md.
 - The 50 empty windows of the 1207 log are not a splitting bug: they lie in three zones that have no 21/22 lines at all and ACT's own combat flag stays 0.
+- Summaries wired: timestampMs (source-act/src/time.ts) converts ISO strings to epoch ms by instant, truncating fractions to 3 digits;
+  combatInput adapts playerDamage and windows to combat's WindowInput; summarizeWindows (combat) runs summarize per window over [start,end) ms.
+  source-act now depends on @review/combat, not the reverse. Windows without damage rows come out as no-skill-data; unterminated or
+  zero-length ones as invalid. Decisions are in docs/architecture.md.
+- Summaries verified: private/summarize-expect.py (own window machine, own damage decode, own ISO parse, no shared code) wrote per window
+  start/end ms and status, per player damage and DPS, and window totals. summarizeWindows matched in order with 0 mismatches at 64 KiB and 4097 B
+  chunks: 61, 12 and 9 windows (50 no-skill-data in the 1207 log, none elsewhere), 200, 96 and 72 player rows, 0 diagnostics. A corrupted
+  expectation is reported as 1 mismatch and a +1 ms timestamp mutant as 10. Peak RSS (VmHWM, includes the expectation file) 72-83 MB for all six runs.
+  Run: python3 -I private/summarize-expect.py, then bundle private/summarize-check.mjs with esbuild and run it with node (no tsx here).
+  17, 0 and 1 damage rows lie in a window by line but at or after its end ms, so [start,end) excludes them; this is the rule, not a loss.
 - Gaps: no combatant or status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
   Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
-  a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source. summarize is not wired to any log data.
+  a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source.
   Zone id meanings are not mapped. Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Wire playerDamage into packages/combat without touching the Vue sample. Write a failing test first: a synthetic window with two players and a pet
-yields summarize rows where the pet's damage sits under its owner, using the window's start and end timestamps (milliseconds, [start,end)) as the
-shared denominator. Skip windows with no damage rows and show them as having no skill data. Expected totals for the logs in private/ come from
-private/ownership-expect.py (tokens P<n>); keep raw logs, names and identifiers out of git. Pass when per-window per-player damage matches with 0 mismatches
-and npm run check passes. Timestamps carry offsets as strings, so decide how to convert them to milliseconds.
+Label summary rows with jobs: decode 03 AddCombatant into a typed event (id, name, job, owner) without touching the Vue sample. Write a failing synthetic test first:
+a 03 line yields job and ownerId, and an invalid layout stays raw with invalid-fields. Then keep a streaming id-to-job map that never grows past the players seen
+and join it to summarizeWindows rows. Pass when private/ expectation scripts (separate regex, tokens P<n>) show every credited player has the same job in
+the TS output, 0 mismatches at two chunk sizes, and npm run check passes. Keep names and ids out of git. Decide how a player without a 03 line is shown.
 
 ## Working agreement
 

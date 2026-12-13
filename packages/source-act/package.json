@@ -8,6 +8,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@review/combat": "*",
     "zod": "^4"
   }
 }
