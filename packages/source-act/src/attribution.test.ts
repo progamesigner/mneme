@@ -45,6 +45,7 @@ const hit = (n: number): ActEventItem => ({
     sequence: "0",
     targetIndex: 0,
     targetCount: 1,
+    ownerId: undefined,
     effects: [],
     checksum: "c",
   },

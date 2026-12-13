@@ -50,6 +50,8 @@ export type ActionEffect = Source &
     sequence: string;
     targetIndex: number;
     targetCount: number;
+    // Caster owner id (field 45); undefined when the field is empty or all zeros.
+    ownerId: string | undefined;
     effects: readonly Effect[];
     checksum: string;
   }>;
@@ -121,6 +123,8 @@ function interpretAction(record: ActRecord): ActEvent | undefined {
   if (targetIndex >= targetCount && (targetIndex !== 0 || targetCount !== 0)) {
     return undefined;
   }
+  const owner = at(45);
+  if (owner !== "" && !hex.test(owner)) return undefined;
   const effects: Effect[] = [];
   for (let i = 0; i < 16; i += 2) {
     const effect = effectOf(pairs[i] as string, pairs[i + 1] as string);
@@ -141,6 +145,7 @@ function interpretAction(record: ActRecord): ActEvent | undefined {
     sequence: at(42),
     targetIndex,
     targetCount,
+    ownerId: /^0*$/.test(owner) ? undefined : owner,
     effects: Object.freeze(effects),
     checksum: at(52),
   });

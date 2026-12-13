@@ -89,8 +89,9 @@
 三份 3.0.3.7 紀錄的欄位版面與文件一致，這是實測而非文件保證。
 
 - 版面（去掉類型與時間戳後共 53 欄）：來源 ID、名稱、技能 ID、技能名稱、目標 ID、目標名稱，接著 8 組 flags／value，
-  序號（第 42 欄）、`targetIndex`（43）、`targetCount`（44），最後是不透明的 checksum。其餘欄位（HP、座標、擁有者、動畫鎖等）本層不讀。
-- 欄位數必須剛好 53，三個 ID 與 16 個 flags／value 必須是 1–8 位十六進位，`targetIndex`、`targetCount` 必須是十進位整數
+  序號（第 42 欄）、`targetIndex`（43）、`targetCount`（44）、擁有者 ID（45），最後是不透明的 checksum。其餘欄位（HP、座標、動畫鎖等）本層不讀。
+  LogGuide 的欄位表漏了 target heading 一列，欄位以同文件的 regex 為準：去掉類型與時間戳後，序號是第 42 欄、擁有者是第 45 欄，三份紀錄實測一致。
+- 欄位數必須剛好 53，三個 ID 與 16 個 flags／value 必須是 1–8 位十六進位，擁有者欄必須是空字串或 1–8 位十六進位，`targetIndex`、`targetCount` 必須是十進位整數
   且 `targetIndex < targetCount`。不符時輸出 `raw` 並附 `invalid-fields`，不複製欄位內容。
   例外：無目標行（目標 ID `E0000000`、無效果）在三份紀錄中是 `targetIndex` 0、`targetCount` 0，與文件範例的 1 不同；
   只接受 0／0 這一組，其餘不符仍為無效。這是實測，不是文件。
@@ -109,6 +110,24 @@
 不在任何視窗內則為 `undefined`；視窗與 diagnostic 照舊在結束時輸出，內容與 `windowEncounters` 相同。
 視窗外的傷害不丟棄，也不歸入前後任一場。`21`／`22` 行不會是 `260` 或 `01` 行，所以視窗邊界上沒有歸屬歧義。
 來源與目標仍是遊戲物件 ID；不做玩家、寵物或召喚物歸屬，也不寫入 `packages/combat`。
+
+### 玩家與寵物歸屬
+
+`playerDamage(items)` 接在 `attributeActionEffects` 之後，同步 generator，逐筆處理，每個傷害效果輸出一列凍結的
+`{ player, viaOwner, targetId, outcome, amount, lineNumber, timestamp, window }`。ID 一律補成 8 位大寫十六進位。
+`ActionEffect.ownerId` 讀自第 45 欄，空字串或全 0 時為 `undefined`。
+
+- 玩家：ID 第一個位元組為 `10`。依據是 LogGuide「Object ID」（玩家 `10`，敵人與寵物 `40`，無目標為 `E0000000`），
+  該文件對應 FF14 7.55、plugin 3.0.2.7，未對照 3.0.3.7 原始碼（找不到可讀的原始碼）。
+  三份 3.0.3.7 紀錄實測：03 的 `10` 開頭共 5313 筆全有職業，`40` 開頭共 6017 筆職業皆為 00。
+- 寵物與召喚物：來源不是玩家、且 21／22 的擁有者是玩家 ID 時，傷害記給擁有者並標 `viaOwner`。
+  這與 ACT 的「Combine Pets with Owner」預設一致（ravahn/FFXIV_ACT_Plugin issue #146），FFLogs 資料模型也有 `pet_owner`。
+  只用 21／22 的擁有者欄、不用 03：兩者在 2058 筆有擁有者的行上完全一致，沒有一個來源有兩個擁有者，也沒有擁有者鏈。
+  擁有者不是玩家 ID 時不歸屬。
+- 友方互傷：目標是玩家 ID 就不算輸出（含自傷與寵物打玩家）。其他目標一律當敵方；`40` 開頭的目標是否可能是友方 NPC，
+  文件沒說，三份紀錄也沒有可驗證的案例，這一點未驗證。
+- 只計有傷害值的 `damage`／`blocked`／`parried` 效果；`other` 與 hallowed 無數字的效果不產生列。窗外的傷害照樣輸出，`window` 為 `undefined`，由後續步驟決定。
+- 沒有技能資料的視窗（1207 紀錄中 50 個視窗落在 21／22 行數為 0 的區域，ACT 旗標也是 0）不是切分錯誤，這層不處理。
 
 ## 資料安全與不可變狀態
 

@@ -25,7 +25,11 @@ Do not upload logs, publish, deploy, or push without a request.
 - Synthetic tests cover every two-chunk byte split and fixed chunk size, split CRLF, unterminated lines,
   malformed timestamps, unknown kinds, invalid UTF-8 recovery, BOM offsets, reused reader buffers,
   stream-equals-whole decoding, lazy reading and typed/invalid 01 and 260 lines.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 59 tests (56 source-act) and the Vite build.
+- packages/source-act/src/ownership.ts: playerDamage turns attributed action-effects into one row per damage effect.
+  Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
+  ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
+  Rules, sources and diagnostics are in docs/architecture.md.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 67 tests (64 source-act) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -48,18 +52,23 @@ Do not upload logs, publish, deploy, or push without a request.
   4097 B chunks: 21305, 52457 and 45823 hits, 0 invalid-fields; 1178, 618 and 250 hits fall outside any window. Peak RSS about 90 MB.
   Observed, not documented: 363, 1447 and 1388 targetless E0000000 lines carry targetIndex 0 and targetCount 0; they are accepted.
   The check proves the decoder follows the documented rules, not that the numbers equal in-game damage.
+- Player attribution verified: private/ownership-expect.py (own window machine, own damage decode, no shared code) wrote one row per credited
+  damage effect plus per-window per-player totals. playerDamage matched in order with 0 mismatches at 64 KiB and 4097 B chunks:
+  13103, 30294 and 25710 credited effects (102, 506, 547 via owner), 32, 8 and 8 players; 24 friendly-fire effects in 1207 and none in the others.
+  A corrupted expectation row is reported as 1 mismatch. Owner field and 03 ownerId agree on all 2058 owned lines; see private/attribution-research.md.
+- The 50 empty windows of the 1207 log are not a splitting bug: they lie in three zones that have no 21/22 lines at all and ACT's own combat flag stays 0.
 - Gaps: no combatant or status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
-  Source and target are object ids, so pets, summons and owners are not attributed; summarize is not wired to any log data.
-  Zone id meanings are not mapped. The format document was not checked against 3.0.3.7 itself, only against these logs.
-  Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
+  Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
+  a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source. summarize is not wired to any log data.
+  Zone id meanings are not mapped. Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Map attributed damage into packages/combat input without touching the Vue sample. Write a failing test first: a synthetic window with
-two players, a pet (owner id from field 45) and an enemy yields summarize rows with the pet's damage credited to its owner, using the
-window's timestamps as the shared denominator. Expected values for the logs in private/ come from an independent script; keep raw logs,
-names and identifiers out of git. Decide with the user first how to identify players (id prefix 10 is only a guess) and what counts
-as outgoing damage (source side only, ignore damage to friendly ids). Pass when totals match with 0 mismatches and npm run check passes.
+Wire playerDamage into packages/combat without touching the Vue sample. Write a failing test first: a synthetic window with two players and a pet
+yields summarize rows where the pet's damage sits under its owner, using the window's start and end timestamps (milliseconds, [start,end)) as the
+shared denominator. Skip windows with no damage rows and show them as having no skill data. Expected totals for the logs in private/ come from
+private/ownership-expect.py (tokens P<n>); keep raw logs, names and identifiers out of git. Pass when per-window per-player damage matches with 0 mismatches
+and npm run check passes. Timestamps carry offsets as strings, so decide how to convert them to milliseconds.
 
 ## Working agreement
 

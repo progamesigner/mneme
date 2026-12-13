@@ -14,6 +14,7 @@ type Spec = {
   index?: string;
   count?: string;
   length?: number;
+  owner?: string;
 };
 
 // Layout per cactbot LogGuide line 21: ids, names, 8 flag/value pairs, then 30 other fields.
@@ -24,6 +25,7 @@ function line(spec: Spec = {}): string {
   tail[20] = "0000DB6E"; // sequence
   tail[21] = spec.index ?? "0";
   tail[22] = spec.count ?? "1";
+  tail[23] = spec.owner ?? "00"; // caster owner id
   const fields = [
     spec.src ?? "10FF0001",
     "Caster",
@@ -182,6 +184,7 @@ test("fields that do not match the documented layout stay raw with invalid-field
     ["non-hex flags", { pairs: ["zz", "0"] }],
     ["non-hex value", { pairs: ["3", "1G"] }],
     ["non-numeric index", { index: "a" }],
+    ["non-hex owner id", { owner: "Q1" }],
     ["index not below count", { index: "1", count: "1" }],
     ["index with zero count", { index: "1", count: "0" }],
   ];
@@ -218,4 +221,14 @@ test("every two-chunk split decodes like the whole input", () => {
       ...decodeActEvents([bytes.subarray(0, split), bytes.subarray(split)]),
     ]).toEqual(whole);
   }
+});
+
+test("owner id is read from field 45; all-zero or empty means no owner", () => {
+  const owners = ["00", "0", "00000000", ""].map(
+    (owner) => effectsOf(decode(line({ owner }))[0] as never).ownerId,
+  );
+  expect(owners).toEqual([undefined, undefined, undefined, undefined]);
+  expect(
+    effectsOf(decode(line({ owner: "10ff0002" }))[0] as never).ownerId,
+  ).toBe("10ff0002");
 });
