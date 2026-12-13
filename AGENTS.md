@@ -9,27 +9,36 @@ Do not upload logs, publish, deploy, or push without a request.
 
 - packages/combat exposes summarize over normalized synthetic damage. Its immutable result uses a shared time denominator.
 - apps/web is a Vue sample for two time windows. It persists only a display preference.
-- packages/source-act decodes UTF-8 ACT network log envelopes into immutable records and diagnostics.
-  It preserves physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order.
-  Only 00 and 01 type markers are recognized; fields and checksums remain opaque. Other kinds are retained with diagnostics.
+- packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
+  decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
+  Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
+  Recognized kinds are 00, 01 and 260; other kinds are retained as raw with unknown-record-type.
+  Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
+  Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - Synthetic tests cover every two-chunk byte split and fixed chunk size, split CRLF, unterminated lines,
-  malformed timestamps, unknown kinds, invalid UTF-8 recovery, BOM offsets and reused reader buffers.
-- npm run check passes: Biome, all three workspace typechecks, 25 tests (22 source-act) and the Vite build.
+  malformed timestamps, unknown kinds, invalid UTF-8 recovery, BOM offsets, reused reader buffers,
+  stream-equals-whole decoding, lazy reading and typed/invalid 01 and 260 lines.
+- npm run check passes: Biome, all three workspace typechecks, 31 tests (28 source-act) and the Vite build.
+  Run it outside the Bash sandbox: sandbox placeholder files under .claude make Biome fail with permission errors.
   For isolated input tests use npm test -w @review/source-act.
-- Verified on three real ACT 3.0.3.7 network logs (517 MB, 4.83M lines, CRLF, no BOM, valid UTF-8) kept in ignored private/:
-  every physical line decodes to one record and the only diagnostic is unknown-record-type (one per non-00/01 line).
-  An independent Python line scanner (not shared with the decoder) matched line, byte offset, kind, timestamp,
-  field count and a CRC of the fields for every record, at 64 KiB, 4097 B and 1 MiB reused-buffer chunks.
-  The decoder needed no fix. decodeActStream yields records and diagnostics one at a time; decodeAct is built on it and still keeps everything (2.6 GB peak for the largest log). Streaming the same logs against the independent expectations: 0 mismatches, peak RSS 320/245/197 MB (VmHWM of node 64 KiB chunks, incl. reading the expectation file).
-- User-provided facts (not inferred from the logs): the three logs are from the Traditional Chinese (Taiwan) server, game version 7.3, ACT plugin 3.0.3.7.
-- Typed decoding and summarize are unverified. The roadmap is not a list of shipped features.
+- User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
+  (Taiwan) server, game version 7.3, ACT plugin 3.0.3.7 (517 MB, 4.83M lines, CRLF, no BOM, valid UTF-8).
+- Verified on those logs: every line decodes to one record. An independent Python line scanner matched line, byte offset,
+  kind, timestamp, field count and a CRC of the fields for every record. Streaming the same logs matched it with 0 mismatches
+  and peak RSS (VmHWM, 64 KiB chunks, including reading the expectation file) of 320, 245 and 197 MB, against 2.6 GB for decodeAct.
+- Typed 01/260 verified: a separate regex-based Python script (not sharing code) wrote line, offset, zone id and flags
+  for all 01/260 lines (34+12+9 zones, 138+99+73 combat lines). decodeActEvents matched in order with 0 mismatches
+  and 0 invalid-fields, at 64 KiB and 4097 B chunks. Every other line was raw. Names and timestamps were not compared.
+- Gaps: no damage, ActionEffect or combatant events are decoded; summarize is not wired to any log data.
+  Zone id meanings are not mapped. The format document was not checked against 3.0.3.7 itself, only against these logs.
+  The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Add typed decoding for 01 ChangeZone and 260 InCombat only.
-Expected values come from an independent script over one anonymized encounter in private/: zone id, combat flags, order and counts.
-Write a failing synthetic test first; keep raw logs, names and identifiers out of git.
-Pass when typed output matches the independent expectations, chunking invariance holds and npm run check passes.
+Derive encounter windows from the typed events: a window opens at a 260 line whose inGameCombat turns 1 and closes when it
+returns to 0 or a 01 ChangeZone intervenes. Write a failing synthetic test first (back-to-back, zone change mid-combat,
+unterminated). Expected windows come from an independent script over the logs in private/: line range and zone id.
+Keep raw logs, names and identifiers out of git. Pass when windows match with 0 mismatches and npm run check passes.
 Keep the Vue sample separate until damage events are verified.
 
 ## Working agreement

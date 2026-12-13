@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decodeAct, decodeActStream } from "./index";
+import { decodeAct, decodeActStream } from "./envelope";
 
 const encoder = new TextEncoder();
 const time = "2026-12-13T12:34:56.1234567+08:00";

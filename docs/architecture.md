@@ -28,7 +28,7 @@
 格式依據為 [cactbot 的 ACT network log 說明](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#network-log-lines)：
 以 `|` 分隔，首欄是十進位類型，第 2 欄是含時區的時間戳。這個切片只驗證共通欄位，
 不驗證各類型的欄位數量、內容或尾端 checksum，也不接受以冒號分隔的 parsed log。
-目前辨識 `00`（LogLine）與 `01`（ChangeZone）的類型標記，兩者的其餘欄位皆原樣保留。
+目前辨識 `00`（LogLine）、`01`（ChangeZone）與 `260`（InCombat）的類型標記，其餘欄位在這一層皆原樣保留。
 其他十進位類型也保留，但附上 `unknown-record-type`，表示 adapter 尚未辨識該類型。
 這不代表已能解讀戰鬥事件或支援任何地區、遊戲版本。
 
@@ -44,7 +44,21 @@
   未知類型的有效行同時出現在紀錄與 diagnostics 中。
 
 測試只使用合成資料，涵蓋每個單一位元組切點、每種固定區塊大小、重用讀取 buffer、
-無效輸入後恢復與不可變結果。三份實際 ACT 3.0.3.7 紀錄（共 483 萬行）已與獨立逐行腳本逐筆比對，行號、位置、類型、時間戳及欄位內容皆一致，但尚未驗證型別化事件與戰鬥傷害，因此不接上 `summarize`，Vue 範例仍使用合成傷害。
+無效輸入後恢復與不可變結果。三份實際 ACT 3.0.3.7 紀錄（共 483 萬行）已與獨立逐行腳本逐筆比對，行號、位置、類型、時間戳及欄位內容皆一致，型別化的 `01` 與 `260` 另以獨立 Python 腳本逐筆比對（見 AGENTS.md），但戰鬥傷害尚未解碼與驗證，因此不接上 `summarize`，Vue 範例仍使用合成傷害。
+
+### 型別化解碼
+
+`decodeActEvents` 接在 `decodeActStream` 之後，只解 `01` 與 `260`，其他類型以 `{ type: "raw", record }` 原樣輸出。
+欄位依 cactbot LogGuide 的 [Line 01](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line01) 與
+[Line 260](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line260)：
+`01` 為 `id`（十六進位）、`name`；`260` 為 `inACTCombat`、`inGameCombat`、`isACTChanged`、`isGameChanged`，皆為 `0` 或 `1`。
+兩者之後各有一個不透明的 `checksum` 欄位，原樣保留，不驗證。該文件描述的是目前版本，
+未逐版對照 ACT 3.0.3.7；三份 3.0.3.7 紀錄的欄位數與值域與文件一致，這是實測而非文件保證。
+
+- 欄位數必須剛好是 3（`01`）或 5（`260`），`id` 必須是 1–8 位十六進位，旗標必須是 `0` 或 `1`。
+  不符時不猜測，輸出 `raw` 事件並附 `invalid-fields` diagnostic，不複製欄位內容。
+- `260` 現在屬於已辨識類型，不再產生 `unknown-record-type`。
+- 型別化事件帶有 `lineNumber`、`byteOffset` 與原時間戳字串。
 
 ## 資料安全與不可變狀態
 
