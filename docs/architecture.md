@@ -60,6 +60,27 @@
 - `260` 現在屬於已辨識類型，不再產生 `unknown-record-type`。
 - 型別化事件帶有 `lineNumber`、`byteOffset` 與原時間戳字串。
 
+### 戰鬥場次視窗
+
+`windowEncounters(items: Iterable<ActEventItem>)` 接在 `decodeActEvents` 之後，是同步 generator，逐筆讀入、逐筆輸出，
+只保留目前的區域與一個開啟中的視窗。它暫放在 `packages/source-act`，因為輸入仍是 ACT 專屬的型別化事件；
+出現第二種來源或標準事件契約時，再移到「場次與狀態重建」層。輸出為凍結的 `{ type: "encounter" }` 或 `{ type: "diagnostic" }`，
+上游 diagnostic 原樣轉出。視窗在結束時才輸出，因此順序依結束行排列。
+
+- 視窗以 `260` 的 `inGameCombat` 為準，不看 `inACTCombat`。`inGameCombat` 為 1 且沒有開啟中的視窗時開啟，為 0 時以 `combat-ended` 結束。
+- 開啟中遇到 `01` 即以 `zone-changed` 結束，結束點是該 `01` 行；視窗保留開啟時的區域，新區域從該行起生效。
+  換區後遊戲旗標若仍為 1，不推測戰鬥延續，要等下一個 `260`。
+- 輸入結束時仍開啟，輸出 `end` 為 `undefined`、`endReason` 為 `unterminated` 的視窗，並附 `unterminated-encounter`（位置為開始行）。
+- 開啟時尚未見過 `01`，視窗的 `zone` 為 `undefined`，並附 `unknown-zone`。區域 ID 的意義不在此層解讀。
+- `gameChanged` 表示這行是否改變了 `inGameCombat`。`260` 也會因 ACT 旗標改變而出現，故值不變且 `gameChanged` 為 0 的重複行是常態，靜默忽略。
+  值不變卻 `gameChanged` 為 1，開始時回報 `duplicate-combat-start`、結束時回報 `combat-end-without-start`，狀態不變。
+  值有變但 `gameChanged` 為 0，仍照值開啟或結束，並附 `unflagged-combat-change`。
+- 無效的 `01`／`260` 在上游已成為 `raw` 並附 `invalid-fields`，本層不處理它們，視窗不因此改變。
+- 位置只含行號、位元組位置與時間戳字串，不轉為 `Date`，也不計算時長。
+
+三份 3.0.3.7 紀錄（61／12／9 場）已與獨立 Python 腳本逐筆比對（見 AGENTS.md）。這些紀錄沒有換區中斷或未結束的場次，
+這兩種行為只由合成測試涵蓋。
+
 ## 資料安全與不可變狀態
 
 - 核心只依賴純 TypeScript。禁用 DOM、Vue、網路、資料庫及隱含的系統時間。外部輸入先驗證，可採 Valibot 或 Zod。type-fest Tagged 區分 ID 與單位。
