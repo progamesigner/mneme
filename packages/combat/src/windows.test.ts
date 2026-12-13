@@ -52,7 +52,7 @@ test("a hit at the end millisecond counts in its window; the denominator stays e
   const [r] = run([
     dmg(1, 1, 0, 10),
     dmg(1, 1, 1000, 90),
-    dmg(1, 1, 1001, 5),
+    dmg(1, 1, 1501, 5),
     win(1, 0, 1000),
   ]);
   if (r?.skills.status !== "summary") throw Error();
@@ -103,4 +103,39 @@ test("results are frozen and the generator keeps no finished window", () => {
   const [r] = run([dmg(1, 1, 0, 10), win(1, 0, 1000)]);
   expect(Object.isFrozen(r)).toBe(true);
   expect(Object.isFrozen(r?.skills)).toBe(true);
+});
+
+const damageOf = (r: WindowResult | undefined) => {
+  if (r?.skills.status !== "summary") throw Error(JSON.stringify(r));
+  return r.skills.summary;
+};
+
+test("a row stamped up to 500 ms after the end counts; 501 ms does not; the denominator stays end-start", () => {
+  const [r] = run([
+    dmg(1, 1, 400, 10),
+    dmg(1, 1, 1486, 20),
+    dmg(1, 1, 1500, 30),
+    dmg(1, 1, 1501, 40),
+    win(1, 0, 1000),
+  ]);
+  const s = damageOf(r);
+  expect(s.damage).toBe(60);
+  expect(s.dps).toBe(60);
+});
+
+test("a tolerated row stays in its own window when the next one starts 91 ms later", () => {
+  // Window 1 ends at 1000, window 2 starts at 1091; the row at 1300 is tagged with window 1 only.
+  const [first, second] = run([
+    dmg(1, 1, 1300, 5),
+    dmg(2, 1, 1100, 7),
+    dmg(2, 1, 1400, 11),
+    win(1, 0, 1000),
+    win(2, 1091, 2000),
+  ]);
+  expect([damageOf(first).damage, damageOf(second).damage]).toEqual([5, 18]);
+});
+
+test("a row stamped before the start is still dropped", () => {
+  const [r] = run([dmg(1, 1, -1, 99), dmg(1, 1, 0, 1), win(1, 0, 1000)]);
+  expect(damageOf(r).damage).toBe(1);
 });

@@ -105,3 +105,29 @@ test("a row whose timestamp cannot be converted is reported, not dropped silentl
     { type: "diagnostic", code: "invalid-timestamp", lineNumber: 2 },
   ]);
 });
+
+test("a row after the end line is not credited; one before it stamped 400 ms late is", () => {
+  const late = (line: number, ms: number, window: number): AttributedItem => {
+    const item = hit(line, 10, "10000001", "40000001", 100, undefined, window);
+    if (item.type !== "action-effect") throw Error();
+    return {
+      ...item,
+      event: {
+        ...item.event,
+        timestamp: `2026-12-13T12:00:10.${String(ms).padStart(3, "0")}0000+08:00`,
+      },
+    };
+  };
+  const stream = [
+    late(2, 900, 1), // stamped 10.900, the end is 10.500 at line 99: 400 ms late, tolerated
+    late(100, 600, 0), // line after the end, 100 ms late: outside any window
+    closed(10),
+  ];
+  const [r] = [
+    ...summarizeWindows(
+      [...combatInput(stream)].filter((i) => i.type !== "diagnostic"),
+    ),
+  ];
+  if (r?.skills.status !== "summary") throw Error(JSON.stringify(r));
+  expect(r.skills.summary.damage).toBe(100);
+});

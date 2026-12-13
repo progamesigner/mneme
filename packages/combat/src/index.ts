@@ -14,12 +14,14 @@ export type Summary = Readonly<{
   rows: readonly Row[];
 }>;
 
-// The range is [start,end) unless endInclusive; either way the denominator is (end-start) seconds.
+// The range is [start,end) unless endInclusive, which makes it [start,end+graceMs]; either way the
+// denominator is (end-start) seconds.
 export function summarize(
   events: readonly Damage[],
   startMs: number,
   endMs: number,
   endInclusive = false,
+  graceMs = 0,
 ): Result<Summary, "invalid-window" | "invalid-event"> {
   if (
     !Number.isSafeInteger(startMs) ||
@@ -37,7 +39,8 @@ export function summarize(
     )
       return err("invalid-event");
     if (event.timeMs < startMs) continue;
-    if (endInclusive ? event.timeMs > endMs : event.timeMs >= endMs) continue;
+    if (endInclusive ? event.timeMs > endMs + graceMs : event.timeMs >= endMs)
+      continue;
     totals.set(event.actor, (totals.get(event.actor) ?? 0) + event.amount);
     damage += event.amount;
     if (!Number.isSafeInteger(damage)) return err("invalid-event");
@@ -50,6 +53,9 @@ export function summarize(
     Object.freeze({ damage, dps: damage / seconds, rows: Object.freeze(rows) }),
   );
 }
+
+// The end 260 can be stamped earlier than damage rows logged before it (up to 486 ms seen).
+export const END_GRACE_MS = 500;
 
 export type WindowInput =
   | Readonly<{
@@ -99,7 +105,7 @@ export function* summarizeWindows(
       const result =
         endMs === undefined
           ? err("invalid-window" as const)
-          : summarize(rows, startMs, endMs, true);
+          : summarize(rows, startMs, endMs, true, END_GRACE_MS);
       skills = result.isOk
         ? { status: "summary", summary: result.value }
         : { status: "invalid", reason: result.error };

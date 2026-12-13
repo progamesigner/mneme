@@ -66,8 +66,9 @@ Do not upload logs, publish, deploy, or push without a request.
   chunks: 61, 12 and 9 windows (50 no-skill-data in the 1207 log, none elsewhere), 200, 96 and 72 player rows, 0 diagnostics. A corrupted
   expectation is reported as 1 mismatch and a +1 ms timestamp mutant as 10. Peak RSS (VmHWM, includes the expectation file) 72-83 MB for all six runs.
   Run: python3 -I private/summarize-expect.py, then bundle private/summarize-check.mjs with esbuild and run it with node (no tsx here).
-  17, 0 and 1 damage rows lie in a window by line but 44-317 ms AFTER its end timestamp (none at the end ms), so [start,end] still excludes them: the
-  inclusive end changed 0 real rows (synthetic tests cover it); a tolerance window is undecided. Rerun after the [start,end] change: 0 mismatches at both chunk sizes, corrupted expectation 1.
+  Tolerance: rows owned by a window by line count if stamped in [start, end+500 ms] (END_GRACE_MS, combat); the denominator stays end-start; rows after the end line never count.
+  Reason: the end 260 stamp is back-dated (max 486 ms seen; 17, 0 and 1 damage rows were 44-317 ms later than it). Rerun: 0 mismatches at 64 KiB and 4097 B on all three logs;
+  expectation with grace 0 gave 26/0/2 mismatches (1207/1210/1211), grace 316 gave 5 on 1207, a corrupted row 1. Both 17 and 1 rows are now counted. T=500 covers the max observed, it is not derived from a distribution (18 rows, 6 windows).
 - Gaps: no status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
   Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
   a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source.
@@ -81,9 +82,7 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-Decide what to do with the 17, 0 and 1 damage rows that lie in a window by line but 44-317 ms after its end timestamp (the end 260 can be logged before
-slightly later-stamped hits). Write failing synthetic tests for the chosen rule first (e.g. a grace period after the end, or none), then change both the TS and
-private/summarize-expect.py (own implementation), and show 0 mismatches at two chunk sizes. Separately, map job codes to names only from a cited source.
+Map job codes to names only from a cited source (cactbot nameToJobEnum abbreviations first; no zh-TW names in the repo).
 
 ## Working agreement
 
