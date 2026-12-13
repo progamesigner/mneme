@@ -1,0 +1,165 @@
+import { expect, test } from "vitest";
+import type { AttributedItem } from "./attribution";
+import type { ActionEffect, AddCombatant, Effect } from "./events";
+import { createJobTable, summarizeWithJobs } from "./jobs";
+
+const T = (s: number) =>
+  `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
+const mark = (n: number, s: number) => ({
+  lineNumber: n,
+  byteOffset: 0,
+  timestamp: T(s),
+});
+const combatant = (
+  id: string,
+  jobId: number,
+  line = 1,
+  ownerId?: string,
+): AttributedItem => ({
+  type: "combatant",
+  event: {
+    type: "add-combatant",
+    lineNumber: line,
+    byteOffset: 0,
+    timestamp: T(0),
+    id,
+    name: "n",
+    jobId,
+    ownerId,
+    checksum: "c",
+  } satisfies AddCombatant,
+});
+const dmgEffect = (n: number): Effect => ({
+  kind: "damage",
+  outcome: "damage",
+  flags: "3",
+  value: "0",
+  damage: n,
+  critical: false,
+  directHit: false,
+});
+const hit = (
+  line: number,
+  sec: number,
+  source: string,
+  amount: number,
+  owner?: string,
+): AttributedItem => ({
+  type: "action-effect",
+  window: mark(2, 1),
+  event: {
+    type: "action-effect",
+    aoe: false,
+    lineNumber: line,
+    byteOffset: 0,
+    timestamp: T(sec),
+    sourceId: source,
+    sourceName: "s",
+    actionId: 1,
+    actionName: "a",
+    targetId: "40000001",
+    targetName: "t",
+    sequence: "0",
+    targetIndex: 0,
+    targetCount: 1,
+    ownerId: owner,
+    effects: [dmgEffect(amount)],
+    checksum: "c",
+  } satisfies ActionEffect,
+});
+const closed = (): AttributedItem => ({
+  type: "encounter",
+  encounter: {
+    zone: undefined,
+    start: mark(2, 1),
+    end: mark(99, 11),
+    endReason: "combat-ended",
+  },
+});
+const rowsOf = (items: AttributedItem[]) => {
+  const [out] = [...summarizeWithJobs(items)];
+  if (out?.type !== "result" || out.result.skills.status !== "summary")
+    throw Error(JSON.stringify(out));
+  return out.result.skills.summary.rows.map((r) => [
+    r.actor.toString(16),
+    r.job,
+  ]);
+};
+
+test("rows carry the job of their player; a pet's row carries its owner's job", () => {
+  expect(
+    rowsOf([
+      combatant("10000001", 0x18),
+      combatant("10000002", 0x21),
+      hit(3, 2, "10000001", 300),
+      hit(4, 3, "10000002", 100),
+      hit(5, 4, "40000009", 200, "10000002"),
+      closed(),
+    ]),
+  ).toEqual([
+    ["10000001", 0x18],
+    ["10000002", 0x21],
+  ]);
+});
+
+test("a player with no 03 line is shown as unknown, never as job 0", () => {
+  expect(
+    rowsOf([
+      combatant("10000001", 0x18),
+      hit(3, 2, "10000001", 5),
+      hit(4, 3, "10000007", 9),
+      closed(),
+    ]),
+  ).toEqual([
+    ["10000007", "unknown"],
+    ["10000001", 0x18],
+  ]);
+});
+
+test("the latest 03 before the window's end wins; one after it does not apply", () => {
+  expect(
+    rowsOf([
+      combatant("10000001", 0x18),
+      hit(3, 2, "10000001", 5),
+      combatant("10000001", 0x19, 4),
+      closed(),
+      combatant("10000001", 0x1a, 100),
+    ]),
+  ).toEqual([["10000001", 0x19]]);
+});
+
+test("a player 03 with job 0 does not become a job", () => {
+  expect(
+    rowsOf([combatant("10000001", 0), hit(3, 2, "10000001", 5), closed()]),
+  ).toEqual([["10000001", "unknown"]]);
+});
+
+const event = (id: string, jobId: number): AddCombatant =>
+  (combatant(id, jobId) as { event: AddCombatant }).event;
+
+test("the table keeps only players that were seen and one entry per player", () => {
+  const table = createJobTable();
+  for (let i = 0; i < 1000; i++) {
+    table.observe(event(`40${String(i).padStart(6, "0")}`, 0));
+  }
+  expect(table.size).toBe(0);
+  for (let i = 0; i < 1000; i++) table.observe(event("10000001", 0x18));
+  expect(table.size).toBe(1);
+  expect(table.get("10000001")).toBe(0x18);
+  expect(table.get("10000002")).toBeUndefined();
+});
+
+test("results stay frozen and the 03 items do not change the window rows or diagnostics", () => {
+  const [out] = [
+    ...summarizeWithJobs([
+      combatant("10000001", 0x18),
+      hit(3, 2, "10000001", 5),
+      closed(),
+    ]),
+  ];
+  expect(Object.isFrozen(out)).toBe(true);
+  if (out?.type !== "result" || out.result.skills.status !== "summary")
+    throw Error();
+  expect(Object.isFrozen(out.result.skills.summary.rows)).toBe(true);
+  expect(out.result.skills.summary.rows.every(Object.isFrozen)).toBe(true);
+});

@@ -29,7 +29,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 80 tests (71 source-act, 8 combat, 1 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 91 tests (80 source-act, 10 combat, 1 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -68,17 +68,22 @@ Do not upload logs, publish, deploy, or push without a request.
   Run: python3 -I private/summarize-expect.py, then bundle private/summarize-check.mjs with esbuild and run it with node (no tsx here).
   17, 0 and 1 damage rows lie in a window by line but 44-317 ms AFTER its end timestamp (none at the end ms), so [start,end] still excludes them: the
   inclusive end changed 0 real rows (synthetic tests cover it); a tolerance window is undecided. Rerun after the [start,end] change: 0 mismatches at both chunk sizes, corrupted expectation 1.
-- Gaps: no combatant or status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
+- Gaps: no status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
   Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
   a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source.
   Zone id meanings are not mapped. Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
 
+- Job labels: decodeActEvents types 03 AddCombatant (id, name, jobId, ownerId; 20 fields, else raw + invalid-fields). attributeActionEffects passes them as
+  combatant items; createJobTable keeps the latest nonzero job per 10-prefix id (size <= players seen); summarizeWithJobs (source-act/src/jobs.ts) adds job (number or "unknown")
+  to every summarizeWindows row using the 03 lines up to the window's end line. Codes are not mapped to names (no cited source yet). Verified with private/jobs-expect.py
+  (own regex, tokens P<n>) and jobs-check.mjs: 0 mismatches at 64 KiB and 4097 B, every credited player (200, 96, 72 rows) had a job; unknown is synthetic-only. A corrupted job
+  gave 1 mismatch, a +1 job mutant 96. Details: docs/architecture.md.
+
 ## Next task for 1.0
 
-Label summary rows with jobs: decode 03 AddCombatant into a typed event (id, name, job, owner) without touching the Vue sample. Write a failing synthetic test first:
-a 03 line yields job and ownerId, and an invalid layout stays raw with invalid-fields. Then keep a streaming id-to-job map that never grows past the players seen
-and join it to summarizeWindows rows. Pass when private/ expectation scripts (separate regex, tokens P<n>) show every credited player has the same job in
-the TS output, 0 mismatches at two chunk sizes, and npm run check passes. Keep names and ids out of git. Decide how a player without a 03 line is shown.
+Decide what to do with the 17, 0 and 1 damage rows that lie in a window by line but 44-317 ms after its end timestamp (the end 260 can be logged before
+slightly later-stamped hits). Write failing synthetic tests for the chosen rule first (e.g. a grace period after the end, or none), then change both the TS and
+private/summarize-expect.py (own implementation), and show 0 mismatches at two chunk sizes. Separately, map job codes to names only from a cited source.
 
 ## Working agreement
 

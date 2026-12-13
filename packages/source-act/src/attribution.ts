@@ -1,5 +1,5 @@
 import { type EncounterItem, type Mark, scanEncounters } from "./encounters";
-import type { ActEventItem, ActionEffect } from "./events";
+import type { ActEventItem, ActionEffect, AddCombatant } from "./events";
 
 export type AttributedItem =
   | EncounterItem
@@ -8,13 +8,18 @@ export type AttributedItem =
       event: ActionEffect;
       // Start of the window open at this line; undefined outside any window.
       window: Mark | undefined;
-    }>;
+    }>
+  // 03 lines pass through in input order so job labels can follow them.
+  | Readonly<{ type: "combatant"; event: AddCombatant }>;
 
 // Hits come out at once in input order; windows come out when they close.
 export function* attributeActionEffects(
   items: Iterable<ActEventItem>,
 ): Generator<AttributedItem, void, undefined> {
-  for (const item of scanEncounters(items, (e) => e.type === "action-effect")) {
+  for (const item of scanEncounters(
+    items,
+    (e) => e.type === "action-effect" || e.type === "add-combatant",
+  )) {
     if (item.type !== "pass") yield item;
     else if (item.event.type === "action-effect") {
       yield Object.freeze({
@@ -22,6 +27,8 @@ export function* attributeActionEffects(
         event: item.event,
         window: item.window,
       });
+    } else if (item.event.type === "add-combatant") {
+      yield Object.freeze({ type: "combatant", event: item.event });
     }
   }
 }

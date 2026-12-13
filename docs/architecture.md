@@ -28,7 +28,7 @@
 格式依據為 [cactbot 的 ACT network log 說明](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#network-log-lines)：
 以 `|` 分隔，首欄是十進位類型，第 2 欄是含時區的時間戳。這個切片只驗證共通欄位，
 不驗證各類型的欄位數量、內容或尾端 checksum，也不接受以冒號分隔的 parsed log。
-目前辨識 `00`（LogLine）、`01`（ChangeZone）、`21`（NetworkAbility）、`22`（NetworkAOEAbility）與 `260`（InCombat）的類型標記，其餘欄位在這一層皆原樣保留。
+目前辨識 `00`（LogLine）、`01`（ChangeZone）、`03`（AddCombatant）、`21`（NetworkAbility）、`22`（NetworkAOEAbility）與 `260`（InCombat）的類型標記，其餘欄位在這一層皆原樣保留。
 其他十進位類型也保留，但附上 `unknown-record-type`，表示 adapter 尚未辨識該類型。
 這不代表已能解讀戰鬥事件或支援任何地區、遊戲版本。
 
@@ -159,6 +159,26 @@
 - 玩家 ID 轉成數值（最大 `0x10FFFFFF`，在安全整數內）；視窗內的玩家依傷害由大到小排序，同值依首次出現順序。
 
 三份 3.0.3.7 紀錄與獨立 Python 腳本逐筆比對：每場的 `[start,end]` 毫秒、每位玩家的傷害與 DPS、每場總量與 DPS，皆 0 mismatch（見 AGENTS.md）。
+
+### 職業標記（03）
+
+`decodeActEvents` 也解 `03`（AddCombatant），輸出 `add-combatant` 事件：`id`（原字串）、`name`、`jobId`（數字）、`ownerId`、`checksum`。
+欄位依 cactbot LogGuide 的 [Line 03](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line03)：去掉類型與時間戳後共 20 欄，
+依序為 id、name、job、level、ownerId、worldId、world、npcNameId、npcBaseId、HP/MP 四欄、兩個未知欄、座標與朝向四欄、checksum。其餘欄位本層不讀。
+該文件描述目前版本，未逐版對照 3.0.3.7；三份紀錄的 03 行皆為 20 欄，這是實測而非文件保證。
+
+- 欄位數必須剛好 20，`id` 是 1–8 位十六進位，`job` 是 1–2 位十六進位，`ownerId` 是空字串或 1–8 位十六進位。不符時輸出 `raw` 並附 `invalid-fields`。
+  `ownerId` 為空字串或全 0 時是 `undefined`。03 現在屬於已辨識類型，不再產生 `unknown-record-type`。
+- `attributeActionEffects` 也輸出 `{ type: "combatant", event }`，順序與輸入相同，其餘下游（`playerDamage`、`combatInput`）忽略它。
+- `createJobTable()` 是玩家 ID → 職業的對照表：只收 ID 第一個位元組為 `10`（玩家規則見「玩家與寵物歸屬」）且 job 不為 0 的 03，同一 ID 後來的覆蓋先前的。
+  非玩家（`40` 開頭的敵人與寵物）不進表，所以表的大小不超過出現過的玩家 ID 數。表以 ID 為鍵，不存名稱。
+- `summarizeWithJobs(items)` 在 `summarizeWindows` 之上替每一列加 `job`：數字（職業代碼）或 `"unknown"`。結果在視窗收尾行被讀到的當下產出，
+  因此用的是該行之前最後一筆 03，之後才出現的 03 不影響這一場。寵物的列已記在主人名下，所以帶主人的職業。
+- 沒有可用 03 的玩家（沒出現過、或只有 job 0）標為 `"unknown"`，不當成 0、也不猜；`0` 在 03 中代表非玩家職業。真實三份紀錄中每位有傷害的玩家都有 03，這條路徑只由合成測試涵蓋。
+- 職業代碼**尚未對應名稱**：LogGuide 沒有職業表，這裡不憑記憶填表。要對應名稱需先找出可引用的來源（例如 cactbot 的職業列舉），並確認 7.3 版代碼。
+- 職業取視窗收尾時的最後一筆 03；若玩家在戰鬥中換職業（遊戲內不可能），標記仍是最後一筆。diagnostics 與 `combatInput` 相同（`invalid-timestamp`），在下一筆結果前輸出。
+
+三份 3.0.3.7 紀錄與獨立 Python regex 腳本逐筆比對：每場每位有傷害的玩家，職業與 TS 輸出一致，0 mismatch（見 AGENTS.md）。
 
 ## 資料安全與不可變狀態
 

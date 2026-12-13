@@ -29,7 +29,7 @@ export type DecodeResult = Readonly<{
 }>;
 
 const timestampSchema = iso.datetime({ offset: true });
-const knownKinds = new Set(["00", "01", "21", "22", "260"]);
+const knownKinds = new Set(["00", "01", "03", "21", "22", "260"]);
 
 export function decodeAct(chunks: Iterable<Uint8Array>): DecodeResult {
   const records: ActRecord[] = [];

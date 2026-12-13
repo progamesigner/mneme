@@ -56,15 +56,32 @@ export type ActionEffect = Source &
     checksum: string;
   }>;
 
+export type AddCombatant = Source &
+  Readonly<{
+    type: "add-combatant";
+    id: string;
+    name: string;
+    // Job byte as a number; 0 for anything that is not a player job (NPCs, pets).
+    jobId: number;
+    // Owner id; undefined when the field is empty or all zeros.
+    ownerId: string | undefined;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
-export type ActEvent = ChangeZone | InCombat | ActionEffect | RawEvent;
+export type ActEvent =
+  | ChangeZone
+  | InCombat
+  | ActionEffect
+  | AddCombatant
+  | RawEvent;
 
 export type ActEventItem =
   | Readonly<{ type: "event"; event: ActEvent }>
   | Readonly<{ type: "diagnostic"; diagnostic: Diagnostic }>;
 
-const typedKinds = new Set(["01", "21", "22", "260"]);
+const typedKinds = new Set(["01", "03", "21", "22", "260"]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
 
 const hex = /^[0-9A-Fa-f]{1,8}$/;
@@ -151,7 +168,34 @@ function interpretAction(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// Field layout: LogGuide line 03 minus type and timestamp (20 fields); only id, name, job, owner are read.
+function interpretCombatant(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 20) return undefined;
+  const [id, name, job, , owner] = fields as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  if (!hex.test(id) || !/^[0-9A-Fa-f]{1,2}$/.test(job)) return undefined;
+  if (owner !== "" && !hex.test(owner)) return undefined;
+  return Object.freeze({
+    type: "add-combatant",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    id,
+    name,
+    jobId: Number.parseInt(job, 16),
+    ownerId: /^0*$/.test(owner) ? undefined : owner,
+    checksum: fields[19] as string,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "03") return interpretCombatant(record);
   if (record.kind === "21" || record.kind === "22") {
     return interpretAction(record);
   }
