@@ -19,8 +19,9 @@
 
 ## 第一個 ACT 輸入切片
 
-`packages/source-act` 的 `decodeAct(chunks: Iterable<Uint8Array>)` 接受同步位元組區塊，
-回傳凍結的 `{ records, diagnostics }`。輸入可逐塊讀取，輸出會保留全部紀錄；
+`packages/source-act` 的 `decodeActStream(chunks: Iterable<Uint8Array>)` 是同步 generator，
+按輸入順序逐筆產生凍結的 `{ type: "record" | "diagnostic" }` 項目，不保留已輸出的內容。
+`decodeAct` 建在它之上，回傳凍結的 `{ records, diagnostics }`，會把全部紀錄留在記憶體；
 非同步檔案讀取、取消、大小限制及 Worker 排程尚未實作。此 adapter 使用標準 Encoding API，
 不依賴 Vue、檔案系統或統計套件。
 

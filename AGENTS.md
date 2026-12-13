@@ -20,13 +20,13 @@ Do not upload logs, publish, deploy, or push without a request.
   every physical line decodes to one record and the only diagnostic is unknown-record-type (one per non-00/01 line).
   An independent Python line scanner (not shared with the decoder) matched line, byte offset, kind, timestamp,
   field count and a CRC of the fields for every record, at 64 KiB, 4097 B and 1 MiB reused-buffer chunks.
-  The decoder needed no fix. decodeAct still returns every record in memory (peak RSS 2.6 GB for the largest log).
-- The region, game version and ACT format version of these logs are not recorded. Region is not inferred from the log.
+  The decoder needed no fix. decodeActStream yields records and diagnostics one at a time; decodeAct is built on it and still keeps everything (2.6 GB peak for the largest log). Streaming the same logs against the independent expectations: 0 mismatches, peak RSS 320/245/197 MB (VmHWM of node 64 KiB chunks, incl. reading the expectation file).
+- User-provided facts (not inferred from the logs): the three logs are from the Traditional Chinese (Taiwan) server, game version 7.3, ACT plugin 3.0.3.7.
 - Typed decoding and summarize are unverified. The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Get the region and game version from the user, then add typed decoding for 01 ChangeZone and 260 InCombat only.
+Add typed decoding for 01 ChangeZone and 260 InCombat only.
 Expected values come from an independent script over one anonymized encounter in private/: zone id, combat flags, order and counts.
 Write a failing synthetic test first; keep raw logs, names and identifiers out of git.
 Pass when typed output matches the independent expectations, chunking invariance holds and npm run check passes.

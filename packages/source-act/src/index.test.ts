@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decodeAct } from "./index";
+import { decodeAct, decodeActStream } from "./index";
 
 const encoder = new TextEncoder();
 const time = "2026-12-13T12:34:56.1234567+08:00";
@@ -182,4 +182,40 @@ test("results and nested fields stay frozen across subsequent decodes", () => {
     ),
   ).toBe(true);
   expect(first.diagnostics.every(Object.isFrozen)).toBe(true);
+});
+
+test("streaming yields the same records and diagnostics item by item as decodeAct", () => {
+  const whole = decodeAct([fixture]);
+  const items = [...decodeActStream([fixture])];
+  expect(
+    items.flatMap((item) => (item.type === "record" ? [item.record] : [])),
+  ).toEqual(whole.records);
+  expect(
+    items.flatMap((item) =>
+      item.type === "diagnostic" ? [item.diagnostic] : [],
+    ),
+  ).toEqual(whole.diagnostics);
+  expect(items.every(Object.isFrozen)).toBe(true);
+  for (let size = 1; size <= fixture.length; size++) {
+    const chunks: Uint8Array[] = [];
+    for (let i = 0; i < fixture.length; i += size) {
+      chunks.push(fixture.subarray(i, i + size));
+    }
+    expect([...decodeActStream(chunks)]).toEqual(items);
+  }
+});
+
+test("streaming reads input lazily and yields an item before later chunks are read", () => {
+  let pulled = 0;
+  function* chunks() {
+    for (const line of lines) {
+      pulled++;
+      yield encoder.encode(line);
+    }
+  }
+  const stream = decodeActStream(chunks());
+  expect(pulled).toBe(0);
+  const first = stream.next();
+  expect(first.done).toBe(false);
+  expect(pulled).toBe(1);
 });
