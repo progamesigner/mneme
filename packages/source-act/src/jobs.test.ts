@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { AttributedItem } from "./attribution";
 import type { ActionEffect, AddCombatant, Effect } from "./events";
-import { createJobTable, summarizeWithJobs } from "./jobs";
+import { createJobTable, type JobSummaryItem, summarizeWithJobs } from "./jobs";
 
 const T = (s: number) =>
   `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
@@ -162,4 +162,62 @@ test("results stay frozen and the 03 items do not change the window rows or diag
     throw Error();
   expect(Object.isFrozen(out.result.skills.summary.rows)).toBe(true);
   expect(out.result.skills.summary.rows.every(Object.isFrozen)).toBe(true);
+});
+
+test("rows carry the cactbot abbreviation of their job code", () => {
+  const [out] = [
+    ...summarizeWithJobs([
+      combatant("10000001", 0x18),
+      combatant("10000002", 0x15),
+      hit(3, 2, "10000001", 300),
+      hit(4, 3, "10000002", 100),
+      closed(),
+    ]),
+  ];
+  if (out?.type !== "result" || out.result.skills.status !== "summary")
+    throw Error();
+  expect(out.result.skills.summary.rows.map((r) => r.abbreviation)).toEqual([
+    "WHM",
+    "WAR",
+  ]);
+});
+
+test("a code with no abbreviation and a player without 03 both show unknown; only the code is diagnosed", () => {
+  const out: JobSummaryItem[] = [
+    ...summarizeWithJobs([
+      combatant("10000001", 0x63),
+      hit(3, 2, "10000001", 300),
+      hit(4, 3, "10000002", 100),
+      closed(),
+    ]),
+  ];
+  expect(out.map((i) => i.type)).toEqual(["diagnostic", "result"]);
+  expect(out[0]).toEqual({
+    type: "diagnostic",
+    code: "unknown-job-code",
+    windowId: 2,
+    jobId: 0x63,
+  });
+  const result = out[1];
+  if (result?.type !== "result" || result.result.skills.status !== "summary")
+    throw Error();
+  expect(
+    result.result.skills.summary.rows.map((r) => [r.job, r.abbreviation]),
+  ).toEqual([
+    [0x63, "unknown"],
+    ["unknown", "unknown"],
+  ]);
+});
+
+test("one unmapped code is diagnosed once per window, however many players share it", () => {
+  const out = [
+    ...summarizeWithJobs([
+      combatant("10000001", 0x63),
+      combatant("10000002", 0x63, 2),
+      hit(3, 2, "10000001", 300),
+      hit(4, 3, "10000002", 100),
+      closed(),
+    ]),
+  ];
+  expect(out.filter((i) => i.type === "diagnostic")).toHaveLength(1);
 });

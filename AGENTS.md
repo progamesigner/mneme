@@ -76,13 +76,16 @@ Do not upload logs, publish, deploy, or push without a request.
 
 - Job labels: decodeActEvents types 03 AddCombatant (id, name, jobId, ownerId; 20 fields, else raw + invalid-fields). attributeActionEffects passes them as
   combatant items; createJobTable keeps the latest nonzero job per 10-prefix id (size <= players seen); summarizeWithJobs (source-act/src/jobs.ts) adds job (number or "unknown")
-  to every summarizeWindows row using the 03 lines up to the window's end line. Codes are not mapped to names (no cited source yet). Verified with private/jobs-expect.py
-  (own regex, tokens P<n>) and jobs-check.mjs: 0 mismatches at 64 KiB and 4097 B, every credited player (200, 96, 72 rows) had a job; unknown is synthetic-only. A corrupted job
-  gave 1 mismatch, a +1 job mutant 96. Details: docs/architecture.md.
+  and abbreviation to every summarizeWindows row using the 03 lines up to the window's end line. Verified with private/jobs-expect.py (own regex, tokens P<n>) and jobs-check.mjs:
+  0 mismatches at 64 KiB and 4097 B, every credited player (200, 96, 72 rows) had a job; unknown is synthetic-only. A corrupted job and a corrupted abbreviation each gave 1 mismatch.
+- Abbreviations: source-act/src/job-abbreviations.ts is cactbot nameToJobEnum codes 1-43 (Apache-2.0, commit 36b206c78a6615bbedfaa9e0b74be24e0d2a9175, retrieved 2026-12-14;
+  license in third-party/cactbot/LICENSE, no NOTICE file in that commit). The expectation script parses its own copy of util.ts (private/cactbot-util.ts). The three logs credit
+  20 job codes and all map (0 unknown rows, 0 unknown-job-code diagnostics); a code outside the table shows "unknown" and emits unknown-job-code once per window (synthetic tests only).
+  The private ClassJob.tc.csv abbreviation column agrees with cactbot for codes 1-42 (private check; 43 has none there). No zh-TW names are in the repo; they wait for 1.1.
 
 ## Next task for 1.0
 
-Map job codes to names only from a cited source (cactbot nameToJobEnum abbreviations first; no zh-TW names in the repo).
+Show the rows in the Vue sample's report path with the abbreviation and 500 ms rule, or start the first status-event decode (24/26 etc.) for buffs. Pick one with the user; zh-TW job names wait for 1.1 and need a citable, redistributable source.
 
 ## Working agreement
 

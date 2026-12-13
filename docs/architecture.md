@@ -179,10 +179,15 @@
 - `summarizeWithJobs(items)` 在 `summarizeWindows` 之上替每一列加 `job`：數字（職業代碼）或 `"unknown"`。結果在視窗收尾行被讀到的當下產出，
   因此用的是該行之前最後一筆 03，之後才出現的 03 不影響這一場。寵物的列已記在主人名下，所以帶主人的職業。
 - 沒有可用 03 的玩家（沒出現過、或只有 job 0）標為 `"unknown"`，不當成 0、也不猜；`0` 在 03 中代表非玩家職業。真實三份紀錄中每位有傷害的玩家都有 03，這條路徑只由合成測試涵蓋。
-- 職業代碼**尚未對應名稱**：LogGuide 沒有職業表，這裡不憑記憶填表。要對應名稱需先找出可引用的來源（例如 cactbot 的職業列舉），並確認 7.3 版代碼。
+- 職業代碼對應英文縮寫，來源是 cactbot `resources/util.ts` 的 `nameToJobEnum`（Apache-2.0，commit 36b206c78a6615bbedfaa9e0b74be24e0d2a9175，取得日期 2026-12-14），
+  整理成靜態表 `packages/source-act/src/job-abbreviations.ts`（代碼 1–43；0 是 NONE，不收）。授權全文在 `third-party/cactbot/LICENSE`，該 commit 沒有 NOTICE 檔，檔頭註明來源、授權與改動。
+  每個 `summarizeWithJobs` 的列多一個 `abbreviation`：有對應時是縮寫；沒有 03、或有 03 但代碼不在表中時是 `"unknown"`。
+- 代碼不在表中時（例如較新的職業），該場結果前輸出 `{ type: "diagnostic", code: "unknown-job-code", windowId, jobId }`，同一場同一代碼只報一次；`job` 仍是原代碼數字。沒有 03 的玩家只顯示 `"unknown"`，不產生此診斷。
+- 繁中名稱不在 repo 中。語言版（繁中顯示名稱）留到 1.1，需要另找可引用且可散布的來源；本表只有英文縮寫。
+- 43 BST 只在 cactbot 表中，三份紀錄沒有出現，未獨立驗證；表整份跟隨 cactbot。
 - 職業取視窗收尾時的最後一筆 03；若玩家在戰鬥中換職業（遊戲內不可能），標記仍是最後一筆。diagnostics 與 `combatInput` 相同（`invalid-timestamp`），在下一筆結果前輸出。
 
-三份 3.0.3.7 紀錄與獨立 Python regex 腳本逐筆比對：每場每位有傷害的玩家，職業與 TS 輸出一致，0 mismatch（見 AGENTS.md）。
+三份 3.0.3.7 紀錄與獨立 Python regex 腳本逐筆比對：每場每位有傷害的玩家，職業代碼與縮寫與 TS 輸出一致，0 mismatch，三份共出現 20 種職業代碼，全部對得到縮寫、0 筆 `unknown-job-code`（見 AGENTS.md）。
 
 ## 資料安全與不可變狀態
 

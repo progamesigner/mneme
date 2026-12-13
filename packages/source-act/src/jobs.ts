@@ -2,6 +2,7 @@ import { type Row, summarizeWindows, type WindowResult } from "@review/combat";
 import type { AttributedItem } from "./attribution";
 import { type CombatInputItem, combatInput } from "./combat-input";
 import type { AddCombatant } from "./events";
+import { jobAbbreviation } from "./job-abbreviations";
 
 const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
 
@@ -27,7 +28,9 @@ export function createJobTable(): JobTable {
   };
 }
 
-export type JobRow = Row & Readonly<{ job: number | "unknown" }>;
+// abbreviation is the cactbot abbreviation of job, or "unknown" when there is no 03 or no mapping.
+export type JobRow = Row &
+  Readonly<{ job: number | "unknown"; abbreviation: string }>;
 export type JobSummary = Readonly<{
   damage: number;
   dps: number;
@@ -40,9 +43,16 @@ export type JobWindowResult = Readonly<
       | Readonly<{ status: "summary"; summary: JobSummary }>;
   }
 >;
+export type JobDiagnostic = Readonly<{
+  type: "diagnostic";
+  code: "unknown-job-code";
+  windowId: number;
+  jobId: number;
+}>;
 export type JobSummaryItem =
   | Readonly<{ type: "result"; result: JobWindowResult }>
-  | Extract<CombatInputItem, { type: "diagnostic" }>;
+  | Extract<CombatInputItem, { type: "diagnostic" }>
+  | JobDiagnostic;
 
 // summarizeWindows plus a job on every row. A window's result is yielded the moment its closing item is
 // read, so the table holds the 03 lines up to the window's end line; later ones do not apply.
@@ -67,12 +77,26 @@ export function* summarizeWithJobs(
   const label = (result: WindowResult): JobWindowResult => {
     const { skills } = result;
     if (skills.status !== "summary") return result as JobWindowResult;
-    const rows = skills.summary.rows.map((row) =>
-      Object.freeze({
+    const unmapped = new Set<number>();
+    const rows = skills.summary.rows.map((row) => {
+      const job = table.get(row.actor.toString(16)) ?? ("unknown" as const);
+      const abbreviation = job === "unknown" ? undefined : jobAbbreviation(job);
+      if (job !== "unknown" && abbreviation === undefined) unmapped.add(job);
+      return Object.freeze({
         ...row,
-        job: table.get(row.actor.toString(16)) ?? ("unknown" as const),
-      }),
-    );
+        job,
+        abbreviation: abbreviation ?? ("unknown" as const),
+      });
+    });
+    for (const jobId of unmapped)
+      diagnostics.push(
+        Object.freeze({
+          type: "diagnostic" as const,
+          code: "unknown-job-code" as const,
+          windowId: result.windowId,
+          jobId,
+        }),
+      );
     return Object.freeze({
       ...result,
       skills: Object.freeze({
@@ -85,8 +109,9 @@ export function* summarizeWithJobs(
     });
   };
   for (const result of summarizeWindows(feed())) {
+    const labeled = label(result);
     yield* diagnostics.splice(0);
-    yield Object.freeze({ type: "result" as const, result: label(result) });
+    yield Object.freeze({ type: "result" as const, result: labeled });
   }
   yield* diagnostics.splice(0);
 }
