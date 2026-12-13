@@ -28,7 +28,7 @@
 格式依據為 [cactbot 的 ACT network log 說明](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#network-log-lines)：
 以 `|` 分隔，首欄是十進位類型，第 2 欄是含時區的時間戳。這個切片只驗證共通欄位，
 不驗證各類型的欄位數量、內容或尾端 checksum，也不接受以冒號分隔的 parsed log。
-目前辨識 `00`（LogLine）、`01`（ChangeZone）與 `260`（InCombat）的類型標記，其餘欄位在這一層皆原樣保留。
+目前辨識 `00`（LogLine）、`01`（ChangeZone）、`21`（NetworkAbility）、`22`（NetworkAOEAbility）與 `260`（InCombat）的類型標記，其餘欄位在這一層皆原樣保留。
 其他十進位類型也保留，但附上 `unknown-record-type`，表示 adapter 尚未辨識該類型。
 這不代表已能解讀戰鬥事件或支援任何地區、遊戲版本。
 
@@ -44,7 +44,7 @@
   未知類型的有效行同時出現在紀錄與 diagnostics 中。
 
 測試只使用合成資料，涵蓋每個單一位元組切點、每種固定區塊大小、重用讀取 buffer、
-無效輸入後恢復與不可變結果。三份實際 ACT 3.0.3.7 紀錄（共 483 萬行）已與獨立逐行腳本逐筆比對，行號、位置、類型、時間戳及欄位內容皆一致，型別化的 `01` 與 `260` 另以獨立 Python 腳本逐筆比對（見 AGENTS.md），但戰鬥傷害尚未解碼與驗證，因此不接上 `summarize`，Vue 範例仍使用合成傷害。
+無效輸入後恢復與不可變結果。三份實際 ACT 3.0.3.7 紀錄（共 483 萬行）已與獨立逐行腳本逐筆比對，行號、位置、類型、時間戳及欄位內容皆一致，型別化的 `01` 與 `260` 另以獨立 Python 腳本逐筆比對（見 AGENTS.md），`21`／`22` 的傷害事件另見下節；`summarize` 與 Vue 範例仍使用合成傷害，尚未接上。
 
 ### 型別化解碼
 
@@ -80,6 +80,35 @@
 
 三份 3.0.3.7 紀錄（61／12／9 場）已與獨立 Python 腳本逐筆比對（見 AGENTS.md）。這些紀錄沒有換區中斷或未結束的場次，
 這兩種行為只由合成測試涵蓋。
+
+### 技能效果（21／22）
+
+`decodeActEvents` 也解 `21`（NetworkAbility）與 `22`（NetworkAOEAbility），輸出 `action-effect` 事件，`aoe` 表示來自 `22`。
+欄位依 cactbot LogGuide 的 [Line 21](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line21)
+及其「Action Effects」「Effect Types」「Ability Damage」三節，22 與 21 同一版面。該文件描述目前版本，未逐版對照 ACT 3.0.3.7；
+三份 3.0.3.7 紀錄的欄位版面與文件一致，這是實測而非文件保證。
+
+- 版面（去掉類型與時間戳後共 53 欄）：來源 ID、名稱、技能 ID、技能名稱、目標 ID、目標名稱，接著 8 組 flags／value，
+  序號（第 42 欄）、`targetIndex`（43）、`targetCount`（44），最後是不透明的 checksum。其餘欄位（HP、座標、擁有者、動畫鎖等）本層不讀。
+- 欄位數必須剛好 53，三個 ID 與 16 個 flags／value 必須是 1–8 位十六進位，`targetIndex`、`targetCount` 必須是十進位整數
+  且 `targetIndex < targetCount`。不符時輸出 `raw` 並附 `invalid-fields`，不複製欄位內容。
+  例外：無目標行（目標 ID `E0000000`、無效果）在三份紀錄中是 `targetIndex` 0、`targetCount` 0，與文件範例的 1 不同；
+  只接受 0／0 這一組，其餘不符仍為無效。這是實測，不是文件。
+- 8 組 flags／value 中兩者皆為 0 的略過，其餘依序保留原字串（`flags`、`value`）。文件說明不可依賴效果的位置，所以不假設第一組是傷害。
+- flags 最右一個位元組為 `03`、`05`、`06` 時是傷害效果（`outcome` 為 `damage`、`blocked`、`parried`），其餘類型一律是 `other`，
+  只帶原字串，不解讀治療、狀態或 MP。傷害效果的 `critical`、`directHit` 取 flags 第二個位元組的 `0x20`、`0x40`；該位元組的其他位元不解讀，原字串仍保留。
+- 傷害值：`value` 補齊成 8 位十六進位，前兩個位元組為傷害；若 `0x4000` 遮罩成立，位元組 ABCD 取 D A B 三位元組。
+  `0x0100` 遮罩（文件稱 hallowed，無傷害）時 `damage` 為 `undefined`，不當成 0。最左位元組的加成百分比不解讀，
+  `0x03` 以外的傷害類型是否適用同一公式，文件沒有逐項說明，這裡沿用同一公式（該類型在三份紀錄皆未出現 `0x0100` 遮罩）。
+- 文件的傷害值是遊戲內顯示值的編碼，這一層不核對遊戲內數字；驗證只證明解碼符合文件規則。
+
+### 傷害歸入場次
+
+`attributeActionEffects(items)` 與 `windowEncounters` 共用同一個狀態機（`scanEncounters`），同步 generator、逐筆處理。
+每筆 `action-effect` 立即輸出 `{ type: "action-effect", event, window }`，`window` 是輸入當下開啟中視窗的開始標記（以 `lineNumber` 識別），
+不在任何視窗內則為 `undefined`；視窗與 diagnostic 照舊在結束時輸出，內容與 `windowEncounters` 相同。
+視窗外的傷害不丟棄，也不歸入前後任一場。`21`／`22` 行不會是 `260` 或 `01` 行，所以視窗邊界上沒有歸屬歧義。
+來源與目標仍是遊戲物件 ID；不做玩家、寵物或召喚物歸屬，也不寫入 `packages/combat`。
 
 ## 資料安全與不可變狀態
 

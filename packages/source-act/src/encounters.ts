@@ -1,5 +1,5 @@
 import type { Diagnostic } from "./envelope";
-import type { ActEventItem } from "./events";
+import type { ActEvent, ActEventItem } from "./events";
 
 export type Mark = Readonly<{
   lineNumber: number;
@@ -58,10 +58,15 @@ const problem = (at: Mark, code: EncounterDiagnostic["code"]): EncounterItem =>
     }),
   });
 
-// Opens at a 260 with inGameCombat 1; closes at 260 with 0 or at an intervening 01.
-export function* windowEncounters(
+export type Scanned =
+  | EncounterItem
+  | Readonly<{ type: "pass"; event: ActEvent; window: Mark | undefined }>;
+
+// Shared state machine. Events that `pass` selects are re-emitted with the window open at them.
+export function* scanEncounters(
   items: Iterable<ActEventItem>,
-): Generator<EncounterItem, void, undefined> {
+  pass: (event: ActEvent) => boolean,
+): Generator<Scanned, void, undefined> {
   let zone: Zone;
   let open: { start: Mark; zone: Zone } | undefined;
 
@@ -71,6 +76,9 @@ export function* windowEncounters(
       continue;
     }
     const { event } = item;
+    if (pass(event)) {
+      yield Object.freeze({ type: "pass", event, window: open?.start });
+    }
     if (event.type === "change-zone") {
       if (open) {
         yield encounter(open.zone, open.start, mark(event), "zone-changed");
@@ -98,5 +106,14 @@ export function* windowEncounters(
   if (open) {
     yield encounter(open.zone, open.start, undefined, "unterminated");
     yield problem(open.start, "unterminated-encounter");
+  }
+}
+
+// Opens at a 260 with inGameCombat 1; closes at 260 with 0 or at an intervening 01.
+export function* windowEncounters(
+  items: Iterable<ActEventItem>,
+): Generator<EncounterItem, void, undefined> {
+  for (const item of scanEncounters(items, () => false)) {
+    if (item.type !== "pass") yield item;
   }
 }

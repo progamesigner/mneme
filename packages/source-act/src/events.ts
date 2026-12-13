@@ -24,17 +24,132 @@ export type InCombat = Source &
     checksum: string;
   }>;
 
+export type Effect =
+  | Readonly<{
+      kind: "damage";
+      outcome: "damage" | "blocked" | "parried";
+      flags: string;
+      value: string;
+      // undefined when the documented hallowed mask (0x0100) says there is no figure.
+      damage: number | undefined;
+      critical: boolean;
+      directHit: boolean;
+    }>
+  | Readonly<{ kind: "other"; flags: string; value: string }>;
+
+export type ActionEffect = Source &
+  Readonly<{
+    type: "action-effect";
+    aoe: boolean;
+    sourceId: string;
+    sourceName: string;
+    actionId: number;
+    actionName: string;
+    targetId: string;
+    targetName: string;
+    sequence: string;
+    targetIndex: number;
+    targetCount: number;
+    effects: readonly Effect[];
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
-export type ActEvent = ChangeZone | InCombat | RawEvent;
+export type ActEvent = ChangeZone | InCombat | ActionEffect | RawEvent;
 
 export type ActEventItem =
   | Readonly<{ type: "event"; event: ActEvent }>
   | Readonly<{ type: "diagnostic"; diagnostic: Diagnostic }>;
 
+const typedKinds = new Set(["01", "21", "22", "260"]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
 
+const hex = /^[0-9A-Fa-f]{1,8}$/;
+const count = /^(?:0|[1-9][0-9]{0,8})$/;
+const outcomes: Readonly<Record<number, "damage" | "blocked" | "parried">> = {
+  3: "damage",
+  5: "blocked",
+  6: "parried",
+};
+
+// LogGuide "Ability Damage": left-pad to 8 digits; the first 4 are the damage, or with the
+// 0x4000 mask the bytes ABCD give D A B. The percentage byte is not decoded.
+function damageOf(value: number): number | undefined {
+  if (value & 0x100) return undefined;
+  if (value & 0x4000) {
+    return (
+      ((value & 0xff) << 16) |
+      (((value >>> 24) & 0xff) << 8) |
+      ((value >>> 16) & 0xff)
+    );
+  }
+  return value >>> 16;
+}
+
+function effectOf(flags: string, value: string): Effect | undefined {
+  const f = Number.parseInt(flags, 16);
+  const v = Number.parseInt(value, 16);
+  if (f === 0 && v === 0) return undefined;
+  const outcome = outcomes[f & 0xff];
+  if (outcome === undefined)
+    return Object.freeze({ kind: "other", flags, value });
+  return Object.freeze({
+    kind: "damage",
+    outcome,
+    flags,
+    value,
+    damage: damageOf(v),
+    critical: (f & 0x2000) !== 0,
+    directHit: (f & 0x4000) !== 0,
+  });
+}
+
+// Field layout: LogGuide line 21 minus type and timestamp (53 fields, 8 flag/value pairs).
+function interpretAction(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 53) return undefined;
+  const at = (i: number) => fields[i] as string;
+  const ids = [at(0), at(2), at(4)];
+  if (!ids.every((v) => hex.test(v))) return undefined;
+  const pairs = fields.slice(6, 22);
+  if (!pairs.every((v) => hex.test(v))) return undefined;
+  if (!count.test(at(43)) || !count.test(at(44))) return undefined;
+  const targetIndex = Number(at(43));
+  const targetCount = Number(at(44));
+  // 0/0 is what targetless E0000000 lines carry in the 3.0.3.7 logs; the guide shows count 1.
+  if (targetIndex >= targetCount && (targetIndex !== 0 || targetCount !== 0)) {
+    return undefined;
+  }
+  const effects: Effect[] = [];
+  for (let i = 0; i < 16; i += 2) {
+    const effect = effectOf(pairs[i] as string, pairs[i + 1] as string);
+    if (effect) effects.push(effect);
+  }
+  return Object.freeze({
+    type: "action-effect",
+    aoe: record.kind === "22",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    sourceId: at(0),
+    sourceName: at(1),
+    actionId: Number.parseInt(at(2), 16),
+    actionName: at(3),
+    targetId: at(4),
+    targetName: at(5),
+    sequence: at(42),
+    targetIndex,
+    targetCount,
+    effects: Object.freeze(effects),
+    checksum: at(52),
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "21" || record.kind === "22") {
+    return interpretAction(record);
+  }
   const { lineNumber, byteOffset, timestamp, fields } = record;
   const source = { lineNumber, byteOffset, timestamp };
   if (record.kind === "01") {
@@ -89,18 +204,12 @@ export function* decodeActEvents(
       continue;
     }
     const { record } = item;
-    const typed =
-      record.kind === "01" || record.kind === "260"
-        ? interpret(record)
-        : undefined;
+    const typed = typedKinds.has(record.kind) ? interpret(record) : undefined;
     yield Object.freeze({
       type: "event",
       event: typed ?? Object.freeze({ type: "raw", record }),
     });
-    if (
-      (record.kind === "01" || record.kind === "260") &&
-      typed === undefined
-    ) {
+    if (typedKinds.has(record.kind) && typed === undefined) {
       yield Object.freeze({
         type: "diagnostic",
         diagnostic: Object.freeze({

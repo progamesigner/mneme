@@ -17,10 +17,15 @@ Do not upload logs, publish, deploy, or push without a request.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
   Opens at 260 inGameCombat 1, closes at 260 with 0 or at an intervening 01. Rules and diagnostics are in docs/architecture.md.
+- decodeActEvents also types 21 NetworkAbility and 22 NetworkAOEAbility as action-effect (ids, names, action id, sequence,
+  targetIndex/Count, effects). Damage effects (flags low byte 03/05/06) carry decoded damage, critical and directHit; other effect
+  types keep raw flags/value. Layout, rules and diagnostics are in docs/architecture.md.
+- packages/source-act/src/attribution.ts: attributeActionEffects shares windowEncounters' state machine (scanEncounters) and tags
+  each action-effect with the window open at its line (undefined outside any window). No player, pet or summon attribution.
 - Synthetic tests cover every two-chunk byte split and fixed chunk size, split CRLF, unterminated lines,
   malformed timestamps, unknown kinds, invalid UTF-8 recovery, BOM offsets, reused reader buffers,
   stream-equals-whole decoding, lazy reading and typed/invalid 01 and 260 lines.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 44 tests (41 source-act) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 59 tests (56 source-act) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -37,17 +42,24 @@ Do not upload logs, publish, deploy, or push without a request.
   In these logs 260 lines also fire when only the ACT flag changes, so repeats with gameChanged 0 are normal and silent.
   No window was cut by a zone change or left open, so those two paths are covered by synthetic tests only.
   Zone names were not compared.
-- Gaps: no damage, ActionEffect or combatant events are decoded; summarize is not wired to any log data.
+- Action effects verified: private/damage-expect.py (regex and string decoding, no shared code) wrote one row per 21/22 line:
+  line, offset, kind, anonymous source and target tokens, action id, index/count, every effect with damage and flags, window start line;
+  plus per-window hit count, damage-effect count and damage sum. attributeActionEffects matched in order with 0 mismatches at 64 KiB and
+  4097 B chunks: 21305, 52457 and 45823 hits, 0 invalid-fields; 1178, 618 and 250 hits fall outside any window. Peak RSS about 90 MB.
+  Observed, not documented: 363, 1447 and 1388 targetless E0000000 lines carry targetIndex 0 and targetCount 0; they are accepted.
+  The check proves the decoder follows the documented rules, not that the numbers equal in-game damage.
+- Gaps: no combatant or status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
+  Source and target are object ids, so pets, summons and owners are not attributed; summarize is not wired to any log data.
   Zone id meanings are not mapped. The format document was not checked against 3.0.3.7 itself, only against these logs.
   Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Decode ActionEffect (21) and AOEActionEffect (22) lines into typed damage events. Write a failing synthetic test first
-(single hit, multi-target, unknown or invalid fields stay raw with invalid-fields). Expected values come from an independent
-script over the logs in private/: line, offset, source and target ids, action id, effect flags and damage. Keep raw logs,
-names and identifiers out of git. Pass when events match with 0 mismatches and npm run check passes.
-Then attribute hits to the encounter windows. Keep the Vue sample separate until damage events are verified.
+Map attributed damage into packages/combat input without touching the Vue sample. Write a failing test first: a synthetic window with
+two players, a pet (owner id from field 45) and an enemy yields summarize rows with the pet's damage credited to its owner, using the
+window's timestamps as the shared denominator. Expected values for the logs in private/ come from an independent script; keep raw logs,
+names and identifiers out of git. Decide with the user first how to identify players (id prefix 10 is only a guess) and what counts
+as outgoing damage (source side only, ignore damage to friendly ids). Pass when totals match with 0 mismatches and npm run check passes.
 
 ## Working agreement
 
