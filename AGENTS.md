@@ -9,19 +9,23 @@ Do not upload logs, publish, deploy, or push without a request.
 
 - packages/combat exposes summarize over normalized synthetic damage. Its immutable result uses a shared time denominator.
 - apps/web is a Vue sample for two time windows. It persists only a display preference.
-- Run npm run check. For isolated tests use npm test -w @review/combat or npm test -w @review/web.
+- packages/source-act decodes UTF-8 ACT network log envelopes into immutable records and diagnostics.
+  It preserves physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order.
+  Only 00 and 01 type markers are recognized; fields and checksums remain opaque. Other kinds are retained with diagnostics.
+- Synthetic tests cover every two-chunk byte split and fixed chunk size, split CRLF, unterminated lines,
+  malformed timestamps, unknown kinds, invalid UTF-8 recovery, BOM offsets and reused reader buffers.
+- npm run check passes: Biome, all three workspace typechecks, 25 tests (22 source-act) and the Vite build.
+  For isolated input tests use npm test -w @review/source-act.
 - No real ACT fixtures or regional support have been verified. The roadmap is not a list of shipped features.
 
 ## Next task for 1.0
 
-Build the first ACT input slice in packages/source-act. Keep the sample clearly separate.
-Start with tests for UTF-8 chunks, CRLF split across reads, a final unterminated line, malformed timestamps
-and an unknown record type. Compare whole-file decoding against every split of a small synthetic fixture.
-Preserve line number, original byte offset, time including offset, record kind and stable input order.
-Return explicit diagnostics. Do not guess damage from text or infer the region from the UI locale.
-Pass when all chunkings produce identical records and diagnostics and npm run check passes.
-Then verify one anonymized encounter against independent expected events before connecting it to summarize.
-Do not check in raw logs, names or identifiers. Keep private inputs in ignored private/ only.
+Verify one anonymized encounter against independently prepared expected events before connecting to summarize.
+Keep the input in ignored private/ only; do not check in raw logs, names or identifiers.
+Record the explicit region, game and ACT format versions, and expected event order, timestamps and counts.
+Add only the required typed record decoding with synthetic regression tests, without guessing damage from text
+or inferring the region from the UI locale. Pass when decoded events match the independent expectations,
+chunking invariance still holds and npm run check passes. Keep the Vue sample separate until that verification.
 
 ## Working agreement
 

@@ -17,6 +17,34 @@
 | 應用     | 排程、進度、取消和查詢使用注入的讀取器與儲存介面。測試時用記憶體替身模擬慢回應、亂序、重試及局部失敗。                                                        |
 | 呈現     | 時間座標與可見範圍為純函式。分別驗證縮放往返、命中測試、Vue 區塊更新及整頁互動。                                                                              |
 
+## 第一個 ACT 輸入切片
+
+`packages/source-act` 的 `decodeAct(chunks: Iterable<Uint8Array>)` 接受同步位元組區塊，
+回傳凍結的 `{ records, diagnostics }`。輸入可逐塊讀取，輸出會保留全部紀錄；
+非同步檔案讀取、取消、大小限制及 Worker 排程尚未實作。此 adapter 使用標準 Encoding API，
+不依賴 Vue、檔案系統或統計套件。
+
+格式依據為 [cactbot 的 ACT network log 說明](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#network-log-lines)：
+以 `|` 分隔，首欄是十進位類型，第 2 欄是含時區的時間戳。這個切片只驗證共通欄位，
+不驗證各類型的欄位數量、內容或尾端 checksum，也不接受以冒號分隔的 parsed log。
+目前辨識 `00`（LogLine）與 `01`（ChangeZone）的類型標記，兩者的其餘欄位皆原樣保留。
+其他十進位類型也保留，但附上 `unknown-record-type`，表示 adapter 尚未辨識該類型。
+這不代表已能解讀戰鬥事件或支援任何地區、遊戲版本。
+
+- 每筆紀錄包含從 1 起算的 `lineNumber`、從 0 起算的原始 `byteOffset`、`kind`、
+  `timestamp` 及 `fields`。行號與位元組位置包含無效行；陣列維持輸入順序，不按時間排序。
+- 時間戳由 Zod 的 ISO datetime 驗證器檢查，必須有 `Z` 或 `±HH:MM`。
+  保留原字串的時區偏移與小數精度，不經 `Date` 轉換，也不推斷地區。
+- 先按 LF 分行，再用嚴格 UTF-8 解碼完整行，因此 UTF-8 字元與 CRLF 可跨任意讀取邊界。
+  僅移除 LF 前的 CR；結尾無換行仍解析。只移除檔案開頭的 UTF-8 BOM，位置計算仍包含 BOM。
+  空檔案與最後一個 LF 不產生額外空行；實際空行則是無效紀錄。
+- 無效行依序回報 `invalid-utf8`、`invalid-record` 或 `invalid-timestamp` 中第一個錯誤，
+  略過該行後繼續。每個 diagnostic 只有錯誤碼與行位置，不複製私人內容。
+  未知類型的有效行同時出現在紀錄與 diagnostics 中。
+
+測試只使用合成資料，涵蓋每個單一位元組切點、每種固定區塊大小、重用讀取 buffer、
+無效輸入後恢復與不可變結果。尚未驗證實際場次，因此不接上 `summarize`，Vue 範例仍使用合成傷害。
+
 ## 資料安全與不可變狀態
 
 - 核心只依賴純 TypeScript。禁用 DOM、Vue、網路、資料庫及隱含的系統時間。外部輸入先驗證，可採 Valibot 或 Zod。type-fest Tagged 區分 ID 與單位。
