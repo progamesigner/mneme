@@ -112,10 +112,14 @@ onBeforeUnmount(() => {
             :key="w.windowId"
             type="button"
             :aria-pressed="w.windowId === selected"
+            :class="{ empty: w.status !== 'summary' }"
             @click="selected = w.windowId"
           >
             {{ i + 1 }}. {{ clock.format(w.startMs) }} ·
             {{ duration(w.durationMs) }}
+            <span v-if="w.status !== 'summary'" class="tag">{{
+              w.status === "no-skill-data" ? "無傷害" : "無效"
+            }}</span>
           </button>
         </fieldset>
         <template v-if="current?.status === 'summary'">
@@ -144,7 +148,7 @@ onBeforeUnmount(() => {
                   <div class="bar">
                     <span :style="{ width: `${row.share * 100}%` }"></span>
                   </div>
-                  {{ (row.share * 100).toFixed(1) }}%
+                  <span class="share">{{ (row.share * 100).toFixed(1) }}%</span>
                 </td>
                 <td>{{ number.format(row.dps) }}</td>
               </tr>
@@ -245,6 +249,18 @@ legend {
   font-size: 14px;
   margin-bottom: 8px;
 }
+button.empty {
+  border-style: dashed;
+  opacity: 0.6;
+}
+.tag {
+  margin-left: 6px;
+  font-size: 12px;
+}
+.share {
+  display: inline-block;
+  min-width: 6ch;
+}
 button[aria-pressed="true"] {
   color: #101419;
   background: var(--accent);
@@ -281,7 +297,7 @@ th:first-child {
   border-radius: 3px;
   overflow: hidden;
 }
-span {
+.bar span {
   display: block;
   height: 7px;
   background: var(--accent);

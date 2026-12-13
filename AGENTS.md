@@ -88,9 +88,10 @@ Do not upload logs, publish, deploy, or push without a request.
 
 The web report ran in a real browser (browserless Chrome via AGENT_BROWSER_CDP; serve vite preview on 10.0.6.145, not 127.0.0.1) with synthetic logs only:
 numbers match Node, cancel works, 320px has no horizontal scroll, 78 MB took about 12 s. With the user's approval the three real logs were also loaded
-there: 12, 9 and 61 windows (matching Node), in about 5, 4 and 20 s for 86, 75 and 356 MB. Seen on screen, not fixed: share bars shift left/right with the
-width of the percentage text, and the 1207 log's 50 empty windows look the same as the 11 with data in the window list.
-Next: profile buildReport (the 1207 log takes about 34 s in Node against a 3 s per 100 MB target) and write down where the time goes before changing code.
+there: 12, 9 and 61 windows (matching Node), in about 5, 4 and 20 s for 86, 75 and 356 MB. Share bars now start at one x per table (percent text has a
+min width), and windows without a summary are dashed, dimmed and tagged 無傷害/無效 (50 of 61 in the 1207 log), checked in that browser.
+Next (user, via t1xh): make buildReport 4x faster than now, 100 MB in under 1 s, verified on the real logs and the remote browser. Profile first and
+write down where the time goes before changing code. Then decode status events (buffs). Report each milestone or blocker with hc send t1xh.
 
 ## Working agreement
 
