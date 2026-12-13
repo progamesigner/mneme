@@ -191,10 +191,13 @@ header,
 header {
   color: var(--accent);
   font-weight: 700;
+  white-space: nowrap;
 }
 small {
   margin-left: auto;
   color: var(--muted);
+  white-space: normal;
+  text-align: right;
 }
 section {
   margin: 6vh 0 20px;

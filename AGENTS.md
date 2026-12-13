@@ -86,9 +86,9 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-The web report is unit-tested and matches the verified counts in Node, but has never run in a real browser: Chrome here lacks system libraries
-(libnspr4.so). Install them (or test on another machine), then add a Playwright test that loads one real log through the file input and checks
-the window count and the first window's rows. After that, profile buildReport: the 1207 log takes about 34 s in Node against a 3 s per 100 MB target.
+The web report ran in a real browser (browserless Chrome via AGENT_BROWSER_CDP; serve vite preview on 10.0.6.145, not 127.0.0.1) with synthetic logs only:
+numbers match Node, cancel works, 320px has no horizontal scroll, 78 MB took about 12 s. Real logs have not been loaded in the browser (ask first).
+Next: profile buildReport (the 1207 log takes about 34 s in Node against a 3 s per 100 MB target) and write down where the time goes before changing code.
 
 ## Working agreement
 
