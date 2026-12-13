@@ -58,7 +58,7 @@ Do not upload logs, publish, deploy, or push without a request.
   A corrupted expectation row is reported as 1 mismatch. Owner field and 03 ownerId agree on all 2058 owned lines; see private/attribution-research.md.
 - The 50 empty windows of the 1207 log are not a splitting bug: they lie in three zones that have no 21/22 lines at all and ACT's own combat flag stays 0.
 - Summaries wired: timestampMs (source-act/src/time.ts) converts ISO strings to epoch ms by instant, truncating fractions to 3 digits;
-  combatInput adapts playerDamage and windows to combat's WindowInput; summarizeWindows (combat) runs summarize per window over [start,end) ms.
+  combatInput adapts playerDamage and windows to combat's WindowInput; summarizeWindows (combat) runs summarize per window over [start,end] ms (end inclusive; denominator end-start).
   source-act now depends on @review/combat, not the reverse. Windows without damage rows come out as no-skill-data; unterminated or
   zero-length ones as invalid. Decisions are in docs/architecture.md.
 - Summaries verified: private/summarize-expect.py (own window machine, own damage decode, own ISO parse, no shared code) wrote per window
@@ -66,7 +66,8 @@ Do not upload logs, publish, deploy, or push without a request.
   chunks: 61, 12 and 9 windows (50 no-skill-data in the 1207 log, none elsewhere), 200, 96 and 72 player rows, 0 diagnostics. A corrupted
   expectation is reported as 1 mismatch and a +1 ms timestamp mutant as 10. Peak RSS (VmHWM, includes the expectation file) 72-83 MB for all six runs.
   Run: python3 -I private/summarize-expect.py, then bundle private/summarize-check.mjs with esbuild and run it with node (no tsx here).
-  17, 0 and 1 damage rows lie in a window by line but at or after its end ms, so [start,end) excludes them; this is the rule, not a loss.
+  17, 0 and 1 damage rows lie in a window by line but 44-317 ms AFTER its end timestamp (none at the end ms), so [start,end] still excludes them: the
+  inclusive end changed 0 real rows (synthetic tests cover it); a tolerance window is undecided. Rerun after the [start,end] change: 0 mismatches at both chunk sizes, corrupted expectation 1.
 - Gaps: no combatant or status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
   Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
   a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source.

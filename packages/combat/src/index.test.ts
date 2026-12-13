@@ -26,3 +26,10 @@ test("invalid data cannot produce a plausible zero", () => {
   ).toBe(true);
   expect(summarize([], 0, 10).isOk).toBe(true);
 });
+test("an inclusive end counts the end millisecond and keeps the end-start denominator", () => {
+  const inclusive = summarize(events, 0, 1000, true).unwrapOrElse(() => {
+    throw Error();
+  });
+  expect(inclusive.damage).toBe(90);
+  expect(inclusive.dps).toBe(90);
+});

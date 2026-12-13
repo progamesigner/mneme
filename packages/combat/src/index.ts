@@ -14,10 +14,12 @@ export type Summary = Readonly<{
   rows: readonly Row[];
 }>;
 
+// The range is [start,end) unless endInclusive; either way the denominator is (end-start) seconds.
 export function summarize(
   events: readonly Damage[],
   startMs: number,
   endMs: number,
+  endInclusive = false,
 ): Result<Summary, "invalid-window" | "invalid-event"> {
   if (
     !Number.isSafeInteger(startMs) ||
@@ -34,7 +36,8 @@ export function summarize(
       event.amount < 0
     )
       return err("invalid-event");
-    if (event.timeMs < startMs || event.timeMs >= endMs) continue;
+    if (event.timeMs < startMs) continue;
+    if (endInclusive ? event.timeMs > endMs : event.timeMs >= endMs) continue;
     totals.set(event.actor, (totals.get(event.actor) ?? 0) + event.amount);
     damage += event.amount;
     if (!Number.isSafeInteger(damage)) return err("invalid-event");
@@ -96,7 +99,7 @@ export function* summarizeWindows(
       const result =
         endMs === undefined
           ? err("invalid-window" as const)
-          : summarize(rows, startMs, endMs);
+          : summarize(rows, startMs, endMs, true);
       skills = result.isOk
         ? { status: "summary", summary: result.value }
         : { status: "invalid", reason: result.error };

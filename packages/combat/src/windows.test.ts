@@ -28,7 +28,7 @@ const run = (items: WindowInput[]): WindowResult[] => [
   ...summarizeWindows(items),
 ];
 
-test("two players and a pet share the window's [start,end) seconds", () => {
+test("two players and a pet share the window's end-start seconds", () => {
   // The pet's rows already carry its owner (actor 2), as playerDamage emits them.
   const [r] = run([
     dmg(10, 1, 1000, 600),
@@ -48,10 +48,29 @@ test("two players and a pet share the window's [start,end) seconds", () => {
   expect(r.skills.summary.dps).toBe(130);
 });
 
-test("a hit at the end instant belongs to the next window, not this one", () => {
-  const [r] = run([dmg(1, 1, 0, 10), dmg(1, 1, 1000, 90), win(1, 0, 1000)]);
+test("a hit at the end millisecond counts in its window; the denominator stays end-start", () => {
+  const [r] = run([
+    dmg(1, 1, 0, 10),
+    dmg(1, 1, 1000, 90),
+    dmg(1, 1, 1001, 5),
+    win(1, 0, 1000),
+  ]);
   if (r?.skills.status !== "summary") throw Error();
-  expect(r.skills.summary.damage).toBe(10);
+  expect(r.skills.summary.damage).toBe(100);
+  expect(r.skills.summary.dps).toBe(100);
+});
+
+test("back-to-back windows sharing a millisecond count a hit once, in the window it was tagged with", () => {
+  const out = run([
+    dmg(1, 1, 1000, 90),
+    dmg(2, 1, 1000, 7),
+    win(1, 0, 1000),
+    win(2, 1000, 2000),
+  ]);
+  const damage = out.map((r) =>
+    r.skills.status === "summary" ? r.skills.summary.damage : -1,
+  );
+  expect(damage).toEqual([90, 7]);
 });
 
 test("a window without damage rows is kept and marked as having no skill data", () => {
