@@ -1,68 +1,165 @@
 <script setup lang="ts">
 import { Activity } from "@lucide/vue";
-import { useLocalStorage } from "@vueuse/core";
-import { computed } from "vue";
-import { sample } from "./demo";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import type { Report } from "./report";
+import type { WorkerMessage } from "./report.worker";
 
-const opening = useLocalStorage("review:demo:opening", false);
-const report = computed(() => sample(opening.value ? 1000 : 2000));
-const number = new Intl.NumberFormat("zh-TW");
+const file = shallowRef<File>();
+const read = ref(0);
+const report = shallowRef<Report>();
+const failure = ref<string>();
+const selected = ref<number>();
+let worker: Worker | undefined;
+
+const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
+const clock = new Intl.DateTimeFormat("zh-TW", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
+const duration = (ms: number | undefined) =>
+  ms === undefined
+    ? "未結束"
+    : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+const current = computed(() =>
+  report.value?.windows.find((w) => w.windowId === selected.value),
+);
+
+function stop() {
+  worker?.terminate();
+  worker = undefined;
+}
+function open(next: File | undefined) {
+  if (next === undefined) return;
+  stop();
+  file.value = next;
+  read.value = 0;
+  report.value = undefined;
+  failure.value = undefined;
+  const own = new Worker(new URL("./report.worker.ts", import.meta.url), {
+    type: "module",
+  });
+  worker = own;
+  own.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+    if (worker !== own) return;
+    if (data.type === "progress") read.value = data.bytes;
+    else if (data.type === "error") failure.value = data.message;
+    else {
+      report.value = data.report;
+      selected.value = (
+        data.report.windows.find((w) => w.status === "summary") ??
+        data.report.windows[0]
+      )?.windowId;
+    }
+    if (data.type !== "progress") stop();
+  };
+  own.postMessage(next);
+}
+function cancel() {
+  stop();
+  file.value = undefined;
+}
+// The whole page accepts a dropped file; the button covers keyboard and touch.
+const drop = (event: DragEvent) => {
+  event.preventDefault();
+  open(event.dataTransfer?.files[0]);
+};
+const allow = (event: DragEvent) => event.preventDefault();
+onMounted(() => {
+  addEventListener("dragover", allow);
+  addEventListener("drop", drop);
+});
+onBeforeUnmount(() => {
+  stop();
+  removeEventListener("dragover", allow);
+  removeEventListener("drop", drop);
+});
 </script>
 <template>
   <main>
     <header>
-      <Activity aria-hidden="true" />戰鬥復盤 <small>合成資料示範</small>
+      <Activity aria-hidden="true" />戰鬥復盤
+      <small>檔案只在瀏覽器內讀取，不會上傳</small>
     </header>
     <section>
       <div class="top">
         <h1>團隊傷害</h1>
-        <div class="windows">
-          <button
-            type="button"
-            :aria-pressed="!opening"
-            @click="opening = false"
+        <label class="button">
+          選擇 ACT 紀錄
+          <input
+            type="file"
+            accept=".log,.txt"
+            @change="open(($event.target as HTMLInputElement).files?.[0])"
           >
-            全程 2 秒
-          </button><button
-            type="button"
-            :aria-pressed="opening"
-            @click="opening = true"
-          >
-            首秒
-          </button>
-        </div>
+        </label>
       </div>
-      <template v-if="report.isOk">
-        <p aria-live="polite">
-          <strong>{{ number.format(report.value.dps) }}</strong> DPS · 總傷害
-          {{ number.format(report.value.damage) }}
+      <p v-if="!file">把 ACT 的 Network 紀錄拖進這裡，或按上方按鈕選取。</p>
+      <p v-else-if="failure" role="alert">無法讀取這份紀錄：{{ failure }}</p>
+      <div v-else-if="!report" class="top" aria-live="polite">
+        <p>正在讀取 {{ file.name }}：{{ mb(read) }} / {{ mb(file.size) }} MB</p>
+        <button type="button" @click="cancel">取消</button>
+      </div>
+      <p v-else-if="report.windows.length === 0">
+        這份紀錄裡沒有找到戰鬥場次。
+      </p>
+      <template v-else>
+        <fieldset class="windows">
+          <legend>場次</legend>
+          <button
+            v-for="(w, i) in report.windows"
+            :key="w.windowId"
+            type="button"
+            :aria-pressed="w.windowId === selected"
+            @click="selected = w.windowId"
+          >
+            {{ i + 1 }}. {{ clock.format(w.startMs) }} ·
+            {{ duration(w.durationMs) }}
+          </button>
+        </fieldset>
+        <template v-if="current?.status === 'summary'">
+          <p aria-live="polite">
+            <strong>{{ number.format(current.dps) }}</strong> DPS · 總傷害
+            {{ number.format(current.damage) }}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>成員</th>
+                <th>職業</th>
+                <th>傷害占比</th>
+                <th>DPS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in current.rows" :key="row.player">
+                <th scope="row">玩家 {{ row.player }}</th>
+                <td>
+                  {{
+                    row.abbreviation === "unknown" ? "未知" : row.abbreviation
+                  }}
+                </td>
+                <td>
+                  <div class="bar">
+                    <span :style="{ width: `${row.share * 100}%` }"></span>
+                  </div>
+                  {{ (row.share * 100).toFixed(1) }}%
+                </td>
+                <td>{{ number.format(row.dps) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+        <p v-else-if="current?.status === 'no-skill-data'">
+          這場沒有任何玩家造成傷害的紀錄。
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th>成員</th>
-              <th>傷害占比</th>
-              <th>DPS</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in report.value.rows" :key="row.actor">
-              <th scope="row">玩家 {{ row.actor }}</th>
-              <td>
-                <div class="bar">
-                  <span :style="{ width: `${row.share * 100}%` }"></span>
-                </div>
-                {{ (row.share * 100).toFixed(1) }}%
-              </td>
-              <td>{{ number.format(row.dps) }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <p v-else>這場缺少有效的開始或結束時間，無法計算 DPS。</p>
       </template>
-      <p v-else>無法計算這段時間的傷害。</p>
     </section>
     <footer>
-      切換時間範圍，查看成員的傷害占比與排名變化。此範例尚未接入 ACT 檔案。
+      DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500
+      毫秒內記錄的傷害仍算入該場。職業縮寫取自 cactbot。
     </footer>
   </main>
 </template>
@@ -113,7 +210,10 @@ h1 {
   font-size: 22px;
   margin: 0;
 }
-button {
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--line);
@@ -122,6 +222,25 @@ button {
   min-height: 44px;
   cursor: pointer;
   font: inherit;
+}
+.button:focus-within {
+  outline: 2px solid var(--accent);
+}
+input[type="file"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+}
+.windows {
+  flex-wrap: wrap;
+  margin: 20px 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 8px;
 }
 button[aria-pressed="true"] {
   color: #101419;

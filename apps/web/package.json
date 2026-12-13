@@ -10,8 +10,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.91.0",
-    "@review/combat": "*",
-    "@vueuse/core": "^14",
+    "@review/source-act": "*",
     "vue": "^3.5"
   },
   "devDependencies": {

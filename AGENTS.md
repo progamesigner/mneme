@@ -8,7 +8,8 @@ Do not upload logs, publish, deploy, or push without a request.
 ## Current checkpoint
 
 - packages/combat exposes summarize over normalized synthetic damage. Its immutable result uses a shared time denominator.
-- apps/web is a Vue sample for two time windows. It persists only a display preference.
+- apps/web reads one ACT log in a Web Worker (report.worker.ts, FileReaderSync, 1 MiB slices, progress, cancel) and shows each window's players
+  as anonymous numbers with job abbreviation, share and DPS (report.ts buildReport). No preferences are stored. Details: docs/architecture.md.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
@@ -29,7 +30,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 91 tests (80 source-act, 10 combat, 1 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 103 tests (87 source-act, 13 combat, 3 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -85,7 +86,9 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-Show the rows in the Vue sample's report path with the abbreviation and 500 ms rule, or start the first status-event decode (24/26 etc.) for buffs. Pick one with the user; zh-TW job names wait for 1.1 and need a citable, redistributable source.
+The web report is unit-tested and matches the verified counts in Node, but has never run in a real browser: Chrome here lacks system libraries
+(libnspr4.so). Install them (or test on another machine), then add a Playwright test that loads one real log through the file input and checks
+the window count and the first window's rows. After that, profile buildReport: the 1207 log takes about 34 s in Node against a 3 s per 100 MB target.
 
 ## Working agreement
 
