@@ -10,6 +10,10 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/combat exposes summarize over normalized synthetic damage. Its immutable result uses a shared time denominator.
 - apps/web reads one ACT log in a Web Worker (report.worker.ts, FileReaderSync, 1 MiB slices, progress, cancel) and shows each window's players
   as anonymous numbers with job abbreviation, share and DPS (report.ts buildReport). No preferences are stored. Details: docs/architecture.md.
+- Speed: buildReport uses summarizeLog (fast-summary.ts), which yields exactly the items of summarizeWithJobs over decodeActEvents(summaryKinds)
+  but reads well-formed in-window 21/22 lines straight from bytes; anything else falls back to the general decoder. Remote browser medians
+  0.60, 0.67, 1.28 s for 86, 75, 356 MB (was 5.4, 4.8, 8.4 s); Node about 0.3 s per 100 MB. Checks: 300 random logs x random splits in tests;
+  private/fast-check.mjs deep-equals both paths on the three logs (0 mismatches at 64 KiB and 4097 B); the browser report JSON hash equals Node's.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
@@ -30,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 108 tests (92 source-act, 13 combat, 3 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 111 tests (95 source-act, 13 combat, 3 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -86,14 +90,10 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-Speed (user goal via t1xh: 4x faster, 100 MB in under 1 s, in the remote browser on the real logs). Done so far: decodeActStream decodes whole blocks
-and checks timestamps cheaply; an optional kinds filter (summaryKinds) skips other lines by their kind bytes before decoding; the worker reports
-progress at most every 200 ms. The page now takes 2.8, 2.3 and 3.9 s for 86, 75 and 356 MB (was 5.4, 4.8 and 8.4 s): about 2x, not 4x.
-Real-log checks after the change: stream-check, jobs-check and report-filter-check 0 mismatches at 64 KiB and 4097 B on all three logs.
-The remote browser has about 1.6 cores and paints in software, so parallel parsing barely helps there. Reaching 1 s per 100 MB needs a fused
-21/22 fast path that skips full field arrays and records; that crosses the source/standard-event layering. Wait for the user's decision (via t1xh).
-Remote browser: AGENT_BROWSER_CDP, serve vite preview on 10.0.6.145; link private logs into apps/web/dist only for the run, then remove them.
-After speed: decode status events (buffs). Report each milestone or blocker with hc send t1xh.
+Decode status events (buffs): the user's next step via t1xh. Start with the 26 (gain) and 30 (lose) layouts in the LogGuide and
+an independent Python expectation on the three logs, as for the other kinds. Report each milestone or blocker with hc send t1xh.
+Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
+now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
 
 ## Working agreement
 

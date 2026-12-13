@@ -1,4 +1,9 @@
-import { type ActRecord, type Diagnostic, decodeActStream } from "./envelope";
+import {
+  type ActItem,
+  type ActRecord,
+  type Diagnostic,
+  decodeActStream,
+} from "./envelope";
 
 type Source = Readonly<{
   lineNumber: number;
@@ -244,31 +249,43 @@ function interpret(record: ActRecord): ActEvent | undefined {
   });
 }
 
-// kinds is passed to decodeActStream: other kinds' lines produce nothing.
-export function* decodeActEvents(
-  chunks: Iterable<Uint8Array>,
-  kinds?: ReadonlySet<string>,
-): Generator<ActEventItem, void, undefined> {
-  for (const item of decodeActStream(chunks, kinds)) {
-    if (item.type === "diagnostic") {
-      yield item;
-      continue;
-    }
-    const { record } = item;
-    const typed = typedKinds.has(record.kind) ? interpret(record) : undefined;
-    yield Object.freeze({
+// Typed form of one envelope item: the event, plus invalid-fields when a typed kind does not fit its layout.
+export function typeItem(item: ActItem, out: ActEventItem[]) {
+  if (item.type === "diagnostic") {
+    out.push(item);
+    return;
+  }
+  const { record } = item;
+  const typed = typedKinds.has(record.kind) ? interpret(record) : undefined;
+  out.push(
+    Object.freeze({
       type: "event",
       event: typed ?? Object.freeze({ type: "raw", record }),
-    });
-    if (typedKinds.has(record.kind) && typed === undefined) {
-      yield Object.freeze({
+    }),
+  );
+  if (typedKinds.has(record.kind) && typed === undefined) {
+    out.push(
+      Object.freeze({
         type: "diagnostic",
         diagnostic: Object.freeze({
           lineNumber: record.lineNumber,
           byteOffset: record.byteOffset,
           code: "invalid-fields",
         }),
-      });
-    }
+      }),
+    );
+  }
+}
+
+// kinds is passed to decodeActStream: other kinds' lines produce nothing.
+export function* decodeActEvents(
+  chunks: Iterable<Uint8Array>,
+  kinds?: ReadonlySet<string>,
+): Generator<ActEventItem, void, undefined> {
+  const out: ActEventItem[] = [];
+  for (const item of decodeActStream(chunks, kinds)) {
+    typeItem(item, out);
+    yield* out;
+    out.length = 0;
   }
 }

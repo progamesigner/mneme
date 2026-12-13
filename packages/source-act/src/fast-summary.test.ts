@@ -1,0 +1,176 @@
+import { expect, test } from "vitest";
+import { attributeActionEffects } from "./attribution";
+import { decodeActEvents } from "./events";
+import { summarizeLog } from "./fast-summary";
+import { summarizeWithJobs, summaryKinds } from "./jobs";
+import { validUtf8 } from "./lines";
+
+const encoder = new TextEncoder();
+
+// Mulberry32: a small seeded generator so failures reproduce.
+function random(seed: number) {
+  let a = seed;
+  const next = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (n: number) => Math.floor(next() * n);
+  const pick = <T>(items: readonly T[]) => items[int(items.length)] as T;
+  return { next, int, pick };
+}
+type Random = ReturnType<typeof random>;
+
+const general = (chunks: Iterable<Uint8Array>) => [
+  ...summarizeWithJobs(
+    attributeActionEffects(decodeActEvents(chunks, summaryKinds)),
+  ),
+];
+
+function split(bytes: Uint8Array, r: Random): Uint8Array[] {
+  const chunks: Uint8Array[] = [];
+  for (let at = 0; at < bytes.length; ) {
+    const size = 1 + r.int(r.next() < 0.5 ? 8 : 400);
+    chunks.push(bytes.slice(at, at + size));
+    at += size;
+  }
+  return chunks;
+}
+
+function time(r: Random, second: number): string {
+  if (r.next() < 0.02) return r.pick(["2026-02-30T00:00:00Z", "x", ""]);
+  const day = second >= 60 ? "14" : "13";
+  const s = second % 60;
+  const colon = () => (r.next() < 0.02 ? "-" : ":");
+  const hour = r.next() < 0.02 ? "24" : "23";
+  const hms = `${hour}${colon()}59${colon()}${String(s).padStart(2, "0")}`;
+  const fraction = r.pick(["", ".1", ".12", ".1234567", ".123456789"]);
+  const zone = r.pick([
+    "+08:00",
+    "+08:00",
+    "Z",
+    "-05:30",
+    "+0800",
+    "+08-00",
+    "+24:00",
+  ]);
+  return `2026-12-${day}T${hms}${fraction}${zone}`;
+}
+
+const players = ["10000001", "10000002", "1000ABCD", "10FF0001"];
+const others = ["40000001", "400000AA", "E0000000", "1", "0", "100000001"];
+
+function actionLine(r: Random, at: string): string {
+  const pairs: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    pairs.push(
+      r.pick(["0", "3", "750003", "5", "6", "1B", "2003", "4006", "103", "e"]),
+      r.pick(["0", "4620000", "F678000", "1000100", "12344000", "ffffffff"]),
+    );
+  }
+  const tail = Array<string>(30).fill("0");
+  tail[20] = "0000DB6E";
+  tail[21] = r.pick(["0", "0", "1", "2", "01", ""]);
+  tail[22] = r.pick(["1", "1", "2", "0", "1234567890"]);
+  tail[23] = r.pick(["", "0", "00000000", ...players, ...others, "G1"]);
+  const fields = [
+    r.pick([...players, ...players, ...others, "10000001x"]),
+    r.pick(["Caster", "測試者", "名\xff字", "a\rb"]),
+    r.pick(["7", "4A1", "123456789", ""]),
+    "Ability",
+    r.pick([...others, ...others, ...players]),
+    "Target",
+    ...pairs,
+    ...tail,
+    "checksum",
+  ];
+  if (r.next() < 0.03) fields.splice(r.int(fields.length), 1);
+  if (r.next() < 0.03) fields.push("extra");
+  return `${r.pick(["21", "22"])}|${at}|${fields.join("|")}`;
+}
+
+function line(r: Random, second: number): string {
+  const at = time(r, second);
+  const kind = r.next();
+  if (kind < 0.04) return `01|${at}|${r.pick(["31F", "G"])}|zone|c`;
+  if (kind < 0.16) {
+    const flag = () => r.pick(["0", "1"]);
+    return `260|${at}|${flag()}|${flag()}|${flag()}|${flag()}|c`;
+  }
+  if (kind < 0.22) {
+    const id = r.pick([...players, ...others]);
+    const job = r.pick(["0", "13", "18", "2B", "2C", "7F"]);
+    return `03|${at}|${id}|N|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
+  }
+  if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
+  return actionLine(r, at);
+}
+
+function log(r: Random): Uint8Array {
+  const lines: string[] = [];
+  const count = 20 + r.int(200);
+  for (let i = 0; i < count; i++)
+    lines.push(line(r, Math.floor((i * 90) / count)));
+  const eol = () => (r.next() < 0.5 ? "\r\n" : "\n");
+  let text = lines.map((l) => l + eol()).join("");
+  if (r.next() < 0.3) text = text.slice(0, -1);
+  if (r.next() < 0.1) text = `﻿${text}`;
+  const bytes = encoder.encode(text);
+  // "\xff" stands for a byte that is not UTF-8.
+  return bytes.map((b, i) =>
+    b === 0xc3 && bytes[i + 1] === 0xbf && r.next() < 0.5 ? 0xff : b,
+  );
+}
+
+test("summarizeLog yields what the general pipeline yields on random logs and splits", () => {
+  let rows = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = random(seed);
+    const bytes = log(r);
+    const expected = general([bytes]);
+    for (const item of expected)
+      if (item.type === "result" && item.result.skills.status === "summary")
+        rows += item.result.skills.summary.rows.length;
+    expect([...summarizeLog([bytes])], `seed ${seed}`).toEqual(expected);
+    expect([...summarizeLog(split(bytes, r))], `seed ${seed}`).toEqual(
+      expected,
+    );
+  }
+  // The generator must reach the fast path with credited damage, not just fallbacks.
+  expect(rows).toBeGreaterThan(50);
+});
+
+test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
+  const at = "2026-12-13T12:00:01.000+08:00";
+  const hit = `21|${at}|10000001|A|7|B|40000001|C|3|10000|${Array(45).fill("0").join("|")}`;
+  for (const text of [
+    `260|${at}|1|1|1|1|c\n${hit}\n260|${at}|0|0|1|1|c`,
+    `${hit}\n260|${at}|1|1|1|1|c\n${hit}`,
+    `260|${at}|1|1|1|1|c\n${hit}\r`,
+  ]) {
+    const bytes = encoder.encode(text);
+    expect([...summarizeLog([bytes])]).toEqual(general([bytes]));
+  }
+});
+
+test("validUtf8 agrees with a fatal TextDecoder", () => {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const r = random(7);
+  const interesting = [
+    0x00, 0x41, 0x7f, 0x80, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xa0, 0xed,
+    0x9f, 0xef, 0xf0, 0x90, 0xf4, 0x8f, 0xf5, 0xff,
+  ];
+  for (let n = 0; n < 20000; n++) {
+    const bytes = Uint8Array.from({ length: 1 + r.int(6) }, () =>
+      r.next() < 0.7 ? r.pick(interesting) : r.int(256),
+    );
+    let valid = true;
+    try {
+      decoder.decode(bytes);
+    } catch {
+      valid = false;
+    }
+    expect(validUtf8(bytes, 0, bytes.length), bytes.join(",")).toBe(valid);
+  }
+});

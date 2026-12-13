@@ -70,18 +70,32 @@ export const summaryKinds: ReadonlySet<string> = new Set([
 export function* summarizeWithJobs(
   items: Iterable<AttributedItem>,
 ): Generator<JobSummaryItem, void, undefined> {
+  yield* summarizeJobInputs(jobInputs(items));
+}
+
+// Stat-layer input plus the 03 lines, in input order.
+export type JobInput =
+  | CombatInputItem
+  | Readonly<{ type: "combatant"; event: AddCombatant }>;
+
+function* jobInputs(items: Iterable<AttributedItem>): Generator<JobInput> {
+  for (const item of items) {
+    if (item.type === "combatant") yield item;
+    else yield* combatInput([item]);
+  }
+}
+
+// The part of summarizeWithJobs after combatInput; summarizeLog feeds it directly.
+export function* summarizeJobInputs(
+  inputs: Iterable<JobInput>,
+): Generator<JobSummaryItem, void, undefined> {
   const table = createJobTable();
   const diagnostics: JobSummaryItem[] = [];
   function* feed() {
-    for (const item of combatInput(observed())) {
-      if (item.type === "diagnostic") diagnostics.push(item);
-      else yield item;
-    }
-  }
-  function* observed() {
-    for (const item of items) {
+    for (const item of inputs) {
       if (item.type === "combatant") table.observe(item.event);
-      yield item;
+      else if (item.type === "diagnostic") diagnostics.push(item);
+      else yield item;
     }
   }
   const label = (result: WindowResult): JobWindowResult => {
