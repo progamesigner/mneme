@@ -219,3 +219,73 @@ test("streaming reads input lazily and yields an item before later chunks are re
   expect(first.done).toBe(false);
   expect(pulled).toBe(1);
 });
+
+test("a kinds filter drops other kinds' lines and their diagnostics but keeps positions, at every split", () => {
+  const offsets = lines.map(
+    (_, i) => encoder.encode(lines.slice(0, i).join("")).byteLength,
+  );
+  const expected = [
+    {
+      type: "diagnostic",
+      diagnostic: {
+        lineNumber: 2,
+        byteOffset: offsets[1],
+        code: "invalid-timestamp",
+      },
+    },
+    {
+      type: "record",
+      record: {
+        lineNumber: 4,
+        byteOffset: offsets[3],
+        kind: "01",
+        timestamp: time,
+        fields: ["FFFF", "synthetic", "checksum"],
+      },
+    },
+  ];
+  const kinds = new Set(["01"]);
+  for (let split = 0; split <= fixture.length; split++) {
+    expect([
+      ...decodeActStream(
+        [fixture.subarray(0, split), fixture.subarray(split)],
+        kinds,
+      ),
+    ]).toEqual(expected);
+  }
+});
+
+test("with a kinds filter, only lines whose kind bytes match are decoded, so invalid UTF-8 elsewhere is not reported", () => {
+  const bytes = new Uint8Array([
+    ...encoder.encode("00|"),
+    0xff,
+    ...encoder.encode("\n01|"),
+    0xff,
+    ...encoder.encode(`\n01|${time}|x\n`),
+  ]);
+  for (let split = 0; split <= bytes.length; split++) {
+    expect(
+      [
+        ...decodeActStream(
+          [bytes.subarray(0, split), bytes.subarray(split)],
+          new Set(["01"]),
+        ),
+      ].map((item) =>
+        item.type === "record"
+          ? item.record.lineNumber
+          : `${item.diagnostic.code}@${item.diagnostic.lineNumber}`,
+      ),
+    ).toEqual(["invalid-utf8@2", 3]);
+  }
+});
+
+test("a kinds filter matches after the initial BOM and keeps a pipeless line of that kind as invalid", () => {
+  const bytes = encoder.encode(`\uFEFF01|${time}|x\r\n01\r\n010|${time}|y\n`);
+  expect(
+    [...decodeActStream([bytes], new Set(["01"]))].map((item) =>
+      item.type === "record"
+        ? `${item.record.kind}@${item.record.lineNumber}`
+        : `${item.diagnostic.code}@${item.diagnostic.lineNumber}`,
+    ),
+  ).toEqual(["01@1", "invalid-record@2"]);
+});

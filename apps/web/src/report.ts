@@ -2,6 +2,7 @@ import {
   attributeActionEffects,
   decodeActEvents,
   summarizeWithJobs,
+  summaryKinds,
 } from "@review/source-act";
 
 export type ReportRow = Readonly<{
@@ -30,7 +31,7 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const players = new Map<number, number>();
   const windows: WindowReport[] = [];
   let diagnostics = 0;
-  const items = attributeActionEffects(decodeActEvents(chunks));
+  const items = attributeActionEffects(decodeActEvents(chunks, summaryKinds));
   for (const item of summarizeWithJobs(items)) {
     if (item.type === "diagnostic") {
       diagnostics++;

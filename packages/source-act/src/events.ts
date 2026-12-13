@@ -244,10 +244,12 @@ function interpret(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// kinds is passed to decodeActStream: other kinds' lines produce nothing.
 export function* decodeActEvents(
   chunks: Iterable<Uint8Array>,
+  kinds?: ReadonlySet<string>,
 ): Generator<ActEventItem, void, undefined> {
-  for (const item of decodeActStream(chunks)) {
+  for (const item of decodeActStream(chunks, kinds)) {
     if (item.type === "diagnostic") {
       yield item;
       continue;

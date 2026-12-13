@@ -1,7 +1,17 @@
 import { expect, test } from "vitest";
-import type { AttributedItem } from "./attribution";
-import type { ActionEffect, AddCombatant, Effect } from "./events";
-import { createJobTable, type JobSummaryItem, summarizeWithJobs } from "./jobs";
+import { type AttributedItem, attributeActionEffects } from "./attribution";
+import {
+  type ActionEffect,
+  type AddCombatant,
+  decodeActEvents,
+  type Effect,
+} from "./events";
+import {
+  createJobTable,
+  type JobSummaryItem,
+  summarizeWithJobs,
+  summaryKinds,
+} from "./jobs";
 
 const T = (s: number) =>
   `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
@@ -220,4 +230,36 @@ test("one unmapped code is diagnosed once per window, however many players share
     ]),
   ];
   expect(out.filter((i) => i.type === "diagnostic")).toHaveLength(1);
+});
+
+test("decoding only summaryKinds gives the same summaries as decoding every line", () => {
+  const time = (s: number) => T(s).replace(".0000000", ".1230000");
+  const tail = Array<string>(30).fill("0");
+  tail[22] = "1";
+  tail[23] = "00";
+  const hitLine = (s: number, src: string) =>
+    `21|${time(s)}|${src}|C|7|A|40001299|T|${["3", "4620000", ...Array(14).fill("0"), ...tail].join("|")}|c\n`;
+  const log = [
+    `01|${time(0)}|31F|zone|c\n`,
+    `03|${time(0)}|10000001|N|18|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c\n`,
+    `00|${time(1)}|0038||chat|c\n`,
+    `260|${time(1)}|1|1|1|1|c\n`,
+    `26|${time(2)}|31|buff|20.00|10000001|N|10000001|N|00|1|1|c\n`,
+    hitLine(2, "10000001"),
+    `37|${time(3)}|10000001|N|0|1|1|c\n`,
+    hitLine(3, "10000001"),
+    `260|${time(4)}|0|0|1|1|c\n`,
+  ].join("");
+  const bytes = new TextEncoder().encode(log);
+  const run = (kinds?: ReadonlySet<string>) => [
+    ...summarizeWithJobs(
+      attributeActionEffects(decodeActEvents([bytes], kinds)),
+    ),
+  ];
+  const all = run();
+  expect(all.some((i) => i.type === "result")).toBe(true);
+  expect(run(summaryKinds)).toEqual(all);
+  const count = (kinds?: ReadonlySet<string>) =>
+    [...decodeActEvents([bytes], kinds)].length;
+  expect(count(summaryKinds)).toBeLessThan(count());
 });

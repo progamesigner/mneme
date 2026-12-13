@@ -54,6 +54,16 @@ export type JobSummaryItem =
   | Extract<CombatInputItem, { type: "diagnostic" }>
   | JobDiagnostic;
 
+// The record kinds summarizeWithJobs reads (zone, combatant, ability, AoE ability, combat state); pass
+// them to decodeActEvents to skip every other line.
+export const summaryKinds: ReadonlySet<string> = new Set([
+  "01",
+  "03",
+  "21",
+  "22",
+  "260",
+]);
+
 // summarizeWindows plus a job on every row. A window's result is yielded the moment its closing item is
 // read, so the table holds the 03 lines up to the window's end line; later ones do not apply.
 // A player without a usable 03 line gets "unknown", never 0.

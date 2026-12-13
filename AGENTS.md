@@ -30,7 +30,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 103 tests (87 source-act, 13 combat, 3 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 108 tests (92 source-act, 13 combat, 3 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -86,12 +86,14 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-The web report ran in a real browser (browserless Chrome via AGENT_BROWSER_CDP; serve vite preview on 10.0.6.145, not 127.0.0.1) with synthetic logs only:
-numbers match Node, cancel works, 320px has no horizontal scroll, 78 MB took about 12 s. With the user's approval the three real logs were also loaded
-there: 12, 9 and 61 windows (matching Node), in about 5, 4 and 20 s for 86, 75 and 356 MB. Share bars now start at one x per table (percent text has a
-min width), and windows without a summary are dashed, dimmed and tagged 無傷害/無效 (50 of 61 in the 1207 log), checked in that browser.
-Next (user, via t1xh): make buildReport 4x faster than now, 100 MB in under 1 s, verified on the real logs and the remote browser. Profile first and
-write down where the time goes before changing code. Then decode status events (buffs). Report each milestone or blocker with hc send t1xh.
+Speed (user goal via t1xh: 4x faster, 100 MB in under 1 s, in the remote browser on the real logs). Done so far: decodeActStream decodes whole blocks
+and checks timestamps cheaply; an optional kinds filter (summaryKinds) skips other lines by their kind bytes before decoding; the worker reports
+progress at most every 200 ms. The page now takes 2.8, 2.3 and 3.9 s for 86, 75 and 356 MB (was 5.4, 4.8 and 8.4 s): about 2x, not 4x.
+Real-log checks after the change: stream-check, jobs-check and report-filter-check 0 mismatches at 64 KiB and 4097 B on all three logs.
+The remote browser has about 1.6 cores and paints in software, so parallel parsing barely helps there. Reaching 1 s per 100 MB needs a fused
+21/22 fast path that skips full field arrays and records; that crosses the source/standard-event layering. Wait for the user's decision (via t1xh).
+Remote browser: AGENT_BROWSER_CDP, serve vite preview on 10.0.6.145; link private logs into apps/web/dist only for the run, then remove them.
+After speed: decode status events (buffs). Report each milestone or blocker with hc send t1xh.
 
 ## Working agreement
 

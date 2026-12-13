@@ -11,15 +11,21 @@ export type WorkerMessage =
   | { type: "error"; message: string };
 
 const CHUNK = 1 << 20;
+// Each progress message repaints the page; more often than this slowed parsing 2x in a CPU-starved browser.
+const PROGRESS_MS = 200;
 const post = (message: WorkerMessage) => postMessage(message);
 
 // Reads the file lazily, one slice per step, so memory does not grow with the file.
 function* slices(file: File) {
   const reader = new FileReaderSync();
+  let reported = performance.now();
   for (let offset = 0; offset < file.size; offset += CHUNK) {
     yield new Uint8Array(
       reader.readAsArrayBuffer(file.slice(offset, offset + CHUNK)),
     );
+    const now = performance.now();
+    if (now - reported < PROGRESS_MS) continue;
+    reported = now;
     post({ type: "progress", bytes: Math.min(offset + CHUNK, file.size) });
   }
 }

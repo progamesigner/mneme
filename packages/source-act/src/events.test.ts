@@ -133,3 +133,30 @@ test("envelope errors still surface and typed items are frozen", () => {
     if (item.type === "event") expect(Object.isFrozen(item.event)).toBe(true);
   }
 });
+
+test("a kinds filter yields exactly the unfiltered items of those kinds", () => {
+  const kinds = new Set(["01", "260"]);
+  const kindAt = (lineNumber: number) => lines[lineNumber - 1]?.split("|")[0];
+  const kept = expected.filter((item) => {
+    const lineNumber =
+      item.type === "event"
+        ? ((
+            item.event as {
+              lineNumber?: number;
+              record?: { lineNumber: number };
+            }
+          ).lineNumber ??
+          (item.event as { record: { lineNumber: number } }).record.lineNumber)
+        : (item.diagnostic as { lineNumber: number }).lineNumber;
+    return kinds.has(kindAt(lineNumber) ?? "");
+  });
+  expect(kept.length).toBeLessThan(expected.length);
+  for (let split = 0; split <= fixture.length; split++) {
+    expect([
+      ...decodeActEvents(
+        [fixture.subarray(0, split), fixture.subarray(split)],
+        kinds,
+      ),
+    ]).toEqual(kept);
+  }
+});
