@@ -4,6 +4,10 @@
       "**",
       "!!**/dist",
       "!private",
+      "!.claude",
+      "!.idea",
+      "!.mcp.json",
+      "!.vscode",
       "!!**/node_modules",
       "!!**/package-lock.json"
     ]
