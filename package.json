@@ -1,0 +1,21 @@
+{
+  "name": "mneme",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @review/web",
+    "build": "npm run build -w @review/web",
+    "check": "biome check . --error-on-warnings && npm run typecheck --workspaces && npm test && npm run build",
+    "format": "biome format --write .",
+    "test": "npm test --workspaces"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2",
+    "typescript": "^5.9",
+    "vitest": "^4"
+  }
+}
