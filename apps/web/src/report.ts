@@ -193,6 +193,8 @@ export function groupWindows<
 export type Report = Readonly<{
   windows: readonly WindowReport[];
   diagnostics: number;
+  // Character name per player number, from the latest 03 line; shown only when the user asks.
+  names: Readonly<Record<number, string>>;
 }>;
 // A window of one of several files: file is the file's position, index its 1-based place in that file.
 export type FileWindow = WindowReport &
@@ -422,6 +424,7 @@ export function buildReport(
   const series = new Map<number, WindowSeries>();
   const casts = new Map<number, CastWindow>();
   const bars = new Map<number, CastBarWindow>();
+  const names = new Map<number, string>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
@@ -440,6 +443,10 @@ export function buildReport(
     }
     if (item.type === "outcome") {
       outcomes.set(item.outcome.windowId, item.outcome);
+      continue;
+    }
+    if (item.type === "name") {
+      names.set(Number.parseInt(item.name.id, 16), item.name.name);
       continue;
     }
     if (item.type === "bars") {
@@ -585,5 +592,14 @@ export function buildReport(
       ),
     }),
   );
-  return Object.freeze({ windows: Object.freeze(reports), diagnostics });
+  const named: Record<number, string> = {};
+  for (const [actor, player] of players) {
+    const name = names.get(actor);
+    if (name !== undefined) named[player] = name;
+  }
+  return Object.freeze({
+    windows: Object.freeze(reports),
+    diagnostics,
+    names: Object.freeze(named),
+  });
 }

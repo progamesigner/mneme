@@ -14,6 +14,7 @@ import {
   summaryKinds,
 } from "./jobs";
 import { eachLine, lineParser, utf8Sequence } from "./lines";
+import { nameTracker, type PlayerName } from "./names";
 import { type EncounterOutcome, outcomeTracker } from "./outcomes";
 import { type BossProgress, progressTracker } from "./progress";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
@@ -57,6 +58,7 @@ export type ProgressItem = Readonly<{
 }>;
 export type CastsItem = Readonly<{ type: "casts"; casts: CastWindow }>;
 export type BarsItem = Readonly<{ type: "bars"; bars: CastBarWindow }>;
+export type NameItem = Readonly<{ type: "name"; name: PlayerName }>;
 // Items that come out beside the job summaries, before the next one.
 type SideItem =
   | UptimeItem
@@ -66,7 +68,8 @@ type SideItem =
   | OutcomeItem
   | ProgressItem
   | CastsItem
-  | BarsItem;
+  | BarsItem
+  | NameItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
@@ -76,7 +79,8 @@ type SideItem =
 // seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
 // the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
 // bossProgress(decodeActEvents(chunks, reportKinds)), in order; the CastsItems hold playerCasts(decodeActEvents(chunks,
-// reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order; the NameItems
+// hold playerNames(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -123,6 +127,7 @@ function* inputs(
   const progress = progressTracker();
   const casts = castTracker();
   const bars = castBarTracker();
+  const playerName = nameTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -225,6 +230,8 @@ function* inputs(
       remember(event.timestamp);
       if (event.type === "add-combatant") {
         out.push(Object.freeze({ type: "combatant", event }));
+        const name = playerName(event);
+        if (name) uptime.push(Object.freeze({ type: "name", name }));
       } else if (event.type === "death") {
         const death = deaths.observe(event, scanner.window);
         if (death) uptime.push(Object.freeze({ type: "death", death }));

@@ -528,8 +528,16 @@ test("groupFiles groups each file's windows apart and orders groups by start tim
       outcome: "unknown",
       zone: undefined,
     }) as unknown as WindowReport;
-  const later = { windows: [w(3, 1, 500), w(8, 1, 600)], diagnostics: 0 };
-  const earlier = { windows: [w(3, 1, 100), w(9, 5, 900)], diagnostics: 0 };
+  const later = {
+    windows: [w(3, 1, 500), w(8, 1, 600)],
+    diagnostics: 0,
+    names: {},
+  };
+  const earlier = {
+    windows: [w(3, 1, 100), w(9, 5, 900)],
+    diagnostics: 0,
+    names: {},
+  };
   const groups = groupFiles([later, undefined, earlier]);
   expect(
     groups.map((g) =>
@@ -631,4 +639,18 @@ test("rangeStats sums whole buckets in a range and divides by the range's own le
   expect(rangeStats(series, 3500, 3000, 9000).dps).toBe(80);
   const empty = rangeStats(series, 3500, 2000, 2000);
   expect([empty.damage, empty.dps, empty.rows[0]?.share]).toEqual([0, 0, 0]);
+});
+
+test("the report keeps each numbered player's latest name from 03 lines", () => {
+  const named = (id: string, name: string) =>
+    `03|${T(0)}|${id}|${name}|18|64|0000|FBF|World|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c\n`;
+  const report = buildReport(
+    chunks(
+      named("10000001", "甲") +
+        named("10000009", "不在場") +
+        log +
+        named("10000001", "乙"),
+    ),
+  );
+  expect(report.names).toEqual({ 1: "Name", 2: "乙" });
 });

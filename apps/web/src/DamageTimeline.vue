@@ -2,7 +2,11 @@
 import { computed, ref, watch } from "vue";
 import { binSeries, mergeCasts, rangeStats, type WindowReport } from "./report";
 
-const props = defineProps<{ window: WindowReport }>();
+// label names a player by number: "玩家 n", or the character name when the page shows names.
+const props = defineProps<{
+  window: WindowReport;
+  label: (player: number) => string;
+}>();
 const emit = defineEmits<{ death: [index: number] }>();
 
 // "team" or a player number.
@@ -139,7 +143,7 @@ const left = (offsetMs: number) =>
             :key="row.player"
             :value="row.player"
           >
-            玩家 {{ row.player }}（{{
+            {{ label(row.player) }}（{{
               row.abbreviation === "unknown" ? "未知" : row.abbreviation
             }}）
           </option>
@@ -167,7 +171,7 @@ const left = (offsetMs: number) =>
         }"
       ></div>
       <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
-        <title>{{ who === "team" ? "全隊" : `玩家 ${who}` }}的每秒傷害</title>
+        <title>{{ who === "team" ? "全隊" : label(who) }}的每秒傷害</title>
         <rect
           v-for="(bar, i) in chart.bars"
           :key="i"
@@ -185,8 +189,8 @@ const left = (offsetMs: number) =>
         type="button"
         class="marker"
         :style="{ left: left(d.offsetMs) }"
-        :aria-label="`玩家 ${d.player} 在 ${clock(d.offsetMs)} 死亡，查看死前經過`"
-        :title="`玩家 ${d.player} 死亡（${clock(d.offsetMs)}）`"
+        :aria-label="`${label(d.player)} 在 ${clock(d.offsetMs)} 死亡，查看死前經過`"
+        :title="`${label(d.player)} 死亡（${clock(d.offsetMs)}）`"
         @click="emit('death', i)"
       ></button>
     </div>
@@ -253,7 +257,7 @@ const left = (offsetMs: number) =>
         </thead>
         <tbody>
           <tr v-for="r in stats.rows" :key="r.player">
-            <th scope="row">玩家 {{ r.player }}（{{ jobOf(r.player) }}）</th>
+            <th scope="row">{{ label(r.player) }}（{{ jobOf(r.player) }}）</th>
             <td>{{ number.format(r.damage) }}</td>
             <td>{{ number.format(r.dps) }}</td>
             <td>{{ (r.share * 100).toFixed(1) }}%</td>

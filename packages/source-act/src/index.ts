@@ -11,6 +11,7 @@ export * from "./header";
 export * from "./healing";
 export * from "./job-abbreviations";
 export * from "./jobs";
+export * from "./names";
 export * from "./outcomes";
 export * from "./ownership";
 export * from "./party-buffs";

@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 186 tests (150 source-act, 17 combat, 19 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 188 tests (151 source-act, 17 combat, 20 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -167,6 +167,9 @@ Do not upload logs, publish, deploy, or push without a request.
 
 - Range stats: drag on the timeline or type start/end seconds; rangeStats recomputes team and per-player damage, DPS and share from the 1 s series
   (whole buckets; the last one capped at the window end). The whole window equals the summary.
+
+- Names: playerNames (names.ts) yields a row per 03 name change on a player id; summarizeLog yields name items; Report.names maps player number to the
+  latest name. The page shows numbers by default; the 顯示角色名稱 checkbox swaps in names (not stored). Verified with private/names-expect.py: 0 mismatches.
 
 ## Next task for 1.0
 

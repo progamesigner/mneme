@@ -10,6 +10,7 @@ import { reportKinds, summarizeLog } from "./fast-summary";
 import { takenAndHealing } from "./healing";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
 import { validUtf8 } from "./lines";
+import { playerNames } from "./names";
 import { encounterOutcomes } from "./outcomes";
 import { bossProgress } from "./progress";
 import { statusUptime } from "./status-uptime";
@@ -52,6 +53,7 @@ const general = (bytes: Uint8Array) => ({
   progress: [...bossProgress(decodeActEvents([bytes], reportKinds))],
   casts: [...playerCasts(decodeActEvents([bytes], reportKinds))],
   bars: [...castBars(decodeActEvents([bytes], reportKinds))],
+  names: [...playerNames(decodeActEvents([bytes], reportKinds))],
   series: [
     ...seriesWindows(
       [
@@ -74,7 +76,8 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "outcome" &&
         i.type !== "progress" &&
         i.type !== "casts" &&
-        i.type !== "bars",
+        i.type !== "bars" &&
+        i.type !== "name",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
@@ -84,6 +87,7 @@ const fast = (chunks: Iterable<Uint8Array>) => {
     progress: items.flatMap((i) => (i.type === "progress" ? [i.progress] : [])),
     casts: items.flatMap((i) => (i.type === "casts" ? [i.casts] : [])),
     bars: items.flatMap((i) => (i.type === "bars" ? [i.bars] : [])),
+    names: items.flatMap((i) => (i.type === "name" ? [i.name] : [])),
   };
 };
 
@@ -205,7 +209,9 @@ function line(r: Random, second: number): string {
   if (kind < 0.22) {
     const id = r.pick([...players, ...others]);
     const job = r.pick(["0", "13", "18", "2B", "2C", "7F"]);
-    return `03|${at}|${id}|N|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
+    // The name follows the job, so names change without another draw; "" is skipped.
+    const name = job === "0" ? "" : job === "2B" || job === "13" ? "名" : "N";
+    return `03|${at}|${id}|${name}|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
   }
   if (kind < 0.26) {
     const ids = Array.from({ length: r.int(5) }, () =>
@@ -351,6 +357,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let joined = 0;
   let petCasts = 0;
   let barCount = 0;
+  let nameRows = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -367,6 +374,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     for (const o of expected.outcomes) decided[o.outcome]++;
     progressed += expected.progress.length;
     for (const w of expected.bars) barCount += w.bars.length;
+    nameRows += expected.names.length;
     for (const w of expected.casts)
       for (const c of w.casts) {
         casts++;
@@ -412,6 +420,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(petCasts).toBeGreaterThan(5);
   // 20 lines always go through the decoder, so a few windows with bars cover the routing.
   expect(barCount).toBeGreaterThan(10);
+  expect(nameRows).toBeGreaterThan(100);
 }, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {

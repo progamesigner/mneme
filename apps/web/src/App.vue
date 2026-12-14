@@ -41,6 +41,16 @@ const expanded = ref<number>();
 const openDeath = ref<string>();
 // Party buff columns per status id instead of merged per cactbot entry.
 const splitIds = ref(false);
+// Character names instead of player numbers; off by default and never stored.
+const showNames = ref(false);
+const label = (player: number) => {
+  if (showNames.value)
+    for (const e of [...entries.value].reverse()) {
+      const name = e.report?.names[player];
+      if (name) return name;
+    }
+  return `玩家 ${player}`;
+};
 let worker: Worker | undefined;
 
 const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
@@ -127,7 +137,7 @@ const sourceText = (source: DeathSource) =>
   source.kind === "enemy"
     ? source.name
     : source.kind === "player"
-      ? `玩家 ${source.player}`
+      ? label(source.player)
       : "未記錄";
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
@@ -368,6 +378,10 @@ onBeforeUnmount(() => {
             地區依 ACT
             外掛的設定；外掛設定可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行填寫。目前更正只在這次瀏覽有效，還不影響分析結果。
           </p>
+          <label class="toggle">
+            <input v-model="showNames" type="checkbox">
+            顯示角色名稱
+          </label>
           <button v-if="busy" type="button" @click="cancel">停止讀取</button>
           <button v-else type="button" @click="clear">清除全部</button>
         </div>
@@ -471,7 +485,7 @@ onBeforeUnmount(() => {
                             expanded === row.player ? undefined : row.player
                         "
                       >
-                        玩家 {{ row.player }}
+                        {{ label(row.player) }}
                       </button>
                     </th>
                     <td>
@@ -575,7 +589,7 @@ onBeforeUnmount(() => {
             這場沒有團隊增益；點選玩家可列出他的技能與身上所有狀態的覆蓋率。
           </p>
           <h2>時間軸</h2>
-          <DamageTimeline :window="current" @death="showDeath" />
+          <DamageTimeline :window="current" :label="label" @death="showDeath" />
           <p v-if="current.hot > 0">
             持續回復（HoT）共 {{ number.format(current.hot) }}：ACT
             把同一位玩家身上所有 HoT
@@ -587,7 +601,7 @@ onBeforeUnmount(() => {
             <li v-for="(d, i) in current.deaths" :id="`death-${i}`" :key="i">
               <div class="death">
                 <span class="time">{{ elapsed(d.offsetMs) }}</span>
-                <span>玩家 {{ d.player }}（{{ jobOf(d.player) }}）</span>
+                <span>{{ label(d.player) }}（{{ jobOf(d.player) }}）</span>
                 <span class="source">來源：{{ sourceText(d.source) }}</span>
                 <span v-if="d.afterEnd" class="tag">結束後</span>
                 <button

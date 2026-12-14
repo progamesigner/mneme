@@ -425,6 +425,9 @@ sequence 一律相同、漏加傷害）都會失敗。Node 上 86 MB 約慢 10�
 
 - `apps/web/src/report.ts` 的 `buildReport(chunks)` 串起 `decodeActEvents`、`attributeActionEffects` 與 `summarizeWithJobs`，回傳凍結的 `{ windows, diagnostics }`。
   每場有開始時間、長度（未結束為 `undefined`）、狀態、總傷害、DPS 與列；每列有玩家編號、職業縮寫、傷害、DPS 和占比。diagnostics 目前只計數。
+- 角色名稱：`playerNames`（names.ts）在 03 行給玩家 ID（10 開頭）非空名稱、且和該 ID 上一個名稱不同時輸出一列；`summarizeLog` 同一趟輸出 name 項目。
+  報表的 `names` 是玩家編號到最新名稱的對照。頁面預設只顯示編號，勾「顯示角色名稱」才換成名稱（表格、死亡、時間軸、區間統計），選擇不儲存。
+  驗證：private/names-expect.py 三份紀錄 770、588、40 列（每個 ID 都只出現一個名稱），一般與快速路徑在 64 KiB、4097 B 下 0 筆不一致（比對名稱雜湊）。
 - 玩家以編號顯示，依第一次出現在彙總列的順序編號。`buildReport(chunks, players)` 可傳入同一個 actor ID 到編號的 Map，讓多份檔案沿用編號。頁面不顯示 ID 與角色名稱；切換顯示名稱尚未實作。
 - `report.worker.ts` 在 Web Worker 內用 `FileReaderSync` 每次讀 4 MiB，逐段交給同步 generator，讀完一段回報已讀位元組。主執行緒不解析檔案，記憶體也不隨檔案大小成長。
   取消時直接終止 Worker，不會發布半成品；換檔時舊 Worker 晚到的訊息會被丟棄。這一版直接用 `postMessage`，還沒用 Comlink。
