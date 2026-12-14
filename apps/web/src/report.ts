@@ -12,6 +12,7 @@ import {
   type PlayerDeath,
   partyBuffs,
   type ReviveWindow,
+  recastReductions,
   summarizeLog,
   type TargetableWindow,
   type UptimeWindow,
@@ -1012,6 +1013,7 @@ export function deadSpans(
 
 // Charge model per own action, or per shared group, with a recast of at least MIN_COOLDOWN_MS: full at the start,
 // one charge back per recast while not full, each use spends one. Held time is the time at full charges.
+// An own cast listed by recastReductions brings the recovering charge closer by its ms; the excess carries over.
 export function cooldownUses(
   skills: readonly SkillRow[],
   durationMs: number,
@@ -1028,6 +1030,14 @@ export function cooldownUses(
     members.sort((a, b) => a.actionId - b.actionId);
     const k = members[0] as SkillRow;
     const times = members.flatMap((m) => m.times).sort((a, b) => a - b);
+    // [time, ms] of own casts that shorten this cooldown, in time order.
+    const cuts = recastReductions(k.actionId)
+      .flatMap(({ actionIds, ms }) =>
+        skills
+          .filter((r) => !r.pet && actionIds.includes(r.actionId))
+          .flatMap((r) => r.times.map((t) => [t, ms] as const)),
+      )
+      .sort((a, b) => a[0] - b[0]);
     const recast = k.recastMs ?? 0;
     const max = Math.max(1, k.charges ?? 1);
     let charges = max;
@@ -1044,7 +1054,25 @@ export function cooldownUses(
         } else next += recast;
       }
     };
+    let cut = 0;
+    // Applies the cuts up to time to; a charge they complete is back at the cut, not earlier.
+    const shorten = (to: number) => {
+      for (; cut < cuts.length && (cuts[cut]?.[0] ?? 0) <= to; cut++) {
+        const [at, ms] = cuts[cut] as readonly [number, number];
+        advance(at);
+        if (charges === max) continue;
+        next -= ms;
+        while (charges < max && next <= at) {
+          charges++;
+          if (charges === max) {
+            fullSince = at;
+            next = Number.POSITIVE_INFINITY;
+          } else next += recast;
+        }
+      }
+    };
     for (const t of times) {
+      shorten(t);
       advance(t + READY_TOLERANCE_MS);
       if (charges === max) {
         if (fullSince !== undefined && t > fullSince) full.push([fullSince, t]);
@@ -1057,6 +1085,7 @@ export function cooldownUses(
         next = t + recast;
       }
     }
+    shorten(durationMs);
     advance(durationMs);
     if (fullSince !== undefined && durationMs > fullSince)
       full.push([fullSince, durationMs]);

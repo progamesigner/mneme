@@ -397,6 +397,15 @@
   `src/data/ACTIONS/root/*.ts`，寫出 `cooldown-data.ts`（522 個技能：cooldown、charges、gcdRecast、cooldownGroup）。授權全文在 `third-party/xivanalysis/LICENSE`。
   合併規則：類型仍以 XIVAPI 為準；xivanalysis 有 cooldown 或 charges 時兩者都用它（`levelCap`），否則都用 XIVAPI；
   `gcdMs`（GCD 鎖定）用 gcdRecast，沒有就用 min(XIVAPI recast, 2.5 秒)；`group` 是共用充能的群組（職業名加群組名，AST 自稱「不是真的群組」的不收）。
+- 修正（`XIVAPI_WINS`）：三份 7.3 紀錄裡，有幾個技能的使用次數超過 xivanalysis 數值的上限，XIVAPI 遊戲資料（版本 a6763f1ad063eb10）卻允許。
+  這些改用 XIVAPI 的冷卻與充能：無中生有（Thin Air）60 秒 2 層（xivanalysis 寫 120 秒）、黑魔紋（Ley Lines）2 層、光速（Lightspeed）2 層、
+  星極／靈極抽卡 55 秒（xivanalysis 寫 60 秒）、減色混合（Subtractive Palette）1 秒（xivanalysis 的 20 秒其實是調色量表的限制，不是冷卻，所以不再列入冷卻延遲）。
+  兩份資料其餘 74 個不同處多半是等級特性（xivanalysis 的數值已含），沒有紀錄反證，不改。
+- 縮短冷卻（`recastReductions`）：遊戲說明文字（XIVAPI ActionTransient／TraitTransient 搜尋「recast time of」）列出的 PvE 縮短，加上 xivanalysis 的
+  WAR Infuriate 與 MCH oGCDCharges 模組：Blazing Shot 每次讓 Double Check 和 Checkmate 各少 15 秒；Heat Blast 讓 Gauss Round 和 Ricochet 各少 15 秒；
+  Fell Cleave、Decimate（特性 157）、Inner Chaos、Chaotic Cyclone 讓 Infuriate 少 5 秒；Unmend 讓 Shadowstride 少 5 秒（特性 422）。
+  xivanalysis 的 MCH 模組只認 Heat Blast，但 100 級的機工士用的是 Blazing Shot（三份紀錄 0 次 Heat Blast、854 次 Blazing Shot），所以照遊戲說明加上。
+  不收：Tempera Coat（要看護盾是否被打破）、詩人的 Repertoire（隨機觸發；相關技能冷卻也不到 20 秒）。
 - 缺口：兩份資料都是國際版最新，臺灣伺服器是 7.3，個別技能可能不同；沒有中文技能名，畫面用紀錄中的名稱。
 
 ### 無法選取的時段（34）
@@ -409,6 +418,8 @@
 - `downtimeSpans(toggles, enemies, start, end)`：每個被打到的敵人預設可選取；若它在場次內第一筆 34 是 01，之前算不可選取；之後依 34 切換。
   所有這些敵人都不可選取的時段就是停機（`WindowReport.downtime`，距開場毫秒）。沒有被打到的敵人（寵物、沒人打的 NPC）不看；沒有敵人就沒有停機。
   死掉的敵人不會發 34，所以仍算可選取：只扣得到能證明的停機。
+- 無敵：xivanalysis 的停機（Downtime）也只用「無法選取」與玩家無法行動的時段，它的「無敵」時段預設是照抄無法選取，個別頭目再由專屬模組補。
+  三份紀錄裡敵人身上的 26 狀態沒有任何無敵類效果（最多的是死亡烙印、牽制、雪仇等），沒有樣本可以驗證無敵狀態清單，所以不另外扣；遇到再加。
 - 紀錄裡的例子：青龍 66 秒不可選取，93 秒小怪出現（34 為 01），中間 27 秒是停機。三份紀錄 6、12、9 段，合計 47.0、309.8、243.2 秒。
 - GCD 空轉扣掉落在停機的部分（`downtimeMs`），冷卻延遲把停機和死亡時段合併（`mergeSpans`）後一起扣。時間軸多一列「敵人都無法選取」。
 - 驗證：private/downtime-expect.py（自己的分行、場次、ISO 時間與規則）逐場寫出停機，private/downtime-check.mjs 比對報表：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致；改壞一段報 1 筆。
@@ -529,13 +540,16 @@
 - `cooldownUses(skills, durationMs, dead)`（report.ts）對每個自己的技能（或共用充能的一組）、冷卻 >= 20 秒的，模擬充能：開場全滿，
   不滿時每過一次冷卻回一層，每次使用扣一層。充能全滿卻沒用的時間是「放著」（`held`、`heldMs`），扣掉 `deadSpans`（死亡到下一次復活，沒有就到場次結束）。
   最多可用次數是充能數加上場次長度除以冷卻（取整）；延遲和少用次數分開列。
-- 使用時若 500 毫秒內（`READY_TOLERANCE_MS`）就會回一層，算已轉好；仍沒有充能就記為 `early`：被其他技能縮短冷卻（例如機工士 Heat Blast 縮短 Double Check／Checkmate、
-  戰士 Fell Cleave 縮短 Infuriate），或資料與 7.3 不同。畫面把這些技能標成不確定。
+- 使用時若 500 毫秒內（`READY_TOLERANCE_MS`）就會回一層，算已轉好；仍沒有充能就記為 `early`：資料與 7.3 不同，或還沒收錄的縮短效果。畫面把這些技能標成不確定。
+- 自己施放 `recastReductions` 列出的技能時，正在回復的那層提早它的毫秒數；縮短讓這層回來時，回來的時間是施放當下，多出的縮短接到下一層（同 xivanalysis 的 refundPartialCooldown）。
+  寵物的施放不算。
 - 畫面：展開玩家的「冷卻延遲」列出放著最久的 8 項（有傷害的在前），寫出用了幾次、最多幾次、放著總秒數與最長一段；沒有傷害的技能註明可能是防禦或治療，
   值來自 XIVAPI 基礎數值的也註明。個人軌道在各技能列用淡橘色畫出放著的時段。
 - 驗證：private/xa_actions.py 自己讀 xivanalysis 原始檔並和 XIVAPI 合併；private/cooldown-expect.py 用它、casts／deaths／revives 預期檔與依行號回讀的玩家 ID
-  獨立模擬，private/cooldown-check.mjs 逐列比對：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致（584、987、757 列）。actions-check 也比對全部 51,501 個 ID 的新欄位：0 筆不一致。
-  `early` 合計 13、577、724 次，其中 1,179 次是 Double Check／Checkmate；改用 xivanalysis 前是 48、1,155、1,259 次。
+  獨立模擬，private/cooldown-check.mjs 逐列比對：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致（580、987、757 列）。actions-check 也比對全部 51,501 個 ID 的新欄位：0 筆不一致。
+  修正與縮短也在 cooldown-expect.py 裡自己寫一份（讀 XIVAPI 原始列、自己的縮短表）：仍是 0 筆不一致；改壞一列報 1 筆，拿掉縮短報 24 筆。
+  `early` 合計 1、0、2 次（共 3 次，約 12,400 次使用中）；加入修正與縮短前是 1,314 次，其中 1,179 次是 Double Check／Checkmate。
+  XIVAPI 原始表與 xivanalysis 原始檔存在 private/xiv（不進版本庫），重新下載的表產生的 action-data.ts 與版本庫內的逐位元組相同。
 - 限制：開場一律假設全滿（不知道開打前是否用過）；共用冷卻但不共用充能的情況照 xivanalysis 的群組處理。停機時段已扣除（見上）。
 
 ### 區間統計

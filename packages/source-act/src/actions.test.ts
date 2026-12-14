@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTION_ROWS } from "./action-data";
-import { actionInfo, actionKind } from "./actions";
+import { actionInfo, actionKind, recastReductions } from "./actions";
 import { COOLDOWN_ROWS } from "./cooldown-data";
 
 describe("actionInfo", () => {
@@ -41,5 +41,27 @@ describe("actionInfo", () => {
     for (const line of lines)
       expect(line).toMatch(/^\d+ \d+ \d+ \d+ (-|[A-Z]+\.\w+)$/);
     expect(new Set(lines.map((l) => l.split(" ")[0])).size).toBe(lines.length);
+  });
+
+  it("takes XIVAPI's values where the logs contradict xivanalysis's", () => {
+    const info = (id: number) => {
+      const a = actionInfo(id);
+      return a && [a.recastMs, a.charges, a.levelCap];
+    };
+    expect(info(7430)).toEqual([60000, 2, true]); // Thin Air: 60 s, not 120 s
+    expect(info(3573)).toEqual([120000, 2, true]); // Ley Lines: 2 charges
+    expect(info(3606)).toEqual([90000, 2, true]); // Lightspeed: 2 charges
+    expect(info(37017)).toEqual([55000, 0, true]); // Astral Draw: 55 s
+    expect(info(34683)?.[0]).toBe(1000); // Subtractive Palette: gauge-gated, 1 s recast
+  });
+
+  it("lists the casts that shorten a cooldown", () => {
+    expect(recastReductions(52)).toEqual([
+      { actionIds: [3549, 3550, 16463, 16465], ms: 5000 },
+    ]); // Infuriate
+    expect(recastReductions(36980)).toEqual([
+      { actionIds: [36978], ms: 15000 },
+    ]); // Checkmate by Blazing Shot
+    expect(recastReductions(7531)).toEqual([]);
   });
 });

@@ -1457,3 +1457,51 @@ test("killingBlow is the last hit at least the HP before it, else the last hit",
   expect(killingBlow(death([hit(-2000, 5, 50)]))?.offsetMs).toBe(-2000);
   expect(killingBlow(death([]))).toBeUndefined();
 });
+
+test("cooldownUses shortens a recovering charge for each own reducing cast", () => {
+  const row = (actionId: number, kind: string, times: number[]) =>
+    ({
+      actionId,
+      name: `a${actionId}`,
+      kind,
+      times,
+      casts: times.length,
+      recastMs: actionId === 52 ? 60000 : 2500,
+      charges: actionId === 52 ? 2 : 0,
+      damage: 1,
+      pet: false,
+    }) as unknown as SkillRow;
+  // Infuriate (60 s, 2 charges) at 0, 1 and 40 s; four Fell Cleaves by 40 s bring the charge back 20 s early.
+  const [infuriate] = cooldownUses(
+    [
+      row(52, "ogcd", [0, 1000, 40000]),
+      row(3549, "gcd", [10000, 20000, 30000, 35000]),
+    ],
+    50000,
+    [],
+  );
+  expect(infuriate?.early).toBe(0);
+  // Without the casts the third use is early.
+  expect(
+    cooldownUses([row(52, "ogcd", [0, 1000, 40000])], 50000, [])[0]?.early,
+  ).toBe(1);
+  // One use, then an Inner Chaos each second: the tenth (10 s) brings the charge to 60 - 50 = 10 s, so held from there.
+  const [held] = cooldownUses(
+    [
+      row(52, "ogcd", [0]),
+      row(
+        16463,
+        "gcd",
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((s) => s * 1000),
+      ),
+    ],
+    20000,
+    [],
+  );
+  expect(held?.held).toEqual([[10000, 20000]]);
+  // A pet's cast does not count.
+  const pet = { ...row(3549, "gcd", [10000, 20000, 30000, 35000]), pet: true };
+  expect(
+    cooldownUses([row(52, "ogcd", [0, 1000, 40000]), pet], 50000, [])[0]?.early,
+  ).toBe(1);
+});
