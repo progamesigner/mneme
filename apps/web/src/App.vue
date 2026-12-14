@@ -534,11 +534,16 @@ onBeforeUnmount(() => {
                 <th scope="row">
                   {{ e.file.name }}<br><small>{{ size(e.file.size) }}</small>
                 </th>
-                <td :role="e.state === 'error' ? 'alert' : undefined">
+                <td
+                  data-label="狀態"
+                  :role="e.state === 'error' ? 'alert' : undefined"
+                >
                   {{ statusText(e) }}
                 </td>
-                <td>{{ e.report ? formatText(e.header) : "—" }}</td>
-                <td>
+                <td data-label="格式">
+                  {{ e.report ? formatText(e.header) : "—" }}
+                </td>
+                <td data-label="地區">
                   <select
                     v-if="e.report"
                     :value="e.region"
@@ -561,7 +566,7 @@ onBeforeUnmount(() => {
                     </option>
                   </select>
                 </td>
-                <td>
+                <td data-label="遊戲版本">
                   <input
                     v-if="e.report"
                     :value="e.version"
@@ -662,7 +667,7 @@ onBeforeUnmount(() => {
             團隊增益依原始 ID 分欄（自身與隊伍分開）
           </label>
           <div class="scroll">
-            <table>
+            <table class="members">
               <thead>
                 <tr>
                   <th>成員</th>
@@ -730,170 +735,184 @@ onBeforeUnmount(() => {
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
                     <td :colspan="8 + buffColumns.length">
-                      <h3>先回看這幾段</h3>
-                      <p v-if="playerAdvice(current, row.player).length === 0">
-                        這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。
-                      </p>
-                      <ol v-else class="advice">
-                        <li
-                          v-for="a in playerAdvice(current, row.player)"
-                          :key="a.kind"
+                      <div class="detail">
+                        <h3>先回看這幾段</h3>
+                        <p
+                          v-if="playerAdvice(current, row.player).length === 0"
                         >
-                          <p>
-                            <strong>{{ adviceText(a).what }}</strong>
-                            <template v-if="adviceText(a).uncertain">
-                              有比資料表早用的紀錄或只有基礎數值，這項不確定。
-                            </template>
-                          </p>
-                          <p>依據：{{ adviceText(a).basis }}</p>
-                          <p>下次可試：{{ adviceText(a).next }}</p>
-                          <p class="actions">
-                            <button
-                              type="button"
-                              @click="review(row.player, a)"
-                            >
-                              在時間軸上看 {{ elapsed(a.fromMs) }}–{{
-                                elapsed(a.toMs)
-                              }}
-                            </button>
-                            <button
-                              v-if="a.deathIndex !== undefined"
-                              type="button"
-                              @click="showDeath(a.deathIndex)"
-                            >
-                              看死前經過
-                            </button>
-                          </p>
-                        </li>
-                      </ol>
-                      <h3>GCD 空轉</h3>
-                      <p v-if="!idleText(row.player)">
-                        這場這位玩家的 GCD
-                        不到兩次，或施放的技能不在技能資料表中，無法估算。
-                      </p>
-                      <template v-else>
-                        <p>{{ idleText(row.player)?.summary }}</p>
-                        <ul v-if="idleText(row.player)?.gaps.length">
-                          <li v-for="g in idleText(row.player)?.gaps" :key="g">
-                            {{ g }}
-                          </li>
-                        </ul>
-                        <p>
-                          依據：相鄰兩個 GCD 的間隔扣掉這位玩家估計的 GCD
-                          長度（較短的技能依比例縮短）。估計方法和 xivanalysis
-                          相同：把間隔以 45
-                          毫秒分組，取最常見的一組與前後各兩組的加權平均，四捨五入到
-                          0.01 秒，限制在 1.50 到 2.50
-                          秒之間。詠唱技能從自己的讀條開始算。整場都在加速狀態、或常常延後施放時，估計值會有偏差。
+                          這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。
                         </p>
-                        <p>
-                          下次可試：移動時改用瞬發技能，或提前走位，讓 GCD
-                          不中斷。
-                        </p>
-                      </template>
-                      <h3>插入能力技</h3>
-                      <p v-if="!weaveText(row.player)">
-                        沒有發現插入太多能力技、拖慢下一個 GCD 的地方。
-                      </p>
-                      <template v-else>
-                        <p>{{ weaveText(row.player)?.summary }}</p>
-                        <ul>
-                          <li v-for="g in weaveText(row.player)?.list" :key="g">
-                            {{ g }}
-                          </li>
-                        </ul>
-                        <p>
-                          依據：照 xivanalysis 的規則，GCD 詠唱不到 1 秒可插 2
-                          個能力技，1 到 2.5 秒可插 1 個，2.5 秒以上不能插；GCD
-                          冷卻短於 1.8 秒時再少 1 個。超過可插數量、而且下一個
-                          GCD 比這個 GCD
-                          的冷卻晚開始，才算一次。敵人都無法選取的時段與死亡前後不算；藥水等道具不在技能資料表中，不計入。
-                        </p>
-                        <p>
-                          下次可試：讀條技能之後少插能力技，把能力技移到瞬發 GCD
-                          之後。
-                        </p>
-                      </template>
-                      <h3>冷卻延遲</h3>
-                      <p v-if="cooldownText(row.player).length === 0">
-                        這場沒有冷卻 20 秒以上、轉好後沒馬上用的技能。
-                      </p>
-                      <template v-else>
-                        <ul>
+                        <ol v-else class="advice">
                           <li
-                            v-for="c in cooldownText(row.player)"
-                            :key="c.key"
+                            v-for="a in playerAdvice(current, row.player)"
+                            :key="a.kind"
                           >
-                            {{ c.text }}
+                            <p>
+                              <strong>{{ adviceText(a).what }}</strong>
+                              <template v-if="adviceText(a).uncertain">
+                                有比資料表早用的紀錄或只有基礎數值，這項不確定。
+                              </template>
+                            </p>
+                            <p>依據：{{ adviceText(a).basis }}</p>
+                            <p>下次可試：{{ adviceText(a).next }}</p>
+                            <p class="actions">
+                              <button
+                                type="button"
+                                @click="review(row.player, a)"
+                              >
+                                在時間軸上看 {{ elapsed(a.fromMs) }}–{{
+                                  elapsed(a.toMs)
+                                }}
+                              </button>
+                              <button
+                                v-if="a.deathIndex !== undefined"
+                                type="button"
+                                @click="showDeath(a.deathIndex)"
+                              >
+                                看死前經過
+                              </button>
+                            </p>
+                          </li>
+                        </ol>
+                        <h3>GCD 空轉</h3>
+                        <p v-if="!idleText(row.player)">
+                          這場這位玩家的 GCD
+                          不到兩次，或施放的技能不在技能資料表中，無法估算。
+                        </p>
+                        <template v-else>
+                          <p>{{ idleText(row.player)?.summary }}</p>
+                          <ul v-if="idleText(row.player)?.gaps.length">
+                            <li
+                              v-for="g in idleText(row.player)?.gaps"
+                              :key="g"
+                            >
+                              {{ g }}
+                            </li>
+                          </ul>
+                          <p>
+                            依據：相鄰兩個 GCD 的間隔扣掉這位玩家估計的 GCD
+                            長度（較短的技能依比例縮短）。估計方法和 xivanalysis
+                            相同：把間隔以 45
+                            毫秒分組，取最常見的一組與前後各兩組的加權平均，四捨五入到
+                            0.01 秒，限制在 1.50 到 2.50
+                            秒之間。詠唱技能從自己的讀條開始算。整場都在加速狀態、或常常延後施放時，估計值會有偏差。
+                          </p>
+                          <p>
+                            下次可試：移動時改用瞬發技能，或提前走位，讓 GCD
+                            不中斷。
+                          </p>
+                        </template>
+                        <h3>插入能力技</h3>
+                        <p v-if="!weaveText(row.player)">
+                          沒有發現插入太多能力技、拖慢下一個 GCD 的地方。
+                        </p>
+                        <template v-else>
+                          <p>{{ weaveText(row.player)?.summary }}</p>
+                          <ul>
+                            <li
+                              v-for="g in weaveText(row.player)?.list"
+                              :key="g"
+                            >
+                              {{ g }}
+                            </li>
+                          </ul>
+                          <p>
+                            依據：照 xivanalysis 的規則，GCD 詠唱不到 1 秒可插 2
+                            個能力技，1 到 2.5 秒可插 1 個，2.5
+                            秒以上不能插；GCD 冷卻短於 1.8 秒時再少 1
+                            個。超過可插數量、而且下一個 GCD 比這個 GCD
+                            的冷卻晚開始，才算一次。敵人都無法選取的時段與死亡前後不算；藥水等道具不在技能資料表中，不計入。
+                          </p>
+                          <p>
+                            下次可試：讀條技能之後少插能力技，把能力技移到瞬發
+                            GCD 之後。
+                          </p>
+                        </template>
+                        <h3>冷卻延遲</h3>
+                        <p v-if="cooldownText(row.player).length === 0">
+                          這場沒有冷卻 20 秒以上、轉好後沒馬上用的技能。
+                        </p>
+                        <template v-else>
+                          <ul>
+                            <li
+                              v-for="c in cooldownText(row.player)"
+                              :key="c.key"
+                            >
+                              {{ c.text }}
+                            </li>
+                          </ul>
+                          <p>
+                            依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間、敵人都無法選取的時段也不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
+                          </p>
+                          <p>
+                            冷卻與充能取自 xivanalysis
+                            整理的滿等數值，共用充能的技能合併計算；被其他技能縮短冷卻的效果沒有算進去，所以「比資料表早用」的技能會標成不確定。
+                          </p>
+                          <p>
+                            下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。
+                          </p>
+                        </template>
+                        <h3>技能</h3>
+                        <p v-if="row.skills.length === 0">
+                          這場沒有這位玩家施放技能的紀錄。
+                        </p>
+                        <div v-else class="scroll">
+                          <table class="skills">
+                            <thead>
+                              <tr>
+                                <th>技能</th>
+                                <th>類型</th>
+                                <th>基礎冷卻</th>
+                                <th>次數</th>
+                                <th>傷害</th>
+                                <th>占比</th>
+                                <th>治療</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr
+                                v-for="k in row.skills"
+                                :key="`${k.pet}:${k.actionId}`"
+                              >
+                                <td>
+                                  {{ k.name || "（無名稱）"
+                                  }}<template v-if="k.pet">（寵物）</template>
+                                </td>
+                                <td>{{ kindText[k.kind] }}</td>
+                                <td>{{ recastText(k) }}</td>
+                                <td>{{ k.casts }}</td>
+                                <td>
+                                  {{ k.damage ? number.format(k.damage) : "—" }}
+                                </td>
+                                <td>
+                                  {{
+                                    k.damage && row.damage
+                                      ? `${((k.damage / row.damage) * 100).toFixed(1)}%`
+                                      : "—"
+                                  }}
+                                </td>
+                                <td>
+                                  {{ k.heal ? number.format(k.heal) : "—" }}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <h3>狀態覆蓋率</h3>
+                        <p v-if="row.effects.length === 0">
+                          這場沒有這位玩家的狀態紀錄。
+                        </p>
+                        <ul v-else>
+                          <li
+                            v-for="e in row.effects"
+                            :key="e.effectId"
+                            :class="{ party: e.party }"
+                          >
+                            <span>{{ effectName(e) }}</span>
+                            <span>{{ percent(e.share) }}</span>
                           </li>
                         </ul>
-                        <p>
-                          依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間、敵人都無法選取的時段也不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
-                        </p>
-                        <p>
-                          冷卻與充能取自 xivanalysis
-                          整理的滿等數值，共用充能的技能合併計算；被其他技能縮短冷卻的效果沒有算進去，所以「比資料表早用」的技能會標成不確定。
-                        </p>
-                        <p>
-                          下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。
-                        </p>
-                      </template>
-                      <h3>技能</h3>
-                      <p v-if="row.skills.length === 0">
-                        這場沒有這位玩家施放技能的紀錄。
-                      </p>
-                      <table v-else class="skills">
-                        <thead>
-                          <tr>
-                            <th>技能</th>
-                            <th>類型</th>
-                            <th>基礎冷卻</th>
-                            <th>次數</th>
-                            <th>傷害</th>
-                            <th>占比</th>
-                            <th>治療</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr
-                            v-for="k in row.skills"
-                            :key="`${k.pet}:${k.actionId}`"
-                          >
-                            <td>
-                              {{ k.name || "（無名稱）"
-                              }}<template v-if="k.pet">（寵物）</template>
-                            </td>
-                            <td>{{ kindText[k.kind] }}</td>
-                            <td>{{ recastText(k) }}</td>
-                            <td>{{ k.casts }}</td>
-                            <td>
-                              {{ k.damage ? number.format(k.damage) : "—" }}
-                            </td>
-                            <td>
-                              {{
-                                k.damage && row.damage
-                                  ? `${((k.damage / row.damage) * 100).toFixed(1)}%`
-                                  : "—"
-                              }}
-                            </td>
-                            <td>{{ k.heal ? number.format(k.heal) : "—" }}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                      <h3>狀態覆蓋率</h3>
-                      <p v-if="row.effects.length === 0">
-                        這場沒有這位玩家的狀態紀錄。
-                      </p>
-                      <ul v-else>
-                        <li
-                          v-for="e in row.effects"
-                          :key="e.effectId"
-                          :class="{ party: e.party }"
-                        >
-                          <span>{{ effectName(e) }}</span>
-                          <span>{{ percent(e.share) }}</span>
-                        </li>
-                      </ul>
+                      </div>
                     </td>
                   </tr>
                 </template>
@@ -1209,6 +1228,51 @@ th:first-child {
 }
 .scroll {
   overflow-x: auto;
+  container-type: inline-size;
+}
+/* The detail row spans the whole table; keep its text at the visible width while the table scrolls. */
+.detail {
+  position: sticky;
+  inset-inline-start: 0;
+  max-inline-size: 100cqi;
+  white-space: normal;
+}
+.detail table {
+  white-space: nowrap;
+}
+.members tbody th[scope="row"] {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #191f26;
+}
+@container (width < 480px) {
+  .files,
+  .files tbody,
+  .files tr,
+  .files th,
+  .files td {
+    display: block;
+  }
+  .files thead {
+    display: none;
+  }
+  .files tr {
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .files th,
+  .files td {
+    padding: 2px 0;
+    border: 0;
+  }
+  .files td + td {
+    padding-left: 0;
+  }
+  .files td::before {
+    content: attr(data-label) "：";
+    color: var(--muted);
+  }
 }
 .toggle {
   display: inline-flex;
@@ -1267,6 +1331,9 @@ ol.advice {
 }
 .advice p {
   margin: 2px 0;
+}
+.advice strong {
+  font-size: inherit;
 }
 .advice .actions {
   display: flex;

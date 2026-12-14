@@ -204,6 +204,8 @@ Do not upload logs, publish, deploy, or push without a request.
   delay leave them out; the timeline shows a row. Verified with private/downtime-expect.py and downtime-check.mjs: 0 mismatches (6/12/9 spans).
 - Advice: playerAdvice (report.ts) gives per player at most the longest death, the longest GCD gap under 10 s and the longest damage-cooldown hold of
   at least 10 s, in that order (certainty, not length); the player detail lists them first, and a button focuses the timeline (player + range +-5 s).
+- Narrow and keyboard: at 320 px no page-level side scroll; file table stacks as cards under a 480 px container; member column and
+  expanded detail stay in view (sticky, 100cqi). Tab order and focus rings checked in the remote Chrome with a synthetic log.
 - Shared cursor: one line across chart and tracks (pointer, arrows, [ and ] set range ends); cursorInfo gives DPS, HP, enemy casts, buffs, last cast.
 - Weaving: badWeaves follows xivanalysis Weaving.tsx (allowed by leading cast time 2/1/0, -1 under 1.8 s recast; flagged when late); SkillRow.castMs.
   Delays >= 10 s are long (likely mechanics). gcd-idle-expect.py checks it: 0 mismatches at 64 KiB and 4097 B (808 flagged, 72 long).
