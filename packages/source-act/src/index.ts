@@ -5,6 +5,7 @@ export * from "./encounters";
 export * from "./envelope";
 export * from "./events";
 export * from "./fast-summary";
+export * from "./header";
 export * from "./healing";
 export * from "./job-abbreviations";
 export * from "./jobs";

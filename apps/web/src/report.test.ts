@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   binSeries,
   buildReport,
+  groupFiles,
   groupWindows,
   type WindowReport,
 } from "./report";
@@ -473,4 +474,51 @@ test("summarized windows carry the main target's remaining HP; groups keep the b
   ]);
   expect(g?.bestWipe).toBe(0.12);
   expect(groupWindows([w("clear", 1)])[0]?.bestWipe).toBeUndefined();
+});
+
+test("files share player numbers when given the same map", () => {
+  const players = new Map<number, number>();
+  const second = [
+    combat(1, true),
+    hit(2, "10000003", 500),
+    hit(3, "10000001", 500),
+    combat(4, false),
+  ].join("");
+  buildReport(chunks(log), players);
+  const report = buildReport(chunks(second), players);
+  expect(report.windows[0]?.rows.map((r) => r.player)).toEqual([3, 2]);
+  expect([...players]).toEqual([
+    [0x10000002, 1],
+    [0x10000001, 2],
+    [0x10000003, 3],
+  ]);
+  expect(
+    buildReport(chunks(second)).windows[0]?.rows.map((r) => r.player),
+  ).toEqual([1, 2]);
+});
+
+test("groupFiles groups each file's windows apart and orders groups by start time", () => {
+  const w = (windowId: number, visit: number, startMs: number) =>
+    ({
+      windowId,
+      visit,
+      startMs,
+      outcome: "unknown",
+      zone: undefined,
+    }) as unknown as WindowReport;
+  const later = { windows: [w(3, 1, 500), w(8, 1, 600)], diagnostics: 0 };
+  const earlier = { windows: [w(3, 1, 100), w(9, 5, 900)], diagnostics: 0 };
+  const groups = groupFiles([later, undefined, earlier]);
+  expect(
+    groups.map((g) =>
+      g.windows.map((x) => [x.key, x.file, x.index, x.windowId, x.startMs]),
+    ),
+  ).toEqual([
+    [["2:3", 2, 1, 3, 100]],
+    [
+      ["0:3", 0, 1, 3, 500],
+      ["0:8", 0, 2, 8, 600],
+    ],
+    [["2:9", 2, 2, 9, 900]],
+  ]);
 });

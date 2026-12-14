@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Activity } from "@lucide/vue";
+import type { LogHeader } from "@review/source-act";
 import {
   computed,
   nextTick,
@@ -12,20 +13,31 @@ import DamageTimeline from "./DamageTimeline.vue";
 import {
   type DeathSource,
   type EffectUptime,
-  groupWindows,
+  groupFiles,
   type RecapReport,
   type Report,
 } from "./report";
-import type { WorkerMessage } from "./report.worker";
+import type { WorkerMessage, WorkerRequest } from "./report.worker";
 
-const file = shallowRef<File>();
-const read = ref(0);
-const report = shallowRef<Report>();
-const failure = ref<string>();
-const selected = ref<number>();
+// One entry per chosen file, in reading order; replaced as a whole on every change.
+type Entry = Readonly<{
+  file: File;
+  state: "waiting" | "reading" | "done" | "error";
+  read: number;
+  header: LogHeader | undefined;
+  report: Report | undefined;
+  failure: string | undefined;
+  // Manual corrections kept for this visit only; the analysis does not use them yet.
+  region: string;
+  version: string;
+}>;
+const entries = shallowRef<readonly Entry[]>([]);
+// Actor id to player number, carried from file to file so a player keeps one number.
+let players: [number, number][] = [];
+const selected = ref<string>();
 // The player whose statuses are listed in full.
 const expanded = ref<number>();
-// The death whose recap is open, as "windowId:index".
+// The death whose recap is open, as "windowKey:index".
 const openDeath = ref<string>();
 // Party buff columns per status id instead of merged per cactbot entry.
 const splitIds = ref(false);
@@ -38,22 +50,58 @@ const clock = new Intl.DateTimeFormat("zh-TW", {
   second: "2-digit",
   hourCycle: "h23",
 });
+const day = new Intl.DateTimeFormat("zh-TW", {
+  month: "numeric",
+  day: "numeric",
+});
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 // Boss HP keeps one decimal: wipes near the end differ by fractions of a percent.
 const remaining = (share: number) => `${(share * 100).toFixed(1)}%`;
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
+const size = (bytes: number) =>
+  bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${mb(bytes)} MB`;
 const duration = (ms: number | undefined) =>
   ms === undefined
     ? "未結束"
     : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+// The plugin's region setting names; others are shown as written.
+const regionNames: Record<string, string> = {
+  Global: "國際",
+  TraditionalChinese: "繁中",
+  Chinese: "中國",
+  Korean: "韓國",
+};
+const regionText = (region: string | undefined) =>
+  region === undefined ? "未記錄" : (regionNames[region] ?? region);
+const busy = computed(() =>
+  entries.value.some((e) => e.state === "waiting" || e.state === "reading"),
+);
+const statusText = (e: Entry) => {
+  if (e.state === "waiting") return "等待讀取";
+  if (e.state === "reading")
+    return `讀取中 ${mb(e.read)} / ${mb(e.file.size)} MB`;
+  if (e.state === "error") return `無法讀取：${e.failure}`;
+  if (e.report === undefined) return "不是 ACT Network 紀錄，已略過";
+  return `${e.report.windows.length} 個戰鬥時段`;
+};
+const formatText = (header: LogHeader | undefined) =>
+  header?.plugin === undefined
+    ? "ACT 紀錄（找不到外掛版本行）"
+    : `ACT 外掛 ${header.plugin}`;
 // Stays with only empty or invalid windows (fields, towns) fold away below the rest.
 const groups = computed(() => {
-  const all = groupWindows(report.value?.windows ?? []);
+  const all = groupFiles(entries.value.map((e) => e.report));
   const active = all.filter((g) =>
     g.windows.some((w) => w.status === "summary"),
   );
-  return { active, idle: all.filter((g) => !active.includes(g)) };
+  return { all, active, idle: all.filter((g) => !active.includes(g)) };
 });
+// Legends add the date once the windows span more than one day.
+const manyDays = computed(
+  () => new Set(groups.value.all.map((g) => day.format(g.startMs))).size > 1,
+);
+const groupTime = (ms: number) =>
+  manyDays.value ? `${day.format(ms)} ${clock.format(ms)}` : clock.format(ms);
 const showIdle = ref(false);
 const shownGroups = computed(() =>
   showIdle.value || groups.value.active.length === 0
@@ -61,7 +109,9 @@ const shownGroups = computed(() =>
     : groups.value.active,
 );
 const current = computed(() =>
-  report.value?.windows.find((w) => w.windowId === selected.value),
+  groups.value.all
+    .flatMap((g) => g.windows)
+    .find((w) => w.key === selected.value),
 );
 const elapsed = (ms: number) =>
   `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, "0")}`;
@@ -79,7 +129,7 @@ const sourceText = (source: DeathSource) =>
     : source.kind === "player"
       ? `玩家 ${source.player}`
       : "未記錄";
-const deathKey = (i: number) => `${current.value?.windowId}:${i}`;
+const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
 const showDeath = async (i: number) => {
   openDeath.value = deathKey(i);
@@ -116,44 +166,104 @@ const buffColumns = computed(() =>
     : (current.value?.mergedBuffs ?? []).map((c) => c.name),
 );
 
+const patch = (index: number, change: Partial<Entry>) => {
+  entries.value = entries.value.map((e, i) =>
+    i === index ? Object.freeze({ ...e, ...change }) : e,
+  );
+};
 function stop() {
   worker?.terminate();
   worker = undefined;
 }
-function open(next: File | undefined) {
-  if (next === undefined) return;
-  stop();
-  file.value = next;
-  read.value = 0;
-  report.value = undefined;
-  failure.value = undefined;
+// Starts a worker for the waiting files; files added meanwhile wait for the next run.
+function pump() {
+  if (worker !== undefined) return;
+  const batch = entries.value.flatMap((e, i) =>
+    e.state === "waiting" ? [i] : [],
+  );
+  const first = batch[0];
+  if (first === undefined) return;
   const own = new Worker(new URL("./report.worker.ts", import.meta.url), {
     type: "module",
   });
   worker = own;
+  patch(first, { state: "reading" });
   own.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
     if (worker !== own) return;
-    if (data.type === "progress") read.value = data.bytes;
-    else if (data.type === "error") failure.value = data.message;
+    const index = batch[data.file] as number;
+    if (data.type === "progress") return patch(index, { read: data.bytes });
+    if (data.type === "error")
+      patch(index, { state: "error", failure: data.message });
     else {
-      report.value = data.report;
-      selected.value = (
-        data.report.windows.find((w) => w.status === "summary") ??
-        data.report.windows[0]
-      )?.windowId;
+      players = data.players;
+      patch(index, {
+        state: "done",
+        read: entries.value[index]?.file.size ?? 0,
+        header: data.header,
+        report: data.report,
+      });
+      if (selected.value === undefined) {
+        const windows = groupFiles(entries.value.map((e) => e.report)).flatMap(
+          (g) => g.windows,
+        );
+        selected.value = (
+          windows.find((w) => w.status === "summary") ?? windows[0]
+        )?.key;
+      }
     }
-    if (data.type !== "progress") stop();
+    const next = batch[data.file + 1];
+    if (next !== undefined) return patch(next, { state: "reading" });
+    stop();
+    pump();
   };
-  own.postMessage(next);
+  const request: WorkerRequest = {
+    files: batch.map((i) => (entries.value[i] as Entry).file),
+    players,
+  };
+  own.postMessage(request);
 }
+// Adds files not chosen before (same name, size and time), in name order: ACT names files by date.
+function open(list: FileList | null | undefined) {
+  const known = new Set(
+    entries.value.map(
+      (e) => `${e.file.name}|${e.file.size}|${e.file.lastModified}`,
+    ),
+  );
+  const added = [...(list ?? [])]
+    .filter((f) => !known.has(`${f.name}|${f.size}|${f.lastModified}`))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((file) =>
+      Object.freeze({
+        file,
+        state: "waiting" as const,
+        read: 0,
+        header: undefined,
+        report: undefined,
+        failure: undefined,
+        region: "",
+        version: "",
+      }),
+    );
+  entries.value = [...entries.value, ...added];
+  pump();
+}
+// Stops reading; files already read stay.
 function cancel() {
   stop();
-  file.value = undefined;
+  entries.value = entries.value.filter(
+    (e) => e.state === "done" || e.state === "error",
+  );
+}
+function clear() {
+  stop();
+  entries.value = [];
+  players = [];
+  selected.value = undefined;
 }
 // The whole page accepts a dropped file; the button covers keyboard and touch.
 const drop = (event: DragEvent) => {
   event.preventDefault();
-  open(event.dataTransfer?.files[0]);
+  open(event.dataTransfer?.files);
 };
 const allow = (event: DragEvent) => event.preventDefault();
 onMounted(() => {
@@ -176,27 +286,106 @@ onBeforeUnmount(() => {
       <div class="top">
         <h1>團隊傷害</h1>
         <label class="button">
-          選擇 ACT 紀錄
+          {{ entries.length ? "加入 ACT 紀錄" : "選擇 ACT 紀錄" }}
           <input
             type="file"
             accept=".log,.txt"
-            @change="open(($event.target as HTMLInputElement).files?.[0])"
+            multiple
+            @change="
+              open(($event.target as HTMLInputElement).files);
+              ($event.target as HTMLInputElement).value = '';
+            "
           >
         </label>
       </div>
-      <p v-if="!file">把 ACT 的 Network 紀錄拖進這裡，或按上方按鈕選取。</p>
-      <p v-else-if="failure" role="alert">無法讀取這份紀錄：{{ failure }}</p>
-      <div v-else-if="!report" class="top" aria-live="polite">
-        <p>正在讀取 {{ file.name }}：{{ mb(read) }} / {{ mb(file.size) }} MB</p>
-        <button type="button" @click="cancel">取消</button>
-      </div>
-      <p v-else-if="report.windows.length === 0">
-        這份紀錄裡沒有找到戰鬥場次。
+      <p v-if="entries.length === 0">
+        把 ACT 的 Network 紀錄拖進這裡，或按上方按鈕選取；可以一次選多份。
       </p>
       <template v-else>
-        <fieldset v-for="g in shownGroups" :key="g.visit" class="windows">
+        <div class="scroll">
+          <table class="files">
+            <thead>
+              <tr>
+                <th>檔案</th>
+                <th>狀態</th>
+                <th>格式</th>
+                <th>地區</th>
+                <th>遊戲版本</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(e, i) in entries" :key="i">
+                <th scope="row">
+                  {{ e.file.name }}<br><small>{{ size(e.file.size) }}</small>
+                </th>
+                <td :role="e.state === 'error' ? 'alert' : undefined">
+                  {{ statusText(e) }}
+                </td>
+                <td>{{ e.report ? formatText(e.header) : "—" }}</td>
+                <td>
+                  <select
+                    v-if="e.report"
+                    :value="e.region"
+                    :aria-label="`${e.file.name} 的地區`"
+                    @change="
+                      patch(i, {
+                        region: ($event.target as HTMLSelectElement).value,
+                      })
+                    "
+                  >
+                    <option value="">
+                      依紀錄：{{ regionText(e.header?.region) }}
+                    </option>
+                    <option
+                      v-for="(name, key) in regionNames"
+                      :key="key"
+                      :value="key"
+                    >
+                      {{ name }}
+                    </option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    v-if="e.report"
+                    :value="e.version"
+                    :aria-label="`${e.file.name} 的遊戲版本`"
+                    placeholder="例如 7.3"
+                    size="6"
+                    @change="
+                      patch(i, {
+                        version: ($event.target as HTMLInputElement).value,
+                      })
+                    "
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="top">
+          <p>
+            地區依 ACT
+            外掛的設定；外掛設定可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行填寫。目前更正只在這次瀏覽有效，還不影響分析結果。
+          </p>
+          <button v-if="busy" type="button" @click="cancel">停止讀取</button>
+          <button v-else type="button" @click="clear">清除全部</button>
+        </div>
+      </template>
+      <p v-if="entries.length > 0 && !busy && groups.all.length === 0">
+        這些紀錄裡沒有找到戰鬥場次。
+      </p>
+      <template v-if="groups.all.length > 0">
+        <fieldset
+          v-for="g in shownGroups"
+          :key="g.windows[0]?.key"
+          class="windows"
+        >
           <legend>
-            {{ g.zone?.name || "未知地區" }} · {{ clock.format(g.startMs) }}
+            {{ g.zone?.name || "未知地區" }} · {{ groupTime(g.startMs) }}
+            <template v-if="entries.length > 1">
+              · 檔案 {{ (g.windows[0]?.file ?? 0) + 1 }}
+            </template>
             <template v-if="g.clears || g.wipes">
               · 通關 {{ g.clears }} · 滅團 {{ g.wipes }}
             </template>
@@ -206,13 +395,13 @@ onBeforeUnmount(() => {
           </legend>
           <button
             v-for="w in g.windows"
-            :key="w.windowId"
+            :key="w.key"
             type="button"
-            :aria-pressed="w.windowId === selected"
+            :aria-pressed="w.key === selected"
             :class="{ empty: w.status !== 'summary' }"
-            @click="selected = w.windowId"
+            @click="selected = w.key"
           >
-            {{ report.windows.indexOf(w) + 1 }}.
+            {{ w.index }}.
             {{ clock.format(w.startMs) }} ·
             {{ duration(w.durationMs) }}
             <span v-if="w.outcome === 'clear'" class="tag clear">通關</span>
@@ -498,6 +687,15 @@ button,
   cursor: pointer;
   font: inherit;
 }
+select,
+input:not([type]) {
+  min-height: 36px;
+  background: #101419;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
 .button:focus-within {
   outline: 2px solid var(--accent);
 }
@@ -575,6 +773,24 @@ th + th {
   padding-left: 12px;
 }
 th:first-child {
+  text-align: left;
+}
+.files {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.files th,
+.files td {
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+.files th[scope="row"] {
+  min-width: 11em;
+  overflow-wrap: anywhere;
+}
+.files small {
+  margin: 0;
   text-align: left;
 }
 .bar {

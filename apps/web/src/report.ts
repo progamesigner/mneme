@@ -156,6 +156,28 @@ export type Report = Readonly<{
   windows: readonly WindowReport[];
   diagnostics: number;
 }>;
+// A window of one of several files: file is the file's position, index its 1-based place in that file.
+export type FileWindow = WindowReport &
+  Readonly<{ file: number; index: number; key: string }>;
+
+// Groups never span two files; groups of all files come in start time order (ties keep file order).
+export function groupFiles(
+  reports: readonly (Report | undefined)[],
+): readonly WindowGroup<FileWindow>[] {
+  const groups = reports.flatMap((report, file) =>
+    groupWindows(
+      (report?.windows ?? []).map((w, i) =>
+        Object.freeze({
+          ...w,
+          file,
+          index: i + 1,
+          key: `${file}:${w.windowId}`,
+        }),
+      ),
+    ),
+  );
+  return Object.freeze(groups.sort((a, b) => a.startMs - b.startMs));
+}
 
 const partyOrder = [...partyBuffs.keys()];
 
@@ -265,8 +287,11 @@ function figuresOf(window: HealingWindow | undefined, actor: number) {
 }
 
 // Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
-export function buildReport(chunks: Iterable<Uint8Array>): Report {
-  const players = new Map<number, number>();
+// Reports built with one players map (actor id to number) keep each player's number across files.
+export function buildReport(
+  chunks: Iterable<Uint8Array>,
+  players = new Map<number, number>(),
+): Report {
   const windows: Omit<
     WindowReport,
     "deaths" | "zone" | "visit" | "outcome" | "progress"

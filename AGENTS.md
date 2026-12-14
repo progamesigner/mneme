@@ -17,7 +17,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
-  Recognized kinds are 00, 01, 03, 11, 21, 22, 24, 25, 26, 30, 33 and 260; other kinds are retained as raw with unknown-record-type.
+  Recognized kinds are 00, 01, 03, 11, 21, 22, 24, 25, 26, 30, 33 and 260 (249/253 are read only by readHeader, as raw records); other kinds are retained as raw with unknown-record-type.
   Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 170 tests (140 source-act, 17 combat, 13 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 176 tests (144 source-act, 17 combat, 15 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -149,6 +149,12 @@ Do not upload logs, publish, deploy, or push without a request.
   summarized windows and groupWindows bestWipe; the page shows remaining % on wipe tags, the group's best and the main target.
   Verified with private/progress-expect.py and progress-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B (11/12/9 windows). About 10% slower in Node.
   Gaps: multi-boss or id-changing phases may pick a dead target (not seen in these logs); HP is before the last hit.
+
+- Multi-file import: readHeader (header.ts) reads the first 64 KiB: ACT record count, invalid lines, plugin version (253), language and region (249, last wins).
+  The worker takes a batch of files plus the player map, skips files whose header has no more records than invalid lines, and posts each report as it finishes.
+  buildReport(chunks, players) shares numbers across files; groupFiles groups per file and sorts by start. The page adds files, skips duplicates, stops reading
+  (keeping finished files), clears, and offers manual region and game version fields (memory only, not used by the analysis yet).
+  Verified: three logs give plugin 3.0.3.7, regions Global/TC/TC; shared numbering is a pure relabel (0 conflicts, JSON equal after relabel; 36 players in all).
 
 ## Next task for 1.0
 
