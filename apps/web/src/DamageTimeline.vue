@@ -133,22 +133,46 @@ const jobOf = (player: number) => {
   const job = props.window.rows.find((r) => r.player === player)?.abbreviation;
   return job === undefined || job === "unknown" ? "未知" : job;
 };
-// The chosen player's casts, one row per skill with the most cast first; rows past MAX_SKILLS are counted, not drawn.
+// The chosen player's casts: one row of all GCDs, then one row per skill (GCDs, abilities, others; most cast
+// first within each); rows past MAX_SKILLS are counted, not drawn.
 const MAX_SKILLS = 14;
+const KIND_ORDER = { gcd: 0, ogcd: 1, other: 2 } as const;
+const KIND_TEXT = { gcd: "GCD", ogcd: "能力技", other: "其他" } as const;
 const track = computed(() => {
   if (who.value === "team") return undefined;
   const row = props.window.rows.find((r) => r.player === who.value);
   if (row === undefined) return undefined;
   const skills = [...row.skills].sort(
-    (a, b) => b.casts - a.casts || a.actionId - b.actionId,
+    (a, b) =>
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      b.casts - a.casts ||
+      a.actionId - b.actionId,
   );
+  const gcds = skills.filter((k) => k.kind === "gcd");
+  const all = gcds.flatMap((k) => k.times);
   return {
-    rows: skills.slice(0, MAX_SKILLS).map((k) => ({
-      key: `${k.pet}:${k.actionId}`,
-      name: `${k.name || "（無名稱）"}${k.pet ? "（寵物）" : ""}`,
-      casts: k.casts,
-      ticks: k.times.map((t) => left(t)),
-    })),
+    rows: [
+      ...(gcds.length > 1
+        ? [
+            {
+              key: "all-gcd",
+              name: "全部 GCD",
+              kind: "GCD",
+              type: "gcd",
+              casts: all.length,
+              ticks: all.map(left),
+            },
+          ]
+        : []),
+      ...skills.slice(0, MAX_SKILLS).map((k) => ({
+        key: `${k.pet}:${k.actionId}`,
+        name: `${k.name || "（無名稱）"}${k.pet ? "（寵物）" : ""}`,
+        kind: KIND_TEXT[k.kind],
+        type: k.kind,
+        casts: k.casts,
+        ticks: k.times.map((t) => left(t)),
+      })),
+    ],
     hidden: skills.length - MAX_SKILLS,
   };
 });
@@ -288,11 +312,13 @@ const left = (offsetMs: number) =>
     </div>
     <div v-if="track" class="track">
       <p>
-        {{ label(who as number) }}的施放（每列一個技能，依次數排序；目前不分 GCD
-        與能力技）
+        {{ label(who as number) }} 的施放（第一列是全部
+        GCD，接著每列一個技能，依 GCD、能力技、其他排列，各組內依次數排序）
       </p>
-      <div v-for="r in track.rows" :key="r.key" class="skill">
-        <span class="name" :title="r.name">{{ r.name }} · {{ r.casts }}</span>
+      <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
+        <span class="name" :title="`${r.name}（${r.kind}）`"
+          >{{ r.name }} · {{ r.casts }}</span
+        >
         <span class="ticks" aria-hidden="true">
           <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
         </span>
@@ -488,6 +514,12 @@ rect:hover {
   height: 12px;
   background: var(--accent);
   transform: translateX(-1px);
+}
+.ogcd .ticks i {
+  background: #f0b35a;
+}
+.other .ticks i {
+  background: var(--muted);
 }
 .selection {
   position: absolute;

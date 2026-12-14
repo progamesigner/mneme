@@ -80,6 +80,9 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           damage: 4000,
           heal: 0,
           times: [1000, 4400],
+          kind: "other",
+          recastMs: undefined,
+          charges: undefined,
         },
       ],
     },
@@ -104,6 +107,9 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           damage: 1000,
           heal: 0,
           times: [2000],
+          kind: "other",
+          recastMs: undefined,
+          charges: undefined,
         },
       ],
     },
@@ -597,11 +603,39 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
       damage: 4000,
       heal: 0,
       times: [1000, 4400],
+      kind: "other",
+      recastMs: undefined,
+      charges: undefined,
     },
   ]);
   for (const w of report.windows)
     for (const row of w.rows)
       expect(row.skills.reduce((sum, s) => sum + s.damage, 0)).toBe(row.damage);
+});
+
+test("skill rows say whether the action is a GCD or an ability and give its base recast", () => {
+  const as = (line: string, id: number, name: string) =>
+    line.replace("|7|Ability|", `|${id.toString(16)}|${name}|`);
+  const report = buildReport(
+    chunks(
+      [
+        combatant("10000001", 0x18),
+        combat(1, true),
+        as(hit(2, "10000001", 100), 25859, "Glare III"),
+        as(hit(3, "10000001", 100), 3606, "Lightspeed"),
+        hit(4, "10000001", 100),
+        combat(5, false),
+      ].join(""),
+    ),
+  );
+  const skills = report.windows[0]?.rows[0]?.skills ?? [];
+  expect(
+    skills.map((k) => [k.actionId, k.kind, k.recastMs, k.charges]),
+  ).toEqual([
+    [7, "other", undefined, undefined],
+    [3606, "ogcd", 90000, 2],
+    [25859, "gcd", 2500, 0],
+  ]);
 });
 
 test("windows list enemies' cast bars from the window start; players' bars are left out", () => {

@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 193 tests (154 source-act, 17 combat, 22 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 196 tests (156 source-act, 17 combat, 23 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -184,6 +184,11 @@ Do not upload logs, publish, deploy, or push without a request.
 - Partial results: buildReport(chunks, players, onWindow) offers a snapshot after each summarized window (copy of the player map, final report
   unchanged, tested); the worker posts partial reports (first at once, then at most 1/s); stopping keeps a file's shown windows as 已停止.
 - Personal track: choosing a player on the timeline draws one row of cast ticks per skill (SkillRow.times), most casts first, up to 14 rows.
+- Action data (user decision: XIVAPI, since cactbot has no recast data): scripts/gen-action-data.mjs turns a saved XIVAPI v2 Action sheet into
+  action-data.ts (1713 player actions: GCD = cooldown group 58, else ability; recast, charges); actionInfo/actionKind (actions.ts). SkillRow gets
+  kind/recastMs/charges (pets: other); the skill table shows type and base recast; the personal track adds an all-GCD row and groups GCD, ability, other.
+  Verified with private/actions-expect.py and actions-check.mjs: 0 mismatches over 51501 ids and per-kind cast totals on the three logs.
+  Gaps: global data vs TC 7.3; speed and buffs do not change recastMs.
 
 ## Next task for 1.0
 

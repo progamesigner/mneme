@@ -375,8 +375,22 @@
 
 ### 個人軌道
 
-- 時間軸「顯示」選一位玩家時，圖下方逐列畫出他每個技能的施放時間（`SkillRow.times`，距開場毫秒），依次數排序，最多 14 列，其餘註明筆數。
-  刻度與 DPS 圖、敵方詠唱共用同一條時間軸。沒有技能資料表，所以還不分 GCD 與能力技。
+- 時間軸「顯示」選一位玩家時，圖下方逐列畫出他每個技能的施放時間（`SkillRow.times`，距開場毫秒），最多 14 列，其餘註明筆數。
+  刻度與 DPS 圖、敵方詠唱共用同一條時間軸。第一列合併全部 GCD（至少兩種 GCD 時才畫），其餘依 GCD、能力技、其他分組，組內依次數排序；能力技刻度為橘色，其他為灰色。
+
+### 技能資料表（GCD、能力技與冷卻）
+
+- 來源是 XIVAPI v2 的 Action 表（使用者選定；cactbot 沒有冷卻資料）。`scripts/gen-action-data.mjs` 讀存下的整張表（51,501 列），
+  寫出 `packages/source-act/src/action-data.ts`：非 PvP、屬於玩家（IsPlayerAction、ClassJobLevel > 0 或有 ClassJob）的技能，
+  CooldownGroup 或 AdditionalCooldownGroup 為 58（遊戲的 GCD 計時）記為 GCD，其餘 ActionCategory 4（Ability）記為能力技，共 1,713 個。
+  不在 GCD 上的魔法或戰技（多半是同名技能的效果列，例如 27524 魂靈風息）時機不明，不收。來源與著作權說明在 `third-party/xivapi/README.md`。
+- `actionInfo(id)`（actions.ts）回傳 `{ kind, recastMs, charges }`；不在表內為 `undefined`，`actionKind` 回 `other`（普通攻擊、衝刺、道具、極限技）。
+  `recastMs` 對一般 GCD 是基礎 GCD 長度，對有自己冷卻的 GCD（如魂靈風息）與能力技是該技能冷卻；技速、詠速與狀態造成的變化都沒算。
+- 報表每個 `SkillRow` 多 `kind`、`recastMs`、`charges`；寵物的技能一律是 `other`。技能表多「類型」與「基礎冷卻」兩欄。
+- 驗證：private/actions-expect.py 自己從 XIVAPI 原始資料分類全部 51,501 個 ID，並從 casts 預期檔數出每份紀錄各類施放次數；
+  private/actions-check.mjs 逐一比對 `actionInfo`（0 筆不一致），並比對報表各類次數（GCD／能力技／其他／寵物：7873／1852／3660／395、
+  13551／6689／10323／538、13801／5806／7199／575，全部相同）。改壞一個 ID 和一份計數報 2 筆。
+- 缺口：XIVAPI 是國際版最新資料，臺灣伺服器是 7.3，個別技能的冷卻可能不同；沒有中文技能名，畫面用紀錄中的名稱。
 
 ### 區間統計
 

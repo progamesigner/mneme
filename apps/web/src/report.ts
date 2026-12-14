@@ -1,5 +1,7 @@
 import type { WindowSeries } from "@review/combat";
 import {
+  type ActionKind,
+  actionInfo,
   type BossProgress,
   type CastBarWindow,
   type CastWindow,
@@ -49,6 +51,11 @@ export type SkillRow = Readonly<{
   heal: number;
   // Each cast's time from the window start, in order.
   times: readonly number[];
+  // From the action table (actionInfo); a pet's action is always "other".
+  kind: ActionKind;
+  // Base recast and charges from the same table; undefined for "other".
+  recastMs: number | undefined;
+  charges: number | undefined;
 }>;
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
@@ -392,6 +399,9 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
       damage: number;
       heal: number;
       times: number[];
+      kind: ActionKind;
+      recastMs: number | undefined;
+      charges: number | undefined;
     }
   >();
   for (const cast of window?.casts ?? []) {
@@ -399,6 +409,7 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
     const key = `${cast.pet ? "p" : "s"}${cast.actionId}`;
     let row = found.get(key);
     if (row === undefined) {
+      const info = cast.pet ? undefined : actionInfo(cast.actionId);
       row = {
         actionId: cast.actionId,
         name: cast.name,
@@ -407,6 +418,9 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
         damage: 0,
         heal: 0,
         times: [],
+        kind: info?.kind ?? "other",
+        recastMs: info?.recastMs,
+        charges: info?.charges,
       };
       found.set(key, row);
     }

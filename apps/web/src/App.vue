@@ -17,6 +17,7 @@ import {
   groupFiles,
   type RecapReport,
   type Report,
+  type SkillRow,
 } from "./report";
 import type { WorkerMessage, WorkerRequest } from "./report.worker";
 
@@ -64,6 +65,12 @@ const updateSW = registerSW({
 });
 
 const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
+const kindText = { gcd: "GCD", ogcd: "能力技", other: "—" } as const;
+// Table recast in seconds, with the charge count when an action stores more than one use.
+const recastText = (k: SkillRow) =>
+  k.recastMs === undefined
+    ? "—"
+    : `${k.recastMs / 1000} 秒${(k.charges ?? 0) > 1 ? `，${k.charges} 次` : ""}`;
 const clock = new Intl.DateTimeFormat("zh-TW", {
   hour: "2-digit",
   minute: "2-digit",
@@ -584,6 +591,8 @@ onBeforeUnmount(() => {
                         <thead>
                           <tr>
                             <th>技能</th>
+                            <th>類型</th>
+                            <th>基礎冷卻</th>
                             <th>次數</th>
                             <th>傷害</th>
                             <th>占比</th>
@@ -599,6 +608,8 @@ onBeforeUnmount(() => {
                               {{ k.name || "（無名稱）"
                               }}<template v-if="k.pet">（寵物）</template>
                             </td>
+                            <td>{{ kindText[k.kind] }}</td>
+                            <td>{{ recastText(k) }}</td>
                             <td>{{ k.casts }}</td>
                             <td>
                               {{ k.damage ? number.format(k.damage) : "—" }}
@@ -1058,6 +1069,7 @@ h2 {
 /* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
 .skills td + td {
   padding-left: 12px;
+  text-align: right;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
 .skills th + th {
@@ -1071,6 +1083,11 @@ h2 {
 .skills th:first-child {
   text-align: left;
   white-space: normal;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
+.skills td:nth-child(2),
+.skills th:nth-child(2) {
+  text-align: left;
 }
 @media (max-width: 480px) {
   table {
