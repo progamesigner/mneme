@@ -10,6 +10,7 @@ import {
   groupWindows,
   mergeCasts,
   mergeSpans,
+  playerAdvice,
   type Report,
   rangeStats,
   type SkillRow,
@@ -1067,4 +1068,68 @@ test("a cast's GCD starts at its own cast bar when one fits, else at the cast", 
   const [k] = report.windows[0]?.rows[0]?.skills ?? [];
   expect(k?.times).toEqual([2600, 7000, 9000]);
   expect(k?.starts).toEqual([1000, 7000, 9000]);
+});
+
+test("playerAdvice keeps the worst death, GCD gap and damage cooldown hold, in that order", () => {
+  const gcds = [0, 2500, 5000, 7500, 10000, 15000, 17500, 40000, 42500];
+  const skills = [
+    { actionId: 1, name: "g", kind: "gcd", gcdMs: 2500, times: gcds },
+    // 60 s cooldown used at 0 and 75 s: ready at 60 s, held 15 s.
+    {
+      actionId: 2,
+      name: "c",
+      kind: "ogcd",
+      recastMs: 60000,
+      charges: 1,
+      damage: 1,
+      times: [0, 75000],
+    },
+    // Held as long but deals no damage: never advised.
+    {
+      actionId: 3,
+      name: "h",
+      kind: "ogcd",
+      recastMs: 60000,
+      charges: 1,
+      damage: 0,
+      times: [0, 75000],
+    },
+  ] as unknown as SkillRow[];
+  const w = {
+    durationMs: 90000,
+    rows: [{ player: 1, skills }],
+    deaths: [
+      { player: 1, offsetMs: 20000 },
+      { player: 2, offsetMs: 30000 },
+    ],
+    revives: [{ player: 1, offsetMs: 26000 }],
+    downtime: [],
+  } as unknown as WindowReport;
+  // Gap 10–15 s idles 2.5 s from 12.5 s; 17.5–40 s has the death between, so it is skipped.
+  // Death 20–26 s (6 s), the gap (2.5 s), then the cooldown hold 60–75 s although it is longest.
+  expect(playerAdvice(w, 1)).toEqual([
+    {
+      kind: "death",
+      fromMs: 20000,
+      toMs: 26000,
+      scoreMs: 6000,
+      count: 1,
+      deathIndex: 0,
+    },
+    { kind: "idle", fromMs: 12500, toMs: 15000, scoreMs: 2500, count: 1 },
+    {
+      kind: "cooldown",
+      fromMs: 60000,
+      toMs: 75000,
+      scoreMs: 15000,
+      count: 1,
+      cooldown: expect.objectContaining({ actionId: 2 }),
+    },
+  ]);
+
+  // Without the death the 17.5–40 s gap counts, but over LONG_GAP_MS it may be a mechanic and is not the advised one.
+  expect(
+    playerAdvice({ ...w, deaths: [], revives: [] }, 1).map((a) => a.kind),
+  ).toEqual(["idle", "cooldown"]);
+  expect(playerAdvice(w, 9)).toEqual([]);
 });

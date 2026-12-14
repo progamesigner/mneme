@@ -31,6 +31,19 @@ watch(
   },
 );
 
+// Context around a focused stretch, so the lead-in and what follows are in view.
+const FOCUS_PAD_MS = 5000;
+// Shows one player's track and selects [fromMs, toMs] with some context; used by the advice links.
+defineExpose({
+  focus(player: number, fromMs: number, toMs: number) {
+    who.value = player;
+    range.value = [
+      Math.max(0, fromMs - FOCUS_PAD_MS),
+      Math.min(span.value, toMs + FOCUS_PAD_MS),
+    ];
+  },
+});
+
 const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
 const clock = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;

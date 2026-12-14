@@ -12,6 +12,7 @@ import {
 } from "vue";
 import DamageTimeline from "./DamageTimeline.vue";
 import {
+  type Advice,
   cooldownUses,
   type DeathSource,
   deadSpans,
@@ -21,6 +22,7 @@ import {
   groupFiles,
   MIN_GCD_INTERVALS,
   mergeSpans,
+  playerAdvice,
   type RecapReport,
   type Report,
   type SkillRow,
@@ -254,6 +256,47 @@ const cooldownText = (player: number) => {
         text: `${u.name}（冷卻 ${u.recastMs / 1000} 秒${charges}）：用了 ${u.uses} 次，最多可用 ${u.possible} 次；轉好後放著共 ${seconds(u.heldMs)}，最長一次從 ${elapsed(longest[0])} 起 ${seconds(longest[1] - longest[0])}。${early}${base}${role}`,
       };
     });
+};
+// The timeline, for jumping to an advised stretch.
+const timeline = ref<InstanceType<typeof DamageTimeline>>();
+const review = async (player: number, a: Advice) => {
+  timeline.value?.focus(player, a.fromMs, a.toMs);
+  await nextTick();
+  document.getElementById("timeline")?.scrollIntoView({ block: "start" });
+  document.getElementById("timeline")?.focus({ preventScroll: true });
+};
+// Each advice in words: what and when, the basis, the likely effect and what to try next time.
+const adviceText = (a: Advice) => {
+  const end = current.value?.durationMs ?? 0;
+  if (a.kind === "death") {
+    const back =
+      a.toMs < end
+        ? `${seconds(a.scoreMs)}後復活`
+        : `到場次結束都沒有復活（${seconds(a.scoreMs)}）`;
+    return {
+      what: `${elapsed(a.fromMs)} 死亡，${back}。${a.count > 1 ? `這場共死亡 ${a.count} 次，這是倒地最久的一次。` : ""}`,
+      basis: "死亡到復活之間沒有任何輸出或治療。",
+      next: "看死前經過，找出致死的傷害，下次提前減傷或避開。",
+      uncertain: false,
+    };
+  }
+  if (a.kind === "idle")
+    return {
+      what: `${elapsed(a.fromMs)} 起 GCD 空了 ${seconds(a.scoreMs)}。${a.count > 1 ? `這場共有 ${a.count} 段 2 秒以上的空轉，這是最長的一段。` : ""}`,
+      basis:
+        "相鄰兩個 GCD 的間隔扣掉估計的 GCD 長度；10 秒以上、可能是機制的空檔不列入。",
+      next: "移動時改用瞬發技能，或提前走位，讓 GCD 不中斷。",
+      uncertain: false,
+    };
+  const u = a.cooldown;
+  const used = a.toMs < end ? "才用" : "，到場次結束都沒有再用";
+  return {
+    what: `${u?.name} 在 ${elapsed(a.fromMs)} 已轉好，放了 ${seconds(a.scoreMs)}${used}。全場用了 ${u?.uses} 次，最多可用 ${u?.possible} 次。`,
+    basis:
+      "冷卻轉好之後還沒用掉的時間；延遲不等於少用一次，如果是在等團隊增益，延後可能是對的。",
+    next: "如果不是在等爆發，轉好就先用掉。",
+    uncertain: (u?.early ?? 0) > 0 || !u?.levelCap,
+  };
 };
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
@@ -658,6 +701,42 @@ onBeforeUnmount(() => {
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
                     <td :colspan="8 + buffColumns.length">
+                      <h3>先回看這幾段</h3>
+                      <p v-if="playerAdvice(current, row.player).length === 0">
+                        這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。
+                      </p>
+                      <ol v-else class="advice">
+                        <li
+                          v-for="a in playerAdvice(current, row.player)"
+                          :key="a.kind"
+                        >
+                          <p>
+                            <strong>{{ adviceText(a).what }}</strong>
+                            <template v-if="adviceText(a).uncertain">
+                              有比資料表早用的紀錄或只有基礎數值，這項不確定。
+                            </template>
+                          </p>
+                          <p>依據：{{ adviceText(a).basis }}</p>
+                          <p>下次可試：{{ adviceText(a).next }}</p>
+                          <p class="actions">
+                            <button
+                              type="button"
+                              @click="review(row.player, a)"
+                            >
+                              在時間軸上看 {{ elapsed(a.fromMs) }}–{{
+                                elapsed(a.toMs)
+                              }}
+                            </button>
+                            <button
+                              v-if="a.deathIndex !== undefined"
+                              type="button"
+                              @click="showDeath(a.deathIndex)"
+                            >
+                              看死前經過
+                            </button>
+                          </p>
+                        </li>
+                      </ol>
                       <h3>GCD 空轉</h3>
                       <p v-if="!idleText(row.player)">
                         這場這位玩家的 GCD
@@ -775,8 +854,13 @@ onBeforeUnmount(() => {
           <p v-else>
             這場沒有團隊增益；點選玩家可列出他的技能與身上所有狀態的覆蓋率。
           </p>
-          <h2>時間軸</h2>
-          <DamageTimeline :window="current" :label="label" @death="showDeath" />
+          <h2 id="timeline" tabindex="-1">時間軸</h2>
+          <DamageTimeline
+            ref="timeline"
+            :window="current"
+            :label="label"
+            @death="showDeath"
+          />
           <p v-if="current.hot > 0">
             持續回復（HoT）共 {{ number.format(current.hot) }}：ACT
             把同一位玩家身上所有 HoT
@@ -1119,6 +1203,29 @@ button.player[aria-expanded="true"] {
 }
 .effects li.party {
   color: var(--accent);
+}
+ol.advice {
+  margin: 0;
+  padding-left: 24px;
+  font-size: 14px;
+}
+.advice > li {
+  display: list-item;
+  margin-bottom: 12px;
+}
+.advice p {
+  margin: 2px 0;
+}
+.advice .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.advice button {
+  min-height: 32px;
+  padding: 0 10px;
+  color: inherit;
 }
 h2 {
   font-size: 18px;
