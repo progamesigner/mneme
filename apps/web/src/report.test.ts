@@ -428,3 +428,49 @@ test("groupWindows puts consecutive windows of one visit together and counts out
     [0, undefined, 15, [15], 0, 0],
   ]);
 });
+
+test("summarized windows carry the main target's remaining HP; groups keep the best wipe", () => {
+  const on = (s: number, target: string, name: string, hp: number) => {
+    const tail = Array<string>(30).fill("0");
+    tail[0] = String(hp);
+    tail[1] = "1000";
+    tail[22] = "1";
+    const pairs = ["3", "10000", ...Array(14).fill("0")];
+    return `21|${T(s)}|10000001|P|7|A|${target}|${name}|${[...pairs, ...tail].join("|")}|c\n`;
+  };
+  const report = buildReport(
+    chunks(
+      [
+        combat(1, true),
+        on(2, "40000010", "Boss", 900),
+        on(3, "40000010", "Boss", 250),
+        combat(4, false),
+        combat(5, true),
+        combat(6, false),
+      ].join(""),
+    ),
+  );
+  expect(report.windows[0]?.progress).toEqual({
+    name: "Boss",
+    hp: 250,
+    maxHp: 1000,
+  });
+  expect(report.windows[1]?.progress).toBeUndefined();
+  const w = (outcome: string, hp?: number) =>
+    ({
+      visit: 1,
+      zone: undefined,
+      startMs: 0,
+      outcome,
+      progress: hp === undefined ? undefined : { name: "B", hp, maxHp: 100 },
+    }) as unknown as WindowReport;
+  const [g] = groupWindows([
+    w("wipe", 40),
+    w("wipe", 12),
+    w("clear", 1),
+    w("unknown", 5),
+    w("wipe"),
+  ]);
+  expect(g?.bestWipe).toBe(0.12);
+  expect(groupWindows([w("clear", 1)])[0]?.bestWipe).toBeUndefined();
+});

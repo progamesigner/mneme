@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 165 tests (136 source-act, 17 combat, 12 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 170 tests (140 source-act, 17 combat, 13 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -143,6 +143,12 @@ Do not upload logs, publish, deploy, or push without a request.
   outcome items; the report adds zone/visit/outcome and groupWindows; the page groups by visit, tags results and folds stays without damage data.
   Verified with private/outcomes-expect.py and outcomes-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B; 3c/2w/56u, 12w, 7w/2c. The wait path is synthetic-only.
   Gaps: no progress (boss HP at wipe), no multi-file import, no manual zone or version correction.
+
+- Wipe progress: bossProgress (progress.ts) per window: main target = enemy (40) hit by a player or player pet with the largest max HP on its
+  last line (ties: first seen); its last logged HP (before that hit). summarizeLog reads it from bytes (progress items); the report adds progress on
+  summarized windows and groupWindows bestWipe; the page shows remaining % on wipe tags, the group's best and the main target.
+  Verified with private/progress-expect.py and progress-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B (11/12/9 windows). About 10% slower in Node.
+  Gaps: multi-boss or id-changing phases may pick a dead target (not seen in these logs); HP is before the last hit.
 
 ## Next task for 1.0
 

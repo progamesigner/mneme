@@ -13,6 +13,7 @@ import {
 } from "./jobs";
 import { eachLine, lineParser, utf8Sequence } from "./lines";
 import { type EncounterOutcome, outcomeTracker } from "./outcomes";
+import { type BossProgress, progressTracker } from "./progress";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
 import { timestampMs } from "./time";
 
@@ -47,8 +48,18 @@ export type OutcomeItem = Readonly<{
   type: "outcome";
   outcome: EncounterOutcome;
 }>;
+export type ProgressItem = Readonly<{
+  type: "progress";
+  progress: BossProgress;
+}>;
 // Items that come out beside the job summaries, before the next one.
-type SideItem = UptimeItem | DeathItem | HealingItem | SeriesItem | OutcomeItem;
+type SideItem =
+  | UptimeItem
+  | DeathItem
+  | HealingItem
+  | SeriesItem
+  | OutcomeItem
+  | ProgressItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
@@ -56,7 +67,8 @@ type SideItem = UptimeItem | DeathItem | HealingItem | SeriesItem | OutcomeItem;
 // playerDeaths(decodeActEvents(chunks, reportKinds)), in order; the HealingItems hold the windows of
 // takenAndHealing(decodeActEvents(chunks, reportKinds)), in order; the SeriesItems hold the windows of
 // seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
-// the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
+// bossProgress(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -100,6 +112,7 @@ function* inputs(
   const deaths = deathTracker();
   const healing = healingTracker();
   const outcomes = outcomeTracker();
+  const progress = progressTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -148,6 +161,9 @@ function* inputs(
       outcomes.close(item.encounter, decided);
       pushOutcomes();
       deaths.close(item.encounter);
+      const boss = progress.close(item.encounter);
+      if (boss)
+        uptime.push(Object.freeze({ type: "progress", progress: boss }));
       const healed = healing.close(item.encounter);
       if (healed)
         uptime.push(Object.freeze({ type: "healing", healing: healed }));
@@ -206,6 +222,7 @@ function* inputs(
       } else if (event.type === "action-effect") {
         deaths.hit(event);
         healing.action(event, scanner.window?.lineNumber);
+        progress.action(event, scanner.window?.lineNumber);
         const window = scanner.window;
         for (const input of combatInput([
           { type: "action-effect", event, window },
@@ -471,6 +488,16 @@ function* inputs(
       return true;
     }
     if (windowId === undefined || caster === 0) return true;
+    // As progressTracker.action; the name is decoded only for a target's first line in the window.
+    progress.hit(
+      windowId,
+      caster,
+      target,
+      decimal(b, at[12] as number, at[13] as number),
+      decimal(b, at[14] as number, at[15] as number),
+      lineNumber,
+      () => names.decode(b.subarray(at[10] as number, at[11] as number)),
+    );
     const player = caster;
     let heal = 0;
     for (let i = 0; i < 16; i += 2) {

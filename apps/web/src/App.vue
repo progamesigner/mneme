@@ -39,6 +39,8 @@ const clock = new Intl.DateTimeFormat("zh-TW", {
   hourCycle: "h23",
 });
 const percent = (share: number) => `${Math.round(share * 100)}%`;
+// Boss HP keeps one decimal: wipes near the end differ by fractions of a percent.
+const remaining = (share: number) => `${(share * 100).toFixed(1)}%`;
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 const duration = (ms: number | undefined) =>
   ms === undefined
@@ -198,6 +200,9 @@ onBeforeUnmount(() => {
             <template v-if="g.clears || g.wipes">
               · 通關 {{ g.clears }} · 滅團 {{ g.wipes }}
             </template>
+            <template v-if="g.bestWipe !== undefined">
+              · 最佳 {{ remaining(g.bestWipe) }}
+            </template>
           </legend>
           <button
             v-for="w in g.windows"
@@ -211,7 +216,11 @@ onBeforeUnmount(() => {
             {{ clock.format(w.startMs) }} ·
             {{ duration(w.durationMs) }}
             <span v-if="w.outcome === 'clear'" class="tag clear">通關</span>
-            <span v-else-if="w.outcome === 'wipe'" class="tag wipe">滅團</span>
+            <span v-else-if="w.outcome === 'wipe'" class="tag wipe">{{
+              w.progress
+                ? `滅團 ${remaining(w.progress.hp / w.progress.maxHp)}`
+                : "滅團"
+            }}</span>
             <span v-if="w.status !== 'summary'" class="tag">{{
               w.status === "no-skill-data" ? "無傷害" : "無效"
             }}</span>
@@ -231,6 +240,10 @@ onBeforeUnmount(() => {
           <p aria-live="polite">
             <strong>{{ number.format(current.dps) }}</strong> DPS · 總傷害
             {{ number.format(current.damage) }}
+            <template v-if="current.progress">
+              <br>主要目標 {{ current.progress.name }}：剩
+              {{ remaining(current.progress.hp / current.progress.maxHp) }} HP
+            </template>
           </p>
           <label
             v-if="current.partyBuffs.length !== current.mergedBuffs.length"
@@ -410,6 +423,8 @@ onBeforeUnmount(() => {
       場次依進入地區的時段分組；通關與滅團取自 ACT
       記下的副本勝利與淡出／淡入訊號（cactbot LogGuide 第 33
       行），沒有訊號的場次（例如野外或小怪）不標示。
+      主要目標是場次內被打過、最大 HP 最高的敵人；剩餘 HP 取它最後一次被打時 ACT
+      記下的值（該擊生效前）。
       覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
       承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。
       溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前

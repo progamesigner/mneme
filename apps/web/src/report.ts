@@ -1,5 +1,6 @@
 import type { WindowSeries } from "@review/combat";
 import {
+  type BossProgress,
   type EncounterOutcome,
   type HealingWindow,
   type PlayerDeath,
@@ -80,6 +81,8 @@ export type WindowReport = Readonly<{
   visit: number;
   // From 33 victory and fade signals (outcomes.ts in source-act).
   outcome: EncounterOutcome["outcome"];
+  // The main target (largest max HP among enemies hit) and its last logged HP; progress.ts in source-act.
+  progress: Readonly<{ name: string; hp: number; maxHp: number }> | undefined;
   startMs: number;
   durationMs: number | undefined;
   status: "summary" | "no-skill-data" | "invalid";
@@ -104,11 +107,16 @@ export type WindowGroup<W> = Readonly<{
   windows: readonly W[];
   clears: number;
   wipes: number;
+  // The lowest remaining HP share of a main target among the group's wipes.
+  bestWipe: number | undefined;
 }>;
 
 // Consecutive windows with the same visit form one group: one stay in one zone, in log order.
 export function groupWindows<
-  W extends Pick<WindowReport, "visit" | "zone" | "startMs" | "outcome">,
+  W extends Pick<
+    WindowReport,
+    "visit" | "zone" | "startMs" | "outcome" | "progress"
+  >,
 >(windows: readonly W[]): readonly WindowGroup<W>[] {
   const groups: {
     visit: number;
@@ -134,6 +142,11 @@ export function groupWindows<
         windows: Object.freeze(g.windows),
         clears: g.windows.filter((w) => w.outcome === "clear").length,
         wipes: g.windows.filter((w) => w.outcome === "wipe").length,
+        bestWipe: g.windows.reduce<number | undefined>((best, w) => {
+          if (w.outcome !== "wipe" || w.progress === undefined) return best;
+          const share = w.progress.hp / w.progress.maxHp;
+          return best === undefined || share < best ? share : best;
+        }, undefined),
       }),
     ),
   );
@@ -236,6 +249,12 @@ export function binSeries(
   return { binMs, dps };
 }
 
+function progressOf(boss: BossProgress | undefined) {
+  if (boss === undefined) return undefined;
+  const { name, hp, maxHp } = boss;
+  return Object.freeze({ name, hp, maxHp });
+}
+
 function figuresOf(window: HealingWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
   return {
@@ -248,8 +267,11 @@ function figuresOf(window: HealingWindow | undefined, actor: number) {
 // Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
 export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const players = new Map<number, number>();
-  const windows: Omit<WindowReport, "deaths" | "zone" | "visit" | "outcome">[] =
-    [];
+  const windows: Omit<
+    WindowReport,
+    "deaths" | "zone" | "visit" | "outcome" | "progress"
+  >[] = [];
+  const progress = new Map<number, BossProgress>();
   // A window's outcome can wait for lines after its summary, so outcomes are joined at the end too.
   const outcomes = new Map<number, EncounterOutcome>();
   const uptime = new Map<number, UptimeWindow>();
@@ -265,6 +287,10 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       const list = deaths.get(windowId) ?? [];
       list.push(item.death);
       deaths.set(windowId, list);
+      continue;
+    }
+    if (item.type === "progress") {
+      progress.set(item.progress.windowId, item.progress);
       continue;
     }
     if (item.type === "outcome") {
@@ -362,6 +388,9 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       zone: outcomes.get(window.windowId)?.zone,
       visit: outcomes.get(window.windowId)?.visit ?? 0,
       outcome: outcomes.get(window.windowId)?.outcome ?? "unknown",
+      progress: progressOf(
+        window.status === "summary" ? progress.get(window.windowId) : undefined,
+      ),
       deaths: Object.freeze(
         (deaths.get(window.windowId) ?? []).map((death) =>
           Object.freeze({

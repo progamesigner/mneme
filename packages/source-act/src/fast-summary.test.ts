@@ -9,6 +9,7 @@ import { takenAndHealing } from "./healing";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
 import { validUtf8 } from "./lines";
 import { encounterOutcomes } from "./outcomes";
+import { bossProgress } from "./progress";
 import { statusUptime } from "./status-uptime";
 
 const encoder = new TextEncoder();
@@ -46,6 +47,7 @@ const general = (bytes: Uint8Array) => ({
   deaths: [...playerDeaths(decodeActEvents([bytes], reportKinds))],
   healing: [...takenAndHealing(decodeActEvents([bytes], reportKinds))],
   outcomes: [...encounterOutcomes(decodeActEvents([bytes], reportKinds))],
+  progress: [...bossProgress(decodeActEvents([bytes], reportKinds))],
   series: [
     ...seriesWindows(
       [
@@ -65,13 +67,15 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "death" &&
         i.type !== "healing" &&
         i.type !== "series" &&
-        i.type !== "outcome",
+        i.type !== "outcome" &&
+        i.type !== "progress",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
     healing: items.flatMap((i) => (i.type === "healing" ? [i.healing] : [])),
     series: items.flatMap((i) => (i.type === "series" ? [i.series] : [])),
     outcomes: items.flatMap((i) => (i.type === "outcome" ? [i.outcome] : [])),
+    progress: items.flatMap((i) => (i.type === "progress" ? [i.progress] : [])),
   };
 };
 
@@ -257,7 +261,14 @@ function line(r: Random, second: number): string {
       ["3", "1000100"],
     ]);
     const pairs = [...pair, ...Array<string>(14).fill("0")];
-    const target = r.pick(["10000001", "10000001", ...players]);
+    // Enemies too, so windows have a main target for progress.
+    const target = r.pick([
+      "10000001",
+      "10000001",
+      ...players,
+      "40000001",
+      "400000AA",
+    ]);
     return `${r.pick(["21", "22"])}|${at}|${r.pick([...players, ...others])}|S|ABD4|${r.pick(["Hit", "名\xff字"])}|${target}|T|${[...pairs, ...tail].join("|")}|c`;
   }
   if (kind < 0.55) return statusLine(r, at);
@@ -302,6 +313,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let hot = 0;
   let buckets = 0;
   const decided = { clear: 0, wipe: 0, unknown: 0 };
+  let progressed = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -316,6 +328,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     late += expected.deaths.filter((d) => d.afterEnd).length;
     for (const d of expected.deaths) recap += d.recap.length;
     for (const o of expected.outcomes) decided[o.outcome]++;
+    progressed += expected.progress.length;
     for (const w of expected.series)
       for (const a of w.actors)
         buckets += a.buckets.filter((v) => v > 0).length;
@@ -349,6 +362,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(buckets).toBeGreaterThan(20);
   expect(decided.clear).toBeGreaterThan(20);
   expect(decided.wipe).toBeGreaterThan(20);
+  expect(progressed).toBeGreaterThan(20);
 }, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
