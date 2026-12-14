@@ -24,6 +24,7 @@ import {
   rangeStats,
   type SkillRow,
   statusesAt,
+  timelineGaps,
   type WindowReport,
   windowEvents,
   windowPhases,
@@ -1510,4 +1511,33 @@ test("cooldownUses shortens a recovering charge for each own reducing cast", () 
   expect(
     cooldownUses([row(52, "ogcd", [0, 1000, 40000]), pet], 50000, [])[0]?.early,
   ).toBe(1);
+});
+
+test("timelineGaps names every timeline row left out and why", () => {
+  const w = {
+    progress: undefined,
+    enemyCasts: [],
+    downtime: [],
+    buffBands: [],
+    rows: [{ player: 1, skills: [], effects: [] }],
+  } as unknown as WindowReport;
+  expect(timelineGaps(w)).toEqual([
+    "敵人 HP 線：沒有被玩家打到的敵人",
+    "敵方詠唱：紀錄裡沒有敵人的詠唱（20 行）",
+    "無法選取時段：這場敵人沒有全部無法選取的時候",
+    "團隊增益：沒有隊員身上有團隊增益",
+  ]);
+  expect(timelineGaps(w, 1)).toEqual([
+    ...timelineGaps(w),
+    "施放：這場沒有這位玩家的施放紀錄（可能在隊伍名單中但沒有出手）",
+    "狀態：沒有可畫的狀態（團隊增益與幾乎整場都在的狀態不列）",
+  ]);
+  const full = {
+    ...w,
+    progress: { curve: undefined },
+    enemyCasts: [{}],
+    downtime: [[0, 1]],
+    buffBands: [{}],
+  } as unknown as WindowReport;
+  expect(timelineGaps(full)).toEqual(["敵人 HP 線：主要目標沒有逐秒 HP 紀錄"]);
 });

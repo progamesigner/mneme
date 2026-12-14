@@ -57,6 +57,8 @@ type Entry = Readonly<{
   version: string;
 }>;
 const entries = shallowRef<readonly Entry[]>([]);
+// Files dropped at the last pick because they were chosen before.
+const duplicates = ref(0);
 // Actor id to player number, carried from file to file so a player keeps one number.
 let players: [number, number][] = [];
 const selected = ref<string>();
@@ -557,8 +559,12 @@ function open(list: FileList | null | undefined) {
       (e) => `${e.file.name}|${e.file.size}|${e.file.lastModified}`,
     ),
   );
-  const added = [...(list ?? [])]
-    .filter((f) => !known.has(`${f.name}|${f.size}|${f.lastModified}`))
+  const picked = [...(list ?? [])];
+  const fresh = picked.filter(
+    (f) => !known.has(`${f.name}|${f.size}|${f.lastModified}`),
+  );
+  duplicates.value = picked.length - fresh.length;
+  const added = fresh
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((file) =>
       Object.freeze({
@@ -590,6 +596,7 @@ function cancel() {
 function clear() {
   stop();
   entries.value = [];
+  duplicates.value = 0;
   players = [];
   selected.value = undefined;
 }
@@ -726,6 +733,9 @@ onBeforeUnmount(() => {
           <button v-else type="button" @click="clear">清除全部</button>
         </div>
       </template>
+      <p v-if="duplicates > 0">
+        略過 {{ duplicates }} 個已經加入的檔案（名稱、大小與修改時間都相同）。
+      </p>
       <p v-if="entries.length > 0 && !busy && groups.all.length === 0">
         這些紀錄裡沒有找到戰鬥場次。
       </p>
@@ -952,7 +962,9 @@ onBeforeUnmount(() => {
                   下次可試：快滿的時候先用掉一次，別讓下一個產生量譜的技能溢出。
                 </p>
               </template>
-              <p v-else>這個職業沒有收錄量譜規則。</p>
+              <p v-else>
+                這個職業沒有收錄量譜規則（職業不明，或是轉職前的基本職業）。
+              </p>
               <h3>減傷與防禦技能</h3>
               <p
                 v-if="
@@ -1007,7 +1019,7 @@ onBeforeUnmount(() => {
               </template>
               <h3>技能</h3>
               <p v-if="personRow.skills.length === 0">
-                這場沒有這位玩家施放技能的紀錄。
+                這場沒有這位玩家施放技能的紀錄（可能在隊伍名單中但沒有出手）。
               </p>
               <div v-else class="scroll">
                 <table class="skills">
@@ -1055,7 +1067,8 @@ onBeforeUnmount(() => {
               </div>
               <h3>狀態覆蓋率</h3>
               <p v-if="personRow.effects.length === 0">
-                這場沒有這位玩家的狀態紀錄。
+                這場沒有這位玩家的狀態紀錄（紀錄裡沒有以這位玩家為對象的狀態行
+                26／30）。
               </p>
               <ul v-else>
                 <li
@@ -1264,7 +1277,8 @@ onBeforeUnmount(() => {
           </ol>
         </template>
         <p v-else-if="current?.status === 'no-skill-data'">
-          這場沒有任何玩家造成傷害的紀錄。
+          這場沒有任何玩家造成傷害的紀錄（紀錄裡沒有玩家的傷害行
+          21／22，例如過場或沒有出手的時段）。
         </p>
         <p v-else>這場缺少有效的開始或結束時間，無法計算 DPS。</p>
       </template>

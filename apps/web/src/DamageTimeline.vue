@@ -16,6 +16,7 @@ import {
   personalStatuses,
   type ReviveReport,
   rangeStats,
+  timelineGaps,
   type WindowReport,
   windowPhases,
 } from "./report";
@@ -357,6 +358,14 @@ const gauges = computed(() => {
     }),
   };
 });
+// Rows left out of the timeline and why (timelineGaps), plus the gauge rows for a job without rules.
+const gaps = computed(() => {
+  const player = who.value === "team" ? undefined : who.value;
+  const list = timelineGaps(props.window, player);
+  if (player !== undefined && !gauges.value)
+    list.push("職業量譜：職業不明或是基本職業，沒有量譜規則");
+  return list;
+});
 // The main target's HP share at the end of each second, as an SVG polyline over the bars.
 const hpLine = computed(() => {
   const p = props.window.progress;
@@ -658,6 +667,7 @@ const left = (offsetMs: number) =>
         </template>
       </div>
     </div>
+    <p v-if="gaps.length > 0" class="gaps">沒有畫出：{{ gaps.join("；") }}。</p>
     <div class="range">
       <span>區間（秒）</span>
       <input
@@ -831,6 +841,11 @@ rect:hover {
 }
 .marker:focus-visible {
   outline: 2px solid white;
+}
+.gaps {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 .track {
   margin-top: 8px;

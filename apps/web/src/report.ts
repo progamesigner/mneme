@@ -1526,3 +1526,24 @@ export function statusesAt(
     .map((e) => Object.freeze({ ...e, mitigation: names.has(e.name) }))
     .sort(byMitigationShare);
 }
+
+// Timeline rows that are not drawn for a window (and, for a player, on the personal track), each with the
+// reason; the page lists them so an empty part of the timeline never goes unexplained.
+export function timelineGaps(w: WindowReport, player?: number): string[] {
+  const gaps: string[] = [];
+  if (!w.progress) gaps.push("敵人 HP 線：沒有被玩家打到的敵人");
+  else if (!w.progress.curve) gaps.push("敵人 HP 線：主要目標沒有逐秒 HP 紀錄");
+  if (w.enemyCasts.length === 0)
+    gaps.push("敵方詠唱：紀錄裡沒有敵人的詠唱（20 行）");
+  if (w.downtime.length === 0)
+    gaps.push("無法選取時段：這場敵人沒有全部無法選取的時候");
+  if (w.buffBands.length === 0) gaps.push("團隊增益：沒有隊員身上有團隊增益");
+  const row =
+    player === undefined ? undefined : w.rows.find((r) => r.player === player);
+  if (!row) return gaps;
+  if (row.skills.length === 0)
+    gaps.push("施放：這場沒有這位玩家的施放紀錄（可能在隊伍名單中但沒有出手）");
+  if (personalStatuses(row, mitigationNames(w.rows)).list.length === 0)
+    gaps.push("狀態：沒有可畫的狀態（團隊增益與幾乎整場都在的狀態不列）");
+  return gaps;
+}
