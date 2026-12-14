@@ -12,6 +12,13 @@ export type WorkerRequest = Readonly<{
 }>;
 export type WorkerMessage =
   | { type: "progress"; file: number; bytes: number }
+  // The windows read so far, while the file is still being read; done replaces it.
+  | {
+      type: "partial";
+      file: number;
+      header: LogHeader;
+      report: ReturnType<typeof buildReport>;
+    }
   // report is undefined when the header does not look like an ACT log; the rest of that file is not read.
   | {
       type: "done";
@@ -27,6 +34,8 @@ const CHUNK = 4 << 20;
 const HEAD = 64 << 10;
 // Each progress message repaints the page, which slows parsing in a CPU-starved browser (200 ms: 2x; 500 ms is less).
 const PROGRESS_MS = 500;
+// A snapshot is rebuilt and copied to the page as a whole, so it is sent at most once a second.
+const PARTIAL_MS = 1000;
 const post = (message: WorkerMessage) => postMessage(message);
 
 // Reads the file lazily, one slice per step, so memory does not grow with the file.
@@ -57,9 +66,21 @@ addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
       );
       const header = readHeader(head, file.size <= HEAD);
       // A few broken lines can occur in a real log; a file of mostly non-ACT lines is not read further.
+      // The first finished window is shown at once, later ones at most every PARTIAL_MS.
+      let shown = Number.NEGATIVE_INFINITY;
       const report =
         header.records > header.invalid
-          ? buildReport(slices(file, index, reader), players)
+          ? buildReport(slices(file, index, reader), players, (snapshot) => {
+              const now = performance.now();
+              if (now - shown < PARTIAL_MS) return;
+              shown = now;
+              post({
+                type: "partial",
+                file: index,
+                header,
+                report: snapshot(),
+              });
+            })
           : undefined;
       post({
         type: "done",

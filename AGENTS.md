@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 192 tests (154 source-act, 17 combat, 21 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 193 tests (154 source-act, 17 combat, 22 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -181,6 +181,8 @@ Do not upload logs, publish, deploy, or push without a request.
   Verified with private/revives-expect.py and revives-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B (19/33/26 revives, 14/33/23 raised).
 - Buff bands: UptimeWindow.bands = per party-buff group, the union over all players of its clipped spans; report buffBands per merged column (offsets);
   the timeline draws one purple row per buff. status-uptime-expect.py B rows: 0 mismatches general and fast, 64 KiB and 4097 B (14/24/18 bands).
+- Partial results: buildReport(chunks, players, onWindow) offers a snapshot after each summarized window (copy of the player map, final report
+  unchanged, tested); the worker posts partial reports (first at once, then at most 1/s); stopping keeps a file's shown windows as 已停止.
 - Personal track: choosing a player on the timeline draws one row of cast ticks per skill (SkillRow.times), most casts first, up to 14 rows.
 
 ## Next task for 1.0

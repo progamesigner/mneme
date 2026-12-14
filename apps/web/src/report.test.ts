@@ -5,6 +5,7 @@ import {
   groupFiles,
   groupWindows,
   mergeCasts,
+  type Report,
   rangeStats,
   type WindowReport,
 } from "./report";
@@ -685,4 +686,33 @@ test("the report keeps each numbered player's latest name from 03 lines", () => 
     ),
   );
   expect(report.names).toEqual({ 1: "Name", 2: "乙" });
+});
+
+test("snapshots after each window hold the windows so far and leave the final report unchanged", () => {
+  const text = [
+    combat(1, true),
+    hit(2, "10000002", 3000),
+    combat(5, false),
+    // Player 3 is seen only in a death: a snapshot must not give it a number before the final report does.
+    death(6, "10000003", "40001299"),
+    combat(7, true),
+    hit(8, "10000004", 1000),
+    combat(9, false),
+  ].join("");
+  const counts: number[] = [];
+  const snapshots: Report[] = [];
+  const players = new Map<number, number>();
+  const report = buildReport(chunks(text), players, (snapshot) => {
+    const r = snapshot();
+    counts.push(r.windows.length);
+    snapshots.push(r);
+  });
+  expect(counts).toEqual([1, 2]);
+  expect(report).toEqual(buildReport(chunks(text)));
+  expect([...players]).toEqual([
+    [0x10000002, 1],
+    [0x10000004, 2],
+    [0x10000003, 3],
+  ]);
+  expect(snapshots[1]?.windows[1]).toEqual(report.windows[1]);
 });

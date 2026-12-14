@@ -27,6 +27,8 @@ type Entry = Readonly<{
   read: number;
   header: LogHeader | undefined;
   report: Report | undefined;
+  // True while report holds only the windows read so far, and after reading was stopped part way.
+  partial: boolean;
   failure: string | undefined;
   // Manual corrections kept for this visit only; the analysis does not use them yet.
   region: string;
@@ -97,9 +99,13 @@ const busy = computed(() =>
 const statusText = (e: Entry) => {
   if (e.state === "waiting") return "等待讀取";
   if (e.state === "reading")
-    return `讀取中 ${mb(e.read)} / ${mb(e.file.size)} MB`;
+    return `讀取中 ${mb(e.read)} / ${mb(e.file.size)} MB${
+      e.report ? `，已開放 ${e.report.windows.length} 個時段` : ""
+    }`;
   if (e.state === "error") return `無法讀取：${e.failure}`;
   if (e.report === undefined) return "不是 ACT Network 紀錄，已略過";
+  if (e.partial)
+    return `已停止：讀到 ${mb(e.read)} / ${mb(e.file.size)} MB，${e.report.windows.length} 個時段`;
   return `${e.report.windows.length} 個戰鬥時段`;
 };
 const formatText = (header: LogHeader | undefined) =>
@@ -230,6 +236,10 @@ function pump() {
     if (worker !== own) return;
     const index = batch[data.file] as number;
     if (data.type === "progress") return patch(index, { read: data.bytes });
+    if (data.type === "partial") {
+      patch(index, { header: data.header, report: data.report, partial: true });
+      return selectFirst();
+    }
     if (data.type === "error")
       patch(index, { state: "error", failure: data.message });
     else {
@@ -239,15 +249,9 @@ function pump() {
         read: entries.value[index]?.file.size ?? 0,
         header: data.header,
         report: data.report,
+        partial: false,
       });
-      if (selected.value === undefined) {
-        const windows = groupFiles(entries.value.map((e) => e.report)).flatMap(
-          (g) => g.windows,
-        );
-        selected.value = (
-          windows.find((w) => w.status === "summary") ?? windows[0]
-        )?.key;
-      }
+      selectFirst();
     }
     const next = batch[data.file + 1];
     if (next !== undefined) return patch(next, { state: "reading" });
@@ -259,6 +263,16 @@ function pump() {
     players,
   };
   own.postMessage(request);
+}
+// Opens the first window with a summary, or the first window, when none is open yet.
+function selectFirst() {
+  if (selected.value !== undefined) return;
+  const windows = groupFiles(entries.value.map((e) => e.report)).flatMap(
+    (g) => g.windows,
+  );
+  selected.value = (
+    windows.find((w) => w.status === "summary") ?? windows[0]
+  )?.key;
 }
 // Adds files not chosen before (same name, size and time), in name order: ACT names files by date.
 function open(list: FileList | null | undefined) {
@@ -277,6 +291,7 @@ function open(list: FileList | null | undefined) {
         read: 0,
         header: undefined,
         report: undefined,
+        partial: false,
         failure: undefined,
         region: "",
         version: "",
@@ -285,11 +300,15 @@ function open(list: FileList | null | undefined) {
   entries.value = [...entries.value, ...added];
   pump();
 }
-// Stops reading; files already read stay.
+// Stops reading; files already read stay, and so do the windows already shown of the file being read.
 function cancel() {
   stop();
-  entries.value = entries.value.filter(
-    (e) => e.state === "done" || e.state === "error",
+  entries.value = entries.value.flatMap((e) =>
+    e.state === "done" || e.state === "error"
+      ? [e]
+      : e.state === "reading" && e.report
+        ? [Object.freeze({ ...e, state: "done" as const })]
+        : [],
   );
 }
 function clear() {
