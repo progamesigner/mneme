@@ -9,6 +9,8 @@ const read = ref(0);
 const report = shallowRef<Report>();
 const failure = ref<string>();
 const selected = ref<number>();
+// The player whose statuses are listed in full.
+const expanded = ref<number>();
 let worker: Worker | undefined;
 
 const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
@@ -18,6 +20,7 @@ const clock = new Intl.DateTimeFormat("zh-TW", {
   second: "2-digit",
   hourCycle: "h23",
 });
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 const duration = (ms: number | undefined) =>
   ms === undefined
@@ -127,33 +130,84 @@ onBeforeUnmount(() => {
             <strong>{{ number.format(current.dps) }}</strong> DPS · 總傷害
             {{ number.format(current.damage) }}
           </p>
-          <table>
-            <thead>
-              <tr>
-                <th>成員</th>
-                <th>職業</th>
-                <th>傷害占比</th>
-                <th>DPS</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in current.rows" :key="row.player">
-                <th scope="row">玩家 {{ row.player }}</th>
-                <td>
-                  {{
-                    row.abbreviation === "unknown" ? "未知" : row.abbreviation
-                  }}
-                </td>
-                <td>
-                  <div class="bar">
-                    <span :style="{ width: `${row.share * 100}%` }"></span>
-                  </div>
-                  <span class="share">{{ (row.share * 100).toFixed(1) }}%</span>
-                </td>
-                <td>{{ number.format(row.dps) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>成員</th>
+                  <th>職業</th>
+                  <th>傷害占比</th>
+                  <th>DPS</th>
+                  <th
+                    v-for="c in current.partyBuffs"
+                    :key="c.effectId"
+                    class="buff"
+                  >
+                    {{ c.name }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="row in current.rows" :key="row.player">
+                  <tr>
+                    <th scope="row">
+                      <button
+                        type="button"
+                        class="player"
+                        :aria-expanded="expanded === row.player"
+                        @click="
+                          expanded =
+                            expanded === row.player ? undefined : row.player
+                        "
+                      >
+                        玩家 {{ row.player }}
+                      </button>
+                    </th>
+                    <td>
+                      {{
+                        row.abbreviation === "unknown"
+                          ? "未知"
+                          : row.abbreviation
+                      }}
+                    </td>
+                    <td>
+                      <div class="bar">
+                        <span :style="{ width: `${row.share * 100}%` }"></span>
+                      </div>
+                      <span class="share"
+                        >{{ (row.share * 100).toFixed(1) }}%</span
+                      >
+                    </td>
+                    <td>{{ number.format(row.dps) }}</td>
+                    <td v-for="(b, i) in row.buffs" :key="i" class="buff">
+                      {{ b > 0 ? percent(b) : "—" }}
+                    </td>
+                  </tr>
+                  <tr v-if="expanded === row.player" class="effects">
+                    <td :colspan="4 + current.partyBuffs.length">
+                      <p v-if="row.effects.length === 0">
+                        這場沒有這位玩家的狀態紀錄。
+                      </p>
+                      <ul v-else>
+                        <li
+                          v-for="e in row.effects"
+                          :key="e.effectId"
+                          :class="{ party: e.party }"
+                        >
+                          <span>{{ e.name || "（無名稱）" }}</span>
+                          <span>{{ percent(e.share) }}</span>
+                        </li>
+                      </ul>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="current.partyBuffs.length > 0">
+            右側欄是團隊增益的覆蓋率；點選玩家可列出他身上所有狀態的覆蓋率。
+          </p>
+          <p v-else>這場沒有團隊增益；點選玩家可列出他身上所有狀態的覆蓋率。</p>
         </template>
         <p v-else-if="current?.status === 'no-skill-data'">
           這場沒有任何玩家造成傷害的紀錄。
@@ -163,7 +217,8 @@ onBeforeUnmount(() => {
     </section>
     <footer>
       DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500
-      毫秒內記錄的傷害仍算入該場。職業縮寫取自 cactbot。
+      毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
+      覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
     </footer>
   </main>
 </template>
@@ -279,11 +334,16 @@ table {
   width: 100%;
   border-collapse: collapse;
   text-align: right;
+  white-space: nowrap;
 }
 td,
 th {
   padding: 14px 0;
   border-top: 1px solid var(--line);
+}
+td + td,
+th + th {
+  padding-left: 12px;
 }
 th:first-child {
   text-align: left;
@@ -291,7 +351,7 @@ th:first-child {
 .bar {
   display: inline-block;
   vertical-align: middle;
-  width: clamp(34px, 28vw, 250px);
+  width: clamp(34px, 18vw, 200px);
   margin-right: 8px;
   background: var(--line);
   border-radius: 3px;
@@ -301,6 +361,40 @@ th:first-child {
   display: block;
   height: 7px;
   background: var(--accent);
+}
+.scroll {
+  overflow-x: auto;
+}
+button.player {
+  min-height: 32px;
+  padding: 0 8px;
+  color: inherit;
+}
+button.player[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.effects td {
+  text-align: left;
+  padding-top: 4px;
+  white-space: normal;
+}
+.effects ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+.effects li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.effects li.party {
+  color: var(--accent);
 }
 @media (max-width: 480px) {
   table {

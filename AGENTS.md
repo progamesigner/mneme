@@ -8,7 +8,7 @@ Do not upload logs, publish, deploy, or push without a request.
 ## Current checkpoint
 
 - packages/combat exposes summarize over normalized synthetic damage. Its immutable result uses a shared time denominator.
-- apps/web reads one ACT log in a Web Worker (report.worker.ts, FileReaderSync, 1 MiB slices, progress, cancel) and shows each window's players
+- apps/web reads one ACT log in a Web Worker (report.worker.ts, FileReaderSync, 4 MiB slices, progress, cancel) and shows each window's players
   as anonymous numbers with job abbreviation, share and DPS (report.ts buildReport). No preferences are stored. Details: docs/architecture.md.
 - Speed: buildReport uses summarizeLog (fast-summary.ts), which yields exactly the items of summarizeWithJobs over decodeActEvents(summaryKinds)
   but reads well-formed in-window 21/22 lines straight from bytes; anything else falls back to the general decoder. Remote browser medians
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 119 tests (103 source-act, 13 combat, 3 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 120 tests (103 source-act, 13 combat, 4 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -98,10 +98,15 @@ Do not upload logs, publish, deploy, or push without a request.
   Verified with private/status-uptime-expect.py and uptime-check.mjs: 0 mismatches at 64 KiB and 4097 B on all three logs (61/12/9 windows,
   2365/4505/3301 rows); a corrupted row gives 1, and three code mutants give 1002, 11 and 4516 mismatches.
 
+- Report uptime: summarizeLog also yields uptime items equal to statusUptime(decodeActEvents(chunks, reportKinds)), reading 26/30 from bytes.
+  buildReport adds party buff columns (cactbot buff_tracker partyOnly gainEffect ids, party-buffs.ts) and, per player, every status's share;
+  the page shows the columns and expands a player on click. Real logs: 0 mismatches (both streams, 64 KiB and 4097 B); damage JSON unchanged.
+  Remote browser medians 0.80, 0.69, 2.29 s (0.92, 0.92, 0.64 s per 100 MB) on a browser slower than at the earlier measurement.
+
 ## Next task for 1.0
 
-Ask the user (via t1xh) whether and how the web report should show uptime: which effects (all rows include food and stances) and where.
-Then add it to buildReport and the page, verified in the remote browser. Report each milestone or blocker with hc send t1xh.
+Ask the user (via t1xh) for the next 1.0 feature. Open questions: players without damage in a window are not listed for uptime;
+embolden 511 and 4D7 are separate columns. Report each milestone or blocker with hc send t1xh.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
 now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
 

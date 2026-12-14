@@ -251,7 +251,7 @@
 - `apps/web/src/report.ts` 的 `buildReport(chunks)` 串起 `decodeActEvents`、`attributeActionEffects` 與 `summarizeWithJobs`，回傳凍結的 `{ windows, diagnostics }`。
   每場有開始時間、長度（未結束為 `undefined`）、狀態、總傷害、DPS 與列；每列有玩家編號、職業縮寫、傷害、DPS 和占比。diagnostics 目前只計數。
 - 玩家以編號顯示，依第一次出現在彙總列的順序編號，同一份檔案內同一位玩家編號不變。頁面不顯示 ID 與角色名稱；切換顯示名稱尚未實作。
-- `report.worker.ts` 在 Web Worker 內用 `FileReaderSync` 每次讀 1 MiB，逐段交給同步 generator，讀完一段回報已讀位元組。主執行緒不解析檔案，記憶體也不隨檔案大小成長。
+- `report.worker.ts` 在 Web Worker 內用 `FileReaderSync` 每次讀 4 MiB，逐段交給同步 generator，讀完一段回報已讀位元組。主執行緒不解析檔案，記憶體也不隨檔案大小成長。
   取消時直接終止 Worker，不會發布半成品；換檔時舊 Worker 晚到的訊息會被丟棄。這一版直接用 `postMessage`，還沒用 Comlink。
 - 頁面接受選取或拖入單一檔案，列出所有場次並預設選第一場有彙總的場次。沒有玩家傷害或時間無效的場次會寫出原因，不顯示 0。
 - 時間以瀏覽器所在時區顯示，不是紀錄本身的時區。
@@ -270,6 +270,25 @@
 瀏覽器 Worker 產生的報表 JSON 和 Node 的 SHA-256 相同。這台瀏覽器的量測起伏大，75 MB 那份最快 0.31 秒、最慢 1.04 秒。
 Node 上暖機後每 100 MB 約 0.3 秒，一般管線約 2.5 秒。剩下的時間主要花在逐行找換行（每行一次原生 `indexOf`）和讀檔（4 MiB 切片讀 86 MB 約 0.1 秒）。
 百分比文字有固定最小寬度，所以每列的占比長條起點相同（瀏覽器實測 1210 和 1207 紀錄各只有一個起點）。沒有彙總的場次在清單中以虛線、半透明顯示，並標上「無傷害」或「無效」；1207 紀錄是 50 個標示、11 個正常。
+
+### 報表中的狀態覆蓋率
+
+- `summarizeLog` 同一趟也輸出 `{ type: "uptime", uptime }`，內容等於 `statusUptime(decodeActEvents(chunks, reportKinds))`（`reportKinds` 是 `summaryKinds` 加 26、30）。
+  26／30 行同樣直接從位元組讀，解碼器的檢查一項不少（11 欄、十六進位欄位、整行 UTF-8、時間戳；duration 用和 `Number()` 相同的值，超過 15 位數就交回解碼器）；
+  目標不是玩家的行不影響結果，讀到目標欄就停。狀態機與 `statusUptime` 共用（`uptimeTracker`）。
+- 團隊增益清單是 cactbot `ui/jobs/buff_tracker.ts` 中 `partyOnly: true` 的項目（commit 36b206c78a6615bbedfaa9e0b74be24e0d2a9175，與職業縮寫同一版），
+  其 `gainEffect` 經 `resources/effect_id.ts` 換成 ID：312、511、4D7、71E、8D、B94、E65、4A1、756、A27、A8F（`packages/source-act/src/party-buffs.ts`，授權同 `third-party/cactbot/LICENSE`）。
+  cactbot 追蹤的敵人身上減益（連環計、搶劫、毒盛）不是玩家狀態，不列入。名稱用紀錄裡 26 行寫的名稱（繁中伺服器就是繁中），repo 不存名稱。
+- 每場表格在 DPS 後面加上這場有出現的團隊增益欄，順序同 cactbot 清單，格內是該玩家的覆蓋率，沒有就是「—」。511（給隊伍）和 4D7（施放者自己）在紀錄中同名，欄名附上 ID 區分；兩者分開算，不合併。
+- 點選玩家會在下一列展開他這場所有狀態的覆蓋率（包含食物、姿態、減益），依覆蓋率排序，團隊增益以強調色標示。只有傷害表裡的玩家可以展開；這場沒有造成傷害的玩家不列出。
+- 表格不換行、超出寬度時可左右捲動；360px 寬時頁面本身沒有水平捲動。
+
+驗證：三份紀錄在 64 KiB 與 4097 B 下，`summarizeLog` 的覆蓋率與 `statusUptime`（已對獨立 Python 驗證）逐項深度比對 0 筆不一致，傷害部分也仍是 0 筆；
+報表去掉新欄位後的 JSON 雜湊和加入覆蓋率前完全相同。合成測試的 300 份隨機紀錄加入了各種 26／30 行，故意改壞 duration、名稱欄、欄數或獲得／失去的判斷都會失敗
+（改掉 15 位數的退回不會失敗：覆蓋率只用四捨五入到毫秒的 duration，兩種讀法在這裡結果相同）。
+
+速度：同一個遠端瀏覽器今天整體比先前慢；同一時段量舊版（沒有覆蓋率）與新版 Worker，1207 是 2.3–2.6 秒對 2.2–2.4 秒，1210 是 0.57–0.78 秒對 0.72–0.81 秒，差距在量測起伏內或約 10%。
+頁面另外多花的時間主要是進度重繪，進度回報間隔從 200 ms 改成 500 ms。最終五次中位數 0.80、0.69、2.29 秒（每 100 MB 0.92、0.92、0.64 秒），瀏覽器報表 JSON 與 Node 的 SHA-256 相同。
 
 ## 資料安全與不可變狀態
 

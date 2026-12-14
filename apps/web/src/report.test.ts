@@ -50,8 +50,24 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
   expect(first?.damage).toBe(5000);
   expect(first?.dps).toBe(1250);
   expect(first?.rows).toEqual([
-    { player: 1, abbreviation: "WAR", damage: 4000, dps: 1000, share: 0.8 },
-    { player: 2, abbreviation: "WHM", damage: 1000, dps: 250, share: 0.2 },
+    {
+      player: 1,
+      abbreviation: "WAR",
+      damage: 4000,
+      dps: 1000,
+      share: 0.8,
+      buffs: [],
+      effects: [],
+    },
+    {
+      player: 2,
+      abbreviation: "WHM",
+      damage: 1000,
+      dps: 250,
+      share: 0.2,
+      buffs: [],
+      effects: [],
+    },
   ]);
   // Numbers follow first appearance in the file, so the same player keeps one number.
   expect(third?.rows.map((r) => [r.player, r.abbreviation])).toEqual([
@@ -74,5 +90,50 @@ test("a log without windows gives an empty report, and a cut-off window is inval
   const open = buildReport(chunks(combat(1, true) + hit(2, "10000001", 10)));
   expect(open.windows.map((w) => [w.status, w.rows.length])).toEqual([
     ["invalid", 0],
+  ]);
+});
+
+const status = (
+  kind: "26" | "30",
+  s: number,
+  eff: string,
+  tgt: string,
+  name: string,
+) =>
+  `${kind}|${T(s)}|${eff}|${name}|${kind === "26" ? "20.00" : "0.00"}|10000003|S|${tgt}|T|00|1|1|c\n`;
+
+test("party buffs become columns in cactbot order; every status is listed per player", () => {
+  const report = buildReport(
+    chunks(
+      [
+        combatant("10000001", 0x18),
+        combatant("10000002", 0x1e),
+        status("26", 0, "31", "10000001", "Food"),
+        combat(1, true),
+        status("26", 1, "A27", "10000001", "Circle"),
+        status("26", 1, "4D7", "10000002", "Embolden"),
+        status("26", 2, "511", "10000001", "Embolden"),
+        status("30", 3, "511", "10000001", "Embolden"),
+        status("26", 1, "8D", "40000001", "Voice"),
+        hit(2, "10000001", 1000),
+        hit(2, "10000002", 1000),
+        combat(5, false),
+      ].join(""),
+    ),
+  );
+  const [w] = report.windows;
+  expect(w?.partyBuffs).toEqual([
+    { effectId: 0x511, name: "Embolden（511）" },
+    { effectId: 0x4d7, name: "Embolden（4D7）" },
+    { effectId: 0xa27, name: "Circle" },
+  ]);
+  expect(w?.rows.map((r) => r.buffs)).toEqual([
+    [0.25, 0, 1],
+    [0, 1, 0],
+  ]);
+  expect(w?.rows[0]?.effects).toEqual([
+    { effectId: 0x31, name: "Food", share: 1, party: false },
+    { effectId: 0xa27, name: "Circle", share: 1, party: true },
+    { effectId: 0x511, name: "Embolden", share: 0.25, party: true },
   ]);
 });

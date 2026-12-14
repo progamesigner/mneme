@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 import { attributeActionEffects } from "./attribution";
 import { decodeActEvents } from "./events";
-import { summarizeLog } from "./fast-summary";
+import { reportKinds, summarizeLog } from "./fast-summary";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
 import { validUtf8 } from "./lines";
+import { statusUptime } from "./status-uptime";
 
 const encoder = new TextEncoder();
 
@@ -22,11 +23,22 @@ function random(seed: number) {
 }
 type Random = ReturnType<typeof random>;
 
-const general = (chunks: Iterable<Uint8Array>) => [
-  ...summarizeWithJobs(
-    attributeActionEffects(decodeActEvents(chunks, summaryKinds)),
-  ),
-];
+// The reference: the general pipelines, each over its own decode.
+const general = (bytes: Uint8Array) => ({
+  summary: [
+    ...summarizeWithJobs(
+      attributeActionEffects(decodeActEvents([bytes], summaryKinds)),
+    ),
+  ],
+  uptime: [...statusUptime(decodeActEvents([bytes], reportKinds))],
+});
+const fast = (chunks: Iterable<Uint8Array>) => {
+  const items = [...summarizeLog(chunks)];
+  return {
+    summary: items.filter((i) => i.type !== "uptime"),
+    uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
+  };
+};
 
 function split(bytes: Uint8Array, r: Random): Uint8Array[] {
   const chunks: Uint8Array[] = [];
@@ -90,6 +102,36 @@ function actionLine(r: Random, at: string): string {
   return `${r.pick(["21", "22"])}|${at}|${fields.join("|")}`;
 }
 
+function statusLine(r: Random, at: string): string {
+  const fields = [
+    r.pick(["31", "A27", "312", "G1", "123456789"]),
+    r.pick(["Buff", "神秘環", "名\xff字", "\ufeffB", ""]),
+    r.pick([
+      "15.00",
+      "9.97",
+      "NaN",
+      "",
+      "1.",
+      "0015.50",
+      "12345678901234567",
+      "423.824039104342205",
+      "0.30000000000000004441",
+      "3",
+    ]),
+    r.pick([...players, ...others, "0000"]),
+    r.pick(["S", ""]),
+    r.pick([...players, ...players, ...others]),
+    "T",
+    r.pick(["00", "01", "0104", "", "x"]),
+    "1",
+    "1",
+    "c",
+  ];
+  if (r.next() < 0.03) fields.splice(r.int(fields.length), 1);
+  if (r.next() < 0.03) fields.push("extra");
+  return `${r.pick(["26", "26", "30"])}|${at}|${fields.join("|")}`;
+}
+
 function line(r: Random, second: number): string {
   const at = time(r, second);
   const kind = r.next();
@@ -104,6 +146,7 @@ function line(r: Random, second: number): string {
     return `03|${at}|${id}|N|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
   }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
+  if (kind < 0.55) return statusLine(r, at);
   return actionLine(r, at);
 }
 
@@ -123,22 +166,23 @@ function log(r: Random): Uint8Array {
   );
 }
 
-test("summarizeLog yields what the general pipeline yields on random logs and splits", () => {
+test("summarizeLog yields what the general pipelines yield on random logs and splits", () => {
   let rows = 0;
+  let uptimeRows = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
-    const expected = general([bytes]);
-    for (const item of expected)
+    const expected = general(bytes);
+    for (const item of expected.summary)
       if (item.type === "result" && item.result.skills.status === "summary")
         rows += item.result.skills.summary.rows.length;
-    expect([...summarizeLog([bytes])], `seed ${seed}`).toEqual(expected);
-    expect([...summarizeLog(split(bytes, r))], `seed ${seed}`).toEqual(
-      expected,
-    );
+    for (const window of expected.uptime) uptimeRows += window.rows.length;
+    expect(fast([bytes]), `seed ${seed}`).toEqual(expected);
+    expect(fast(split(bytes, r)), `seed ${seed}`).toEqual(expected);
   }
-  // The generator must reach the fast path with credited damage, not just fallbacks.
-  expect(rows).toBeGreaterThan(50);
+  // The generator must reach the fast paths with credited damage and uptime, not just fallbacks.
+  expect(rows).toBeGreaterThan(30);
+  expect(uptimeRows).toBeGreaterThan(50);
 });
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
@@ -150,7 +194,7 @@ test("summarizeLog reads a 21 line on line 1 and an unterminated last line like 
     `260|${at}|1|1|1|1|c\n${hit}\r`,
   ]) {
     const bytes = encoder.encode(text);
-    expect([...summarizeLog([bytes])]).toEqual(general([bytes]));
+    expect(fast([bytes])).toEqual(general(bytes));
   }
 });
 

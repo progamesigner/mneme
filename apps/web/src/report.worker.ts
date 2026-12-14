@@ -12,8 +12,8 @@ export type WorkerMessage =
 
 // 4 MiB slices read about 30% faster than 1 MiB in the remote browser.
 const CHUNK = 4 << 20;
-// Each progress message repaints the page; more often than this slowed parsing 2x in a CPU-starved browser.
-const PROGRESS_MS = 200;
+// Each progress message repaints the page, which slows parsing in a CPU-starved browser (200 ms: 2x; 500 ms is less).
+const PROGRESS_MS = 500;
 const post = (message: WorkerMessage) => postMessage(message);
 
 // Reads the file lazily, one slice per step, so memory does not grow with the file.

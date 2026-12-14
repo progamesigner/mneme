@@ -1,4 +1,4 @@
-import { type Mark, scanEncounters } from "./encounters";
+import { type Encounter, type Mark, scanEncounters } from "./encounters";
 import type { ActEventItem, StatusChange } from "./events";
 import { timestampMs } from "./time";
 
@@ -20,9 +20,152 @@ export type UptimeWindow = Readonly<{
   rows: readonly UptimeRow[];
 }>;
 
-const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
+const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
+// LogGuide "Object ID": player ids start with byte 10.
+const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
-type Segment = { target: string; effectId: number; start: number; end: number };
+type Segment = { target: number; effectId: number; start: number; end: number };
+
+// The uptime state machine shared by statusUptime and summarizeLog. Ids are numbers (hex of 1-8 digits).
+// window is the start of the window open at the line, as scanEncounters reports it.
+export function uptimeTracker() {
+  // source -> (effect, player) -> segment; numbers make cheaper keys than strings.
+  const open = new Map<number, Map<number | string, Segment>>();
+  // (effect, player) -> name on the latest 26.
+  const names = new Map<number | string, string>();
+  const closed = new Map<number, Segment[]>();
+  // Player ids differ only in their low 24 bits; ids past 2^29 do not fit a safe integer, so they use a string.
+  const pair = (effectId: number, target: number) =>
+    effectId < 0x20000000
+      ? effectId * 0x1000000 + (target % 0x1000000)
+      : `${effectId}|${target}`;
+  const bySource = (source: number) => {
+    let map = open.get(source);
+    if (map === undefined) {
+      map = new Map();
+      open.set(source, map);
+    }
+    return map;
+  };
+
+  const end = (
+    map: Map<number | string, Segment>,
+    key: number | string,
+    at: number,
+    window: Mark | undefined,
+  ) => {
+    const segment = map.get(key);
+    if (segment === undefined) return;
+    map.delete(key);
+    if (window === undefined || at <= segment.start) return;
+    const list = closed.get(window.lineNumber) ?? [];
+    list.push({ ...segment, end: at });
+    closed.set(window.lineNumber, list);
+  };
+
+  return {
+    // A 26 line; duration in seconds, undefined when the line has none.
+    add(
+      time: number,
+      source: number,
+      target: number,
+      effectId: number,
+      duration: number | undefined,
+      name: string,
+      window: Mark | undefined,
+    ) {
+      if (!isPlayer(target)) return;
+      const key = pair(effectId, target);
+      names.set(key, name);
+      const expiry =
+        duration === undefined
+          ? Number.POSITIVE_INFINITY
+          : time + Math.round(duration * 1000);
+      const map = bySource(source);
+      const segment = map.get(key);
+      if (segment && time > segment.end) end(map, key, segment.end, window);
+      const current = map.get(key);
+      if (current) current.end = expiry;
+      else map.set(key, { target, effectId, start: time, end: expiry });
+    },
+    // A 30 line.
+    remove(
+      time: number,
+      source: number,
+      target: number,
+      effectId: number,
+      window: Mark | undefined,
+    ) {
+      if (!isPlayer(target)) return;
+      const map = open.get(source);
+      const key = pair(effectId, target);
+      const segment = map?.get(key);
+      if (map && segment) end(map, key, Math.min(time, segment.end), window);
+    },
+    // The window's uptime when it closes; undefined for windows that are skipped.
+    close(encounter: Encounter): UptimeWindow | undefined {
+      const { start, end: stop } = encounter;
+      const segments = closed.get(start.lineNumber) ?? [];
+      closed.delete(start.lineNumber);
+      const startMs = timestampMs(start.timestamp);
+      const endMs = stop && timestampMs(stop.timestamp);
+      if (startMs === undefined || endMs === undefined || endMs <= startMs)
+        return undefined;
+      type Part = {
+        target: number;
+        effectId: number;
+        list: [number, number][];
+      };
+      const parts = new Map<number | string, Part>();
+      const clip = (s: Segment) => {
+        const from = Math.max(s.start, startMs);
+        const to = Math.min(s.end, endMs);
+        if (to <= from) return;
+        const key = pair(s.effectId, s.target);
+        const part = parts.get(key);
+        if (part) part.list.push([from, to]);
+        else
+          parts.set(key, {
+            target: s.target,
+            effectId: s.effectId,
+            list: [[from, to]],
+          });
+      };
+      for (const s of segments) clip(s);
+      for (const map of open.values()) for (const s of map.values()) clip(s);
+      const rows: (UptimeRow & { id: number })[] = [];
+      for (const [key, { target, effectId, list }] of parts) {
+        list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        let total = 0;
+        let [from, to] = list[0] as [number, number];
+        for (const [s, e] of list.slice(1)) {
+          if (s > to) {
+            total += to - from;
+            [from, to] = [s, e];
+          } else to = Math.max(to, e);
+        }
+        total += to - from;
+        rows.push({
+          id: target,
+          target: hex8(target),
+          effectId,
+          effectName: names.get(key) ?? "",
+          uptimeMs: total,
+          share: total / (endMs - startMs),
+        });
+      }
+      rows.sort((a, b) => a.id - b.id || a.effectId - b.effectId);
+      return Object.freeze({
+        windowId: start.lineNumber,
+        startMs,
+        endMs,
+        rows: Object.freeze(
+          rows.map(({ id: _, ...row }) => Object.freeze(row)),
+        ),
+      });
+    },
+  };
+}
 
 // Status uptime of players per closed window. Segments are kept per (source, player, effect): a 26 opens one and sets
 // its expiry to the time plus the rounded duration in ms (none when duration is undefined); a later 26 moves the
@@ -33,107 +176,31 @@ type Segment = { target: string; effectId: number; start: number; end: number };
 export function* statusUptime(
   items: Iterable<ActEventItem>,
 ): Generator<UptimeWindow, void, undefined> {
-  const open = new Map<string, Segment>();
-  const names = new Map<string, string>();
-  const closed = new Map<number, Segment[]>();
-
-  const end = (key: string, at: number, window: Mark | undefined) => {
-    const segment = open.get(key);
-    if (segment === undefined) return;
-    open.delete(key);
-    if (window === undefined || at <= segment.start) return;
-    const list = closed.get(window.lineNumber) ?? [];
-    list.push({ ...segment, end: at });
-    closed.set(window.lineNumber, list);
-  };
-
-  const change = (event: StatusChange, window: Mark | undefined) => {
-    const target = normalize(event.targetId);
-    if (!target.startsWith("10")) return;
-    const time = timestampMs(event.timestamp);
-    if (time === undefined) return;
-    const key = `${normalize(event.sourceId)}|${target}|${event.effectId}`;
-    const segment = open.get(key);
-    if (event.type === "status-remove") {
-      if (segment) end(key, Math.min(time, segment.end), window);
-      return;
-    }
-    names.set(`${target}|${event.effectId}`, event.effectName);
-    const expiry =
-      event.duration === undefined
-        ? Number.POSITIVE_INFINITY
-        : time + Math.round(event.duration * 1000);
-    if (segment && time > segment.end) end(key, segment.end, window);
-    const current = open.get(key);
-    if (current) current.end = expiry;
-    else
-      open.set(key, {
-        target,
-        effectId: event.effectId,
-        start: time,
-        end: expiry,
-      });
-  };
-
+  const tracker = uptimeTracker();
   for (const item of scanEncounters(
     items,
     (e) => e.type === "status-add" || e.type === "status-remove",
   )) {
     if (item.type === "pass") {
-      change(item.event as StatusChange, item.window);
-      continue;
-    }
-    if (item.type !== "encounter") continue;
-    const { start, end: stop } = item.encounter;
-    const segments = closed.get(start.lineNumber) ?? [];
-    closed.delete(start.lineNumber);
-    const startMs = timestampMs(start.timestamp);
-    const endMs = stop && timestampMs(stop.timestamp);
-    if (startMs === undefined || endMs === undefined || endMs <= startMs)
-      continue;
-    const parts = new Map<string, [number, number][]>();
-    for (const s of [...segments, ...open.values()]) {
-      const from = Math.max(s.start, startMs);
-      const to = Math.min(s.end, endMs);
-      if (to <= from) continue;
-      const key = `${s.target}|${s.effectId}`;
-      const list = parts.get(key) ?? [];
-      list.push([from, to]);
-      parts.set(key, list);
-    }
-    const rows: UptimeRow[] = [];
-    for (const [key, list] of parts) {
-      list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      let total = 0;
-      let [from, to] = list[0] as [number, number];
-      for (const [s, e] of list.slice(1)) {
-        if (s > to) {
-          total += to - from;
-          [from, to] = [s, e];
-        } else to = Math.max(to, e);
-      }
-      total += to - from;
-      const [target, effect] = key.split("|") as [string, string];
-      rows.push(
-        Object.freeze({
+      const event = item.event as StatusChange;
+      const time = timestampMs(event.timestamp);
+      if (time === undefined) continue;
+      const source = Number.parseInt(event.sourceId, 16);
+      const target = Number.parseInt(event.targetId, 16);
+      if (event.type === "status-add")
+        tracker.add(
+          time,
+          source,
           target,
-          effectId: Number(effect),
-          effectName: names.get(key) ?? "",
-          uptimeMs: total,
-          share: total / (endMs - startMs),
-        }),
-      );
+          event.effectId,
+          event.duration,
+          event.effectName,
+          item.window,
+        );
+      else tracker.remove(time, source, target, event.effectId, item.window);
+    } else if (item.type === "encounter") {
+      const window = tracker.close(item.encounter);
+      if (window) yield window;
     }
-    rows.sort(
-      (a, b) =>
-        Number.parseInt(a.target, 16) - Number.parseInt(b.target, 16) ||
-        a.effectId - b.effectId,
-    );
-    yield Object.freeze({
-      windowId: start.lineNumber,
-      startMs,
-      endMs,
-      rows: Object.freeze(rows),
-    });
   }
 }

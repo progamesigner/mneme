@@ -10,43 +10,81 @@ import {
   summaryKinds,
 } from "./jobs";
 import { eachLine, lineParser, utf8Sequence } from "./lines";
+import { type UptimeWindow, uptimeTracker } from "./status-uptime";
 import { timestampMs } from "./time";
 
 const PIPE = 124;
 // Fields after kind and timestamp in a 21/22 line (LogGuide line 21 layout, as in events.ts).
 const ACTION_FIELDS = 53;
 
+// Fields after kind and timestamp in a 26/30 line (LogGuide lines 26 and 30, as in events.ts).
+const STATUS_FIELDS = 11;
+
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
-// Same items as summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))).
-// A 21/22 line inside a window is read straight from its bytes when every check the decoder makes passes;
-// any other wanted line, or one that fails a check, goes through the decoder. A 21/22 line outside every
-// window cannot change the result, so it is not read at all.
+// summaryKinds plus the status lines (26, 30) that uptime reads.
+export const reportKinds: ReadonlySet<string> = new Set([
+  ...summaryKinds,
+  "26",
+  "30",
+]);
+
+export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
+
+// Two streams in one pass. The JobSummaryItems are the items of
+// summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
+// those of statusUptime(decodeActEvents(chunks, reportKinds)), in order. A 21/22 line inside a window and a 26/30
+// line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
+// that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
+// target cannot change the result, so they are not read further.
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
-): Generator<JobSummaryItem, void, undefined> {
-  yield* summarizeJobInputs(inputs(chunks));
+): Generator<JobSummaryItem | UptimeItem, void, undefined> {
+  const uptime: UptimeItem[] = [];
+  for (const item of summarizeJobInputs(inputs(chunks, uptime))) {
+    yield* uptime.splice(0);
+    yield item;
+  }
+  yield* uptime.splice(0);
 }
 
 function* inputs(
   chunks: Iterable<Uint8Array>,
+  uptime: UptimeItem[],
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];
   const records: ActItem[] = [];
   const events: ActEventItem[] = [];
   const encounters: EncounterItem[] = [];
-  const parser = lineParser(summaryKinds, records);
+  const parser = lineParser(reportKinds, records);
   const scanner = encounterScanner();
+  const tracker = uptimeTracker();
+  // ignoreBOM keeps a leading U+FEFF in a name, as the line decoder does.
+  const names = new TextDecoder("utf-8", { ignoreBOM: true });
+  const named = new Map<number, { bytes: Uint8Array; name: string }>();
+  const closeWindows = () => {
+    for (const item of encounters) {
+      if (item.type !== "encounter") continue;
+      const window = tracker.close(item.encounter);
+      if (window)
+        uptime.push(Object.freeze({ type: "uptime", uptime: window }));
+    }
+    for (const input of combatInput(encounters)) out.push(input);
+    encounters.length = 0;
+  };
   const pairs = new Array<number>(16).fill(0);
   // "YYYY-MM-DDT" of a timestamp the decoder accepted, and that day's epoch ms.
   let date = new Uint8Array(0);
   let dateMs = 0;
 
+  let dateText = "";
   const remember = (timestamp: string) => {
-    if (timestamp.length < 11) return;
-    const ms = timestampMs(`${timestamp.slice(0, 11)}00:00:00Z`);
+    const day = timestamp.slice(0, 11);
+    if (day === dateText || day.length < 11) return;
+    const ms = timestampMs(`${day}00:00:00Z`);
     if (ms === undefined) return;
-    date = new TextEncoder().encode(timestamp.slice(0, 11));
+    date = new TextEncoder().encode(day);
+    dateText = day;
     dateMs = ms;
   };
 
@@ -76,10 +114,29 @@ function* inputs(
           { type: "action-effect", event, window },
         ]))
           out.push(input);
+      } else if (
+        event.type === "status-add" ||
+        event.type === "status-remove"
+      ) {
+        const time = timestampMs(event.timestamp);
+        if (time === undefined) continue;
+        const source = Number.parseInt(event.sourceId, 16);
+        const target = Number.parseInt(event.targetId, 16);
+        if (event.type === "status-add")
+          tracker.add(
+            time,
+            source,
+            target,
+            event.effectId,
+            event.duration,
+            event.effectName,
+            scanner.window,
+          );
+        else
+          tracker.remove(time, source, target, event.effectId, scanner.window);
       } else {
         scanner.step(event, encounters);
-        for (const input of combatInput(encounters)) out.push(input);
-        encounters.length = 0;
+        closeWindows();
       }
     }
     events.length = 0;
@@ -127,6 +184,59 @@ function* inputs(
     return v > max ? -1 : v;
   };
 
+  // Epoch ms of the timestamp at p (ending at "|", which end is set to), or -1 when the decoder must check it:
+  // the remembered date, then the time part of zod's iso.datetime({ offset: true }).
+  const stamp = (b: Uint8Array, start: number, limit: number): number => {
+    let p = start;
+    if (date.length !== 11 || p + 19 > limit) return -1;
+    for (let i = 0; i < 11; i++) if (b[p + i] !== date[i]) return -1;
+    p += 11;
+    const h = two(b, p, 23);
+    const mi = two(b, p + 3, 59);
+    const s = two(b, p + 6, 59);
+    if (h < 0 || mi < 0 || s < 0 || b[p + 2] !== 58 || b[p + 5] !== 58) {
+      return -1;
+    }
+    p += 8;
+    let ms = 0;
+    if (b[p] === 46) {
+      const start = ++p;
+      while (p < limit && (b[p] as number) >= 48 && (b[p] as number) <= 57) {
+        if (p - start < 3) ms = ms * 10 + (b[p] as number) - 48;
+        p++;
+      }
+      if (p === start) return -1;
+      for (let k = p - start; k < 3; k++) ms *= 10;
+    }
+    let offset = 0;
+    if (b[p] === 90) p++;
+    else if (b[p] === 43 || b[p] === 45) {
+      if (p + 6 > limit) return -1;
+      const oh = two(b, p + 1, 23);
+      const om = two(b, p + 4, 59);
+      if (oh < 0 || om < 0 || b[p + 3] !== 58) return -1;
+      offset = (b[p] === 45 ? -1 : 1) * (oh * 60 + om);
+      p += 6;
+    } else return -1;
+    if (b[p] !== PIPE) return -1;
+    end = p;
+    return dateMs + (h * 3600 + (mi - offset) * 60 + s) * 1000 + ms;
+  };
+  // Skips a free-text field at p, checking its UTF-8; returns the "|" or limit, or -1.
+  const text = (b: Uint8Array, start: number, limit: number): number => {
+    let p = start;
+    while (p < limit) {
+      const c = b[p] as number;
+      if (c === PIPE) break;
+      if (c < 0x80) p++;
+      else {
+        p = utf8Sequence(b, p, limit);
+        if (p < 0) return -1;
+      }
+    }
+    return p;
+  };
+
   // Damage inputs of a 21/22 line, or false when the decoder must read it.
   const fast = (
     b: Uint8Array,
@@ -138,40 +248,9 @@ function* inputs(
       return false;
     }
     if (b[from + 2] !== PIPE) return false;
-    // Timestamp: the remembered date, then the time part of zod's iso.datetime({ offset: true }).
-    let p = from + 3;
-    if (date.length !== 11 || p + 19 > limit) return false;
-    for (let i = 0; i < 11; i++) if (b[p + i] !== date[i]) return false;
-    p += 11;
-    const h = two(b, p, 23);
-    const mi = two(b, p + 3, 59);
-    const s = two(b, p + 6, 59);
-    if (h < 0 || mi < 0 || s < 0 || b[p + 2] !== 58 || b[p + 5] !== 58) {
-      return false;
-    }
-    p += 8;
-    let ms = 0;
-    if (b[p] === 46) {
-      const start = ++p;
-      while (p < limit && (b[p] as number) >= 48 && (b[p] as number) <= 57) {
-        if (p - start < 3) ms = ms * 10 + (b[p] as number) - 48;
-        p++;
-      }
-      if (p === start) return false;
-      for (let k = p - start; k < 3; k++) ms *= 10;
-    }
-    let offset = 0;
-    if (b[p] === 90) p++;
-    else if (b[p] === 43 || b[p] === 45) {
-      if (p + 6 > limit) return false;
-      const oh = two(b, p + 1, 23);
-      const om = two(b, p + 4, 59);
-      if (oh < 0 || om < 0 || b[p + 3] !== 58) return false;
-      offset = (b[p] === 45 ? -1 : 1) * (oh * 60 + om);
-      p += 6;
-    } else return false;
-    if (b[p] !== PIPE) return false;
-    const timeMs = dateMs + (h * 3600 + (mi - offset) * 60 + s) * 1000 + ms;
+    const timeMs = stamp(b, from + 3, limit);
+    if (timeMs < 0) return false;
+    let p = end;
 
     let source = 0;
     let target = 0;
@@ -209,15 +288,8 @@ function* inputs(
         }
       } else {
         // Hex and count fields admit only ASCII, so checking the skipped fields covers the whole line.
-        while (p < limit) {
-          const c = b[p] as number;
-          if (c === PIPE) break;
-          if (c < 0x80) p++;
-          else {
-            p = utf8Sequence(b, p, limit);
-            if (p < 0) return false;
-          }
-        }
+        p = text(b, p, limit);
+        if (p < 0) return false;
       }
       if (p >= limit) break;
       if (b[p] !== PIPE) return false;
@@ -246,16 +318,115 @@ function* inputs(
     return true;
   };
 
+  // Feeds a well-formed 26/30 line to the uptime tracker, or returns false when the decoder must read it.
+  const fastStatus = (b: Uint8Array, from: number, limit: number): boolean => {
+    const time = stamp(b, from + 3, limit);
+    if (time < 0) return false;
+    let p = end + 1;
+    let effectId = 0;
+    let duration: number | undefined;
+    let source = 0;
+    let target = 0;
+    let nameFrom = 0;
+    let nameTo = 0;
+    let field = 0;
+    for (; ; field++) {
+      if (field === 0 || field === 3 || field === 5 || field === 7) {
+        const value = hex(b, p, limit);
+        if (value < 0) return false;
+        if (field === 0) effectId = value;
+        else if (field === 3) source = value;
+        else if (field === 5) {
+          // Nothing on a non-player target reaches the result, valid line or not.
+          if (!isPlayer(value)) return true;
+          target = value;
+        }
+        p = end;
+      } else if (field === 2) {
+        // A plain decimal, read as Number() would read it; anything else is undefined.
+        let digits = 0;
+        let scale = 0;
+        let value = 0;
+        let i = p;
+        for (
+          ;
+          i < limit && (b[i] as number) >= 48 && (b[i] as number) <= 57;
+          i++
+        )
+          value = value * 10 + (b[i] as number) - 48;
+        digits = i - p;
+        if (digits > 0 && b[i] === 46) {
+          const dot = ++i;
+          for (
+            ;
+            i < limit && (b[i] as number) >= 48 && (b[i] as number) <= 57;
+            i++
+          )
+            value = value * 10 + (b[i] as number) - 48;
+          scale = i - dot;
+          if (scale === 0) digits = 0;
+        }
+        if (digits > 0 && (i === limit || b[i] === PIPE)) {
+          // More digits than a double holds exactly: let Number() decide.
+          if (digits + scale > 15) return false;
+          duration = value / 10 ** scale;
+          p = i;
+        } else {
+          p = text(b, p, limit);
+          if (p < 0) return false;
+        }
+      } else {
+        const start = p;
+        p = text(b, p, limit);
+        if (p < 0) return false;
+        if (field === 1) {
+          nameFrom = start;
+          nameTo = p;
+        }
+      }
+      if (p >= limit) break;
+      if (b[p] !== PIPE) return false;
+      p++;
+    }
+    if (field !== STATUS_FIELDS - 1) return false;
+    const window = scanner.window;
+    if (b[from] === 50) {
+      // Names repeat per effect, so decode only when the bytes differ from the last ones seen.
+      let known = named.get(effectId);
+      const bytes = b.subarray(nameFrom, nameTo);
+      if (
+        known === undefined ||
+        known.bytes.length !== bytes.length ||
+        !known.bytes.every((v, i) => v === bytes[i])
+      ) {
+        known = { bytes: bytes.slice(), name: names.decode(bytes) };
+        named.set(effectId, known);
+      }
+      const name = known.name;
+      tracker.add(time, source, target, effectId, duration, name, window);
+    } else tracker.remove(time, source, target, effectId, window);
+    return true;
+  };
+
   for (const _ of eachLine(
     chunks,
-    summaryKinds,
+    reportKinds,
     (bytes, from, to, terminated, lineNumber, byteOffset) => {
       const window = scanner.window;
-      const kind = bytes[from + 1];
-      const action =
-        bytes[from] === 50 && (kind === 49 || kind === 50) && lineNumber > 1;
-      if (action && window === undefined) return;
+      const b0 = bytes[from];
+      const b1 = bytes[from + 1];
       const limit = terminated && bytes[to - 1] === 13 ? to - 1 : to;
+      if (
+        lineNumber > 1 &&
+        bytes[from + 2] === PIPE &&
+        ((b0 === 50 && b1 === 54) || (b0 === 51 && b1 === 48))
+      ) {
+        if (fastStatus(bytes, from, limit)) return;
+        decode(bytes, from, to, terminated, lineNumber, byteOffset);
+        return;
+      }
+      const action = b0 === 50 && (b1 === 49 || b1 === 50) && lineNumber > 1;
+      if (action && window === undefined) return;
       if (
         action &&
         window !== undefined &&
@@ -270,5 +441,6 @@ function* inputs(
     out.length = 0;
   }
   scanner.finish(encounters);
-  yield* combatInput(encounters);
+  closeWindows();
+  yield* out;
 }
