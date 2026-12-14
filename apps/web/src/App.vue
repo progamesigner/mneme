@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { registerSW } from "virtual:pwa-register";
 import { Activity } from "@lucide/vue";
 import type { LogHeader } from "@review/source-act";
 import {
@@ -52,6 +53,13 @@ const label = (player: number) => {
   return `玩家 ${player}`;
 };
 let worker: Worker | undefined;
+// A newer version is downloaded and waits; the bar offers to switch to it.
+const updateReady = ref(false);
+const updateSW = registerSW({
+  onNeedRefresh() {
+    updateReady.value = true;
+  },
+});
 
 const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
 const clock = new Intl.DateTimeFormat("zh-TW", {
@@ -288,6 +296,11 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <main>
+    <div v-if="updateReady" class="update" role="status">
+      有新版本可用。
+      <button type="button" @click="updateSW(true)">重新載入</button>
+      <button type="button" @click="updateReady = false">稍後</button>
+    </div>
     <header>
       <Activity aria-hidden="true" />戰鬥復盤
       <small>檔案只在瀏覽器內讀取，不會上傳</small>
@@ -830,6 +843,17 @@ th + th {
 }
 th:first-child {
   text-align: left;
+}
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font-size: 14px;
 }
 .files {
   margin-top: 16px;
