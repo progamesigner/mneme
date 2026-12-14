@@ -223,9 +223,14 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-Ask the user (via t1xh) for the next 1.0 feature (timeline and overheal are done). Report each milestone or blocker with hc send t1xh.
-Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
-now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
+Done in order (user's plan): advice with timeline links, shared cursor and weaving, 320 px and keyboard; then icons, main events and phases,
+support matrix, defensives. Still open for 1.0, next one first:
+1. Personal track: statuses on the chosen player (own buffs and mitigation) as bands; needs per-player status spans from statusUptime.
+2. Exclude boss invulnerability (enemy statuses) from idle and cooldown checks, beside the untargetable spans.
+3. Cooldown reductions (for example MCH Heat Blast, WAR Fell Cleave) so early uses stop being uncertain.
+4. A separate personal analysis view (now a row that expands in the member table); deploy only after these basic checks, on request.
+Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (now 10.0.6.159;
+check with ip -4 addr outside the sandbox). The funnel publishes apps/web/dist, so put only synthetic logs there and remove them after the run.
 
 ## Working agreement
 
