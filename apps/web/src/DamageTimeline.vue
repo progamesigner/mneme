@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import GameIcon from "./GameIcon.vue";
 import { actionIcon } from "./icons";
+import { playerGauges } from "./job-gauges";
 import {
   badWeaves,
   binSeries,
@@ -308,6 +309,54 @@ const track = computed(() => {
     statuses: personalStatuses(row, mitigationNames(props.window.rows)),
   };
 });
+// The chosen player's rebuilt job gauges: a step line per counter gauge (viewBox 1000 x 10), waste marks,
+// and for a timer gauge the stretches where it had run out.
+const gaugeAmount = (n: number) => (Number.isInteger(n) ? n : n.toFixed(1));
+const gauges = computed(() => {
+  if (who.value === "team" || span.value <= 0) return undefined;
+  const g = playerGauges(props.window, who.value);
+  if (!g) return undefined;
+  const x = (t: number) =>
+    (Math.min(span.value, Math.max(0, t)) / span.value) * 1000;
+  const width = (a: number, b: number) => `${((b - a) / span.value) * 100}%`;
+  return {
+    missing: g.missing,
+    rows: g.tracks.map((t) => {
+      const y = (v: number) => 10 - (v / t.max) * 10;
+      const [first, ...rest] = t.steps;
+      const d = t.timer
+        ? ""
+        : `M0 ${y(first?.[1] ?? 0)}${rest.map(([time, v]) => ` H${x(time)} V${y(v)}`).join("")} H1000`;
+      const unit = t.timer ? "秒" : "";
+      const wasted = t.timer ? Math.round(t.wasted / 1000) : t.wasted;
+      return {
+        key: t.key,
+        name: t.name,
+        timer: t.timer,
+        d,
+        summary: t.timer
+          ? `斷了 ${t.down.length} 次`
+          : `溢出 ${gaugeAmount(wasted)}${unit}`,
+        title:
+          `${t.name}：產生 ${gaugeAmount(t.timer ? Math.round(t.generated / 1000) : t.generated)}${unit}` +
+          (t.timer ? "" : `，使用 ${t.spent}`) +
+          `，溢出 ${gaugeAmount(wasted)}${unit}` +
+          (t.shortfall > 0
+            ? `；有 ${t.shortfall} 的使用找不到來源（可能是開怪前累積的量）`
+            : ""),
+        wastes: t.wastes.map(([time, amount]) => ({
+          left: left(time),
+          title: `${clock(time)} 溢出 ${gaugeAmount(t.timer ? Math.round(amount / 1000) : amount)}${unit}`,
+        })),
+        down: t.down.map(([a, b]) => ({
+          left: left(a),
+          width: width(a, b),
+          title: `${clock(a)}–${clock(b)} ${t.name}中斷`,
+        })),
+      };
+    }),
+  };
+});
 // The main target's HP share at the end of each second, as an SVG polyline over the bars.
 const hpLine = computed(() => {
   const p = props.window.progress;
@@ -570,6 +619,43 @@ const left = (offsetMs: number) =>
             個狀態未畫出，完整清單在成員表展開的「狀態覆蓋率」。
           </p>
         </template>
+        <template v-if="gauges">
+          <p v-if="gauges.rows.length > 0">
+            {{ label(who as number) }}
+            的職業量譜（由施放推算，依 100
+            級規則；紅點是溢出，紅色區段是持續效果中斷）
+          </p>
+          <div v-for="g in gauges.rows" :key="g.key" class="skill gauge">
+            <span class="name" :title="g.title"
+              >{{ g.name }} · {{ g.summary }}</span
+            >
+            <span class="ticks" aria-hidden="true">
+              <svg
+                v-if="!g.timer"
+                aria-hidden="true"
+                viewBox="0 0 1000 10"
+                preserveAspectRatio="none"
+              >
+                <path :d="g.d" />
+              </svg>
+              <b
+                v-for="(d, i) in g.down"
+                :key="`down${i}`"
+                class="gauge-down"
+                :style="{ left: d.left, width: d.width }"
+                :title="d.title"
+              ></b>
+              <i
+                v-for="(w, i) in g.wastes"
+                :key="i"
+                class="waste"
+                :style="{ left: w.left }"
+                :title="w.title"
+              ></i>
+            </span>
+          </div>
+          <p v-if="gauges.missing">{{ gauges.missing }}</p>
+        </template>
       </div>
     </div>
     <div class="range">
@@ -794,6 +880,31 @@ rect:hover {
 .ticks b.self {
   background: #6fb7ff;
   opacity: 0.45;
+}
+.gauge .ticks svg {
+  position: absolute;
+  inset: 1px 0 2px;
+  width: 100%;
+  height: calc(100% - 3px);
+  overflow: visible;
+}
+.gauge .ticks path {
+  fill: none;
+  stroke: #9fd1ff;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.ticks b.gauge-down {
+  background: #ff6b6b;
+  opacity: 0.45;
+}
+.ticks i.waste {
+  top: 2px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #ff6b6b;
 }
 .ticks b.held {
   background: #f0b35a;

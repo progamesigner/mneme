@@ -14,6 +14,7 @@ import {
 import DamageTimeline from "./DamageTimeline.vue";
 import GameIcon from "./GameIcon.vue";
 import { actionIcon, jobIcon } from "./icons";
+import { playerGauges } from "./job-gauges";
 import {
   type Advice,
   badWeaves,
@@ -211,6 +212,40 @@ const reviveText = (i: number) => {
   return revive.raiser === undefined
     ? `${after} 秒後復活`
     : `${after} 秒後由${label(revive.raiser)} 復活`;
+};
+// One player's rebuilt gauges as table rows (seconds for a timer gauge); undefined for a job without a table.
+const MAX_WASTE_TIMES = 6;
+const gaugeRows = (player: number) => {
+  const w = current.value;
+  const g = w && playerGauges(w, player);
+  if (!g) return undefined;
+  const n = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+  return {
+    missing: g.missing,
+    rows: g.tracks.map((t) => {
+      const s = (x: number) => (t.timer ? `${Math.round(x / 1000)} 秒` : n(x));
+      const times = t.wastes
+        .slice(0, MAX_WASTE_TIMES)
+        .map(([at]) => elapsed(at));
+      const more = t.wastes.length - times.length;
+      return {
+        key: t.key,
+        name: t.name,
+        generated: s(t.generated),
+        spent: t.timer ? "—" : s(t.spent),
+        wasted: s(t.wasted),
+        when:
+          times.length === 0
+            ? "—"
+            : `${times.join("、")}${more > 0 ? ` 等 ${t.wastes.length} 次` : ""}`,
+        note: t.timer
+          ? `中斷 ${t.down.length} 次，共 ${Math.round(t.down.reduce((a, [x, y]) => a + y - x, 0) / 1000)} 秒`
+          : t.shortfall > 0
+            ? `有 ${n(t.shortfall)} 的使用找不到來源`
+            : "—",
+      };
+    }),
+  };
 };
 // GCD idle of one player in the selected window, leaving out gaps around the player's deaths.
 const MAX_GAPS = 5;
@@ -871,6 +906,53 @@ onBeforeUnmount(() => {
                   下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。
                 </p>
               </template>
+              <h3>職業量譜</h3>
+              <template v-if="gaugeRows(personRow.player)">
+                <div
+                  v-if="gaugeRows(personRow.player)?.rows.length"
+                  class="scroll"
+                >
+                  <table class="skills">
+                    <thead>
+                      <tr>
+                        <th>量譜</th>
+                        <th>產生</th>
+                        <th>使用</th>
+                        <th>溢出</th>
+                        <th>溢出時間</th>
+                        <th>備註</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="g in gaugeRows(personRow.player)?.rows"
+                        :key="g.key"
+                      >
+                        <td>{{ g.name }}</td>
+                        <td>{{ g.generated }}</td>
+                        <td>{{ g.spent }}</td>
+                        <td>{{ g.wasted }}</td>
+                        <td>{{ g.when }}</td>
+                        <td>{{ g.note }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p v-if="gaugeRows(personRow.player)?.missing">
+                  {{ gaugeRows(personRow.player)?.missing }}
+                </p>
+                <p>
+                  依據：紀錄裡沒有量譜數值，這裡用施放推算。規則取自 xivanalysis
+                  的 100
+                  級量譜模組：連擊要接上才算、要命中才算的技能沒打到就不算，死亡時量譜歸零，每場從
+                  0
+                  開始（白魔與賢者的計時資源依遊戲規則）。「找不到來源」多半是開怪前累積的量；同步等級的副本規則不同，數字不準。
+                </p>
+                <p>
+                  下次可試：快滿的時候先用掉一次，別讓下一個產生量譜的技能溢出。
+                </p>
+              </template>
+              <p v-else>這個職業沒有收錄量譜規則。</p>
               <h3>減傷與防禦技能</h3>
               <p
                 v-if="

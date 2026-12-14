@@ -62,6 +62,9 @@ export type SkillRow = Readonly<{
   starts: readonly number[];
   // The matched cast bar's cast time per cast (0 when instant or unmatched); same order as times.
   castMs: readonly number[];
+  // Per cast, same order as times: a landed combo step (PlayerCast.combo), and damage on an enemy.
+  combo: readonly boolean[];
+  hit: readonly boolean[];
   // From the action table (actionInfo); a pet's action is always "other".
   kind: ActionKind;
   // Recast, charges, GCD lock and shared group from actionInfo; undefined for "other".
@@ -455,6 +458,8 @@ function skillsOf(
       times: number[];
       starts: number[];
       castMs: number[];
+      combo: boolean[];
+      hit: boolean[];
       kind: ActionKind;
       recastMs: number | undefined;
       charges: number | undefined;
@@ -489,6 +494,8 @@ function skillsOf(
         times: [],
         starts: [],
         castMs: [],
+        combo: [],
+        hit: [],
         kind: info?.kind ?? "other",
         recastMs: info?.recastMs,
         charges: info?.charges,
@@ -505,6 +512,8 @@ function skillsOf(
     const [start, castMs] = starts.get(cast) ?? [cast.timeMs, 0];
     row.starts.push(start - (window?.startMs ?? 0));
     row.castMs.push(castMs);
+    row.combo.push(cast.combo);
+    row.hit.push(cast.damage > 0);
   }
   return Object.freeze(
     [...found.values()]
@@ -518,6 +527,8 @@ function skillsOf(
           times: Object.freeze(row.times),
           starts: Object.freeze(row.starts),
           castMs: Object.freeze(row.castMs),
+          combo: Object.freeze(row.combo),
+          hit: Object.freeze(row.hit),
         }),
       ),
   );
