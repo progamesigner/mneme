@@ -16,6 +16,7 @@ import {
   type TargetableWindow,
   type UptimeWindow,
 } from "@review/source-act";
+import { DEFENSIVE_NAMES, DEFENSIVE_ROWS } from "./defensive-data";
 
 export type EffectUptime = Readonly<{
   effectId: number;
@@ -1367,4 +1368,57 @@ export function windowEvents(
   return out.sort(
     (a, b) => a.offsetMs - b.offsetMs || order[a.kind] - order[b.kind],
   );
+}
+
+const defensiveJobs = new Map(
+  DEFENSIVE_ROWS.trim()
+    .split("\n")
+    .map((line) => {
+      const [job = "", ...ids] = line.split(" ");
+      return [job, ids.map(Number)] as const;
+    }),
+);
+const defensiveNames = new Map(
+  DEFENSIVE_NAMES.trim()
+    .split("\n")
+    .map((line) => {
+      const at = line.indexOf(" ");
+      return [Number(line.slice(0, at)), line.slice(at + 1)] as const;
+    }),
+);
+export type DefensiveUse = Readonly<{
+  actionId: number;
+  // The name as logged when the player used it, else xivanalysis's English name.
+  name: string;
+  uses: number;
+  // Charges + floor(duration / recast) at level cap; undefined without recast data.
+  possible: number | undefined;
+  recastMs: number | undefined;
+  // Offsets of each use from the window start.
+  times: readonly number[];
+}>;
+
+// The job's defensive actions as xivanalysis tracks them (defensive-data.ts), each with uses and possible uses.
+// Actions sharing a cooldown group are listed one by one, so their possible uses overlap.
+export function defensiveUses(
+  abbreviation: string,
+  skills: readonly SkillRow[],
+  durationMs: number,
+): readonly DefensiveUse[] {
+  return (defensiveJobs.get(abbreviation) ?? []).map((actionId) => {
+    const own = skills.find((k) => !k.pet && k.actionId === actionId);
+    const info = actionInfo(actionId);
+    const recastMs = info?.recastMs;
+    return Object.freeze({
+      actionId,
+      name: own?.name || defensiveNames.get(actionId) || String(actionId),
+      uses: own?.casts ?? 0,
+      possible:
+        recastMs && recastMs > 0
+          ? Math.max(1, info?.charges ?? 1) + Math.floor(durationMs / recastMs)
+          : undefined,
+      recastMs,
+      times: own?.times ?? [],
+    });
+  });
 }

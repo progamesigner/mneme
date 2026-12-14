@@ -19,6 +19,7 @@ import {
   cooldownUses,
   type DeathSource,
   deadSpans,
+  defensiveUses,
   type EffectUptime,
   GCD_LOCK_MS,
   gcdIdle,
@@ -893,6 +894,64 @@ onBeforeUnmount(() => {
                           </p>
                           <p>
                             下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。
+                          </p>
+                        </template>
+                        <h3>減傷與防禦技能</h3>
+                        <p
+                          v-if="
+                            defensiveUses(
+                              row.abbreviation,
+                              row.skills,
+                              current.durationMs ?? 0,
+                            ).length === 0
+                          "
+                        >
+                          這個職業沒有在清單中的防禦技能。
+                        </p>
+                        <template v-else>
+                          <div class="scroll">
+                            <table class="skills">
+                              <thead>
+                                <tr>
+                                  <th>技能</th>
+                                  <th>用了</th>
+                                  <th>最多可用</th>
+                                  <th>使用時間</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr
+                                  v-for="d in defensiveUses(
+                                    row.abbreviation,
+                                    row.skills,
+                                    current.durationMs ?? 0,
+                                  )"
+                                  :key="d.actionId"
+                                >
+                                  <td>
+                                    <GameIcon :src="actionIcon(d.actionId)" />{{
+                                      d.name
+                                    }}
+                                  </td>
+                                  <td>{{ d.uses }}</td>
+                                  <td>{{ d.possible ?? "—" }}</td>
+                                  <td>
+                                    {{
+                                      d.times
+                                        .map((t) => elapsed(t))
+                                        .join("、") || "—"
+                                    }}
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                          <p>
+                            依據：清單照 xivanalysis 的 Defensives
+                            模組（職業技能加上職能技能），最多可用次數是充能數加上場次長度除以滿等冷卻；共用冷卻的技能分開列，次數會重疊。沒用過的技能顯示英文名稱，因為紀錄裡只有用過的技能名稱。
+                          </p>
+                          <p>
+                            這是用量，不是對錯：減傷要看當時有沒有大傷害。下次可試：對照主要事件與死前經過，把減傷排在大傷害之前。
                           </p>
                         </template>
                         <h3>技能</h3>

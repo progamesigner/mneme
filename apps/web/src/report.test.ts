@@ -6,6 +6,7 @@ import {
   cooldownUses,
   cursorInfo,
   deadSpans,
+  defensiveUses,
   estimateGcdMs,
   gcdIdle,
   groupFiles,
@@ -1326,4 +1327,33 @@ test("windowPhases splits at downtime and windowEvents lists phases, deaths and 
   expect(
     windowEvents({ ...w, downtime: [] }).some((e) => e.kind === "phase"),
   ).toBe(false);
+});
+
+test("defensiveUses lists the job's tracked defensives with uses and possible uses", () => {
+  const skills = [
+    {
+      actionId: 7531,
+      name: "鐵壁",
+      pet: false,
+      casts: 2,
+      times: [1000, 95000],
+    },
+    { actionId: 7531, name: "pet", pet: true, casts: 9, times: [] },
+  ] as unknown as SkillRow[];
+  const rows = defensiveUses("WAR", skills, 200000);
+  const rampart = rows.find((r) => r.actionId === 7531);
+  // Rampart: 90 s, one charge: 1 + floor(200 / 90) = 3; the logged name wins.
+  expect(rampart).toMatchObject({
+    name: "鐵壁",
+    uses: 2,
+    possible: 3,
+    times: [1000, 95000],
+  });
+  // Reprisal unused: English name from xivanalysis, 0 uses.
+  expect(rows.find((r) => r.actionId === 7535)).toMatchObject({
+    name: "Reprisal",
+    uses: 0,
+  });
+  expect(rows.map((r) => r.actionId)).toContain(43); // Holmgang
+  expect(defensiveUses("unknown", skills, 1000)).toEqual([]);
 });
