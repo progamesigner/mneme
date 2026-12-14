@@ -51,6 +51,7 @@ test("an AoE's lines form one cast; damage counts on enemies, heals on anyone", 
       targets: 3,
       damage: 3,
       heal: 0,
+      combo: false,
     },
     expect.objectContaining({ lineNumber: 5, damage: 0, heal: 100 }),
     expect.objectContaining({ lineNumber: 6, targets: 0, damage: 0 }),
@@ -136,4 +137,25 @@ test("lines count by stamp in [start, end + 500 ms]; a cast keeps its first coun
     ],
   );
   expect(second?.casts.map((c) => c.lineNumber)).toEqual([8]);
+});
+
+test("a cast is comboed when one of its lines has effect 1B with bit 0x100", () => {
+  const [w] = run(
+    start(0),
+    // A combo starter: 1B without the bit.
+    line(1000, "10000001", "40000001", ["3", "10000", "1B", "B328000"], {
+      seq: "B1",
+    }),
+    // A combo step that landed: 11B, on the AoE's second line only.
+    line(2000, "10000001", "40000001", ["3", "10000"], { seq: "B2", count: 2 }),
+    line(2000, "10000001", "40000002", ["3", "10000", "11B", "B348000"], {
+      seq: "B2",
+      count: 2,
+      index: 1,
+    }),
+    // A broken combo: no 1B effect at all.
+    line(3000, "10000001", "40000001", ["3", "10000"], { seq: "B3" }),
+    end(5000),
+  );
+  expect(w?.casts.map((c) => c.combo)).toEqual([false, true, false]);
 });

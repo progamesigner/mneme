@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 225 tests (164 source-act, 17 combat, 44 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 226 tests (165 source-act, 17 combat, 44 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -163,6 +163,8 @@ Do not upload logs, publish, deploy, or push without a request.
   report rows carry skills (per action and pet flag: casts, damage, heal); the expanded player shows a skill table. Verified with private/casts-expect.py and
   casts-check.mjs: 0 mismatches both paths, 64 KiB and 4097 B; per-player cast damage equals the summary rows. Gap: GCD/oGCD and recast need an action data source.
 
+- Combo flag: PlayerCast.combo = a counted line has effect type 1B with bit 0x100 (observed: broken combo steps lack it and get no gauge
+  effect 3E). casts-expect.py combo column: 0 mismatches all paths, 64 KiB and 4097 B (1498/3229/2023).
 - Enemy casts: decodeActEvents types 20 as cast-start (12 fields; castMs from seconds). castBars (cast-bars.ts) lists 20 lines per closed window (line inside,
   stamp in [start, end+500]); summarizeLog decodes them (bars items). Report windows carry enemyCasts; the timeline draws merged cast bars (mergeCasts, same
   source+action within 500 ms) in up to 6 lanes plus a text list. Verified with private/bars-expect.py and bars-check.mjs: 0 mismatches all paths.

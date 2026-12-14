@@ -1,6 +1,6 @@
 import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
-import { type CastWindow, castTracker } from "./casts";
+import { type CastWindow, castTracker, isComboFlag } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
@@ -214,6 +214,12 @@ function* inputs(
     encounters.length = 0;
   };
   const pairs = new Array<number>(16).fill(0);
+  // Whether a line's effect pairs hold a landed combo step, as castTracker.action reads it.
+  const comboIn = (p: number[]) => {
+    for (let i = 0; i < 16; i += 2)
+      if (isComboFlag(p[i] as number)) return true;
+    return false;
+  };
   const spans = new Array<number>(34).fill(0);
   // "YYYY-MM-DDT" of a timestamp the decoder accepted, and that day's epoch ms.
   let date = new Uint8Array(0);
@@ -545,6 +551,7 @@ function* inputs(
         target,
         0,
         heal,
+        comboIn(pairs),
       );
       if (damage === 0 && heal === 0) return true;
       deaths.remember(nameOf(ids, target, b.subarray(at[8], at[9])), {
@@ -641,6 +648,7 @@ function* inputs(
       target,
       dealt,
       heal,
+      comboIn(pairs),
     );
     return true;
   };

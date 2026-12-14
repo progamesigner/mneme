@@ -17,6 +17,8 @@ export type PlayerCast = Readonly<{
   // Damage figures on non-player targets, as playerDamage counts them; heal figures on any target.
   damage: number;
   heal: number;
+  // A counted line has effect type 1B (combo) with bit 0x100: the combo step landed; starters and broken combos lack it.
+  combo: boolean;
 }>;
 export type CastWindow = Readonly<{
   windowId: number;
@@ -31,6 +33,9 @@ const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 const NO_TARGET = 0xe0000000;
 // The sequence as a number when it is 1-8 hex digits, else -1, which never joins a cast.
+// Effect flags of a landed combo step (observed in the 3.0.3.7 logs: a step without it gets no gauge either).
+export const isComboFlag = (flags: number) =>
+  (flags & 0xff) === 0x1b && (flags & 0x100) !== 0;
 export const sequenceOf = (s: string) =>
   /^[0-9A-Fa-f]{1,8}$/.test(s) ? Number.parseInt(s, 16) : -1;
 
@@ -40,7 +45,7 @@ type Open = {
   actionId: number;
   name: string;
   lineNumber: number;
-  // Flat [timeMs, targeted (0/1), damage, heal] per line.
+  // Flat [timeMs, targeted (0/1), damage, heal, combo (0/1)] per line.
   lines: number[];
 };
 
@@ -66,6 +71,7 @@ export function castTracker() {
       target: number,
       damage: number,
       heal: number,
+      combo = false,
     ) {
       if (windowId === undefined || caster === 0) return;
       let list = pending.get(windowId);
@@ -90,7 +96,13 @@ export function castTracker() {
         list.push(cast);
         last.set(source, [sequence, cast]);
       }
-      cast.lines.push(timeMs, target === NO_TARGET ? 0 : 1, damage, heal);
+      cast.lines.push(
+        timeMs,
+        target === NO_TARGET ? 0 : 1,
+        damage,
+        heal,
+        combo ? 1 : 0,
+      );
     },
     action(event: ActionEffect, windowId: number | undefined) {
       if (windowId === undefined) return;
@@ -103,9 +115,11 @@ export function castTracker() {
       const target = Number.parseInt(event.targetId, 16);
       let damage = 0;
       let heal = 0;
+      let combo = false;
       for (const e of event.effects) {
         if (e.kind === "damage" && !isPlayer(target)) damage += e.damage ?? 0;
         else if (e.kind === "heal") heal += e.amount;
+        else if (isComboFlag(Number.parseInt(e.flags, 16))) combo = true;
       }
       this.line(
         windowId,
@@ -120,6 +134,7 @@ export function castTracker() {
         target,
         damage,
         heal,
+        combo,
       );
     },
     close(encounter: Encounter): CastWindow | undefined {
@@ -137,14 +152,16 @@ export function castTracker() {
         let targets = 0;
         let damage = 0;
         let heal = 0;
+        let combo = false;
         const { lines } = cast;
-        for (let i = 0; i < lines.length; i += 4) {
+        for (let i = 0; i < lines.length; i += 5) {
           const t = lines[i] as number;
           if (t < startMs || t > endMs + END_GRACE_MS) continue;
           timeMs ??= t;
           targets += lines[i + 1] as number;
           damage += lines[i + 2] as number;
           heal += lines[i + 3] as number;
+          if (lines[i + 4]) combo = true;
         }
         if (timeMs === undefined) continue;
         casts.push(
@@ -158,6 +175,7 @@ export function castTracker() {
             targets,
             damage,
             heal,
+            combo,
           }),
         );
       }
