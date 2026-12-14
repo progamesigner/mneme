@@ -87,6 +87,9 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           kind: "other",
           recastMs: undefined,
           charges: undefined,
+          gcdMs: undefined,
+          group: undefined,
+          levelCap: false,
         },
       ],
     },
@@ -114,6 +117,9 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           kind: "other",
           recastMs: undefined,
           charges: undefined,
+          gcdMs: undefined,
+          group: undefined,
+          levelCap: false,
         },
       ],
     },
@@ -610,6 +616,9 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
       kind: "other",
       recastMs: undefined,
       charges: undefined,
+      gcdMs: undefined,
+      group: undefined,
+      levelCap: false,
     },
   ]);
   for (const w of report.windows)
@@ -626,7 +635,7 @@ test("skill rows say whether the action is a GCD or an ability and give its base
         combatant("10000001", 0x18),
         combat(1, true),
         as(hit(2, "10000001", 100), 25859, "Glare III"),
-        as(hit(3, "10000001", 100), 3606, "Lightspeed"),
+        as(hit(3, "10000001", 100), 3570, "Tetragrammaton"),
         hit(4, "10000001", 100),
         combat(5, false),
       ].join(""),
@@ -637,7 +646,7 @@ test("skill rows say whether the action is a GCD or an ability and give its base
     skills.map((k) => [k.actionId, k.kind, k.recastMs, k.charges]),
   ).toEqual([
     [7, "other", undefined, undefined],
-    [3606, "ogcd", 90000, 2],
+    [3570, "ogcd", 60000, 2],
     [25859, "gcd", 2500, 0],
   ]);
 });
@@ -866,6 +875,65 @@ test("cooldownUses models charges from a full start and leaves out dead time", (
       1,
       true,
     ],
+  ]);
+});
+
+test("cooldownUses accepts a use up to READY_TOLERANCE_MS before the charge is back", () => {
+  const skill = (times: number[]) =>
+    ({
+      actionId: 9,
+      name: "a",
+      kind: "ogcd",
+      times,
+      casts: times.length,
+      recastMs: 60000,
+      charges: 0,
+      damage: 1,
+    }) as unknown as SkillRow;
+  expect(cooldownUses([skill([0, 59500])], 100000, [])[0]?.early).toBe(0);
+  expect(cooldownUses([skill([0, 59499])], 100000, [])[0]?.early).toBe(1);
+});
+
+test("cooldownUses models a shared group's charges once", () => {
+  const skill = (actionId: number, times: number[]) =>
+    ({
+      actionId,
+      name: `a${actionId}`,
+      kind: "gcd",
+      times,
+      casts: times.length,
+      recastMs: 20000,
+      charges: 2,
+      group: "MCH.DRILL",
+      levelCap: true,
+      damage: 1,
+    }) as unknown as SkillRow;
+  // Two charges shared: 1 s and 2 s empty both; 21 s gives one back, 41 s the second (full); used at 50 s.
+  const [u, ...rest] = cooldownUses(
+    [skill(16499, [2000]), skill(16498, [1000, 50000])],
+    60000,
+    [],
+  );
+  expect(rest).toEqual([]);
+  expect([
+    u?.actionId,
+    u?.actionIds,
+    u?.name,
+    u?.uses,
+    u?.possible,
+    u?.held,
+    u?.early,
+  ]).toEqual([
+    16498,
+    [16498, 16499],
+    "a16498／a16499",
+    3,
+    5,
+    [
+      [0, 1000],
+      [41000, 50000],
+    ],
+    0,
   ]);
 });
 

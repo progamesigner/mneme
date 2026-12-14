@@ -168,14 +168,15 @@ const track = computed(() => {
       row.skills.filter((k) => !k.pet),
       props.window.durationMs ?? 0,
       deadSpans(props.window, who.value),
-    ).map((u) => [
-      u.actionId,
-      u.held.map(([a, b]) => ({
+    ).flatMap((u) => {
+      const spans = u.held.map(([a, b]) => ({
         left: left(a),
         width: `${((b - a) / span.value) * 100}%`,
         title: `${clock(a)}–${clock(b)} 冷卻已轉好未使用`,
-      })),
-    ]),
+      }));
+      // Every action of a shared group shows the group's held stretches.
+      return u.actionIds.map((id) => [id, spans] as const);
+    }),
   );
   return {
     rows: [

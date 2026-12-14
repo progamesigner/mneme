@@ -228,12 +228,15 @@ const cooldownText = (player: number) => {
         u.early > 0
           ? `有 ${u.early} 次比資料表的冷卻早用，可能有縮短冷卻的效果，這項不確定。`
           : "";
+      const base = u.levelCap
+        ? ""
+        : "冷卻與充能是 XIVAPI 的基礎數值，可能沒含等級特性。";
       const role = u.dealsDamage
         ? ""
         : "這個技能沒有造成傷害，可能是防禦或治療，留著用不一定是錯。";
       return {
         key: u.actionId,
-        text: `${u.name || "（無名稱）"}（冷卻 ${u.recastMs / 1000} 秒${charges}）：用了 ${u.uses} 次，最多可用 ${u.possible} 次；轉好後放著共 ${seconds(u.heldMs)}，最長一次從 ${elapsed(longest[0])} 起 ${seconds(longest[1] - longest[0])}。${early}${role}`,
+        text: `${u.name}（冷卻 ${u.recastMs / 1000} 秒${charges}）：用了 ${u.uses} 次，最多可用 ${u.possible} 次；轉好後放著共 ${seconds(u.heldMs)}，最長一次從 ${elapsed(longest[0])} 起 ${seconds(longest[1] - longest[0])}。${early}${base}${role}`,
       };
     });
 };
@@ -676,8 +679,11 @@ onBeforeUnmount(() => {
                           </li>
                         </ul>
                         <p>
-                          依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間不算。
-                          最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
+                          依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
+                        </p>
+                        <p>
+                          冷卻與充能取自 xivanalysis
+                          整理的滿等數值，共用充能的技能合併計算；被其他技能縮短冷卻的效果沒有算進去，所以「比資料表早用」的技能會標成不確定。
                         </p>
                         <p>
                           下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。

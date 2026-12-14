@@ -53,9 +53,13 @@ export type SkillRow = Readonly<{
   times: readonly number[];
   // From the action table (actionInfo); a pet's action is always "other".
   kind: ActionKind;
-  // Base recast and charges from the same table; undefined for "other".
+  // Recast, charges, GCD lock and shared group from actionInfo; undefined for "other".
   recastMs: number | undefined;
   charges: number | undefined;
+  gcdMs: number | undefined;
+  group: string | undefined;
+  // Whether recast and charges are level-cap values (xivanalysis) rather than XIVAPI base ones.
+  levelCap: boolean;
 }>;
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
@@ -402,6 +406,9 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
       kind: ActionKind;
       recastMs: number | undefined;
       charges: number | undefined;
+      gcdMs: number | undefined;
+      group: string | undefined;
+      levelCap: boolean;
     }
   >();
   for (const cast of window?.casts ?? []) {
@@ -421,6 +428,9 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
         kind: info?.kind ?? "other",
         recastMs: info?.recastMs,
         charges: info?.charges,
+        gcdMs: info?.gcdMs,
+        group: info?.group,
+        levelCap: info?.levelCap ?? false,
       };
       found.set(key, row);
     }
@@ -720,11 +730,7 @@ export function gcdIdle(
 ): GcdIdle | undefined {
   const casts = skills
     .filter((k) => k.kind === "gcd")
-    .flatMap((k) =>
-      k.times.map(
-        (t) => [t, Math.min(k.recastMs ?? GCD_LOCK_MS, GCD_LOCK_MS)] as const,
-      ),
-    )
+    .flatMap((k) => k.times.map((t) => [t, k.gcdMs || GCD_LOCK_MS] as const))
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (casts.length < 2) return undefined;
   let idleMs = 0;
@@ -759,9 +765,15 @@ export function gcdIdle(
 
 // Only cooldowns at least this long are checked; shorter ones are spent as they come.
 export const MIN_COOLDOWN_MS = 20000;
+// A charge due this soon after a use counts as back: log stamps jitter by tens of milliseconds.
+export const READY_TOLERANCE_MS = 500;
 export type CooldownUse = Readonly<{
+  // The first action of a shared group (lowest id); actionIds lists all, names joined with "／".
   actionId: number;
+  actionIds: readonly number[];
   name: string;
+  // Recast and charges are level-cap values (xivanalysis), not XIVAPI base ones.
+  levelCap: boolean;
   recastMs: number;
   charges: number;
   uses: number;
@@ -813,16 +825,24 @@ export function deadSpans(
   return spans;
 }
 
-// Charge model per own action with a recast of at least MIN_COOLDOWN_MS: full at the start, one charge back
-// per recast while not full, each use spends one. Held time is the time at full charges.
+// Charge model per own action, or per shared group, with a recast of at least MIN_COOLDOWN_MS: full at the start,
+// one charge back per recast while not full, each use spends one. Held time is the time at full charges.
 export function cooldownUses(
   skills: readonly SkillRow[],
   durationMs: number,
   dead: readonly (readonly [number, number])[],
 ): readonly CooldownUse[] {
   const out: CooldownUse[] = [];
+  const groups = new Map<string, SkillRow[]>();
   for (const k of skills) {
     if (k.kind === "other" || (k.recastMs ?? 0) < MIN_COOLDOWN_MS) continue;
+    const key = k.group ?? `#${k.actionId}`;
+    groups.set(key, [...(groups.get(key) ?? []), k]);
+  }
+  for (const members of groups.values()) {
+    members.sort((a, b) => a.actionId - b.actionId);
+    const k = members[0] as SkillRow;
+    const times = members.flatMap((m) => m.times).sort((a, b) => a - b);
     const recast = k.recastMs ?? 0;
     const max = Math.max(1, k.charges ?? 1);
     let charges = max;
@@ -839,8 +859,8 @@ export function cooldownUses(
         } else next += recast;
       }
     };
-    for (const t of k.times) {
-      advance(t);
+    for (const t of times) {
+      advance(t + READY_TOLERANCE_MS);
       if (charges === max) {
         if (fullSince !== undefined && t > fullSince) full.push([fullSince, t]);
         fullSince = undefined;
@@ -859,15 +879,17 @@ export function cooldownUses(
     out.push(
       Object.freeze({
         actionId: k.actionId,
-        name: k.name,
+        actionIds: Object.freeze(members.map((m) => m.actionId)),
+        name: members.map((m) => m.name || "（無名稱）").join("／"),
+        levelCap: k.levelCap,
         recastMs: recast,
         charges: max,
-        uses: k.casts,
+        uses: times.length,
         possible: max + Math.floor(durationMs / recast),
         heldMs: held.reduce((sum, [a, b]) => sum + b - a, 0),
         held: Object.freeze(held.map((h) => Object.freeze(h))),
         early,
-        dealsDamage: k.damage > 0,
+        dealsDamage: members.some((m) => m.damage > 0),
       }),
     );
   }

@@ -390,12 +390,17 @@
 - 驗證：private/actions-expect.py 自己從 XIVAPI 原始資料分類全部 51,501 個 ID，並從 casts 預期檔數出每份紀錄各類施放次數；
   private/actions-check.mjs 逐一比對 `actionInfo`（0 筆不一致），並比對報表各類次數（GCD／能力技／其他／寵物：7873／1852／3660／395、
   13551／6689／10323／538、13801／5806／7199／575，全部相同）。改壞一個 ID 和一份計數報 2 筆。
-- 缺口：XIVAPI 是國際版最新資料，臺灣伺服器是 7.3，個別技能的冷卻可能不同；沒有中文技能名，畫面用紀錄中的名稱。
+- 滿等數值（使用者同意）：XIVAPI 的 Recast100ms 與 MaxCharges 是技能本身的數值，不含等級特性（例如神名 2 層充能、即刻詠唱 40 秒）。
+  `scripts/gen-cooldown-data.mjs` 讀 xivanalysis（MIT，commit 9ff56fbf9f10bc7efd0cccb2e21790e79ef0bb90，取得日期 2026-12-15）的
+  `src/data/ACTIONS/root/*.ts`，寫出 `cooldown-data.ts`（522 個技能：cooldown、charges、gcdRecast、cooldownGroup）。授權全文在 `third-party/xivanalysis/LICENSE`。
+  合併規則：類型仍以 XIVAPI 為準；xivanalysis 有 cooldown 或 charges 時兩者都用它（`levelCap`），否則都用 XIVAPI；
+  `gcdMs`（GCD 鎖定）用 gcdRecast，沒有就用 min(XIVAPI recast, 2.5 秒)；`group` 是共用充能的群組（職業名加群組名，AST 自稱「不是真的群組」的不收）。
+- 缺口：兩份資料都是國際版最新，臺灣伺服器是 7.3，個別技能可能不同；沒有中文技能名，畫面用紀錄中的名稱。
 
 ### GCD 空轉
 
 - `gcdIdle(skills, deathOffsets)`（apps/web/src/report.ts）取一位玩家自己（不含寵物）所有 GCD 技能的施放時間排序，
-  相鄰兩次的間隔扣掉前一次的鎖定時間（`min(recastMs, 2500)`：一般 GCD 與有自己冷卻的 GCD 都鎖 2.5 秒，較短的如 1.5 秒照用）就是空轉，
+  相鄰兩次的間隔扣掉前一次的鎖定時間（`gcdMs`：xivanalysis 的 gcdRecast，例如赤魔的魔連攻 1.5 秒；沒有就用 min(XIVAPI recast, 2.5 秒)）就是空轉，
   負的算 0。兩次之間有這位玩家的死亡（`deaths` 的 offsetMs）就整段不算（`skipped`）。至少兩個 GCD 才有結果。
 - 空轉 >= 2 秒的段落列出（`gaps`，起點是前一次 GCD 加鎖定時間），>= 10 秒標 `long`：可能是轉場、Boss 無法選取或不能施放的機制，紀錄分不出來，畫面寫「無法確定」。
 - 畫面：展開玩家先看「GCD 空轉」：總秒數、占第一到最後一個 GCD 之間的比例、約少打幾個 GCD（空轉除以 2.5 秒取整）、最長 5 段、依據與下次可試的做法。
@@ -404,8 +409,22 @@
   開場第一個 GCD 之前與最後一個之後不算；轉場與機制沒有排除，只用 10 秒門檻提示。
 - 驗證：private/gcd-idle-expect.py 自己從 XIVAPI 原始資料選 GCD，從 casts 與 deaths 預期檔取施放與死亡、依行號回讀紀錄取得玩家 ID，
   每場每位玩家寫出 GCD 數、空轉、跨度、略過段數、>= 2 秒與 >= 10 秒段數；private/gcd-idle-check.mjs 對報表逐列比對，
-  三份紀錄在 64 KiB 與 4097 B 下都是 0 筆不一致（200、96、72 列；679、1019、838 段）；改壞一筆報 1 筆。
+  三份紀錄在 64 KiB 與 4097 B 下都是 0 筆不一致（200、96、72 列；改用 gcdMs 後 681、1025、845 段）；改壞一筆報 1 筆。
   三份合計 35,225 個 GCD，空轉占跨度 26.1%（含滅團、轉場與長時間無法攻擊的段落），74 段因死亡略過。
+
+### 冷卻延遲
+
+- `cooldownUses(skills, durationMs, dead)`（report.ts）對每個自己的技能（或共用充能的一組）、冷卻 >= 20 秒的，模擬充能：開場全滿，
+  不滿時每過一次冷卻回一層，每次使用扣一層。充能全滿卻沒用的時間是「放著」（`held`、`heldMs`），扣掉 `deadSpans`（死亡到下一次復活，沒有就到場次結束）。
+  最多可用次數是充能數加上場次長度除以冷卻（取整）；延遲和少用次數分開列。
+- 使用時若 500 毫秒內（`READY_TOLERANCE_MS`）就會回一層，算已轉好；仍沒有充能就記為 `early`：被其他技能縮短冷卻（例如機工士 Heat Blast 縮短 Double Check／Checkmate、
+  戰士 Fell Cleave 縮短 Infuriate），或資料與 7.3 不同。畫面把這些技能標成不確定。
+- 畫面：展開玩家的「冷卻延遲」列出放著最久的 8 項（有傷害的在前），寫出用了幾次、最多幾次、放著總秒數與最長一段；沒有傷害的技能註明可能是防禦或治療，
+  值來自 XIVAPI 基礎數值的也註明。個人軌道在各技能列用淡橘色畫出放著的時段。
+- 驗證：private/xa_actions.py 自己讀 xivanalysis 原始檔並和 XIVAPI 合併；private/cooldown-expect.py 用它、casts／deaths／revives 預期檔與依行號回讀的玩家 ID
+  獨立模擬，private/cooldown-check.mjs 逐列比對：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致（584、987、757 列）。actions-check 也比對全部 51,501 個 ID 的新欄位：0 筆不一致。
+  `early` 合計 13、577、724 次，其中 1,179 次是 Double Check／Checkmate；改用 xivanalysis 前是 48、1,155、1,259 次。
+- 限制：開場一律假設全滿（不知道開打前是否用過）；沒有排除 Boss 無法選取的時段；共用冷卻但不共用充能的情況照 xivanalysis 的群組處理。
 
 ### 區間統計
 
