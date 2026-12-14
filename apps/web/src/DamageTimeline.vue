@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import {
+  badWeaves,
   binSeries,
   cooldownUses,
+  cursorInfo,
   deadSpans,
   gcdIdle,
   mergeCasts,
@@ -23,11 +25,14 @@ const emit = defineEmits<{ death: [index: number] }>();
 const who = ref<number | "team">("team");
 // The selected range in ms from the window start, while dragging too; undefined when none.
 const range = ref<[number, number]>();
+// The shared cursor in ms from the window start: one line across the plot and every track.
+const cursor = ref<number>();
 watch(
   () => props.window.windowId,
   () => {
     who.value = "team";
     range.value = undefined;
+    cursor.value = undefined;
   },
 );
 
@@ -37,6 +42,7 @@ const FOCUS_PAD_MS = 5000;
 defineExpose({
   focus(player: number, fromMs: number, toMs: number) {
     who.value = player;
+    cursor.value = fromMs;
     range.value = [
       Math.max(0, fromMs - FOCUS_PAD_MS),
       Math.min(span.value, toMs + FOCUS_PAD_MS),
@@ -132,6 +138,59 @@ const up = (event: PointerEvent) => {
   if (range.value && range.value[1] - range.value[0] < span.value / 200)
     range.value = undefined;
 };
+// The cursor follows the pointer anywhere over the lanes; arrows move it by 1 s (Shift: 10 s), Home/End jump to
+// the ends, [ and ] set the range's start and end at it, Escape clears the range.
+const stack = ref<HTMLElement>();
+const hover = (event: PointerEvent) => {
+  const box = stack.value?.getBoundingClientRect();
+  if (!box || box.width === 0) return;
+  cursor.value =
+    Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) *
+    span.value;
+};
+const key = (event: KeyboardEvent) => {
+  const at = cursor.value ?? range.value?.[0] ?? 0;
+  const step = event.shiftKey ? 10000 : 1000;
+  const moves: Record<string, number> = {
+    ArrowLeft: at - step,
+    ArrowRight: at + step,
+    Home: 0,
+    End: span.value,
+  };
+  if (event.key in moves) {
+    cursor.value = Math.min(span.value, Math.max(0, moves[event.key] ?? 0));
+  } else if (event.key === "[" || event.key === "]") {
+    const edge = event.key === "[" ? 0 : 1;
+    const next: [number, number] = range.value
+      ? [...range.value]
+      : [at, span.value];
+    next[edge] = at;
+    range.value = [Math.min(...next), Math.max(...next)];
+  } else if (event.key === "Escape" && range.value) {
+    range.value = undefined;
+  } else return;
+  event.preventDefault();
+};
+const info = computed(() =>
+  cursor.value === undefined
+    ? undefined
+    : cursorInfo(props.window, who.value, cursor.value),
+);
+const infoText = computed(() => {
+  const i = info.value;
+  if (i === undefined || cursor.value === undefined) return "";
+  return [
+    `${clock(cursor.value)}，這一秒 ${number.format(i.dps)} DPS`,
+    i.hpShare === undefined
+      ? ""
+      : `${props.window.progress?.name} HP ${(i.hpShare * 100).toFixed(1)}%`,
+    i.casting.length > 0 ? `敵方詠唱 ${i.casting.join("、")}` : "",
+    i.buffs.length > 0 ? `團隊增益 ${i.buffs.join("、")}` : "",
+    i.last ? `上一個施放 ${i.last.name}（${clock(i.last.offsetMs)}）` : "",
+  ]
+    .filter(Boolean)
+    .join("；");
+});
 const setEdge = (edge: 0 | 1, seconds: string) => {
   const value = Math.min(span.value, Math.max(0, Number(seconds) * 1000));
   if (!Number.isFinite(value)) return;
@@ -178,6 +237,14 @@ const track = computed(() => {
     width: `${(g.idleMs / span.value) * 100}%`,
     title: `${clock(g.offsetMs)} 起空轉 ${(g.idleMs / 1000).toFixed(1)} 秒${g.long ? "（可能是轉場或機制）" : ""}`,
   }));
+  // GCD windows with too many abilities, underlined on the first GCD row.
+  const weaves = badWeaves(row.skills, deaths, props.window.downtime).map(
+    (w) => ({
+      left: left(w.fromMs),
+      width: `${((w.toMs - w.fromMs) / span.value) * 100}%`,
+      title: `${clock(w.fromMs)} 插了 ${w.weaves} 個能力技（可插 ${w.allowed} 個），下一個 GCD 晚了 ${(w.delayMs / 1000).toFixed(1)} 秒${w.long ? "（可能是機制）" : ""}`,
+    }),
+  );
   // Stretches where a cooldown sat ready, drawn on that skill's row.
   const held = new Map(
     cooldownUses(
@@ -195,6 +262,7 @@ const track = computed(() => {
     }),
   );
   return {
+    weaves,
     rows: [
       ...(gcds.length > 1
         ? [
@@ -274,139 +342,176 @@ const left = (offsetMs: number) =>
         ></span
       >
     </div>
+    <p class="readout">
+      {{
+        infoText ||
+        "把游標移到圖上，或選取下方的時間軸後用方向鍵，可看同一時間各列的狀況。"
+      }}
+    </p>
     <div
-      ref="plot"
-      class="plot"
-      @pointerdown="down"
-      @pointermove="move"
-      @pointerup="up"
-      @pointercancel="up"
+      ref="stack"
+      class="stack"
+      tabindex="0"
+      role="slider"
+      aria-label="時間游標（方向鍵移動，Shift 一次 10 秒；[ 和 ] 設定區間起點與終點）"
+      aria-valuemin="0"
+      :aria-valuemax="Math.round(span / 1000)"
+      :aria-valuenow="cursor === undefined ? 0 : Math.round(cursor / 1000)"
+      :aria-valuetext="infoText || '未放置游標'"
+      @pointermove="hover"
+      @keydown="key"
     >
       <div
-        v-if="range"
-        class="selection"
-        :style="{
-          left: left(range[0]),
-          width: `${((range[1] - range[0]) / span) * 100}%`,
-        }"
+        v-if="cursor !== undefined"
+        class="cursor"
+        :style="{ left: left(cursor) }"
+        aria-hidden="true"
       ></div>
-      <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
-        <title>{{ who === "team" ? "全隊" : label(who) }}的每秒傷害</title>
-        <rect
-          v-for="(bar, i) in chart.bars"
+      <div
+        ref="plot"
+        class="plot"
+        @pointerdown="down"
+        @pointermove="move"
+        @pointerup="up"
+        @pointercancel="up"
+      >
+        <div
+          v-if="range"
+          class="selection"
+          :style="{
+            left: left(range[0]),
+            width: `${((range[1] - range[0]) / span) * 100}%`,
+          }"
+        ></div>
+        <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
+          <title>{{ who === "team" ? "全隊" : label(who) }}的每秒傷害</title>
+          <rect
+            v-for="(bar, i) in chart.bars"
+            :key="i"
+            :x="bar.x"
+            :y="H - bar.height"
+            :width="bar.width"
+            :height="bar.height"
+          >
+            <title>{{ bar.label }}</title>
+          </rect>
+          <polyline v-if="hpLine" class="hp" :points="hpLine"></polyline>
+        </svg>
+        <button
+          v-for="(d, i) in window.deaths"
           :key="i"
-          :x="bar.x"
-          :y="H - bar.height"
-          :width="bar.width"
-          :height="bar.height"
-        >
-          <title>{{ bar.label }}</title>
-        </rect>
-        <polyline v-if="hpLine" class="hp" :points="hpLine"></polyline>
-      </svg>
-      <button
-        v-for="(d, i) in window.deaths"
-        :key="i"
-        type="button"
-        class="marker"
-        :style="{ left: left(d.offsetMs) }"
-        :aria-label="`${label(d.player)} 在 ${clock(d.offsetMs)} 死亡，查看死前經過`"
-        :title="`${label(d.player)} 死亡（${clock(d.offsetMs)}）`"
-        @click="emit('death', i)"
-      ></button>
-      <span
-        v-for="(r, i) in window.revives"
-        :key="`r${i}`"
-        class="revive"
-        :style="{ left: left(r.offsetMs) }"
-        :title="reviveText(r)"
-      ></span>
-    </div>
-    <div
-      v-if="casts.lanes > 0"
-      class="lane"
-      :style="{ height: `${casts.lanes * LANE_PX}px` }"
-      aria-hidden="true"
-    >
-      <span
-        v-for="(c, i) in casts.list"
-        :key="i"
-        :style="{ left: c.left, width: c.width, top: `${c.lane * LANE_PX}px` }"
-        :title="c.label"
-      ></span>
-    </div>
-    <div class="axis">
-      <span>0:00</span>
-      <span>{{ clock(span / 2) }}</span>
-      <span>{{ clock(span) }}</span>
-    </div>
-    <div v-if="window.downtime.length > 0" class="track">
-      <div class="skill">
-        <span class="name">敵人都無法選取</span>
-        <span class="ticks" aria-hidden="true">
-          <b
-            v-for="([ from, to ], i) in window.downtime"
-            :key="i"
-            class="down"
-            :style="{
-              left: left(from),
-              width: `${((to - from) / span) * 100}%`,
-            }"
-            :title="`${clock(from)}–${clock(to)} 敵人都無法選取，不算 GCD 空轉與冷卻延遲`"
-          ></b>
-        </span>
+          type="button"
+          class="marker"
+          :style="{ left: left(d.offsetMs) }"
+          :aria-label="`${label(d.player)} 在 ${clock(d.offsetMs)} 死亡，查看死前經過`"
+          :title="`${label(d.player)} 死亡（${clock(d.offsetMs)}）`"
+          @click="emit('death', i)"
+        ></button>
+        <span
+          v-for="(r, i) in window.revives"
+          :key="`r${i}`"
+          class="revive"
+          :style="{ left: left(r.offsetMs) }"
+          :title="reviveText(r)"
+        ></span>
       </div>
-    </div>
-    <div v-if="window.buffBands.length > 0" class="track">
-      <p>團隊增益（任一位玩家身上有就算，同一增益的不同 id 合併）</p>
-      <div v-for="b in window.buffBands" :key="b.name" class="skill">
-        <span class="name" :title="b.name">{{ b.name }}</span>
-        <span class="ticks" aria-hidden="true">
-          <b
-            v-for="([ from, to ], i) in b.spans"
-            :key="i"
-            :style="{
-              left: left(from),
-              width: `${((to - from) / span) * 100}%`,
-            }"
-            :title="`${clock(from)}–${clock(to)}`"
-          ></b>
-        </span>
+      <div
+        v-if="casts.lanes > 0"
+        class="lane"
+        :style="{ height: `${casts.lanes * LANE_PX}px` }"
+        aria-hidden="true"
+      >
+        <span
+          v-for="(c, i) in casts.list"
+          :key="i"
+          :style="{
+            left: c.left,
+            width: c.width,
+            top: `${c.lane * LANE_PX}px`,
+          }"
+          :title="c.label"
+        ></span>
       </div>
-    </div>
-    <div v-if="track" class="track">
-      <p>
-        {{ label(who as number) }} 的施放（第一列是全部 GCD，紅色區段是超過 2
-        秒的 GCD 空轉；接著每列一個技能，依
-        GCD、能力技、其他排列，各組內依次數排序；淡橘色區段是冷卻已轉好但還沒用）
-      </p>
-      <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
-        <span class="name" :title="`${r.name}（${r.kind}）`"
-          >{{ r.name }} · {{ r.casts }}</span
-        >
-        <span class="ticks" aria-hidden="true">
-          <template v-if="r.key === track.rows[0]?.key && r.type === 'gcd'">
+      <div class="axis">
+        <span>0:00</span>
+        <span>{{ clock(span / 2) }}</span>
+        <span>{{ clock(span) }}</span>
+      </div>
+      <div v-if="window.downtime.length > 0" class="track">
+        <div class="skill">
+          <span class="name">敵人都無法選取</span>
+          <span class="ticks" aria-hidden="true">
             <b
-              v-for="(g, i) in track.idle"
-              :key="`idle${i}`"
-              class="idle"
-              :style="{ left: g.left, width: g.width }"
-              :title="g.title"
+              v-for="([ from, to ], i) in window.downtime"
+              :key="i"
+              class="down"
+              :style="{
+                left: left(from),
+                width: `${((to - from) / span) * 100}%`,
+              }"
+              :title="`${clock(from)}–${clock(to)} 敵人都無法選取，不算 GCD 空轉與冷卻延遲`"
             ></b>
-          </template>
-          <b
-            v-for="(h, i) in r.held"
-            :key="`held${i}`"
-            class="held"
-            :style="{ left: h.left, width: h.width }"
-            :title="h.title"
-          ></b>
-          <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
-        </span>
+          </span>
+        </div>
       </div>
-      <p v-if="track.hidden > 0">
-        另有 {{ track.hidden }} 個技能未畫出，完整清單在成員表展開的技能表。
-      </p>
+      <div v-if="window.buffBands.length > 0" class="track">
+        <p>團隊增益（任一位玩家身上有就算，同一增益的不同 id 合併）</p>
+        <div v-for="b in window.buffBands" :key="b.name" class="skill">
+          <span class="name" :title="b.name">{{ b.name }}</span>
+          <span class="ticks" aria-hidden="true">
+            <b
+              v-for="([ from, to ], i) in b.spans"
+              :key="i"
+              :style="{
+                left: left(from),
+                width: `${((to - from) / span) * 100}%`,
+              }"
+              :title="`${clock(from)}–${clock(to)}`"
+            ></b>
+          </span>
+        </div>
+      </div>
+      <div v-if="track" class="track">
+        <p>
+          {{ label(who as number) }} 的施放（第一列是全部 GCD，紅色區段是超過 2
+          秒的 GCD 空轉，黃色底線是插了太多能力技的 GCD；接著每列一個技能，依
+          GCD、能力技、其他排列，各組內依次數排序；淡橘色區段是冷卻已轉好但還沒用）
+        </p>
+        <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
+          <span class="name" :title="`${r.name}（${r.kind}）`"
+            >{{ r.name }} · {{ r.casts }}</span
+          >
+          <span class="ticks" aria-hidden="true">
+            <template v-if="r.key === track.rows[0]?.key && r.type === 'gcd'">
+              <b
+                v-for="(g, i) in track.idle"
+                :key="`idle${i}`"
+                class="idle"
+                :style="{ left: g.left, width: g.width }"
+                :title="g.title"
+              ></b>
+              <b
+                v-for="(w, i) in track.weaves"
+                :key="`weave${i}`"
+                class="weave"
+                :style="{ left: w.left, width: w.width }"
+                :title="w.title"
+              ></b>
+            </template>
+            <b
+              v-for="(h, i) in r.held"
+              :key="`held${i}`"
+              class="held"
+              :style="{ left: h.left, width: h.width }"
+              :title="h.title"
+            ></b>
+            <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
+          </span>
+        </div>
+        <p v-if="track.hidden > 0">
+          另有 {{ track.hidden }} 個技能未畫出，完整清單在成員表展開的技能表。
+        </p>
+      </div>
     </div>
     <div class="range">
       <span>區間（秒）</span>
@@ -490,6 +595,28 @@ select {
   border: 1px solid var(--line);
   border-radius: 8px;
   font: inherit;
+}
+.stack {
+  position: relative;
+}
+.stack:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cursor {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid #fff;
+  pointer-events: none;
+}
+.readout {
+  min-height: 2.6em;
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .plot {
   position: relative;
@@ -595,6 +722,11 @@ rect:hover {
 .ticks b.held {
   background: #f0b35a;
   opacity: 0.3;
+}
+.ticks b.weave {
+  top: 11px;
+  height: 3px;
+  background: #ffd84d;
 }
 .ticks b.idle {
   background: #ff6b6b;

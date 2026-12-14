@@ -13,6 +13,7 @@ import {
 import DamageTimeline from "./DamageTimeline.vue";
 import {
   type Advice,
+  badWeaves,
   cooldownUses,
   type DeathSource,
   deadSpans,
@@ -222,6 +223,34 @@ const idleText = (player: number) => {
       ),
   };
 };
+// Windows where too many abilities delayed the next GCD; the longest delays first.
+const weaveText = (player: number) => {
+  const w = current.value;
+  const row = w?.rows.find((r) => r.player === player);
+  if (!w || !row) return undefined;
+  const deaths = w.deaths
+    .filter((d) => d.player === player)
+    .map((d) => d.offsetMs);
+  const all = badWeaves(row.skills, deaths, w.downtime);
+  const bad = all.filter((b) => !b.long);
+  const long = all.length - bad.length;
+  if (all.length === 0) return undefined;
+  const delay = bad.reduce((sum, b) => sum + b.delayMs, 0);
+  const longText =
+    long > 0
+      ? `另有 ${long} 處下一個 GCD 晚了 10 秒以上，比較可能是機制或轉場，不列入。`
+      : "";
+  return {
+    summary: `${bad.length > 0 ? `有 ${bad.length} 處在兩個 GCD 之間插了太多能力技，下一個 GCD 合計晚了 ${seconds(delay)}。` : "沒有插入太多能力技而拖慢 GCD 的地方。"}${longText}`,
+    list: [...bad]
+      .sort((a, b) => b.delayMs - a.delayMs)
+      .slice(0, MAX_GAPS)
+      .map(
+        (b) =>
+          `${elapsed(b.fromMs)}：插了 ${b.weaves} 個（可插 ${b.allowed} 個），下一個 GCD 晚了 ${seconds(b.delayMs)}`,
+      ),
+  };
+};
 // Cooldowns of one player that sat ready, damage skills first; at most MAX_COOLDOWNS lines.
 const MAX_COOLDOWNS = 8;
 const cooldownText = (player: number) => {
@@ -282,7 +311,7 @@ const adviceText = (a: Advice) => {
   }
   if (a.kind === "idle")
     return {
-      what: `${elapsed(a.fromMs)} 起 GCD 空了 ${seconds(a.scoreMs)}。${a.count > 1 ? `這場共有 ${a.count} 段 2 秒以上的空轉，這是最長的一段。` : ""}`,
+      what: `${elapsed(a.fromMs)} 起 GCD 空了 ${seconds(a.scoreMs)}。${a.weave ? `前一個 GCD 之後插了 ${a.weave.weaves} 個能力技（可插 ${a.weave.allowed} 個），可能是原因。` : ""}${a.count > 1 ? `這場共有 ${a.count} 段 2 秒以上的空轉，這是最長的一段。` : ""}`,
       basis:
         "相鄰兩個 GCD 的間隔扣掉估計的 GCD 長度；10 秒以上、可能是機制的空檔不列入。",
       next: "移動時改用瞬發技能，或提前走位，讓 GCD 不中斷。",
@@ -760,6 +789,29 @@ onBeforeUnmount(() => {
                         <p>
                           下次可試：移動時改用瞬發技能，或提前走位，讓 GCD
                           不中斷。
+                        </p>
+                      </template>
+                      <h3>插入能力技</h3>
+                      <p v-if="!weaveText(row.player)">
+                        沒有發現插入太多能力技、拖慢下一個 GCD 的地方。
+                      </p>
+                      <template v-else>
+                        <p>{{ weaveText(row.player)?.summary }}</p>
+                        <ul>
+                          <li v-for="g in weaveText(row.player)?.list" :key="g">
+                            {{ g }}
+                          </li>
+                        </ul>
+                        <p>
+                          依據：照 xivanalysis 的規則，GCD 詠唱不到 1 秒可插 2
+                          個能力技，1 到 2.5 秒可插 1 個，2.5 秒以上不能插；GCD
+                          冷卻短於 1.8 秒時再少 1 個。超過可插數量、而且下一個
+                          GCD 比這個 GCD
+                          的冷卻晚開始，才算一次。敵人都無法選取的時段與死亡前後不算；藥水等道具不在技能資料表中，不計入。
+                        </p>
+                        <p>
+                          下次可試：讀條技能之後少插能力技，把能力技移到瞬發 GCD
+                          之後。
                         </p>
                       </template>
                       <h3>冷卻延遲</h3>

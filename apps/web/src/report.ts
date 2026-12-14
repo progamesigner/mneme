@@ -56,6 +56,8 @@ export type SkillRow = Readonly<{
   times: readonly number[];
   // When each cast's GCD began (its own cast bar's start, else its time), from the window start; same order as times.
   starts: readonly number[];
+  // The matched cast bar's cast time per cast (0 when instant or unmatched); same order as times.
+  castMs: readonly number[];
   // From the action table (actionInfo); a pet's action is always "other".
   kind: ActionKind;
   // Recast, charges, GCD lock and shared group from actionInfo; undefined for "other".
@@ -422,7 +424,7 @@ function startsOf(
       )
         found = b;
     if (found) used.add(found);
-    return found?.timeMs ?? timeMs;
+    return [found?.timeMs ?? timeMs, found?.castMs ?? 0] as const;
   });
 }
 
@@ -442,6 +444,7 @@ function skillsOf(
       heal: number;
       times: number[];
       starts: number[];
+      castMs: number[];
       kind: ActionKind;
       recastMs: number | undefined;
       charges: number | undefined;
@@ -457,7 +460,9 @@ function skillsOf(
     own,
     bars.filter((b) => Number.parseInt(b.sourceId, 16) === actor),
   );
-  const starts = new Map(own.map((c, i) => [c, ownStarts[i] as number]));
+  const starts = new Map(
+    own.map((c, i) => [c, ownStarts[i] as readonly [number, number]]),
+  );
   for (const cast of window?.casts ?? []) {
     if (Number.parseInt(cast.player, 16) !== actor) continue;
     const key = `${cast.pet ? "p" : "s"}${cast.actionId}`;
@@ -473,6 +478,7 @@ function skillsOf(
         heal: 0,
         times: [],
         starts: [],
+        castMs: [],
         kind: info?.kind ?? "other",
         recastMs: info?.recastMs,
         charges: info?.charges,
@@ -486,7 +492,9 @@ function skillsOf(
     row.damage += cast.damage;
     row.heal += cast.heal;
     row.times.push(cast.timeMs - (window?.startMs ?? 0));
-    row.starts.push((starts.get(cast) ?? cast.timeMs) - (window?.startMs ?? 0));
+    const [start, castMs] = starts.get(cast) ?? [cast.timeMs, 0];
+    row.starts.push(start - (window?.startMs ?? 0));
+    row.castMs.push(castMs);
   }
   return Object.freeze(
     [...found.values()]
@@ -499,6 +507,7 @@ function skillsOf(
           ...row,
           times: Object.freeze(row.times),
           starts: Object.freeze(row.starts),
+          castMs: Object.freeze(row.castMs),
         }),
       ),
   );
@@ -1080,6 +1089,8 @@ export type Advice = Readonly<{
   // Index into window.deaths for a death, the action for a cooldown.
   deathIndex?: number;
   cooldown?: CooldownUse;
+  // For a GCD gap: the bad weave (badWeaves) it follows, which explains it.
+  weave?: BadWeave;
 }>;
 
 // The few stretches most worth reviewing for one player: the longest death, the longest GCD gap that is not
@@ -1113,13 +1124,17 @@ export function playerAdvice(
       count: deaths.length,
       deathIndex: worst.i,
     });
-  const idle = gcdIdle(
-    row.skills,
-    deaths.map((i) => (window.deaths[i] as DeathReport).offsetMs),
-    window.downtime,
+  const deathTimes = deaths.map(
+    (i) => (window.deaths[i] as DeathReport).offsetMs,
   );
+  const idle = gcdIdle(row.skills, deathTimes, window.downtime);
   const gaps = idle?.gaps.filter((g) => !g.long) ?? [];
   const gap = [...gaps].sort((a, b) => b.idleMs - a.idleMs)[0];
+  const weave = gap
+    ? badWeaves(row.skills, deathTimes, window.downtime).find(
+        (w) => !w.long && w.fromMs <= gap.offsetMs && gap.offsetMs < w.toMs,
+      )
+    : undefined;
   if (gap)
     out.push({
       kind: "idle",
@@ -1127,6 +1142,7 @@ export function playerAdvice(
       toMs: gap.offsetMs + gap.idleMs,
       scoreMs: gap.idleMs,
       count: gaps.length,
+      ...(weave ? { weave } : {}),
     });
   const holds = cooldownUses(row.skills, end, mergeSpans(dead, window.downtime))
     .filter((u) => u.dealsDamage)
@@ -1146,4 +1162,136 @@ export function playerAdvice(
       cooldown: hold.u,
     });
   return out.slice(0, MAX_ADVICE);
+}
+
+export type CursorInfo = Readonly<{
+  // The series bucket under the cursor and its damage per second (team, or the player when one is given).
+  bucket: number;
+  dps: number;
+  // Main target HP share at the end of that bucket (BossProgress.curve); undefined without a curve.
+  hpShare: number | undefined;
+  // Enemy casts whose bar covers the moment, as "source：action", once each.
+  casting: readonly string[];
+  // Party buff columns with any player under them at the moment.
+  buffs: readonly string[];
+  // The player's latest own cast at or before the moment; undefined for the team or before the first cast.
+  last: Readonly<{ name: string; offsetMs: number }> | undefined;
+}>;
+
+// What every lane of the timeline shows at one moment (ms from the window start), for the shared cursor.
+export function cursorInfo(
+  window: Pick<
+    WindowReport,
+    "series" | "progress" | "enemyCasts" | "buffBands" | "rows"
+  >,
+  who: number | "team",
+  atMs: number,
+): CursorInfo {
+  const step = window.series?.bucketMs ?? 1000;
+  const bucket = Math.max(0, Math.floor(atMs / step));
+  const buckets =
+    who === "team"
+      ? window.series?.total
+      : window.series?.players.find((p) => p.player === who)?.buckets;
+  const p = window.progress;
+  const hp = p?.curve?.[Math.min(bucket, p.curve.length - 1)];
+  const casting = new Set<string>();
+  for (const c of window.enemyCasts)
+    if (
+      c.castMs !== undefined &&
+      c.offsetMs <= atMs &&
+      atMs <= c.offsetMs + c.castMs
+    )
+      casting.add(`${c.source}：${c.action || "（無名稱）"}`);
+  let last: { name: string; offsetMs: number } | undefined;
+  if (who !== "team")
+    for (const k of window.rows.find((r) => r.player === who)?.skills ?? [])
+      for (const t of k.times)
+        if (t <= atMs && (last === undefined || t > last.offsetMs))
+          last = { name: k.name, offsetMs: t };
+  return Object.freeze({
+    bucket,
+    dps: ((buckets?.[bucket] ?? 0) * 1000) / step,
+    hpShare: hp === undefined || !p?.maxHp ? undefined : hp / p.maxHp,
+    casting: [...casting],
+    buffs: window.buffBands
+      .filter((b) => b.spans.some(([a, z]) => a <= atMs && atMs < z))
+      .map((b) => b.name),
+    last,
+  });
+}
+
+// As xivanalysis (AlwaysBeCasting/Weaving.tsx): abilities allowed after a GCD by its cast time (from 0, 1 s, 2.5 s),
+// one fewer when its recast is under 1.8 s.
+const WEAVE_LIMITS: readonly (readonly [number, number])[] = [
+  [2500, 0],
+  [1000, 1],
+  [0, 2],
+];
+const FAST_RECAST_MS = 1800;
+export type BadWeave = Readonly<{
+  // Start of the leading GCD and of the next one, from the window start.
+  fromMs: number;
+  toMs: number;
+  weaves: number;
+  allowed: number;
+  // How much later the next GCD began than the leading GCD's recast allows (downtime left out).
+  delayMs: number;
+  // A delay of LONG_GAP_MS or more is more likely a mechanic than the weaving.
+  long: boolean;
+}>;
+
+// Windows between consecutive own GCDs with more own abilities than allowed and a gap longer than the leading
+// GCD's recast (its gcdMs scaled by the player's estimated GCD). Pairs with a death between them are skipped,
+// and abilities and time inside downtime do not count.
+export function badWeaves(
+  skills: readonly SkillRow[],
+  deathOffsets: readonly number[],
+  downtime: readonly (readonly [number, number])[] = [],
+): readonly BadWeave[] {
+  const estimate = estimateGcdMs(skills, deathOffsets) ?? GCD_LOCK_MS;
+  const gcds = skills
+    .filter((k) => k.kind === "gcd")
+    .flatMap((k) =>
+      k.times.map((time, i) => ({
+        time,
+        start: k.starts?.[i] ?? time,
+        castMs: k.castMs?.[i] ?? 0,
+        recast: Math.round(((k.gcdMs || GCD_LOCK_MS) * estimate) / GCD_LOCK_MS),
+      })),
+    )
+    .sort((a, b) => a.start - b.start || a.time - b.time);
+  const abilities = skills
+    .filter((k) => k.kind === "ogcd")
+    .flatMap((k) => k.times)
+    .filter((t) => !downtime.some(([a, b]) => a <= t && t < b))
+    .sort((a, b) => a - b);
+  const out: BadWeave[] = [];
+  for (let i = 1; i < gcds.length; i++) {
+    const lead = gcds[i - 1] as (typeof gcds)[number];
+    const next = gcds[i] as (typeof gcds)[number];
+    if (deathOffsets.some((d) => d > lead.start && d <= next.start)) continue;
+    const weaves = abilities.filter(
+      (t) => t >= lead.time && t < next.time,
+    ).length;
+    const allowed =
+      (WEAVE_LIMITS.find(([from]) => lead.castMs >= from)?.[1] ?? 2) -
+      (lead.recast < FAST_RECAST_MS ? 1 : 0);
+    const down = downtime.reduce(
+      (sum, [a, b]) =>
+        sum + Math.max(0, Math.min(b, next.start) - Math.max(a, lead.start)),
+      0,
+    );
+    const diff = next.start - lead.start - down;
+    if (weaves > allowed && diff > lead.recast)
+      out.push({
+        fromMs: lead.start,
+        toMs: next.start,
+        weaves,
+        allowed,
+        delayMs: diff - lead.recast,
+        long: diff - lead.recast >= LONG_GAP_MS,
+      });
+  }
+  return out;
 }

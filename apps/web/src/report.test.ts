@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import {
+  badWeaves,
   binSeries,
   buildReport,
   cooldownUses,
+  cursorInfo,
   deadSpans,
   estimateGcdMs,
   gcdIdle,
@@ -88,6 +90,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           heal: 0,
           times: [1000, 4400],
           starts: [1000, 4400],
+          castMs: [0, 0],
           kind: "other",
           recastMs: undefined,
           charges: undefined,
@@ -119,6 +122,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           heal: 0,
           times: [2000],
           starts: [2000],
+          castMs: [0],
           kind: "other",
           recastMs: undefined,
           charges: undefined,
@@ -619,6 +623,7 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
       heal: 0,
       times: [1000, 4400],
       starts: [1000, 4400],
+      castMs: [0, 0],
       kind: "other",
       recastMs: undefined,
       charges: undefined,
@@ -1068,6 +1073,7 @@ test("a cast's GCD starts at its own cast bar when one fits, else at the cast", 
   const [k] = report.windows[0]?.rows[0]?.skills ?? [];
   expect(k?.times).toEqual([2600, 7000, 9000]);
   expect(k?.starts).toEqual([1000, 7000, 9000]);
+  expect(k?.castMs).toEqual([1500, 0, 0]);
 });
 
 test("playerAdvice keeps the worst death, GCD gap and damage cooldown hold, in that order", () => {
@@ -1132,4 +1138,135 @@ test("playerAdvice keeps the worst death, GCD gap and damage cooldown hold, in t
     playerAdvice({ ...w, deaths: [], revives: [] }, 1).map((a) => a.kind),
   ).toEqual(["idle", "cooldown"]);
   expect(playerAdvice(w, 9)).toEqual([]);
+});
+
+test("cursorInfo reads every lane at one moment", () => {
+  const w = {
+    series: {
+      bucketMs: 1000,
+      total: [100, 300, 50],
+      players: [{ player: 2, buckets: [0, 120, 0] }],
+    },
+    progress: { name: "B", hp: 10, maxHp: 1000, curve: [1000, 800, 10] },
+    enemyCasts: [
+      { offsetMs: 500, source: "B", action: "Big", castMs: 2000 },
+      { offsetMs: 600, source: "B", action: "Big", castMs: 2000 },
+      { offsetMs: 1200, source: "B", action: "", castMs: 100 },
+      { offsetMs: 1000, source: "B", action: "Instant", castMs: undefined },
+    ],
+    buffBands: [
+      { name: "Divination", spans: [[1000, 2000]] },
+      { name: "Embolden", spans: [[0, 1000]] },
+    ],
+    rows: [
+      {
+        player: 2,
+        skills: [
+          { name: "a", times: [100, 1400] },
+          { name: "b", times: [1000, 1600] },
+        ],
+      },
+    ],
+  } as unknown as WindowReport;
+  expect(cursorInfo(w, "team", 1250)).toEqual({
+    bucket: 1,
+    dps: 300,
+    hpShare: 0.8,
+    casting: ["B：Big", "B：（無名稱）"],
+    buffs: ["Divination"],
+    last: undefined,
+  });
+  // A player's own buckets and latest cast; a span's end is open; HP holds the last value past the curve.
+  expect(cursorInfo(w, 2, 2000)).toMatchObject({
+    dps: 0,
+    hpShare: 0.01,
+    casting: ["B：Big"],
+    buffs: [],
+    last: { name: "b", offsetMs: 1600 },
+  });
+  expect(cursorInfo(w, 2, 50000).hpShare).toBe(0.01);
+  expect(cursorInfo(w, 2, 50).last).toBeUndefined();
+});
+
+test("badWeaves flags more abilities than the leading GCD allows when the next GCD comes late", () => {
+  const skills = [
+    {
+      kind: "gcd",
+      gcdMs: 2500,
+      times: [0, 2500, 5600, 10000, 12500, 16000, 30000, 33000],
+      starts: [0, 2500, 5600, 8000, 12500, 16000, 30000, 33000],
+      castMs: [0, 0, 0, 2000, 0, 0, 0, 0],
+    },
+    {
+      kind: "ogcd",
+      times: [
+        700, 1400, 3000, 3700, 4400, 10600, 11300, 13000, 13600, 14200, 31000,
+        31600, 32200,
+      ],
+    },
+    { kind: "other", times: [6000, 6100, 6200] },
+  ] as unknown as SkillRow[];
+  expect(badWeaves(skills, [])).toEqual([
+    // Three after an instant GCD, next one 600 ms late.
+    {
+      fromMs: 2500,
+      toMs: 5600,
+      weaves: 3,
+      allowed: 2,
+      delayMs: 600,
+      long: false,
+    },
+    // A 2 s cast allows one; two came, 2 s late (the GCD starts at its bar).
+    {
+      fromMs: 8000,
+      toMs: 12500,
+      weaves: 2,
+      allowed: 1,
+      delayMs: 2000,
+      long: false,
+    },
+    {
+      fromMs: 12500,
+      toMs: 16000,
+      weaves: 3,
+      allowed: 2,
+      delayMs: 1000,
+      long: false,
+    },
+    {
+      fromMs: 30000,
+      toMs: 33000,
+      weaves: 3,
+      allowed: 2,
+      delayMs: 500,
+      long: false,
+    },
+  ]);
+  // A death between leaves the pair out; downtime removes its abilities and time.
+  expect(badWeaves(skills, [31000]).map((w) => w.fromMs)).toEqual([
+    2500, 8000, 12500,
+  ]);
+  expect(badWeaves(skills, [], [[31500, 32500]]).map((w) => w.fromMs)).toEqual([
+    2500, 8000, 12500,
+  ]);
+  // Not late, so not flagged even with three weaves.
+  const quick = [
+    { kind: "gcd", gcdMs: 2500, times: [0, 2500] },
+    { kind: "ogcd", times: [500, 1200, 1900] },
+  ] as unknown as SkillRow[];
+  expect(badWeaves(quick, [])).toEqual([]);
+  // A delay of 10 s or more is marked long: more likely a mechanic.
+  const slow = [
+    { kind: "gcd", gcdMs: 2500, times: [0, 12500] },
+    { kind: "ogcd", times: [500, 1200, 1900] },
+  ] as unknown as SkillRow[];
+  expect(badWeaves(slow, [])[0]).toMatchObject({ delayMs: 10000, long: true });
+  // A recast under 1.8 s allows one fewer.
+  const fast = [
+    { kind: "gcd", gcdMs: 1500, times: [0, 2000] },
+    { kind: "ogcd", times: [500, 1000] },
+  ] as unknown as SkillRow[];
+  expect(badWeaves(fast, [])).toEqual([
+    { fromMs: 0, toMs: 2000, weaves: 2, allowed: 1, delayMs: 500, long: false },
+  ]);
 });
