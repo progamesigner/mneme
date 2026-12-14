@@ -127,6 +127,25 @@ const jobOf = (player: number) => {
   const job = props.window.rows.find((r) => r.player === player)?.abbreviation;
   return job === undefined || job === "unknown" ? "未知" : job;
 };
+// The chosen player's casts, one row per skill with the most cast first; rows past MAX_SKILLS are counted, not drawn.
+const MAX_SKILLS = 14;
+const track = computed(() => {
+  if (who.value === "team") return undefined;
+  const row = props.window.rows.find((r) => r.player === who.value);
+  if (row === undefined) return undefined;
+  const skills = [...row.skills].sort(
+    (a, b) => b.casts - a.casts || a.actionId - b.actionId,
+  );
+  return {
+    rows: skills.slice(0, MAX_SKILLS).map((k) => ({
+      key: `${k.pet}:${k.actionId}`,
+      name: `${k.name || "（無名稱）"}${k.pet ? "（寵物）" : ""}`,
+      casts: k.casts,
+      ticks: k.times.map((t) => left(t)),
+    })),
+    hidden: skills.length - MAX_SKILLS,
+  };
+});
 // A death after the end sits at the right edge.
 const left = (offsetMs: number) =>
   `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
@@ -211,6 +230,21 @@ const left = (offsetMs: number) =>
       <span>0:00</span>
       <span>{{ clock(span / 2) }}</span>
       <span>{{ clock(span) }}</span>
+    </div>
+    <div v-if="track" class="track">
+      <p>
+        {{ label(who as number) }}的施放（每列一個技能，依次數排序；目前不分 GCD
+        與能力技）
+      </p>
+      <div v-for="r in track.rows" :key="r.key" class="skill">
+        <span class="name" :title="r.name">{{ r.name }} · {{ r.casts }}</span>
+        <span class="ticks" aria-hidden="true">
+          <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
+        </span>
+      </div>
+      <p v-if="track.hidden > 0">
+        另有 {{ track.hidden }} 個技能未畫出，完整清單在成員表展開的技能表。
+      </p>
     </div>
     <div class="range">
       <span>區間（秒）</span>
@@ -339,6 +373,43 @@ rect:hover {
 }
 .marker:focus-visible {
   outline: 2px solid white;
+}
+.track {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.track p {
+  margin: 4px 0;
+}
+.skill {
+  position: relative;
+  height: 18px;
+}
+.skill .name {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  max-width: 40%;
+  padding-right: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: rgb(25 31 38 / 0.8);
+  pointer-events: none;
+}
+.ticks {
+  position: absolute;
+  inset: 3px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+.ticks i {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 12px;
+  background: var(--accent);
+  transform: translateX(-1px);
 }
 .selection {
   position: absolute;

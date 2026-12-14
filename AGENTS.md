@@ -171,8 +171,10 @@ Do not upload logs, publish, deploy, or push without a request.
 - Names: playerNames (names.ts) yields a row per 03 name change on a player id; summarizeLog yields name items; Report.names maps player number to the
   latest name. The page shows numbers by default; the 顯示角色名稱 checkbox swaps in names (not stored). Verified with private/names-expect.py: 0 mismatches.
 
-- Offline: vite-plugin-pwa (generateSW, autoUpdate, script register, no manifest) precaches all 5 built files. Verified in the remote Chrome (test origin
+- Offline: vite-plugin-pwa (generateSW, prompt via virtual:pwa-register, no manifest) precaches all 5 built files; a waiting version shows a reload bar. Verified in the remote Chrome (test origin
   treated as secure): offline reload serves the page and the never-loaded report worker from the cache and reads two logs. Service workers need HTTPS in production.
+
+- Personal track: choosing a player on the timeline draws one row of cast ticks per skill (SkillRow.times), most casts first, up to 14 rows.
 
 ## Next task for 1.0
 

@@ -46,6 +46,8 @@ export type SkillRow = Readonly<{
   casts: number;
   damage: number;
   heal: number;
+  // Each cast's time from the window start, in order.
+  times: readonly number[];
 }>;
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
@@ -366,6 +368,7 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
       casts: number;
       damage: number;
       heal: number;
+      times: number[];
     }
   >();
   for (const cast of window?.casts ?? []) {
@@ -380,12 +383,14 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
         casts: 0,
         damage: 0,
         heal: 0,
+        times: [],
       };
       found.set(key, row);
     }
     row.casts++;
     row.damage += cast.damage;
     row.heal += cast.heal;
+    row.times.push(cast.timeMs - (window?.startMs ?? 0));
   }
   return Object.freeze(
     [...found.values()]
@@ -393,7 +398,7 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
         (a, b) =>
           b.damage - a.damage || b.casts - a.casts || a.actionId - b.actionId,
       )
-      .map((row) => Object.freeze(row)),
+      .map((row) => Object.freeze({ ...row, times: Object.freeze(row.times) })),
   );
 }
 
