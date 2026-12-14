@@ -113,8 +113,15 @@ export type WindowReport = Readonly<{
   visit: number;
   // From 33 victory and fade signals (outcomes.ts in source-act).
   outcome: EncounterOutcome["outcome"];
-  // The main target (largest max HP among enemies hit) and its last logged HP; progress.ts in source-act.
-  progress: Readonly<{ name: string; hp: number; maxHp: number }> | undefined;
+  // The main target (largest max HP among enemies hit), its last logged HP and its HP per second; progress.ts.
+  progress:
+    | Readonly<{
+        name: string;
+        hp: number;
+        maxHp: number;
+        curve: readonly number[] | undefined;
+      }>
+    | undefined;
   startMs: number;
   durationMs: number | undefined;
   status: "summary" | "no-skill-data" | "invalid";
@@ -354,8 +361,8 @@ export function binSeries(
 
 function progressOf(boss: BossProgress | undefined) {
   if (boss === undefined) return undefined;
-  const { name, hp, maxHp } = boss;
-  return Object.freeze({ name, hp, maxHp });
+  const { name, hp, maxHp, curve } = boss;
+  return Object.freeze({ name, hp, maxHp, curve });
 }
 
 function skillsOf(window: CastWindow | undefined, actor: number) {

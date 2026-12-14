@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 188 tests (151 source-act, 17 combat, 20 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 189 tests (152 source-act, 17 combat, 20 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -149,6 +149,8 @@ Do not upload logs, publish, deploy, or push without a request.
   summarized windows and groupWindows bestWipe; the page shows remaining % on wipe tags, the group's best and the main target.
   Verified with private/progress-expect.py and progress-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B (11/12/9 windows). About 10% slower in Node.
   Gaps: multi-boss or id-changing phases may pick a dead target (not seen in these logs); HP is before the last hit.
+  BossProgress.curve: main target HP per second (last line of each second, carried forward; same [start, end+500] rule as series); the timeline
+  draws it as a white line. progress-expect.py checks it: 0 mismatches all paths, 64 KiB and 4097 B (13058 seconds); a corrupted value gives 1.
 
 - Multi-file import: readHeader (header.ts) reads the first 64 KiB: ACT record count, invalid lines, plugin version (253), language and region (249, last wins).
   The worker takes a batch of files plus the player map, skips files whose header has no more records than invalid lines, and posts each report as it finishes.

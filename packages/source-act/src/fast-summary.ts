@@ -549,6 +549,7 @@ function* inputs(
       decimal(b, at[12] as number, at[13] as number),
       decimal(b, at[14] as number, at[15] as number),
       lineNumber,
+      timeMs,
       () => names.decode(b.subarray(at[10] as number, at[11] as number)),
     );
     const player = caster;

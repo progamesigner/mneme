@@ -479,6 +479,7 @@ test("summarized windows carry the main target's remaining HP; groups keep the b
     name: "Boss",
     hp: 250,
     maxHp: 1000,
+    curve: [1000, 900, 250],
   });
   expect(report.windows[1]?.progress).toBeUndefined();
   const w = (outcome: string, hp?: number) =>

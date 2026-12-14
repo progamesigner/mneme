@@ -1,5 +1,7 @@
+import { END_GRACE_MS } from "@review/combat";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect } from "./events";
+import { timestampMs } from "./time";
 
 export type BossProgress = Readonly<{
   windowId: number;
@@ -11,6 +13,10 @@ export type BossProgress = Readonly<{
   hp: number;
   maxHp: number;
   lineNumber: number;
+  // HP per second from the window start, as the last HP logged in that second, carried forward; maxHp before the
+  // first. Lines stamped in [start, end + END_GRACE_MS] count, later grace lines in the last second, as the damage
+  // series does. Undefined for a window without a valid end.
+  curve: readonly number[] | undefined;
 }>;
 
 // LogGuide "Object ID": players start with byte 10, NPCs and enemies with 40.
@@ -22,6 +28,8 @@ type Seen = {
   hp: number;
   maxHp: number;
   lineNumber: number;
+  // Flat [timeMs, hp] pairs in line order.
+  samples: number[];
 };
 
 // Shared by bossProgress and summarizeLog. Per open window, the last HP of every enemy (40 prefix) that a
@@ -39,6 +47,7 @@ export function progressTracker() {
       hp: number | undefined,
       maxHp: number | undefined,
       lineNumber: number,
+      timeMs: number | undefined,
       name: () => string,
     ) {
       if (windowId === undefined || prefix(caster) !== 0x10) return;
@@ -48,14 +57,23 @@ export function progressTracker() {
         window = windowId;
         seen = new Map();
       }
-      const known = seen.get(target);
-      if (known === undefined)
-        seen.set(target, { id: target, name: name(), hp, maxHp, lineNumber });
-      else {
+      let known = seen.get(target);
+      if (known === undefined) {
+        known = {
+          id: target,
+          name: name(),
+          hp,
+          maxHp,
+          lineNumber,
+          samples: [],
+        };
+        seen.set(target, known);
+      } else {
         known.hp = hp;
         known.maxHp = maxHp;
         known.lineNumber = lineNumber;
       }
+      if (timeMs !== undefined) known.samples.push(timeMs, hp);
     },
     action(event: ActionEffect, windowId: number | undefined) {
       const source = Number.parseInt(event.sourceId, 16);
@@ -70,6 +88,7 @@ export function progressTracker() {
         event.targetHp,
         event.targetMaxHp,
         event.lineNumber,
+        timestampMs(event.timestamp),
         () => event.targetName,
       );
     },
@@ -83,6 +102,7 @@ export function progressTracker() {
       seen = new Map();
       if (best === undefined) return undefined;
       return Object.freeze({
+        curve: curveOf(best, encounter),
         windowId,
         targetId: best.id.toString(16).toUpperCase().padStart(8, "0"),
         name: best.name,
@@ -92,6 +112,30 @@ export function progressTracker() {
       });
     },
   };
+}
+
+// The last sample in each second wins because samples are in line order.
+function curveOf(seen: Seen, encounter: Encounter) {
+  const startMs = timestampMs(encounter.start.timestamp);
+  const endMs = encounter.end && timestampMs(encounter.end.timestamp);
+  if (startMs === undefined || endMs === undefined || endMs <= startMs)
+    return undefined;
+  const count = Math.max(1, Math.ceil((endMs - startMs) / 1000));
+  const last = new Array<number | undefined>(count).fill(undefined);
+  const { samples } = seen;
+  for (let i = 0; i < samples.length; i += 2) {
+    const t = samples[i] as number;
+    if (t < startMs || t > endMs + END_GRACE_MS) continue;
+    last[Math.min(count - 1, Math.floor((t - startMs) / 1000))] =
+      samples[i + 1];
+  }
+  let hp = seen.maxHp;
+  return Object.freeze(
+    last.map((v) => {
+      if (v !== undefined) hp = v;
+      return hp;
+    }),
+  );
 }
 
 // Per closed window with a hit enemy: its main target and that target's last logged HP. Rules: docs/architecture.md.

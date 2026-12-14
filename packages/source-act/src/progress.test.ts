@@ -51,6 +51,8 @@ test("the enemy with the largest max HP is the main target; its last logged HP i
     hp: 450,
     maxHp: 1000,
     lineNumber: 5,
+    // Full before its first hit, then the last HP of each second, carried forward.
+    curve: [1000, 450, 450, 450, 450, 450, 450, 450, 450],
   });
   expect(Object.isFrozen(p)).toBe(true);
 });
@@ -93,4 +95,18 @@ test("a window whose only enemy line has max HP 0 gives nothing", () => {
   expect(
     run(start(0), hit(500, "10000001", "40000010", "Zero", "0", "0"), end(900)),
   ).toEqual([]);
+});
+
+test("the curve keeps lines stamped in [start, end + 500 ms]; late grace lines go to the last second", () => {
+  const [p] = run(
+    start(0),
+    hit(500, "10000001", "40000010", "Boss", "900", "1000"),
+    hit(1500, "10000001", "40000010", "Boss", "800", "1000"),
+    hit(1900, "10000001", "40000010", "Boss", "700", "1000"),
+    hit(3300, "10000001", "40000010", "Boss", "400", "1000"),
+    hit(3600, "10000001", "40000010", "Boss", "300", "1000"), // past the grace: not on the curve
+    end(3000),
+  );
+  expect(p?.curve).toEqual([900, 700, 400]);
+  expect(p?.hp).toBe(300);
 });

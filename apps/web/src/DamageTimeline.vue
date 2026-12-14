@@ -146,6 +146,18 @@ const track = computed(() => {
     hidden: skills.length - MAX_SKILLS,
   };
 });
+// The main target's HP share at the end of each second, as an SVG polyline over the bars.
+const hpLine = computed(() => {
+  const p = props.window.progress;
+  if (!p?.curve || span.value <= 0) return undefined;
+  const step = props.window.series?.bucketMs ?? 1000;
+  const points = [`0,${H - H * ((p.curve[0] ?? p.maxHp) / p.maxHp)}`];
+  p.curve.forEach((hp, i) => {
+    const x = (Math.min(span.value, (i + 1) * step) / span.value) * W;
+    points.push(`${x},${H - H * Math.min(1, hp / p.maxHp)}`);
+  });
+  return points.join(" ");
+});
 // A death after the end sits at the right edge.
 const left = (offsetMs: number) =>
   `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
@@ -170,7 +182,10 @@ const left = (offsetMs: number) =>
       </label>
       <span
         >每 {{ chart.binMs / 1000 }} 秒平均 DPS，最高
-        {{ number.format(chart.max) }}</span
+        {{ number.format(chart.max)
+        }}<template v-if="hpLine"
+          >；白線是{{ window.progress?.name }}的 HP（0–100%）</template
+        ></span
       >
     </div>
     <div
@@ -201,6 +216,7 @@ const left = (offsetMs: number) =>
         >
           <title>{{ bar.label }}</title>
         </rect>
+        <polyline v-if="hpLine" class="hp" :points="hpLine"></polyline>
       </svg>
       <button
         v-for="(d, i) in window.deaths"
@@ -345,6 +361,13 @@ svg {
 rect {
   fill: var(--accent);
   opacity: 0.75;
+}
+.hp {
+  fill: none;
+  stroke: white;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 rect:hover {
   opacity: 1;
