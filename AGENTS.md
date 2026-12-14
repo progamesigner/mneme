@@ -1,7 +1,7 @@
 # Mneme handoff
 
 Start here after a context reset. Use this worktree, not the empty main checkout.
-Read docs/product.md for scope and docs/architecture.md for contracts. No chat history is required.
+Read docs/product.md for scope, docs/architecture.md for contracts and docs/support.md for verified regions and versions. No chat history is required.
 Inspect git status before editing. Preserve uncommitted files. Use npm workspaces and the root lockfile.
 Do not upload logs, publish, deploy, or push without a request.
 
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 215 tests (161 source-act, 17 combat, 37 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 216 tests (161 source-act, 17 combat, 38 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -204,6 +204,8 @@ Do not upload logs, publish, deploy, or push without a request.
   delay leave them out; the timeline shows a row. Verified with private/downtime-expect.py and downtime-check.mjs: 0 mismatches (6/12/9 spans).
 - Advice: playerAdvice (report.ts) gives per player at most the longest death, the longest GCD gap under 10 s and the longest damage-cooldown hold of
   at least 10 s, in that order (certainty, not length); the player detail lists them first, and a button focuses the timeline (player + range +-5 s).
+- Support matrix (docs/support.md, apps/web/src/support.ts): only TC 7.3 with plugin 3.0.3.7 is verified; supportOf uses the manual region and
+  version (the log has no game version) and the file table shows 已驗證 or what is missing. Other regions and versions are designed, not sampled.
 - Main events and phases: windowPhases splits at downtime; windowEvents lists phase starts, downtime, deaths (likely killing blow) and revives;
   the team overview lists them above the timeline with jump buttons; the plot labels P1, P2.
 - Icons: scripts/gen-icons.mjs (XIVAPI v2, pinned version) wrote icon-data.ts and 1262 WebP icons in apps/web/public/icons (3.1 MB); job icons

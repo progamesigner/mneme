@@ -33,6 +33,7 @@ import {
   windowEvents,
 } from "./report";
 import type { WorkerMessage, WorkerRequest } from "./report.worker";
+import { supportOf } from "./support";
 
 // One entry per chosen file, in reading order; replaced as a whole on every change.
 type Entry = Readonly<{
@@ -116,6 +117,18 @@ const regionText = (region: string | undefined) =>
 const busy = computed(() =>
   entries.value.some((e) => e.state === "waiting" || e.state === "reading"),
 );
+const missingText = {
+  plugin: "找不到外掛版本",
+  region: "沒有地區",
+  version: "請填遊戲版本",
+  combination: "這個組合還沒有樣本",
+} as const;
+const supportText = (e: Entry) => {
+  const s = supportOf(e.header, e.region, e.version);
+  return s.verified
+    ? `已驗證（${regionText(s.region)} ${s.version}）`
+    : `未驗證：${s.missing.map((m) => missingText[m]).join("、")}`;
+};
 const statusText = (e: Entry) => {
   if (e.state === "waiting") return "等待讀取";
   if (e.state === "reading")
@@ -550,6 +563,7 @@ onBeforeUnmount(() => {
                 <th>格式</th>
                 <th>地區</th>
                 <th>遊戲版本</th>
+                <th>驗證</th>
               </tr>
             </thead>
             <tbody>
@@ -603,6 +617,9 @@ onBeforeUnmount(() => {
                     "
                   >
                 </td>
+                <td data-label="驗證">
+                  {{ e.report ? supportText(e) : "—" }}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -610,7 +627,10 @@ onBeforeUnmount(() => {
         <div class="top">
           <p>
             地區依 ACT
-            外掛的設定；外掛設定可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行填寫。目前更正只在這次瀏覽有效，還不影響分析結果。
+            外掛的設定；外掛設定可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行填寫。更正只在這次瀏覽有效，用來比對已驗證的組合（目前只有繁中
+            7.3、外掛 3.0.3.7）；分析本身還不分版本。技能冷卻、充能、GCD
+            與能力技分類取自 XIVAPI 與 xivanalysis
+            的最新資料，未驗證的版本這些結果可能不準。
           </p>
           <label class="toggle">
             <input v-model="showNames" type="checkbox">
