@@ -3,6 +3,7 @@ import {
   type ActionKind,
   actionInfo,
   type BossProgress,
+  type CastBar,
   type CastBarWindow,
   type CastWindow,
   downtimeSpans,
@@ -53,6 +54,8 @@ export type SkillRow = Readonly<{
   heal: number;
   // Each cast's time from the window start, in order.
   times: readonly number[];
+  // When each cast's GCD began (its own cast bar's start, else its time), from the window start; same order as times.
+  starts: readonly number[];
   // From the action table (actionInfo); a pet's action is always "other".
   kind: ActionKind;
   // Recast, charges, GCD lock and shared group from actionInfo; undefined for "other".
@@ -396,7 +399,38 @@ function progressOf(boss: BossProgress | undefined) {
   return Object.freeze({ name, hp, maxHp, curve });
 }
 
-function skillsOf(window: CastWindow | undefined, actor: number) {
+// A cast's own cast bar (20) may start this long before the bar's logged cast time ends: slidecasting and latency.
+export const BAR_SLACK_MS = 1000;
+
+// When the GCD of each own cast began: the start of the latest unused cast bar of the same actor and action that
+// starts at most castMs + BAR_SLACK_MS before the cast, else the cast's own time.
+function startsOf(
+  casts: readonly { actionId: number; timeMs: number }[],
+  bars: readonly CastBar[],
+) {
+  const used = new Set<CastBar>();
+  return casts.map(({ actionId, timeMs }) => {
+    let found: CastBar | undefined;
+    for (const b of bars)
+      if (
+        b.actionId === actionId &&
+        b.castMs !== undefined &&
+        b.timeMs <= timeMs &&
+        timeMs - b.timeMs <= b.castMs + BAR_SLACK_MS &&
+        !used.has(b) &&
+        (found === undefined || b.timeMs >= found.timeMs)
+      )
+        found = b;
+    if (found) used.add(found);
+    return found?.timeMs ?? timeMs;
+  });
+}
+
+function skillsOf(
+  window: CastWindow | undefined,
+  actor: number,
+  bars: readonly CastBar[] = [],
+) {
   const found = new Map<
     string,
     {
@@ -407,6 +441,7 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
       damage: number;
       heal: number;
       times: number[];
+      starts: number[];
       kind: ActionKind;
       recastMs: number | undefined;
       charges: number | undefined;
@@ -415,6 +450,14 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
       levelCap: boolean;
     }
   >();
+  const own = (window?.casts ?? []).filter(
+    (c) => !c.pet && Number.parseInt(c.player, 16) === actor,
+  );
+  const ownStarts = startsOf(
+    own,
+    bars.filter((b) => Number.parseInt(b.sourceId, 16) === actor),
+  );
+  const starts = new Map(own.map((c, i) => [c, ownStarts[i] as number]));
   for (const cast of window?.casts ?? []) {
     if (Number.parseInt(cast.player, 16) !== actor) continue;
     const key = `${cast.pet ? "p" : "s"}${cast.actionId}`;
@@ -429,6 +472,7 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
         damage: 0,
         heal: 0,
         times: [],
+        starts: [],
         kind: info?.kind ?? "other",
         recastMs: info?.recastMs,
         charges: info?.charges,
@@ -442,6 +486,7 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
     row.damage += cast.damage;
     row.heal += cast.heal;
     row.times.push(cast.timeMs - (window?.startMs ?? 0));
+    row.starts.push((starts.get(cast) ?? cast.timeMs) - (window?.startMs ?? 0));
   }
   return Object.freeze(
     [...found.values()]
@@ -449,7 +494,13 @@ function skillsOf(window: CastWindow | undefined, actor: number) {
         (a, b) =>
           b.damage - a.damage || b.casts - a.casts || a.actionId - b.actionId,
       )
-      .map((row) => Object.freeze({ ...row, times: Object.freeze(row.times) })),
+      .map((row) =>
+        Object.freeze({
+          ...row,
+          times: Object.freeze(row.times),
+          starts: Object.freeze(row.starts),
+        }),
+      ),
   );
 }
 
@@ -654,7 +705,11 @@ export function buildReport(
         ),
         effects: Object.freeze(own),
         ...figuresOf(healed, row.actor),
-        skills: skillsOf(casts.get(windowId), row.actor),
+        skills: skillsOf(
+          casts.get(windowId),
+          row.actor,
+          bars.get(windowId)?.bars,
+        ),
       });
     });
     const bands = uptime.get(windowId)?.bands ?? [];
@@ -726,6 +781,59 @@ export function buildReport(
 
 // Base GCD lock; skill speed and haste make the real one shorter, so idle time is a lower bound.
 export const GCD_LOCK_MS = 2500;
+// As xivanalysis (speedStat.ts): log stamps come in batches of about 45 ms, so intervals are bucketed by 45 ms and
+// the GCD is the count-weighted mean of the buckets within 2 of the most common one, rounded to 10 ms.
+const BATCH_MS = 45;
+const BATCH_RADIUS = 2;
+export const MIN_GCD_INTERVALS = 10;
+const MIN_GCD_MS = 1500;
+
+// A player's GCD scaled to a 2.5 s base, from intervals between consecutive own GCDs that have no death between
+// them, each scaled by 2.5 s / the earlier action's gcdMs. Clamped to [1.5 s, 2.5 s]; undefined with too few intervals.
+export function estimateGcdMs(
+  skills: readonly SkillRow[],
+  deathOffsets: readonly number[],
+): number | undefined {
+  const casts = gcdCasts(skills);
+  const batches = new Map<number, number>();
+  let intervals = 0;
+  for (let i = 1; i < casts.length; i++) {
+    const [from, lock] = casts[i - 1] as readonly [number, number];
+    const to = (casts[i] as readonly [number, number])[0];
+    if (deathOffsets.some((d) => d > from && d <= to)) continue;
+    const batch = Math.floor(((to - from) * GCD_LOCK_MS) / lock / BATCH_MS);
+    batches.set(batch, (batches.get(batch) ?? 0) + 1);
+    intervals++;
+  }
+  if (intervals < MIN_GCD_INTERVALS) return undefined;
+  // The first batch to reach the top count wins, as xivanalysis's reduce does.
+  let mode = 0;
+  let top = -1;
+  for (const [batch, count] of batches)
+    if (count > top) {
+      mode = batch;
+      top = count;
+    }
+  let sum = 0;
+  let count = 0;
+  for (let b = mode - BATCH_RADIUS; b <= mode + BATCH_RADIUS; b++) {
+    const n = batches.get(b) ?? 0;
+    sum += ((b * BATCH_MS + (b + 1) * BATCH_MS - 1) / 2) * n;
+    count += n;
+  }
+  const estimate = Math.round(sum / count / 10) * 10;
+  return Math.min(GCD_LOCK_MS, Math.max(MIN_GCD_MS, estimate));
+}
+
+// Own GCD casts as [time, lock], in time order.
+function gcdCasts(skills: readonly SkillRow[]) {
+  return skills
+    .filter((k) => k.kind === "gcd")
+    .flatMap((k) =>
+      (k.starts ?? k.times).map((t) => [t, k.gcdMs || GCD_LOCK_MS] as const),
+    )
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
 export const GAP_LIST_MS = 2000;
 // Gaps this long may be a phase change or a mechanic that forbids casting; the log cannot tell.
 export const LONG_GAP_MS = 10000;
@@ -747,6 +855,8 @@ export type GcdIdle = Readonly<{
   skipped: number;
   // Idle time left out because it fell in downtime.
   downtimeMs: number;
+  // The player's estimated GCD at a 2.5 s base (estimateGcdMs); undefined when 2.5 s was used.
+  estimateMs: number | undefined;
 }>;
 // Idle time between a player's own GCDs; undefined with fewer than two. deathOffsets: the player's deaths;
 // downtime: sorted spans (window.downtime) whose part of each gap is not idle.
@@ -755,10 +865,15 @@ export function gcdIdle(
   deathOffsets: readonly number[],
   downtime: readonly (readonly [number, number])[] = [],
 ): GcdIdle | undefined {
-  const casts = skills
-    .filter((k) => k.kind === "gcd")
-    .flatMap((k) => k.times.map((t) => [t, k.gcdMs || GCD_LOCK_MS] as const))
-    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const estimateMs = estimateGcdMs(skills, deathOffsets);
+  // Each lock scaled by the estimate, so a 1.5 s action stays 60% of the player's GCD.
+  const casts = gcdCasts(skills).map(
+    ([t, lock]) =>
+      [
+        t,
+        Math.round((lock * (estimateMs ?? GCD_LOCK_MS)) / GCD_LOCK_MS),
+      ] as const,
+  );
   if (casts.length < 2) return undefined;
   let idleMs = 0;
   let skipped = 0;
@@ -797,6 +912,7 @@ export function gcdIdle(
     gaps: Object.freeze(gaps),
     skipped,
     downtimeMs,
+    estimateMs,
   });
 }
 

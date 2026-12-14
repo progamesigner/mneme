@@ -4,6 +4,7 @@ import {
   buildReport,
   cooldownUses,
   deadSpans,
+  estimateGcdMs,
   gcdIdle,
   groupFiles,
   groupWindows,
@@ -85,6 +86,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           damage: 4000,
           heal: 0,
           times: [1000, 4400],
+          starts: [1000, 4400],
           kind: "other",
           recastMs: undefined,
           charges: undefined,
@@ -115,6 +117,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           damage: 1000,
           heal: 0,
           times: [2000],
+          starts: [2000],
           kind: "other",
           recastMs: undefined,
           charges: undefined,
@@ -614,6 +617,7 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
       damage: 4000,
       heal: 0,
       times: [1000, 4400],
+      starts: [1000, 4400],
       kind: "other",
       recastMs: undefined,
       charges: undefined,
@@ -1012,4 +1016,55 @@ test("windows give downtime when no hit enemy can be targeted", () => {
     [9000, 19000],
     [29000, 39000],
   ]);
+});
+
+test("estimateGcdMs takes the 45 ms batches around the most common interval, as xivanalysis does", () => {
+  const gcd = (times: number[], gcdMs = 2500) =>
+    ({ kind: "gcd", times, gcdMs }) as unknown as SkillRow;
+  const times: number[] = [0];
+  // Six 2.42 s and five 2.44 s intervals, one 10 s gap, then a 1.5 s action whose next interval scales to 2.42 s.
+  for (const d of [
+    2420, 2420, 2420, 2420, 2420, 2420, 2440, 2440, 2440, 2440, 2440, 10000,
+  ])
+    times.push((times.at(-1) ?? 0) + d);
+  const last = times.at(-1) ?? 0;
+  const skills = [
+    gcd(times),
+    gcd([last + 2420], 1500),
+    gcd([last + 2420 + 1452]),
+  ];
+  // Batches 53 (2385–2429 ms) × 8 and 54 × 5: (2407 × 8 + 2452 × 5) / 13 = 2424.3 → 2420.
+  expect(estimateGcdMs(skills, [])).toBe(2420);
+  // Too few intervals: no estimate.
+  expect(estimateGcdMs([gcd([0, 2400, 4800])], [])).toBeUndefined();
+  // With the 2.42 s lock the 10 s gap idles 7.58 s; the 1.5 s action locks 1452 ms, so its next interval idles 0.
+  const idle = gcdIdle(skills, []);
+  expect(idle?.estimateMs).toBe(2420);
+  expect(idle?.gaps).toEqual([
+    { offsetMs: last - 10000 + 2420, idleMs: 7580, long: false },
+  ]);
+  expect(idle?.idleMs).toBe(7680); // plus 20 ms in each of the five 2.44 s intervals
+});
+
+test("a cast's GCD starts at its own cast bar when one fits, else at the cast", () => {
+  const bar = (s: number, cast: string) =>
+    `20|${T(s)}|10000001|Caster|7|Ability|40001299|T|${cast}|0|0|0|0|c\n`;
+  const report = buildReport(
+    chunks(
+      [
+        combatant("10000001", 0x18),
+        combat(1, true),
+        bar(2, "1.50"),
+        hit(3, "10000001", 100, 600), // 1.6 s after its 1.5 s bar: within the 1 s slack
+        bar(5, "1.50"), // interrupted: no hit follows in time
+        hit(8, "10000001", 100), // 3 s after the bar: too late, an instant cast
+        bar(9, "NaN"), // no cast time: never matched
+        hit(10, "10000001", 100),
+        combat(12, false),
+      ].join(""),
+    ),
+  );
+  const [k] = report.windows[0]?.rows[0]?.skills ?? [];
+  expect(k?.times).toEqual([2600, 7000, 9000]);
+  expect(k?.starts).toEqual([1000, 7000, 9000]);
 });

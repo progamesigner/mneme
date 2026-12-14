@@ -19,6 +19,7 @@ import {
   GCD_LOCK_MS,
   gcdIdle,
   groupFiles,
+  MIN_GCD_INTERVALS,
   mergeSpans,
   type RecapReport,
   type Report,
@@ -199,12 +200,17 @@ const idleText = (player: number) => {
   const share = ((idle.idleMs / (idle.spanMs || 1)) * 100).toFixed(1);
   const skipped =
     idle.skipped > 0 ? `有 ${idle.skipped} 段中間有死亡，不計入。` : "";
+  const length = idle.estimateMs ?? GCD_LOCK_MS;
+  const gcd =
+    idle.estimateMs === undefined
+      ? `GCD 間隔不到 ${MIN_GCD_INTERVALS} 個，估不出 GCD 長度，用基礎 2.50 秒。`
+      : `從 GCD 間隔估計這位玩家的 GCD 是 ${(idle.estimateMs / 1000).toFixed(2)} 秒。`;
   const down =
     idle.downtimeMs > 0
       ? `敵人都無法選取的 ${seconds(idle.downtimeMs)}已扣除。`
       : "";
   return {
-    summary: `估計空轉 ${seconds(idle.idleMs)}，占第一到最後一個 GCD 之間 ${elapsed(idle.spanMs)} 的 ${share}%，約等於少打 ${Math.floor(idle.idleMs / GCD_LOCK_MS)} 個 GCD。${skipped}${down}`,
+    summary: `${gcd}估計空轉 ${seconds(idle.idleMs)}，占第一到最後一個 GCD 之間 ${elapsed(idle.spanMs)} 的 ${share}%，約等於少打 ${Math.floor(idle.idleMs / length)} 個 GCD。${skipped}${down}`,
     gaps: [...idle.gaps]
       .sort((a, b) => b.idleMs - a.idleMs)
       .slice(0, MAX_GAPS)
@@ -665,9 +671,12 @@ onBeforeUnmount(() => {
                           </li>
                         </ul>
                         <p>
-                          依據：相鄰兩個 GCD 的間隔扣掉基礎 GCD 2.5
-                          秒（較短的技能用自己的冷卻）。技速與加速會讓實際 GCD
-                          更短，所以實際空轉可能更多；詠唱技能以生效時間計。
+                          依據：相鄰兩個 GCD 的間隔扣掉這位玩家估計的 GCD
+                          長度（較短的技能依比例縮短）。估計方法和 xivanalysis
+                          相同：把間隔以 45
+                          毫秒分組，取最常見的一組與前後各兩組的加權平均，四捨五入到
+                          0.01 秒，限制在 1.50 到 2.50
+                          秒之間。詠唱技能從自己的讀條開始算。整場都在加速狀態、或常常延後施放時，估計值會有偏差。
                         </p>
                         <p>
                           下次可試：移動時改用瞬發技能，或提前走位，讓 GCD
