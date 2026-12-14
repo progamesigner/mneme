@@ -5,19 +5,25 @@ import {
   buildReport,
   cooldownUses,
   cursorInfo,
+  type DeathReport,
   deadSpans,
   defensiveUses,
   estimateGcdMs,
   gcdIdle,
   groupFiles,
   groupWindows,
+  killingBlow,
   mergeCasts,
   mergeSpans,
+  mitigationNames,
+  personalStatuses,
   playerAdvice,
   type RecapReport,
   type Report,
+  type ReportRow,
   rangeStats,
   type SkillRow,
+  statusesAt,
   type WindowReport,
   windowEvents,
   windowPhases,
@@ -214,9 +220,27 @@ test("party buffs become columns in cactbot order; every status is listed per pl
     { name: "Circle", spans: [[0, 4000]] },
   ]);
   expect(w?.rows[0]?.effects).toEqual([
-    { effectId: 0x31, name: "Food", share: 1, party: false },
-    { effectId: 0xa27, name: "Circle", share: 1, party: true },
-    { effectId: 0x511, name: "Embolden", share: 0.25, party: true },
+    {
+      effectId: 0x31,
+      name: "Food",
+      share: 1,
+      party: false,
+      spans: [[0, 4000]],
+    },
+    {
+      effectId: 0xa27,
+      name: "Circle",
+      share: 1,
+      party: true,
+      spans: [[0, 4000]],
+    },
+    {
+      effectId: 0x511,
+      name: "Embolden",
+      share: 0.25,
+      party: true,
+      spans: [[1000, 2000]],
+    },
   ]);
 });
 
@@ -1356,4 +1380,80 @@ test("defensiveUses lists the job's tracked defensives with uses and possible us
   });
   expect(rows.map((r) => r.actionId)).toContain(43); // Holmgang
   expect(defensiveUses("unknown", skills, 1000)).toEqual([]);
+});
+
+const effect = (
+  effectId: number,
+  name: string,
+  share: number,
+  spans: [number, number][],
+  party = false,
+) => ({ effectId, name, share, party, spans });
+const statusRow = {
+  abbreviation: "WAR",
+  skills: [
+    { actionId: 7531, name: "鐵壁", pet: false, casts: 1, times: [1000] },
+  ],
+  effects: [
+    effect(1, "食物", 1, [[0, 100000]]),
+    effect(2, "戰嚎", 0.3, [[5000, 35000]]),
+    effect(3, "鐵壁", 0.2, [[1000, 21000]]),
+    effect(4, "連環計", 0.25, [[2000, 22000]], true),
+    effect(5, "原初的解放", 0.1, [[60000, 70000]]),
+    effect(6, "聖光幕簾", 0.05, [[20000, 30000]]),
+  ],
+} as unknown as ReportRow;
+
+// The paladin's veil lands on the warrior: any member's used defensive counts.
+const paladin = {
+  abbreviation: "PLD",
+  skills: [
+    { actionId: 3540, name: "聖光幕簾", pet: false, casts: 1, times: [0] },
+  ],
+} as unknown as ReportRow;
+const guards = mitigationNames([statusRow, paladin]);
+
+test("mitigationNames collects the logged names of defensives any member used", () => {
+  expect([...guards].sort()).toEqual(["聖光幕簾", "鐵壁"]);
+});
+
+test("personalStatuses leaves out party buffs and whole-window statuses; mitigation first", () => {
+  const { list, hidden } = personalStatuses(statusRow, guards);
+  expect(list.map((s) => [s.name, s.mitigation])).toEqual([
+    ["鐵壁", true],
+    ["聖光幕簾", true],
+    ["戰嚎", false],
+    ["原初的解放", false],
+  ]);
+  expect(list[0]?.spans).toEqual([[1000, 21000]]);
+  expect(hidden).toBe(0);
+  expect(personalStatuses(statusRow, guards, 1).hidden).toBe(3);
+});
+
+test("statusesAt lists statuses held just before a moment, mitigation first", () => {
+  expect(statusesAt(statusRow, 21000, guards).map((s) => s.name)).toEqual([
+    "鐵壁",
+    "聖光幕簾",
+    "戰嚎",
+    "連環計",
+  ]);
+  // A status that ends at the moment still counts; one that starts there does not.
+  expect(statusesAt(statusRow, 60000, guards).map((s) => s.name)).toEqual([]);
+  expect(statusesAt(statusRow, 70000, guards).map((s) => s.name)).toEqual([
+    "原初的解放",
+  ]);
+});
+
+test("killingBlow is the last hit at least the HP before it, else the last hit", () => {
+  const hit = (offsetMs: number, damage: number, hp?: number) =>
+    ({ offsetMs, damage, heal: 0, hp }) as unknown as RecapReport;
+  const death = (recap: RecapReport[]) => ({ recap }) as unknown as DeathReport;
+  expect(
+    killingBlow(death([hit(-3000, 900, 800), hit(-1000, 100, 50)]))?.offsetMs,
+  ).toBe(-1000);
+  expect(
+    killingBlow(death([hit(-3000, 900, 800), hit(-1000, 10, 50)]))?.offsetMs,
+  ).toBe(-3000);
+  expect(killingBlow(death([hit(-2000, 5, 50)]))?.offsetMs).toBe(-2000);
+  expect(killingBlow(death([]))).toBeUndefined();
 });

@@ -17,6 +17,7 @@ import {
   type Advice,
   badWeaves,
   cooldownUses,
+  type DeathReport,
   type DeathSource,
   deadSpans,
   defensiveUses,
@@ -24,12 +25,15 @@ import {
   GCD_LOCK_MS,
   gcdIdle,
   groupFiles,
+  killingBlow,
   MIN_GCD_INTERVALS,
   mergeSpans,
+  mitigationNames,
   playerAdvice,
   type RecapReport,
   type Report,
   type SkillRow,
+  statusesAt,
   type WindowEvent,
   windowEvents,
 } from "./report";
@@ -380,6 +384,21 @@ const recapName = (e: RecapReport) =>
     : e.kind === "hot"
       ? "持續回復"
       : e.name || "（無名稱）";
+// Statuses the player held just before the likely killing blow (else the death line).
+const deathStatusText = (d: DeathReport) => {
+  const row = current.value?.rows.find((r) => r.player === d.player);
+  if (row === undefined) return undefined;
+  const at = d.offsetMs + (killingBlow(d)?.offsetMs ?? 0);
+  const list = statusesAt(
+    row,
+    at,
+    mitigationNames(current.value?.rows ?? []),
+  ).map((s) => `${s.name || "（無名稱）"}${s.mitigation ? "（減傷）" : ""}`);
+  const when = killingBlow(d) ? "最後重擊前" : "死亡前";
+  return list.length > 0
+    ? `${when}身上的狀態：${list.join("、")}`
+    : `${when}身上沒有狀態紀錄（不含幾乎整場都在的狀態）。`;
+};
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} 秒`;
 // The logged HP is from before the line's effects, so damage at or above it can be the killing blow.
 const lethal = (e: RecapReport) =>
@@ -1094,6 +1113,7 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <template v-if="openDeath === deathKey(i)">
+                <p v-if="deathStatusText(d)">{{ deathStatusText(d) }}</p>
                 <p v-if="d.recap.length === 0">
                   死前 15 秒內沒有這位玩家受到傷害或治療的紀錄。
                 </p>

@@ -52,12 +52,30 @@ test("a buff gained before the window counts from the window start; share uses t
         effectName: "Buff 31",
         uptimeMs: 10000,
         share: 0.25,
+        spans: [[BASE + 10000, BASE + 20000]],
       },
     ],
     groups: [],
     bands: [],
   });
   expect(Object.isFrozen(w?.rows[0])).toBe(true);
+  expect(Object.isFrozen(w?.rows[0]?.spans[0])).toBe(true);
+});
+
+test("a row's spans merge its sources in time order; touching spans join", () => {
+  const [w] = uptime(
+    combat(0, true),
+    gain(1, "10000001", "10000002", "A", "10.00"),
+    gain(5, "10000003", "10000002", "A", "10.00"),
+    gain(20, "10000001", "10000002", "A", "5.00"),
+    gain(25, "10000001", "10000002", "A", "5.00"),
+    combat(40, false),
+  );
+  expect(w?.rows[0]?.spans).toEqual([
+    [BASE + 1000, BASE + 15000],
+    [BASE + 20000, BASE + 30000],
+  ]);
+  expect(w?.rows[0]?.uptimeMs).toBe(24000);
 });
 
 test("a group row is the union of its effects across ids and sources, per player", () => {

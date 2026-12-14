@@ -11,6 +11,8 @@ export type UptimeRow = Readonly<{
   uptimeMs: number;
   // uptimeMs / (endMs - startMs).
   share: number;
+  // When the player had it, as merged [fromMs, toMs) spans in time order (touching spans merge).
+  spans: readonly (readonly [number, number])[];
 }>;
 // One player's uptime of any effect in a group (union across the group's effect ids).
 export type GroupUptimeRow = Readonly<{
@@ -190,7 +192,8 @@ export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
       }
       const rows: (UptimeRow & { id: number })[] = [];
       for (const [key, { target, effectId, list }] of parts) {
-        const total = unionMs(list);
+        const spans = unionSpans([...list]);
+        const total = spans.reduce((sum, [from, to]) => sum + to - from, 0);
         rows.push({
           id: target,
           target: hex8(target),
@@ -198,6 +201,7 @@ export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
           effectName: names.get(key) ?? "",
           uptimeMs: total,
           share: total / (endMs - startMs),
+          spans: Object.freeze(spans.map((span) => Object.freeze(span))),
         });
       }
       rows.sort((a, b) => a.id - b.id || a.effectId - b.effectId);

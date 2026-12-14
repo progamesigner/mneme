@@ -11,6 +11,8 @@ import {
   gcdIdle,
   mergeCasts,
   mergeSpans,
+  mitigationNames,
+  personalStatuses,
   type ReviveReport,
   rangeStats,
   type WindowReport,
@@ -299,6 +301,7 @@ const track = computed(() => {
     ],
     hidden: skills.length - MAX_SKILLS,
     idle,
+    statuses: personalStatuses(row, mitigationNames(props.window.rows)),
   };
 });
 // The main target's HP share at the end of each second, as an SVG polyline over the bars.
@@ -529,6 +532,40 @@ const left = (offsetMs: number) =>
         <p v-if="track.hidden > 0">
           另有 {{ track.hidden }} 個技能未畫出，完整清單在成員表展開的技能表。
         </p>
+        <template v-if="track.statuses.list.length > 0">
+          <p>
+            {{ label(who as number) }}
+            身上的狀態（綠色是這場有人用過的減傷，藍色是其他狀態；團隊增益與幾乎整場都在的狀態不列）
+          </p>
+          <div
+            v-for="st in track.statuses.list"
+            :key="st.effectId"
+            class="skill"
+          >
+            <span
+              class="name"
+              :title="`${st.name}：${Math.round(st.share * 100)}% 的時間`"
+              >{{ st.name || "（無名稱）" }} ·
+              {{ Math.round(st.share * 100) }}%</span
+            >
+            <span class="ticks" aria-hidden="true">
+              <b
+                v-for="([ from, to ], i) in st.spans"
+                :key="i"
+                :class="st.mitigation ? 'guard' : 'self'"
+                :style="{
+                  left: left(from),
+                  width: `${((to - from) / span) * 100}%`,
+                }"
+                :title="`${st.name} ${clock(from)}–${clock(to)}`"
+              ></b>
+            </span>
+          </div>
+          <p v-if="track.statuses.hidden > 0">
+            另有 {{ track.statuses.hidden }}
+            個狀態未畫出，完整清單在成員表展開的「狀態覆蓋率」。
+          </p>
+        </template>
       </div>
     </div>
     <div class="range">
@@ -745,6 +782,14 @@ rect:hover {
 .ticks b.down {
   background: var(--muted);
   opacity: 0.35;
+}
+.ticks b.guard {
+  background: #5fd3a0;
+  opacity: 0.6;
+}
+.ticks b.self {
+  background: #6fb7ff;
+  opacity: 0.45;
 }
 .ticks b.held {
   background: #f0b35a;

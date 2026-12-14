@@ -24,6 +24,8 @@ export type EffectUptime = Readonly<{
   // Share of the window the player had this status.
   share: number;
   party: boolean;
+  // When the player had it, as [from, to) ms from the window start.
+  spans: readonly (readonly [number, number])[];
 }>;
 export type ReportRow = Readonly<{
   player: number;
@@ -268,6 +270,7 @@ export function groupFiles(
 const partyOrder = [...partyBuffs.keys()];
 
 function effectsOf(uptime: UptimeWindow | undefined, actor: number) {
+  const startMs = uptime?.startMs ?? 0;
   const effects = (uptime?.rows ?? [])
     .filter((row) => Number.parseInt(row.target, 16) === actor)
     .map((row) =>
@@ -276,6 +279,11 @@ function effectsOf(uptime: UptimeWindow | undefined, actor: number) {
         name: row.effectName,
         share: row.share,
         party: partyBuffs.has(row.effectId),
+        spans: Object.freeze(
+          row.spans.map(([from, to]) =>
+            Object.freeze([from - startMs, to - startMs] as const),
+          ),
+        ),
       }),
     );
   effects.sort((a, b) => b.share - a.share || a.effectId - b.effectId);
@@ -1345,10 +1353,7 @@ export function windowEvents(
   for (const [a, b] of window.downtime)
     out.push({ kind: "downtime", offsetMs: a, toMs: b });
   window.deaths.forEach((d, deathIndex) => {
-    const hits = d.recap.filter((e) => e.damage > 0);
-    const blow =
-      hits.findLast((e) => e.hp !== undefined && e.damage >= e.hp) ??
-      hits.at(-1);
+    const blow = killingBlow(d);
     out.push({
       kind: "death",
       offsetMs: d.offsetMs,
@@ -1421,4 +1426,63 @@ export function defensiveUses(
       times: own?.times ?? [],
     });
   });
+}
+
+// The likely killing blow: the last hit at least the HP logged before it, else the last hit.
+export function killingBlow(death: Pick<DeathReport, "recap">) {
+  const hits = death.recap.filter((e) => e.damage > 0);
+  return (
+    hits.findLast((e) => e.hp !== undefined && e.damage >= e.hp) ?? hits.at(-1)
+  );
+}
+
+// Statuses held for at least this share of the window (food, stances) are left out of the personal views.
+export const WHOLE_SHARE = 0.95;
+export const MAX_STATUSES = 8;
+export type PersonalStatus = EffectUptime & Readonly<{ mitigation: boolean }>;
+// Logged names of the tracked defensives any of rows used; a status with one of these names counts as mitigation.
+export function mitigationNames(
+  rows: readonly Pick<ReportRow, "abbreviation" | "skills">[],
+): ReadonlySet<string> {
+  return new Set(
+    rows.flatMap((row) =>
+      defensiveUses(row.abbreviation, row.skills, 0)
+        .filter((d) => d.uses > 0)
+        .map((d) => d.name),
+    ),
+  );
+}
+const byMitigationShare = (a: PersonalStatus, b: PersonalStatus) =>
+  Number(b.mitigation) - Number(a.mitigation) ||
+  b.share - a.share ||
+  a.effectId - b.effectId;
+
+// The player's statuses for the personal track: no party buffs (the team rows show them) and no
+// whole-window ones; mitigation first, then by share; past max they are counted in hidden.
+export function personalStatuses(
+  row: Pick<ReportRow, "effects">,
+  names: ReadonlySet<string>,
+  max = MAX_STATUSES,
+) {
+  const list = row.effects
+    .filter((e) => !e.party && e.share < WHOLE_SHARE)
+    .map((e) => Object.freeze({ ...e, mitigation: names.has(e.name) }))
+    .sort(byMitigationShare);
+  return { list: list.slice(0, max), hidden: Math.max(0, list.length - max) };
+}
+
+// Statuses the player held just before atMs (from < atMs <= to), whole-window ones left out; mitigation first.
+export function statusesAt(
+  row: Pick<ReportRow, "effects">,
+  atMs: number,
+  names: ReadonlySet<string>,
+): readonly PersonalStatus[] {
+  return row.effects
+    .filter(
+      (e) =>
+        e.share < WHOLE_SHARE &&
+        e.spans.some(([from, to]) => from < atMs && atMs <= to),
+    )
+    .map((e) => Object.freeze({ ...e, mitigation: names.has(e.name) }))
+    .sort(byMitigationShare);
 }
