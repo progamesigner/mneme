@@ -7,6 +7,7 @@ import {
   type HealingWindow,
   type PlayerDeath,
   partyBuffs,
+  type ReviveWindow,
   summarizeLog,
   type UptimeWindow,
 } from "@review/source-act";
@@ -134,12 +135,21 @@ export type WindowReport = Readonly<{
   mergedBuffs: readonly MergedColumn[];
   // Player deaths in line order.
   deaths: readonly DeathReport[];
+  // Players getting up (Transcendent) in line order, with who raised them when a Raise was logged; revives.ts.
+  revives: readonly ReviveReport[];
   // HoT ticks on players in the window; a tick sums every HoT on its target, so it has no single healer.
   hot: number;
   // Damage per second bucket, for windows with a summary.
   series: ReportSeries | undefined;
   // Cast bars of enemies (40 ids) in line order, from the window start.
   enemyCasts: readonly EnemyCast[];
+}>;
+export type ReviveReport = Readonly<{
+  player: number;
+  offsetMs: number;
+  // Player number of the raiser and the Raise's offset from the window start; undefined without a Raise.
+  raiser: number | undefined;
+  raiseOffsetMs: number | undefined;
 }>;
 export type EnemyCast = Readonly<{
   offsetMs: number;
@@ -426,7 +436,7 @@ export function buildReport(
 ): Report {
   const windows: Omit<
     WindowReport,
-    "deaths" | "zone" | "visit" | "outcome" | "progress"
+    "deaths" | "revives" | "zone" | "visit" | "outcome" | "progress"
   >[] = [];
   const progress = new Map<number, BossProgress>();
   // A window's outcome can wait for lines after its summary, so outcomes are joined at the end too.
@@ -436,6 +446,7 @@ export function buildReport(
   const series = new Map<number, WindowSeries>();
   const casts = new Map<number, CastWindow>();
   const bars = new Map<number, CastBarWindow>();
+  const revives = new Map<number, ReviveWindow>();
   const names = new Map<number, string>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
@@ -459,6 +470,10 @@ export function buildReport(
     }
     if (item.type === "name") {
       names.set(Number.parseInt(item.name.id, 16), item.name.name);
+      continue;
+    }
+    if (item.type === "revives") {
+      revives.set(item.revives.windowId, item.revives);
       continue;
     }
     if (item.type === "bars") {
@@ -599,6 +614,17 @@ export function buildReport(
                 }),
               ),
             ),
+          }),
+        ),
+      ),
+      revives: Object.freeze(
+        (revives.get(window.windowId)?.revives ?? []).map((r) =>
+          Object.freeze({
+            player: number(r.player),
+            offsetMs: r.timeMs - window.startMs,
+            raiser: r.raiser === undefined ? undefined : number(r.raiser),
+            raiseOffsetMs:
+              r.raiseMs === undefined ? undefined : r.raiseMs - window.startMs,
           }),
         ),
       ),

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { binSeries, mergeCasts, rangeStats, type WindowReport } from "./report";
+import {
+  binSeries,
+  mergeCasts,
+  type ReviveReport,
+  rangeStats,
+  type WindowReport,
+} from "./report";
 
 // label names a player by number: "玩家 n", or the character name when the page shows names.
 const props = defineProps<{
@@ -158,6 +164,11 @@ const hpLine = computed(() => {
   });
   return points.join(" ");
 });
+const reviveText = (r: ReviveReport) =>
+  `${props.label(r.player)} 在 ${clock(r.offsetMs)} 復活` +
+  (r.raiser === undefined || r.raiseOffsetMs === undefined
+    ? "（沒有記到復活技能）"
+    : `（${props.label(r.raiser)} 在 ${clock(r.raiseOffsetMs)} 施放）`);
 // A death after the end sits at the right edge.
 const left = (offsetMs: number) =>
   `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
@@ -185,6 +196,10 @@ const left = (offsetMs: number) =>
         {{ number.format(chart.max)
         }}<template v-if="hpLine"
           >；白線是{{ window.progress?.name }}的 HP（0–100%）</template
+        ><template v-if="window.deaths.length > 0"
+          >；紅點是死亡（點開看死前經過）</template
+        ><template v-if="window.revives.length > 0"
+          >；綠色菱形是復活</template
         ></span
       >
     </div>
@@ -228,6 +243,13 @@ const left = (offsetMs: number) =>
         :title="`${label(d.player)} 死亡（${clock(d.offsetMs)}）`"
         @click="emit('death', i)"
       ></button>
+      <span
+        v-for="(r, i) in window.revives"
+        :key="`r${i}`"
+        class="revive"
+        :style="{ left: left(r.offsetMs) }"
+        :title="reviveText(r)"
+      ></span>
     </div>
     <div
       v-if="casts.lanes > 0"
@@ -393,6 +415,14 @@ rect:hover {
   height: 20px;
   border-radius: 50%;
   background: #ff9b8f;
+}
+.revive {
+  position: absolute;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: #7ee0a8;
+  transform: translateX(-6px) rotate(45deg);
 }
 .marker:focus-visible {
   outline: 2px solid white;

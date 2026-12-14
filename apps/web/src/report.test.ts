@@ -267,6 +267,29 @@ test("deaths are listed per window with anonymous players, including those just 
   expect(second?.rows.map((r) => r.player)).toEqual([2]);
 });
 
+test("windows list revives with the raiser's number and the Raise time", () => {
+  const status = (s: number, effect: string, source: string, target: string) =>
+    `26|${T(s)}|${effect}|E|5.00|${source}|S|${target}|P|00|1|1|c\n`;
+  const report = buildReport(
+    chunks(
+      [
+        combat(1, true),
+        hit(2, "10000002", 3000),
+        death(3, "10000001", "40001299"),
+        status(4, "94", "10000002", "10000001"),
+        status(6, "1A2", "E0000000", "10000001"),
+        death(7, "10000002", "40001299"),
+        status(8, "1A2", "E0000000", "10000002"),
+        combat(9, false),
+      ].join(""),
+    ),
+  );
+  expect(report.windows[0]?.revives).toEqual([
+    { player: 2, offsetMs: 5000, raiser: 1, raiseOffsetMs: 3000 },
+    { player: 1, offsetMs: 7000, raiser: undefined, raiseOffsetMs: undefined },
+  ]);
+});
+
 test("each death lists what hit or healed the player before it, sources anonymized", () => {
   const onPlayer = (
     s: number,

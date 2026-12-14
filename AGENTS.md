@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 189 tests (152 source-act, 17 combat, 20 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 192 tests (154 source-act, 17 combat, 21 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -176,6 +176,9 @@ Do not upload logs, publish, deploy, or push without a request.
 - Offline: vite-plugin-pwa (generateSW, prompt via virtual:pwa-register, no manifest) precaches all 5 built files; a waiting version shows a reload bar. Verified in the remote Chrome (test origin
   treated as secure): offline reload serves the page and the never-loaded report worker from the cache and reads two logs. Service workers need HTTPS in production.
 
+- Revives: playerRevives (revives.ts): a 26 Transcendent (1A2) on a player is a revive; raiser = last 26 Raise (94) on it since its last death or revive.
+  Window rule as casts. summarizeLog yields revives items; report windows carry revives; the timeline draws green diamonds and each death says who raised it.
+  Verified with private/revives-expect.py and revives-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B (19/33/26 revives, 14/33/23 raised).
 - Personal track: choosing a player on the timeline draws one row of cast ticks per skill (SkillRow.times), most casts first, up to 14 rows.
 
 ## Next task for 1.0

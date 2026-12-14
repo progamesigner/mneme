@@ -147,6 +147,26 @@ const sourceText = (source: DeathSource) =>
     : source.kind === "player"
       ? label(source.player)
       : "未記錄";
+// The first revive of the dead player after the death and before that player's next death.
+const reviveText = (i: number) => {
+  const w = current.value;
+  const death = w?.deaths[i];
+  if (!w || !death) return undefined;
+  const next = w.deaths.find(
+    (d, j) => j > i && d.player === death.player,
+  )?.offsetMs;
+  const revive = w.revives.find(
+    (r) =>
+      r.player === death.player &&
+      r.offsetMs >= death.offsetMs &&
+      (next === undefined || r.offsetMs < next),
+  );
+  if (!revive) return undefined;
+  const after = ((revive.offsetMs - death.offsetMs) / 1000).toFixed(1);
+  return revive.raiser === undefined
+    ? `${after} 秒後復活`
+    : `${after} 秒後由${label(revive.raiser)} 復活`;
+};
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
 const showDeath = async (i: number) => {
@@ -617,6 +637,9 @@ onBeforeUnmount(() => {
                 <span>{{ label(d.player) }}（{{ jobOf(d.player) }}）</span>
                 <span class="source">來源：{{ sourceText(d.source) }}</span>
                 <span v-if="d.afterEnd" class="tag">結束後</span>
+                <span v-if="reviveText(i)" class="revived">{{
+                  reviveText(i)
+                }}</span>
                 <button
                   type="button"
                   class="player"
@@ -687,7 +710,10 @@ onBeforeUnmount(() => {
       承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。
       溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前
       HP）的部分，未計同時發生的傷害與護盾。
-      死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
+      復活是遊戲在玩家起身時給的「生還」狀態（26 行
+      1A2），施放者取死後最後一次「復活」狀態（94）的來源；
+      沒有記到的（例如極限技）只寫復活時間。死亡時間是 ACT
+      的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
       秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
       筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。
     </footer>
@@ -791,6 +817,10 @@ button.empty {
 .tag {
   margin-left: 6px;
   font-size: 12px;
+}
+.revived {
+  color: #7ee0a8;
+  font-size: 14px;
 }
 .tag.clear {
   color: var(--accent);

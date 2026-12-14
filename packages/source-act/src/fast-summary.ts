@@ -17,6 +17,7 @@ import { eachLine, lineParser, utf8Sequence } from "./lines";
 import { nameTracker, type PlayerName } from "./names";
 import { type EncounterOutcome, outcomeTracker } from "./outcomes";
 import { type BossProgress, progressTracker } from "./progress";
+import { type ReviveWindow, reviveTracker } from "./revives";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
 import { timestampMs } from "./time";
 
@@ -59,6 +60,7 @@ export type ProgressItem = Readonly<{
 export type CastsItem = Readonly<{ type: "casts"; casts: CastWindow }>;
 export type BarsItem = Readonly<{ type: "bars"; bars: CastBarWindow }>;
 export type NameItem = Readonly<{ type: "name"; name: PlayerName }>;
+export type RevivesItem = Readonly<{ type: "revives"; revives: ReviveWindow }>;
 // Items that come out beside the job summaries, before the next one.
 type SideItem =
   | UptimeItem
@@ -69,7 +71,8 @@ type SideItem =
   | ProgressItem
   | CastsItem
   | BarsItem
-  | NameItem;
+  | NameItem
+  | RevivesItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
@@ -80,7 +83,8 @@ type SideItem =
 // the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
 // bossProgress(decodeActEvents(chunks, reportKinds)), in order; the CastsItems hold playerCasts(decodeActEvents(chunks,
 // reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order; the NameItems
-// hold playerNames(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// hold playerNames(decodeActEvents(chunks, reportKinds)), in order; the RevivesItems hold playerRevives(decodeActEvents(chunks,
+// reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -128,6 +132,7 @@ function* inputs(
   const casts = castTracker();
   const bars = castBarTracker();
   const playerName = nameTracker();
+  const revives = reviveTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -181,6 +186,9 @@ function* inputs(
         uptime.push(Object.freeze({ type: "progress", progress: boss }));
       const barred = bars.close(item.encounter);
       if (barred) uptime.push(Object.freeze({ type: "bars", bars: barred }));
+      const revived = revives.close(item.encounter);
+      if (revived)
+        uptime.push(Object.freeze({ type: "revives", revives: revived }));
       const cast = casts.close(item.encounter);
       if (cast) uptime.push(Object.freeze({ type: "casts", casts: cast }));
       const healed = healing.close(item.encounter);
@@ -233,6 +241,7 @@ function* inputs(
         const name = playerName(event);
         if (name) uptime.push(Object.freeze({ type: "name", name }));
       } else if (event.type === "death") {
+        revives.death(Number.parseInt(event.targetId, 16));
         const death = deaths.observe(event, scanner.window);
         if (death) uptime.push(Object.freeze({ type: "death", death }));
       } else if (event.type === "party-list") {
@@ -258,7 +267,14 @@ function* inputs(
         if (time === undefined) continue;
         const source = Number.parseInt(event.sourceId, 16);
         const target = Number.parseInt(event.targetId, 16);
-        if (event.type === "status-add")
+        if (event.type === "status-add") {
+          revives.add(
+            time,
+            source,
+            target,
+            event.effectId,
+            scanner.window?.lineNumber,
+          );
           tracker.add(
             time,
             source,
@@ -268,7 +284,7 @@ function* inputs(
             event.effectName,
             scanner.window,
           );
-        else
+        } else
           tracker.remove(time, source, target, event.effectId, scanner.window);
       } else if (event.type === "cast-start") {
         bars.start(event, scanner.window?.lineNumber);
@@ -781,6 +797,7 @@ function* inputs(
         named.set(effectId, known);
       }
       const name = known.name;
+      revives.add(time, source, target, effectId, window?.lineNumber);
       tracker.add(time, source, target, effectId, duration, name, window);
     } else tracker.remove(time, source, target, effectId, window);
     return true;

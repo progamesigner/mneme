@@ -16,5 +16,6 @@ export * from "./outcomes";
 export * from "./ownership";
 export * from "./party-buffs";
 export * from "./progress";
+export * from "./revives";
 export * from "./status-uptime";
 export * from "./time";

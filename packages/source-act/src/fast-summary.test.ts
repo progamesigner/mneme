@@ -13,6 +13,7 @@ import { validUtf8 } from "./lines";
 import { playerNames } from "./names";
 import { encounterOutcomes } from "./outcomes";
 import { bossProgress } from "./progress";
+import { playerRevives } from "./revives";
 import { statusUptime } from "./status-uptime";
 
 const encoder = new TextEncoder();
@@ -54,6 +55,7 @@ const general = (bytes: Uint8Array) => ({
   casts: [...playerCasts(decodeActEvents([bytes], reportKinds))],
   bars: [...castBars(decodeActEvents([bytes], reportKinds))],
   names: [...playerNames(decodeActEvents([bytes], reportKinds))],
+  revives: [...playerRevives(decodeActEvents([bytes], reportKinds))],
   series: [
     ...seriesWindows(
       [
@@ -77,7 +79,8 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "progress" &&
         i.type !== "casts" &&
         i.type !== "bars" &&
-        i.type !== "name",
+        i.type !== "name" &&
+        i.type !== "revives",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
@@ -88,6 +91,7 @@ const fast = (chunks: Iterable<Uint8Array>) => {
     casts: items.flatMap((i) => (i.type === "casts" ? [i.casts] : [])),
     bars: items.flatMap((i) => (i.type === "bars" ? [i.bars] : [])),
     names: items.flatMap((i) => (i.type === "name" ? [i.name] : [])),
+    revives: items.flatMap((i) => (i.type === "revives" ? [i.revives] : [])),
   };
 };
 
@@ -170,7 +174,7 @@ function actionLine(r: Random, at: string): string {
 
 function statusLine(r: Random, at: string): string {
   const fields = [
-    r.pick(["31", "A27", "312", "G1", "123456789"]),
+    r.pick(["31", "A27", "312", "G1", "123456789", "94", "1A2"]),
     r.pick(["Buff", "神秘環", "名\xff字", "\ufeffB", ""]),
     r.pick([
       "15.00",
@@ -238,6 +242,12 @@ function line(r: Random, second: number): string {
     return `20|${at}|${r.pick([...players, ...others, ...others, "G1"])}|S|${r.pick(["ABBA", "ABBA", "x"])}|A|${r.pick(players)}|T|${cast}|1|2|3|4|c`;
   }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
+  if (kind >= 0.33 && kind < 0.34) {
+    // Raise and Transcendent, mostly on the player that dies most, so revives reach closed windows with a raiser.
+    const effect = kind < 0.336 ? "94" : "1A2";
+    const target = r.next() < 0.7 ? "10000001" : r.pick(players);
+    return `26|${at}|${effect}|E|5.00|${r.pick(players)}|S|${target}|T|00|1|1|c`;
+  }
   if (kind < 0.34) {
     const id = () => r.pick([...players, ...players, ...others, "G1"]);
     const tail = r.pick(["c", "c", "", "c|x"]);
@@ -320,6 +330,14 @@ function log(r: Random): Uint8Array {
       parts[6] = r.pick(["40000001", "400000AA", "10000002"]);
       lines.push(parts.join("|"));
     }
+    // A Raise is followed by the target getting up, as in real logs. One cast by 10000002 goes stale: the target
+    // dies again first, so the revive after that has no raiser.
+    const raise = next.split("|");
+    if (raise[0] === "26" && raise[2] === "94" && raise[4] === "5.00") {
+      if (raise[5] === "10000002")
+        lines.push(`25|${raise[1]}|${raise[7]}|T|40000001|S|c`);
+      lines.push(next.replace("|94|E|", "|1A2|E|"));
+    }
     // A signal stamped as the end 260, as victories and fades follow it in real logs.
     const [kind, at, , game] = next.split("|");
     if (kind === "260" && game === "0" && r.next() < 0.6) {
@@ -358,6 +376,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let petCasts = 0;
   let barCount = 0;
   let nameRows = 0;
+  let revived = 0;
+  let credited = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -375,6 +395,11 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     progressed += expected.progress.length;
     for (const w of expected.bars) barCount += w.bars.length;
     nameRows += expected.names.length;
+    for (const w of expected.revives)
+      for (const v of w.revives) {
+        revived++;
+        if (v.raiser !== undefined) credited++;
+      }
     for (const w of expected.casts)
       for (const c of w.casts) {
         casts++;
@@ -421,6 +446,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   // 20 lines always go through the decoder, so a few windows with bars cover the routing.
   expect(barCount).toBeGreaterThan(10);
   expect(nameRows).toBeGreaterThan(100);
+  expect(revived).toBeGreaterThan(20);
+  expect(credited).toBeGreaterThan(10);
 }, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
