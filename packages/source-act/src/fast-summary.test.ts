@@ -1,6 +1,7 @@
 import { seriesWindows, type WindowInput } from "@review/combat";
 import { expect, test } from "vitest";
 import { attributeActionEffects } from "./attribution";
+import { castBars } from "./cast-bars";
 import { playerCasts } from "./casts";
 import { combatInput } from "./combat-input";
 import { playerDeaths } from "./deaths";
@@ -50,6 +51,7 @@ const general = (bytes: Uint8Array) => ({
   outcomes: [...encounterOutcomes(decodeActEvents([bytes], reportKinds))],
   progress: [...bossProgress(decodeActEvents([bytes], reportKinds))],
   casts: [...playerCasts(decodeActEvents([bytes], reportKinds))],
+  bars: [...castBars(decodeActEvents([bytes], reportKinds))],
   series: [
     ...seriesWindows(
       [
@@ -71,7 +73,8 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "series" &&
         i.type !== "outcome" &&
         i.type !== "progress" &&
-        i.type !== "casts",
+        i.type !== "casts" &&
+        i.type !== "bars",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
@@ -80,6 +83,7 @@ const fast = (chunks: Iterable<Uint8Array>) => {
     outcomes: items.flatMap((i) => (i.type === "outcome" ? [i.outcome] : [])),
     progress: items.flatMap((i) => (i.type === "progress" ? [i.progress] : [])),
     casts: items.flatMap((i) => (i.type === "casts" ? [i.casts] : [])),
+    bars: items.flatMap((i) => (i.type === "bars" ? [i.bars] : [])),
   };
 };
 
@@ -222,6 +226,11 @@ function line(r: Random, second: number): string {
     const tail = r.pick(["00|00|00|00|c", "00|00|00|00|c", "00|c"]);
     return `33|${at}|${r.pick(["80030516", "8003"])}|${command}|${tail}`;
   }
+  if (kind < 0.295) {
+    // A cast bar from an enemy or a player; NaN casts and bad ids too.
+    const cast = r.pick(["3.700", "0.000", "NaN", "12"]);
+    return `20|${at}|${r.pick([...players, ...others, ...others, "G1"])}|S|${r.pick(["ABBA", "ABBA", "x"])}|A|${r.pick(players)}|T|${cast}|1|2|3|4|c`;
+  }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
   if (kind < 0.34) {
     const id = () => r.pick([...players, ...players, ...others, "G1"]);
@@ -267,6 +276,7 @@ function line(r: Random, second: number): string {
     const pair = r.pick([
       ["3", "4620000"],
       ["4", "1BE90000"],
+      ["4", "1BE90000"],
       ["4", "1BE90100"],
       ["2004", "423F4000"],
       ["3", "1000100"],
@@ -280,7 +290,7 @@ function line(r: Random, second: number): string {
       "40000001",
       "400000AA",
     ]);
-    return `${r.pick(["21", "22"])}|${at}|${r.pick([...players, ...others])}|S|ABD4|${r.pick(["Hit", "名\xff字"])}|${target}|T|${[...pairs, ...tail].join("|")}|c`;
+    return `${r.pick(["21", "22"])}|${at}|${r.pick([...players, ...players, ...others])}|S|ABD4|${r.pick(["Hit", "名\xff字"])}|${target}|T|${[...pairs, ...tail].join("|")}|c`;
   }
   if (kind < 0.55) return statusLine(r, at);
   return actionLine(r, at);
@@ -340,6 +350,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let casts = 0;
   let joined = 0;
   let petCasts = 0;
+  let barCount = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -355,6 +366,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     for (const d of expected.deaths) recap += d.recap.length;
     for (const o of expected.outcomes) decided[o.outcome]++;
     progressed += expected.progress.length;
+    for (const w of expected.bars) barCount += w.bars.length;
     for (const w of expected.casts)
       for (const c of w.casts) {
         casts++;
@@ -398,6 +410,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(casts).toBeGreaterThan(100);
   expect(joined).toBeGreaterThan(10);
   expect(petCasts).toBeGreaterThan(5);
+  // 20 lines always go through the decoder, so a few windows with bars cover the routing.
+  expect(barCount).toBeGreaterThan(10);
 }, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {

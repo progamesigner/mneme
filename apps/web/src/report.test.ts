@@ -4,6 +4,7 @@ import {
   buildReport,
   groupFiles,
   groupWindows,
+  mergeCasts,
   type WindowReport,
 } from "./report";
 
@@ -559,4 +560,48 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
   for (const w of report.windows)
     for (const row of w.rows)
       expect(row.skills.reduce((sum, s) => sum + s.damage, 0)).toBe(row.damage);
+});
+
+test("windows list enemies' cast bars from the window start; players' bars are left out", () => {
+  const bar = (s: number, source: string, cast: string) =>
+    `20|${T(s)}|${source}|Boss|ABBA|大技|10000001|T|${cast}|0|0|0|0|c\n`;
+  const report = buildReport(
+    chunks(
+      combat(1, true) +
+        bar(2, "40000010", "3.700") +
+        bar(3, "10000001", "2.500") +
+        bar(4, "40000010", "NaN") +
+        hit(4, "10000001", 100) +
+        combat(6, false),
+    ),
+  );
+  expect(report.windows[0]?.enemyCasts).toEqual([
+    { offsetMs: 1000, source: "Boss", action: "大技", castMs: 3700 },
+    { offsetMs: 3000, source: "Boss", action: "大技", castMs: undefined },
+  ]);
+});
+
+test("mergeCasts joins one source's same action started within 500 ms", () => {
+  const c = (offsetMs: number, action = "A", source = "Boss") => ({
+    offsetMs,
+    source,
+    action,
+    castMs: 3000,
+  });
+  expect(
+    mergeCasts([
+      c(0),
+      c(100),
+      c(100, "B"),
+      c(500),
+      c(501),
+      c(900),
+      c(900, "A", "Add"),
+    ]).map((g) => [g.offsetMs, g.action, g.source, g.count]),
+  ).toEqual([
+    [0, "A", "Boss", 3],
+    [100, "B", "Boss", 1],
+    [501, "A", "Boss", 2],
+    [900, "A", "Add", 1],
+  ]);
 });

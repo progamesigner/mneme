@@ -1,6 +1,7 @@
 import type { WindowSeries } from "@review/combat";
 import {
   type BossProgress,
+  type CastBarWindow,
   type CastWindow,
   type EncounterOutcome,
   type HealingWindow,
@@ -81,6 +82,24 @@ export type ReportSeries = Readonly<{
   // Sorted by player number.
   players: readonly Readonly<{ player: number; buckets: readonly number[] }>[];
 }>;
+// Casts of one source name and action that start within 500 ms of the group's first, as several hidden actors
+// casting one mechanic; count is how many merged. In start order.
+export function mergeCasts(casts: readonly EnemyCast[], withinMs = 500) {
+  const groups: (EnemyCast & { count: number })[] = [];
+  const open = new Map<string, EnemyCast & { count: number }>();
+  for (const cast of casts) {
+    const key = `${cast.source}\u0000${cast.action}`;
+    const group = open.get(key);
+    if (group && cast.offsetMs - group.offsetMs <= withinMs) {
+      group.count++;
+      continue;
+    }
+    const next = { ...cast, count: 1 };
+    groups.push(next);
+    open.set(key, next);
+  }
+  return groups.map((g) => Object.freeze(g));
+}
 export type BuffColumn = Readonly<{ effectId: number; name: string }>;
 // One column per cactbot entry: embolden's party (511) and caster (4D7) ids count as one buff.
 export type MergedColumn = Readonly<{ group: string; name: string }>;
@@ -110,6 +129,14 @@ export type WindowReport = Readonly<{
   hot: number;
   // Damage per second bucket, for windows with a summary.
   series: ReportSeries | undefined;
+  // Cast bars of enemies (40 ids) in line order, from the window start.
+  enemyCasts: readonly EnemyCast[];
+}>;
+export type EnemyCast = Readonly<{
+  offsetMs: number;
+  source: string;
+  action: string;
+  castMs: number | undefined;
 }>;
 export type WindowGroup<W> = Readonly<{
   visit: number;
@@ -355,6 +382,7 @@ export function buildReport(
   const healing = new Map<number, HealingWindow>();
   const series = new Map<number, WindowSeries>();
   const casts = new Map<number, CastWindow>();
+  const bars = new Map<number, CastBarWindow>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
@@ -373,6 +401,10 @@ export function buildReport(
     }
     if (item.type === "outcome") {
       outcomes.set(item.outcome.windowId, item.outcome);
+      continue;
+    }
+    if (item.type === "bars") {
+      bars.set(item.bars.windowId, item.bars);
       continue;
     }
     if (item.type === "casts") {
@@ -449,9 +481,22 @@ export function buildReport(
         skills.status === "summary"
           ? seriesOf(series.get(windowId), players)
           : undefined,
+      enemyCasts: Object.freeze(
+        (bars.get(windowId)?.bars ?? [])
+          .filter((b) => b.sourceId.startsWith("40"))
+          .map((b) =>
+            Object.freeze({
+              offsetMs: b.timeMs - startMs,
+              source: b.sourceName,
+              action: b.actionName,
+              castMs: b.castMs,
+            }),
+          ),
+      ),
     });
     series.delete(windowId);
     casts.delete(windowId);
+    bars.delete(windowId);
   }
   const number = (id: string) => {
     const actor = Number.parseInt(id, 16);

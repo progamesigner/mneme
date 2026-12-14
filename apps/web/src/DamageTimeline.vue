@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { binSeries, type WindowReport } from "./report";
+import { binSeries, mergeCasts, type WindowReport } from "./report";
 
 const props = defineProps<{ window: WindowReport }>();
 const emit = defineEmits<{ death: [index: number] }>();
@@ -47,6 +47,31 @@ const chart = computed(() => {
     };
   });
   return { binMs, max, bars };
+});
+// Enemy cast bars in lanes: each goes to the first lane free at its start, so overlapping casts stack;
+// past MAX_LANES they share the last lane.
+const LANE_PX = 14;
+const MAX_LANES = 6;
+const casts = computed(() => {
+  const ends: number[] = [];
+  const list = mergeCasts(props.window.enemyCasts).map((c) => {
+    const to = c.offsetMs + Math.max(c.castMs ?? 0, 0);
+    let lane = ends.findIndex((end) => end <= c.offsetMs);
+    if (lane < 0)
+      lane = ends.length < MAX_LANES ? ends.push(0) - 1 : MAX_LANES - 1;
+    // A bar keeps its lane at least 1% of the span, so instant casts stay visible.
+    ends[lane] = Math.max(to, c.offsetMs + span.value / 100);
+    return {
+      ...c,
+      lane,
+      left: left(c.offsetMs),
+      width: `${Math.max(0.3, ((to - c.offsetMs) / span.value) * 100)}%`,
+      label: `${clock(c.offsetMs)} ${c.source}：${c.action || "（無名稱）"}${
+        c.castMs ? `（詠唱 ${(c.castMs / 1000).toFixed(1)} 秒）` : ""
+      }${c.count > 1 ? ` ×${c.count}` : ""}`,
+    };
+  });
+  return { list, lanes: ends.length };
 });
 // A death after the end sits at the right edge.
 const left = (offsetMs: number) =>
@@ -100,11 +125,33 @@ const left = (offsetMs: number) =>
         @click="emit('death', i)"
       ></button>
     </div>
+    <div
+      v-if="casts.lanes > 0"
+      class="lane"
+      :style="{ height: `${casts.lanes * LANE_PX}px` }"
+      aria-hidden="true"
+    >
+      <span
+        v-for="(c, i) in casts.list"
+        :key="i"
+        :style="{ left: c.left, width: c.width, top: `${c.lane * LANE_PX}px` }"
+        :title="c.label"
+      ></span>
+    </div>
     <div class="axis">
       <span>0:00</span>
       <span>{{ clock(span / 2) }}</span>
       <span>{{ clock(span) }}</span>
     </div>
+    <details v-if="casts.list.length > 0">
+      <summary>
+        敵方詠唱 {{ casts.list.length }} 次（圖下方的橘色條；同名技能 0.5
+        秒內同時開始的算一次，標 ×數量）
+      </summary>
+      <ol>
+        <li v-for="(c, i) in casts.list" :key="i">{{ c.label }}</li>
+      </ol>
+    </details>
   </div>
 </template>
 <style scoped>
@@ -168,6 +215,31 @@ rect:hover {
 }
 .marker:focus-visible {
   outline: 2px solid white;
+}
+.lane {
+  position: relative;
+  margin-top: 4px;
+}
+.lane span {
+  position: absolute;
+  height: 10px;
+  border-radius: 2px;
+  background: #f0b45a;
+}
+details {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+details ol {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 4px 0;
+  padding-left: 24px;
 }
 .axis {
   display: flex;

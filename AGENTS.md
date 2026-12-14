@@ -17,7 +17,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
-  Recognized kinds are 00, 01, 03, 11, 21, 22, 24, 25, 26, 30, 33 and 260 (249/253 are read only by readHeader, as raw records); other kinds are retained as raw with unknown-record-type.
+  Recognized kinds are 00, 01, 03, 11, 20, 21, 22, 24, 25, 26, 30, 33 and 260 (249/253 are read only by readHeader, as raw records); other kinds are retained as raw with unknown-record-type.
   Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 181 tests (148 source-act, 17 combat, 16 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 185 tests (150 source-act, 17 combat, 18 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -160,6 +160,10 @@ Do not upload logs, publish, deploy, or push without a request.
   the same source with index > 0 and the same hex sequence join it; lines count by window line and stamp in [start, end+500]. summarizeLog yields casts items;
   report rows carry skills (per action and pet flag: casts, damage, heal); the expanded player shows a skill table. Verified with private/casts-expect.py and
   casts-check.mjs: 0 mismatches both paths, 64 KiB and 4097 B; per-player cast damage equals the summary rows. Gap: GCD/oGCD and recast need an action data source.
+
+- Enemy casts: decodeActEvents types 20 as cast-start (12 fields; castMs from seconds). castBars (cast-bars.ts) lists 20 lines per closed window (line inside,
+  stamp in [start, end+500]); summarizeLog decodes them (bars items). Report windows carry enemyCasts; the timeline draws merged cast bars (mergeCasts, same
+  source+action within 500 ms) in up to 6 lanes plus a text list. Verified with private/bars-expect.py and bars-check.mjs: 0 mismatches all paths.
 
 ## Next task for 1.0
 

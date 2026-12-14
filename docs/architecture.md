@@ -404,6 +404,17 @@
 快速路徑的每位玩家施放傷害加總和同一趟的彙總列完全相同（200、96、72 列）。隨機測試加入 AoE 第二行與各種 sequence，三個快速路徑突變（玩家目標算入傷害、
 sequence 一律相同、漏加傷害）都會失敗。Node 上 86 MB 約慢 10–20%（0.54–0.77 秒對 0.66–0.71 秒，起伏大）。
 
+### 敵方詠唱（20）
+
+- `decodeActEvents` 把 20 行（LogGuide NetworkStartsCasting）解成 `cast-start`：來源、技能 ID 與名稱、目標、詠唱時間（秒轉毫秒，非純數字為 `undefined`）；共 12 欄，ID 不是十六進位就保留原樣並報 invalid-fields。
+  20 不再算未知類型，所以報表的 diagnostics 計數會少掉這些行。
+- `castBars`（cast-bars.ts）每個關閉的場次列出場次內（依行號）且時間在 [start, end + 500 ms] 的 20 行，不分敵我。`summarizeLog` 一律交給解碼器處理 20 行（每份紀錄約五千行），輸出 bars 項目。
+- 報表每場多 `enemyCasts`（40 開頭的來源）：距開場時間、來源名稱、技能名稱、詠唱長度。時間軸圖下方畫橘色詠唱條，
+  同一來源名稱的同名技能在 0.5 秒內開始的合併成一條（`mergeCasts`，標 ×數量；1210 紀錄 233 次詠唱合成 103 條），重疊的往下排，最多 6 行；圖下另有可展開的文字清單。
+
+驗證：private/bars-expect.py（自己的場次與 20 行檢查）三份紀錄在一般、快速、過濾路徑與 64 KiB、4097 B 下 0 筆不一致（2916、4690、5802 條，其中敵方 427、2168、2079），
+改壞一筆報 1 筆。詠唱時間用十進位四捨五入比對，全部相同。玩家自己的詠唱條保留在資料中，個人軌道還沒用到。
+
 ## 瀏覽器報表（第一個切片）
 
 - `apps/web/src/report.ts` 的 `buildReport(chunks)` 串起 `decodeActEvents`、`attributeActionEffects` 與 `summarizeWithJobs`，回傳凍結的 `{ windows, diagnostics }`。

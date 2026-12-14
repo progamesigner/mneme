@@ -149,6 +149,20 @@ export type Director = Source &
     checksum: string;
   }>;
 
+// 20 NetworkStartsCasting: a cast bar begins. castMs is the logged seconds in ms; undefined when not a plain decimal.
+export type CastStart = Source &
+  Readonly<{
+    type: "cast-start";
+    sourceId: string;
+    sourceName: string;
+    actionId: number;
+    actionName: string;
+    targetId: string;
+    targetName: string;
+    castMs: number | undefined;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -161,6 +175,7 @@ export type ActEvent =
   | Death
   | Periodic
   | Director
+  | CastStart
   | RawEvent;
 
 export type ActEventItem =
@@ -171,6 +186,7 @@ const typedKinds = new Set([
   "01",
   "03",
   "11",
+  "20",
   "21",
   "22",
   "24",
@@ -454,8 +470,42 @@ function interpretDirector(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// LogGuide line 20: sourceId, source, abilityId, ability, targetId, target, castTime, x, y, z, heading, checksum.
+function interpretCastStart(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 12) return undefined;
+  const [
+    sourceId,
+    sourceName,
+    actionId,
+    actionName,
+    targetId,
+    targetName,
+    cast,
+  ] = fields as [string, string, string, string, string, string, string];
+  if (!hex.test(sourceId) || !hex.test(actionId) || !hex.test(targetId))
+    return undefined;
+  return Object.freeze({
+    type: "cast-start",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    sourceId,
+    sourceName,
+    actionId: Number.parseInt(actionId, 16),
+    actionName,
+    targetId,
+    targetName,
+    castMs: /^\d{1,9}(\.\d{1,6})?$/.test(cast)
+      ? Math.round(Number(cast) * 1000)
+      : undefined,
+    checksum: fields[11] as string,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
   if (record.kind === "33") return interpretDirector(record);
+  if (record.kind === "20") return interpretCastStart(record);
   if (record.kind === "25") return interpretDeath(record);
   if (record.kind === "24") return interpretPeriodic(record);
   if (record.kind === "11") return interpretParty(record);

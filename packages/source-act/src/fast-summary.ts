@@ -1,4 +1,5 @@
 import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
+import { type CastBarWindow, castBarTracker } from "./cast-bars";
 import { type CastWindow, castTracker } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
 import { deathTracker, type PlayerDeath } from "./deaths";
@@ -31,7 +32,7 @@ const STATUS_FIELDS = 11;
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
 // summaryKinds plus the status lines (26, 30) that uptime reads, the deaths (25) with their DoT/HoT ticks (24) and the
-// director lines (33) that outcomes read.
+// director lines (33) that outcomes read, and the cast bar lines (20).
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
   "24",
@@ -39,6 +40,7 @@ export const reportKinds: ReadonlySet<string> = new Set([
   "26",
   "30",
   "33",
+  "20",
 ]);
 
 export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
@@ -54,6 +56,7 @@ export type ProgressItem = Readonly<{
   progress: BossProgress;
 }>;
 export type CastsItem = Readonly<{ type: "casts"; casts: CastWindow }>;
+export type BarsItem = Readonly<{ type: "bars"; bars: CastBarWindow }>;
 // Items that come out beside the job summaries, before the next one.
 type SideItem =
   | UptimeItem
@@ -62,7 +65,8 @@ type SideItem =
   | SeriesItem
   | OutcomeItem
   | ProgressItem
-  | CastsItem;
+  | CastsItem
+  | BarsItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
@@ -72,7 +76,7 @@ type SideItem =
 // seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
 // the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
 // bossProgress(decodeActEvents(chunks, reportKinds)), in order; the CastsItems hold playerCasts(decodeActEvents(chunks,
-// reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -118,6 +122,7 @@ function* inputs(
   const outcomes = outcomeTracker();
   const progress = progressTracker();
   const casts = castTracker();
+  const bars = castBarTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -169,6 +174,8 @@ function* inputs(
       const boss = progress.close(item.encounter);
       if (boss)
         uptime.push(Object.freeze({ type: "progress", progress: boss }));
+      const barred = bars.close(item.encounter);
+      if (barred) uptime.push(Object.freeze({ type: "bars", bars: barred }));
       const cast = casts.close(item.encounter);
       if (cast) uptime.push(Object.freeze({ type: "casts", casts: cast }));
       const healed = healing.close(item.encounter);
@@ -256,6 +263,8 @@ function* inputs(
           );
         else
           tracker.remove(time, source, target, event.effectId, scanner.window);
+      } else if (event.type === "cast-start") {
+        bars.start(event, scanner.window?.lineNumber);
       } else if (event.type === "director") {
         outcomes.event(event, scanner.window?.lineNumber, decided);
         pushOutcomes();
