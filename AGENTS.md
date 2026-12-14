@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 155 tests (128 source-act, 17 combat, 10 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 156 tests (129 source-act, 17 combat, 10 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -127,7 +127,9 @@ Do not upload logs, publish, deploy, or push without a request.
   Lines count by window line and stamp in [start, end+500]. summarizeLog yields healing items from the fast path. Report rows get taken/healing, windows hot;
   the page adds two columns and a HoT note. Verified with private/healing-expect.py and healing-check.mjs: 0 mismatches both paths, 64 KiB and 4097 B
   (185/96/72 rows); a corrupted row gives 1; report totals equal the script's. 24 amounts are hex (two thirds contain A-F); a 24 line sums all DoT/HoT on its target.
-  Gaps: no overheal, shields or mitigation; 37 lines unread.
+  Overheal (estimate): overhealOf = heal above maxHp - hp of the same 21/22 line (before the effect); unknown HP gives 0. Rows carry overheal, the page
+  shows its share. healing-expect.py has the column: 0 mismatches both paths. Against 37 HP-after lines: estimated effective 45-47% vs observed 42-45%.
+  Gaps: shields and mitigation; 37 lines are only a private cross-check.
 
 - Timeline: seriesWindows (combat/series.ts) gives per summarized window damage per actor per 1 s bucket over the same rows and range as summarize
   (grace rows go to the last bucket; bucket sums equal summary rows, random test). summarizeLog tees its window inputs into seriesTracker (series items).
@@ -137,7 +139,7 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task for 1.0
 
-Overheal estimate (user's order: timeline, then overheal). Then ask the user (via t1xh) for the next 1.0 feature. Report each milestone or blocker with hc send t1xh.
+Ask the user (via t1xh) for the next 1.0 feature (timeline and overheal are done). Report each milestone or blocker with hc send t1xh.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
 now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
 

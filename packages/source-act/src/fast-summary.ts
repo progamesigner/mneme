@@ -4,7 +4,7 @@ import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
 import { type ActEventItem, typeItem } from "./events";
-import { type HealingWindow, healingTracker } from "./healing";
+import { type HealingWindow, healingTracker, overhealOf } from "./healing";
 import {
   type JobInput,
   type JobSummaryItem,
@@ -409,9 +409,18 @@ function* inputs(
         if (f === 4) heal += amount;
         else damage += amount;
       }
+      const hp = decimal(b, at[12] as number, at[13] as number);
+      const maxHp = decimal(b, at[14] as number, at[15] as number);
       // As healingTracker.action: enemies' damage is taken, a player's (or its pet's) heal is healing.
       if (caster === 0) healing.taken(windowId, target, timeMs, damage);
-      else healing.heal(windowId, caster, timeMs, heal);
+      else
+        healing.heal(
+          windowId,
+          caster,
+          timeMs,
+          heal,
+          overhealOf(heal, hp, maxHp),
+        );
       if (damage === 0 && heal === 0) return true;
       deaths.remember(nameOf(ids, target, b.subarray(at[8], at[9])), {
         lineNumber,
@@ -431,8 +440,8 @@ function* inputs(
         ),
         damage,
         heal,
-        hp: decimal(b, at[12] as number, at[13] as number),
-        maxHp: decimal(b, at[14] as number, at[15] as number),
+        hp,
+        maxHp,
       });
       return true;
     }
@@ -449,7 +458,17 @@ function* inputs(
             ((v >>> 16) & 0xff)
           : v >>> 16;
     }
-    healing.heal(windowId, caster, timeMs, heal);
+    healing.heal(
+      windowId,
+      caster,
+      timeMs,
+      heal,
+      overhealOf(
+        heal,
+        decimal(b, at[12] as number, at[13] as number),
+        decimal(b, at[14] as number, at[15] as number),
+      ),
+    );
     for (let i = 0; i < 16; i += 2) {
       const f = pairs[i] as number;
       const v = pairs[i + 1] as number;

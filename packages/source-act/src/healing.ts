@@ -10,6 +10,8 @@ export type HealingRow = Readonly<{
   taken: number;
   // Heal figures of this player's (or its pets') 21/22 lines on any target, overheal included.
   healing: number;
+  // Estimated part of healing above the target's missing HP before each line (overhealOf).
+  overheal: number;
 }>;
 export type HealingWindow = Readonly<{
   windowId: number;
@@ -24,6 +26,17 @@ export type HealingWindow = Readonly<{
 const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 // LogGuide "Object ID": player ids start with byte 10.
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
+// The heal figures of one line above maxHp - hp, both logged before the effect; 0 when either is unknown or maxHp
+// is 0. Several heals on one line share the room. Checked against 37 lines: docs/architecture.md.
+export function overhealOf(
+  heal: number,
+  hp: number | undefined,
+  maxHp: number | undefined,
+) {
+  if (hp === undefined || maxHp === undefined || maxHp === 0) return 0;
+  return Math.max(0, heal - Math.max(0, maxHp - hp));
+}
+
 const TAKEN = 0;
 const HEAL = 1;
 const HOT = 2;
@@ -31,7 +44,7 @@ const HOT = 2;
 // Shared by takenAndHealing and summarizeLog. Figures are kept per window id (start line) with their time, so
 // close can apply the window's [startMs, endMs + END_GRACE_MS] range as summarizeWindows does for damage.
 export function healingTracker() {
-  // window id -> flat [kind, player, timeMs, amount] quadruples.
+  // window id -> flat [kind, player, timeMs, amount, overheal] tuples.
   const pending = new Map<number, number[]>();
   const add = (
     windowId: number | undefined,
@@ -39,6 +52,7 @@ export function healingTracker() {
     player: number,
     timeMs: number,
     amount: number,
+    over = 0,
   ) => {
     if (windowId === undefined || amount === 0) return;
     let list = pending.get(windowId);
@@ -46,13 +60,18 @@ export function healingTracker() {
       list = [];
       pending.set(windowId, list);
     }
-    list.push(kind, player, timeMs, amount);
+    list.push(kind, player, timeMs, amount, over);
   };
   return {
     taken: (w: number | undefined, player: number, t: number, a: number) =>
       add(w, TAKEN, player, t, a),
-    heal: (w: number | undefined, player: number, t: number, a: number) =>
-      add(w, HEAL, player, t, a),
+    heal: (
+      w: number | undefined,
+      player: number,
+      t: number,
+      a: number,
+      over: number,
+    ) => add(w, HEAL, player, t, a, over),
     hot: (w: number | undefined, t: number, a: number) => add(w, HOT, 0, t, a),
     action(event: ActionEffect, windowId: number | undefined) {
       if (windowId === undefined) return;
@@ -71,7 +90,15 @@ export function healingTracker() {
       }
       if (caster === 0 && isPlayer(target))
         add(windowId, TAKEN, target, t, damage);
-      if (caster !== 0) add(windowId, HEAL, caster, t, heal);
+      if (caster !== 0)
+        add(
+          windowId,
+          HEAL,
+          caster,
+          t,
+          heal,
+          overhealOf(heal, event.targetHp, event.targetMaxHp),
+        );
     },
     periodic(event: Periodic, windowId: number | undefined) {
       const target = Number.parseInt(event.targetId, 16);
@@ -89,9 +116,12 @@ export function healingTracker() {
       const endMs = encounter.end && timestampMs(encounter.end.timestamp);
       if (startMs === undefined || endMs === undefined || endMs <= startMs)
         return undefined;
-      const rows = new Map<number, { taken: number; healing: number }>();
+      const rows = new Map<
+        number,
+        { taken: number; healing: number; overheal: number }
+      >();
       let hot = 0;
-      for (let i = 0; i < list.length; i += 4) {
+      for (let i = 0; i < list.length; i += 5) {
         const kind = list[i] as number;
         const player = list[i + 1] as number;
         const t = list[i + 2] as number;
@@ -103,11 +133,14 @@ export function healingTracker() {
         }
         let row = rows.get(player);
         if (row === undefined) {
-          row = { taken: 0, healing: 0 };
+          row = { taken: 0, healing: 0, overheal: 0 };
           rows.set(player, row);
         }
         if (kind === TAKEN) row.taken += amount;
-        else row.healing += amount;
+        else {
+          row.healing += amount;
+          row.overheal += list[i + 4] as number;
+        }
       }
       return Object.freeze({
         windowId,

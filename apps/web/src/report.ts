@@ -30,6 +30,8 @@ export type ReportRow = Readonly<{
   taken: number;
   // Direct heals the player and its pets cast, overheal included; HoT ticks are not credited.
   healing: number;
+  // Estimated part of healing above the target's missing HP (overhealOf).
+  overheal: number;
 }>;
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
@@ -187,7 +189,11 @@ export function binSeries(
 
 function figuresOf(window: HealingWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
-  return { taken: row?.taken ?? 0, healing: row?.healing ?? 0 };
+  return {
+    taken: row?.taken ?? 0,
+    healing: row?.healing ?? 0,
+    overheal: row?.overheal ?? 0,
+  };
 }
 
 // Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.

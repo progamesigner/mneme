@@ -126,7 +126,7 @@ function actionLine(r: Random, at: string): string {
     );
   }
   const tail = Array<string>(30).fill("0");
-  tail[0] = r.pick(["78754", "0", "", "1.5"]);
+  tail[0] = r.pick(["78754", "0", "", "1.5", "129484"]);
   tail[1] = r.pick(["129484", ""]);
   tail[20] = "0000DB6E";
   tail[21] = r.pick(["0", "0", "1", "2", "01", ""]);
@@ -228,7 +228,8 @@ function line(r: Random, second: number): string {
   if (kind < 0.48) {
     // A well-formed hit or heal on a player, so recaps have entries.
     const tail = Array<string>(30).fill("0");
-    tail[0] = r.pick(["78754", "", "0"]);
+    // 125000 and 129484 leave less room than one heal, so overheal is estimated.
+    tail[0] = r.pick(["78754", "", "0", "125000", "129484"]);
     tail[1] = "129484";
     tail[22] = "1";
     const pair = r.pick([
@@ -272,6 +273,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let recap = 0;
   let taken = 0;
   let healed = 0;
+  let overhealed = 0;
   let hot = 0;
   let buckets = 0;
   for (let seed = 1; seed <= 300; seed++) {
@@ -295,6 +297,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
       for (const row of w.rows) {
         if (row.taken > 0) taken++;
         if (row.healing > 0) healed++;
+        if (row.overheal > 0) overhealed++;
       }
     }
     for (const window of expected.uptime) {
@@ -314,6 +317,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(recap).toBeGreaterThan(15);
   expect(taken).toBeGreaterThan(10);
   expect(healed).toBeGreaterThan(50);
+  expect(overhealed).toBeGreaterThan(20);
   expect(hot).toBeGreaterThan(2);
   expect(buckets).toBeGreaterThan(20);
 }, 30_000);

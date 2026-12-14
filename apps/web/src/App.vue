@@ -211,6 +211,7 @@ onBeforeUnmount(() => {
                   <th>DPS</th>
                   <th>承傷</th>
                   <th>治療</th>
+                  <th>溢補（估）</th>
                   <th>死亡</th>
                   <th v-for="(name, i) in buffColumns" :key="i" class="buff">
                     {{ name }}
@@ -253,6 +254,11 @@ onBeforeUnmount(() => {
                     <td>
                       {{ row.healing ? number.format(row.healing) : "—" }}
                     </td>
+                    <td>
+                      {{
+                        row.healing ? percent(row.overheal / row.healing) : "—"
+                      }}
+                    </td>
                     <td>{{ deathCount(row.player) || "—" }}</td>
                     <td
                       v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
@@ -263,7 +269,7 @@ onBeforeUnmount(() => {
                     </td>
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
-                    <td :colspan="7 + buffColumns.length">
+                    <td :colspan="8 + buffColumns.length">
                       <p v-if="row.effects.length === 0">
                         這場沒有這位玩家的狀態紀錄。
                       </p>
@@ -365,6 +371,8 @@ onBeforeUnmount(() => {
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
       覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
       承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。
+      溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前
+      HP）的部分，未計同時發生的傷害與護盾。
       死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
       秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
       筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。

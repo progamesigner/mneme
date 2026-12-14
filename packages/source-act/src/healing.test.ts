@@ -14,8 +14,12 @@ const hit = (
   target: string,
   pairs: string[],
   owner = "",
+  hp = "0",
+  maxHp = "0",
 ) => {
   const tail = Array<string>(30).fill("0");
+  tail[0] = hp;
+  tail[1] = maxHp;
   tail[22] = "1";
   tail[23] = owner;
   const all = [...pairs, ...Array<string>(16 - pairs.length).fill("0")];
@@ -49,8 +53,8 @@ test("damage taken from enemies, direct heals by casters and HoT ticks per windo
     startMs: Date.parse(at(0)),
     endMs: Date.parse(at(9000)),
     rows: [
-      { player: "10000001", taken: 3 + 0x30, healing: 0 },
-      { player: "10000002", taken: 0, healing: 7145 + 100 },
+      { player: "10000001", taken: 3 + 0x30, healing: 0, overheal: 0 },
+      { player: "10000002", taken: 0, healing: 7145 + 100, overheal: 0 },
     ],
     hot: 0x500,
   });
@@ -68,7 +72,7 @@ test("lines count by window line and only when stamped in [start, end + 500 ms]"
     hit(9200, "40000001", "10000001", ["3", "100000"]), // after the end line
   );
   expect(windows.map((w) => w.rows)).toEqual([
-    [{ player: "10000001", taken: 4, healing: 0 }],
+    [{ player: "10000001", taken: 4, healing: 0, overheal: 0 }],
   ]);
 });
 
@@ -77,4 +81,36 @@ test("unterminated and zero-length windows are skipped", () => {
     run(start(0), hit(10, "40000001", "10000001", ["3", "10000"])),
   ).toEqual([]);
   expect(run(start(0), end(0))).toEqual([]);
+});
+
+test("overheal is the part of each heal above the target's missing HP before the line", () => {
+  const heal = (ms: number, target: string, hp: string, max: string, n = 1) =>
+    hit(
+      ms,
+      "10000002",
+      target,
+      Array(n).fill(["4", "1BE90000"]).flat(),
+      "",
+      hp,
+      max,
+    );
+  const [w] = run(
+    start(0),
+    heal(1000, "10000001", "95000", "100000"), // 7145 into room 5000
+    heal(1100, "10000001", "100000", "100000"), // all over
+    heal(1200, "10000001", "50000", "100000"), // none over
+    heal(1300, "10000001", "90000", "100000", 2), // two heals share room 10000
+    heal(1400, "40000005", "1000", "4000"), // a pet: room 3000
+    heal(1500, "10000001", "", "100000"), // HP unknown: no estimate
+    heal(1600, "10000001", "120000", "100000"), // HP above max: all over
+    end(9000),
+  );
+  expect(w?.rows).toEqual([
+    {
+      player: "10000002",
+      taken: 0,
+      healing: 7145 * 8,
+      overheal: 2145 + 7145 + 0 + 4290 + 4145 + 0 + 7145,
+    },
+  ]);
 });
