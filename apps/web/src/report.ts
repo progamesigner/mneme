@@ -288,6 +288,45 @@ function seriesOf(
   });
 }
 
+// Damage per player between two bucket edges [from, to), with DPS over the range's own length; the last bucket
+// may be cut short by the window end, so the length is capped at durationMs. Most damage first, then player number.
+export function rangeStats(
+  series: ReportSeries,
+  durationMs: number,
+  fromMs: number,
+  toMs: number,
+) {
+  const first = Math.max(0, Math.floor(fromMs / series.bucketMs));
+  const last = Math.min(series.total.length, Math.ceil(toMs / series.bucketMs));
+  const startMs = first * series.bucketMs;
+  const endMs = Math.min(durationMs, last * series.bucketMs);
+  const seconds = Math.max(0, endMs - startMs) / 1000;
+  const sum = (b: readonly number[]) => {
+    let total = 0;
+    for (let i = first; i < last; i++) total += b[i] as number;
+    return total;
+  };
+  const damage = sum(series.total);
+  const rows = series.players
+    .map((p) => {
+      const d = sum(p.buckets);
+      return {
+        player: p.player,
+        damage: d,
+        dps: seconds > 0 ? d / seconds : 0,
+        share: damage > 0 ? d / damage : 0,
+      };
+    })
+    .sort((a, b) => b.damage - a.damage || a.player - b.player);
+  return {
+    startMs,
+    endMs,
+    damage,
+    dps: seconds > 0 ? damage / seconds : 0,
+    rows,
+  };
+}
+
 // Merges buckets into at most maxBars bars; each bar is damage per second over its own span, so a last bar cut
 // short by the window end is not understated.
 export function binSeries(

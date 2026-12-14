@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 185 tests (150 source-act, 17 combat, 18 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 186 tests (150 source-act, 17 combat, 19 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -164,6 +164,9 @@ Do not upload logs, publish, deploy, or push without a request.
 - Enemy casts: decodeActEvents types 20 as cast-start (12 fields; castMs from seconds). castBars (cast-bars.ts) lists 20 lines per closed window (line inside,
   stamp in [start, end+500]); summarizeLog decodes them (bars items). Report windows carry enemyCasts; the timeline draws merged cast bars (mergeCasts, same
   source+action within 500 ms) in up to 6 lanes plus a text list. Verified with private/bars-expect.py and bars-check.mjs: 0 mismatches all paths.
+
+- Range stats: drag on the timeline or type start/end seconds; rangeStats recomputes team and per-player damage, DPS and share from the 1 s series
+  (whole buckets; the last one capped at the window end). The whole window equals the summary.
 
 ## Next task for 1.0
 

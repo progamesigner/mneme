@@ -5,6 +5,7 @@ import {
   groupFiles,
   groupWindows,
   mergeCasts,
+  rangeStats,
   type WindowReport,
 } from "./report";
 
@@ -604,4 +605,30 @@ test("mergeCasts joins one source's same action started within 500 ms", () => {
     [501, "A", "Boss", 2],
     [900, "A", "Add", 1],
   ]);
+});
+
+test("rangeStats sums whole buckets in a range and divides by the range's own length", () => {
+  const series = {
+    bucketMs: 1000,
+    total: [10, 20, 30, 40],
+    players: [
+      { player: 2, buckets: [10, 0, 30, 0] },
+      { player: 1, buckets: [0, 20, 0, 40] },
+    ],
+  };
+  // 1.2 s to 2.5 s widens to whole buckets 1 and 2.
+  expect(rangeStats(series, 3500, 1200, 2500)).toEqual({
+    startMs: 1000,
+    endMs: 3000,
+    damage: 50,
+    dps: 25,
+    rows: [
+      { player: 2, damage: 30, dps: 15, share: 0.6 },
+      { player: 1, damage: 20, dps: 10, share: 0.4 },
+    ],
+  });
+  // The last bucket is cut at the window end (3.5 s), so the range is 0.5 s long.
+  expect(rangeStats(series, 3500, 3000, 9000).dps).toBe(80);
+  const empty = rangeStats(series, 3500, 2000, 2000);
+  expect([empty.damage, empty.dps, empty.rows[0]?.share]).toEqual([0, 0, 0]);
 });

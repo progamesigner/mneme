@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { binSeries, mergeCasts, type WindowReport } from "./report";
+import { binSeries, mergeCasts, rangeStats, type WindowReport } from "./report";
 
 const props = defineProps<{ window: WindowReport }>();
 const emit = defineEmits<{ death: [index: number] }>();
 
 // "team" or a player number.
 const who = ref<number | "team">("team");
+// The selected range in ms from the window start, while dragging too; undefined when none.
+const range = ref<[number, number]>();
 watch(
   () => props.window.windowId,
   () => {
     who.value = "team";
+    range.value = undefined;
   },
 );
 
@@ -73,6 +76,53 @@ const casts = computed(() => {
   });
   return { list, lanes: ends.length };
 });
+// Dragging across the plot selects a range; the inputs below do the same from the keyboard.
+const plot = ref<HTMLElement>();
+let anchor: number | undefined;
+const msAt = (event: PointerEvent) => {
+  const box = plot.value?.getBoundingClientRect();
+  if (!box || box.width === 0) return 0;
+  const share = Math.min(
+    1,
+    Math.max(0, (event.clientX - box.left) / box.width),
+  );
+  return share * span.value;
+};
+const down = (event: PointerEvent) => {
+  if ((event.target as Element).closest("button")) return;
+  anchor = msAt(event);
+  plot.value?.setPointerCapture(event.pointerId);
+};
+const move = (event: PointerEvent) => {
+  if (anchor === undefined) return;
+  const at = msAt(event);
+  range.value = [Math.min(anchor, at), Math.max(anchor, at)];
+};
+const up = (event: PointerEvent) => {
+  move(event);
+  anchor = undefined;
+  // A click without a drag clears the range.
+  if (range.value && range.value[1] - range.value[0] < span.value / 200)
+    range.value = undefined;
+};
+const setEdge = (edge: 0 | 1, seconds: string) => {
+  const value = Math.min(span.value, Math.max(0, Number(seconds) * 1000));
+  if (!Number.isFinite(value)) return;
+  const next: [number, number] = range.value
+    ? [...range.value]
+    : [0, span.value];
+  next[edge] = value;
+  range.value = [Math.min(...next), Math.max(...next)];
+};
+const stats = computed(() => {
+  const s = props.window.series;
+  if (s === undefined || range.value === undefined) return undefined;
+  return rangeStats(s, span.value, range.value[0], range.value[1]);
+});
+const jobOf = (player: number) => {
+  const job = props.window.rows.find((r) => r.player === player)?.abbreviation;
+  return job === undefined || job === "unknown" ? "未知" : job;
+};
 // A death after the end sits at the right edge.
 const left = (offsetMs: number) =>
   `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
@@ -100,7 +150,22 @@ const left = (offsetMs: number) =>
         {{ number.format(chart.max) }}</span
       >
     </div>
-    <div class="plot">
+    <div
+      ref="plot"
+      class="plot"
+      @pointerdown="down"
+      @pointermove="move"
+      @pointerup="up"
+      @pointercancel="up"
+    >
+      <div
+        v-if="range"
+        class="selection"
+        :style="{
+          left: left(range[0]),
+          width: `${((range[1] - range[0]) / span) * 100}%`,
+        }"
+      ></div>
       <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
         <title>{{ who === "team" ? "全隊" : `玩家 ${who}` }}的每秒傷害</title>
         <rect
@@ -143,6 +208,59 @@ const left = (offsetMs: number) =>
       <span>{{ clock(span / 2) }}</span>
       <span>{{ clock(span) }}</span>
     </div>
+    <div class="range">
+      <span>區間（秒）</span>
+      <input
+        type="number"
+        min="0"
+        :max="Math.ceil(span / 1000)"
+        step="1"
+        aria-label="區間開始（秒）"
+        :value="range ? Math.round(range[0] / 1000) : ''"
+        placeholder="開始"
+        @change="setEdge(0, ($event.target as HTMLInputElement).value)"
+      >
+      <span>到</span>
+      <input
+        type="number"
+        min="0"
+        :max="Math.ceil(span / 1000)"
+        step="1"
+        aria-label="區間結束（秒）"
+        :value="range ? Math.round(range[1] / 1000) : ''"
+        placeholder="結束"
+        @change="setEdge(1, ($event.target as HTMLInputElement).value)"
+      >
+      <button v-if="range" type="button" @click="range = undefined">
+        清除區間
+      </button>
+      <span v-else>或在圖上拖曳選取</span>
+    </div>
+    <div v-if="stats" class="stats" aria-live="polite">
+      <p>
+        {{ clock(stats.startMs) }}–{{ clock(stats.endMs) }}：全隊
+        {{ number.format(stats.dps) }} DPS，傷害
+        {{ number.format(stats.damage) }}（以整秒計）
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>成員</th>
+            <th>傷害</th>
+            <th>DPS</th>
+            <th>占比</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in stats.rows" :key="r.player">
+            <th scope="row">玩家 {{ r.player }}（{{ jobOf(r.player) }}）</th>
+            <td>{{ number.format(r.damage) }}</td>
+            <td>{{ number.format(r.dps) }}</td>
+            <td>{{ (r.share * 100).toFixed(1) }}%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <details v-if="casts.list.length > 0">
       <summary>
         敵方詠唱 {{ casts.list.length }} 次（圖下方的橘色條；同名技能 0.5
@@ -175,6 +293,8 @@ select {
 }
 .plot {
   position: relative;
+  touch-action: pan-y;
+  cursor: crosshair;
   margin-top: 12px;
   height: 160px;
   border-bottom: 1px solid var(--line);
@@ -215,6 +335,41 @@ rect:hover {
 }
 .marker:focus-visible {
   outline: 2px solid white;
+}
+.selection {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(255 255 255 / 0.12);
+  border-inline: 1px solid white;
+  pointer-events: none;
+}
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.range input {
+  width: 6em;
+  min-height: 36px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.range button {
+  min-height: 36px;
+}
+.stats p {
+  margin: 8px 0 4px;
+}
+.stats table {
+  font-size: 13px;
 }
 .lane {
   position: relative;
