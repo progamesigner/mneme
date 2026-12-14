@@ -19,4 +19,5 @@ export * from "./party-buffs";
 export * from "./progress";
 export * from "./revives";
 export * from "./status-uptime";
+export * from "./targetable";
 export * from "./time";

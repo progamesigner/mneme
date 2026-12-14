@@ -198,7 +198,11 @@ Do not upload logs, publish, deploy, or push without a request.
 - Cooldown delay: cooldownUses(skills, durationMs, deadSpans(window, player)) models charges per own action or shared group with recast >= 20 s
   (full at start, 500 ms tolerance); held time at full charges outside dead spans, possible uses, early uses (reductions or stale data, shown as uncertain).
   Player detail lists the 8 longest; the track shades held stretches. Verified with private/xa_actions.py, cooldown-expect.py and cooldown-check.mjs:
-  0 mismatches at 64 KiB and 4097 B (584/987/757 rows). Next: read 34 (targetable) to exclude untargetable phases, then estimate GCD length per player.
+  0 mismatches at 64 KiB and 4097 B (584/987/757 rows).
+- Downtime: decodeActEvents types 34 as targetable; targetability (targetable.ts) lists toggles on 40 targets per window (decoder path in summarizeLog);
+  BossProgress.enemies lists hit enemies; downtimeSpans gives spans when no hit enemy is targetable (WindowReport.downtime). GCD idle and cooldown
+  delay leave them out; the timeline shows a row. Verified with private/downtime-expect.py and downtime-check.mjs: 0 mismatches (6/12/9 spans).
+  Next: estimate each player's GCD length from intervals as xivanalysis does (45 ms batches around the mode) instead of the 2.5 s base.
 
 ## Next task for 1.0
 

@@ -5,12 +5,14 @@ import {
   type BossProgress,
   type CastBarWindow,
   type CastWindow,
+  downtimeSpans,
   type EncounterOutcome,
   type HealingWindow,
   type PlayerDeath,
   partyBuffs,
   type ReviveWindow,
   summarizeLog,
+  type TargetableWindow,
   type UptimeWindow,
 } from "@review/source-act";
 
@@ -156,6 +158,8 @@ export type WindowReport = Readonly<{
   enemyCasts: readonly EnemyCast[];
   // Per merged party buff column, in that order: when any player had it, as [from, to) ms from the window start.
   buffBands: readonly BuffBand[];
+  // When none of the enemies players hit could be targeted (34 lines; downtimeSpans), from the window start.
+  downtime: readonly (readonly [number, number])[];
 }>;
 export type BuffBand = Readonly<{
   name: string;
@@ -479,6 +483,7 @@ export function buildReport(
   const series = new Map<number, WindowSeries>();
   const casts = new Map<number, CastWindow>();
   const bars = new Map<number, CastBarWindow>();
+  const targetable = new Map<number, TargetableWindow>();
   const revives = new Map<number, ReviveWindow>();
   const names = new Map<number, string>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
@@ -589,6 +594,10 @@ export function buildReport(
       bars.set(item.bars.windowId, item.bars);
       continue;
     }
+    if (item.type === "targetable") {
+      targetable.set(item.targetable.windowId, item.targetable);
+      continue;
+    }
     if (item.type === "casts") {
       casts.set(item.casts.windowId, item.casts);
       continue;
@@ -679,6 +688,19 @@ export function buildReport(
           ? seriesOf(series.get(windowId), players)
           : undefined,
       buffBands: Object.freeze(buffBands),
+      downtime:
+        endMs === undefined
+          ? Object.freeze([])
+          : Object.freeze(
+              downtimeSpans(
+                targetable.get(windowId)?.toggles ?? [],
+                progress.get(windowId)?.enemies ?? [],
+                startMs,
+                endMs,
+              ).map(([a, b]) =>
+                Object.freeze([a - startMs, b - startMs] as const),
+              ),
+            ),
       enemyCasts: Object.freeze(
         (bars.get(windowId)?.bars ?? [])
           .filter((b) => b.sourceId.startsWith("40"))
@@ -695,6 +717,7 @@ export function buildReport(
     series.delete(windowId);
     casts.delete(windowId);
     bars.delete(windowId);
+    targetable.delete(windowId);
     // A copy keeps the numbers the final report gives players seen only in deaths or revives.
     onWindow?.(() => assemble(new Map(players)));
   }
@@ -722,11 +745,15 @@ export type GcdIdle = Readonly<{
   gaps: readonly GcdGap[];
   // Pairs with a death of the player between them; not counted.
   skipped: number;
+  // Idle time left out because it fell in downtime.
+  downtimeMs: number;
 }>;
-// Idle time between a player's own GCDs; undefined with fewer than two. deathOffsets: the player's deaths.
+// Idle time between a player's own GCDs; undefined with fewer than two. deathOffsets: the player's deaths;
+// downtime: sorted spans (window.downtime) whose part of each gap is not idle.
 export function gcdIdle(
   skills: readonly SkillRow[],
   deathOffsets: readonly number[],
+  downtime: readonly (readonly [number, number])[] = [],
 ): GcdIdle | undefined {
   const casts = skills
     .filter((k) => k.kind === "gcd")
@@ -735,6 +762,7 @@ export function gcdIdle(
   if (casts.length < 2) return undefined;
   let idleMs = 0;
   let skipped = 0;
+  let downtimeMs = 0;
   const gaps: GcdGap[] = [];
   for (let i = 1; i < casts.length; i++) {
     const [from, lock] = casts[i - 1] as readonly [number, number];
@@ -743,7 +771,15 @@ export function gcdIdle(
       skipped++;
       continue;
     }
-    const idle = Math.max(0, to - from - lock);
+    const raw = Math.max(0, to - from - lock);
+    const idle =
+      raw === 0
+        ? 0
+        : outside(from + lock, to, downtime).reduce(
+            (sum, [a, b]) => sum + b - a,
+            0,
+          );
+    downtimeMs += raw - idle;
     idleMs += idle;
     if (idle >= GAP_LIST_MS)
       gaps.push(
@@ -760,6 +796,7 @@ export function gcdIdle(
     spanMs: (casts.at(-1)?.[0] ?? 0) - (casts[0]?.[0] ?? 0),
     gaps: Object.freeze(gaps),
     skipped,
+    downtimeMs,
   });
 }
 
@@ -802,6 +839,20 @@ function outside(
     at = Math.max(at, b);
   }
   if (at < to) out.push([at, to]);
+  return out;
+}
+
+// Union of two lists of sorted spans, sorted and merged where they touch.
+export function mergeSpans(
+  a: readonly (readonly [number, number])[],
+  b: readonly (readonly [number, number])[],
+): readonly (readonly [number, number])[] {
+  const out: [number, number][] = [];
+  for (const [from, to] of [...a, ...b].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else out.push([from, to]);
+  }
   return out;
 }
 

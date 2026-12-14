@@ -163,6 +163,18 @@ export type CastStart = Source &
     checksum: string;
   }>;
 
+// 34 NetworkNameToggle: shows (01) or hides (00) a nameplate; LogGuide uses it as a sign of targetability.
+export type Targetable = Source &
+  Readonly<{
+    type: "targetable";
+    sourceId: string;
+    sourceName: string;
+    targetId: string;
+    targetName: string;
+    targetable: boolean;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -176,6 +188,7 @@ export type ActEvent =
   | Periodic
   | Director
   | CastStart
+  | Targetable
   | RawEvent;
 
 export type ActEventItem =
@@ -194,6 +207,7 @@ const typedKinds = new Set([
   "26",
   "30",
   "33",
+  "34",
   "260",
 ]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
@@ -503,7 +517,30 @@ function interpretCastStart(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// LogGuide line 34: sourceId, source, targetId, target, toggle (00 or 01), checksum.
+function interpretTargetable(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 6) return undefined;
+  const [sourceId, sourceName, targetId, targetName, toggle, checksum] =
+    fields as [string, string, string, string, string, string];
+  if (!hex.test(sourceId) || !hex.test(targetId)) return undefined;
+  if (toggle !== "00" && toggle !== "01") return undefined;
+  return Object.freeze({
+    type: "targetable",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    sourceId,
+    sourceName,
+    targetId,
+    targetName,
+    targetable: toggle === "01",
+    checksum,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "34") return interpretTargetable(record);
   if (record.kind === "33") return interpretDirector(record);
   if (record.kind === "20") return interpretCastStart(record);
   if (record.kind === "25") return interpretDeath(record);

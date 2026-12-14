@@ -53,6 +53,8 @@ test("the enemy with the largest max HP is the main target; its last logged HP i
     lineNumber: 5,
     // Full before its first hit, then the last HP of each second, carried forward.
     curve: [1000, 450, 450, 450, 450, 450, 450, 450, 450],
+    // Enemies hit with a known HP; the unknown-HP and zero-max targets are not among them.
+    enemies: ["40000010", "40000020"],
   });
   expect(Object.isFrozen(p)).toBe(true);
 });

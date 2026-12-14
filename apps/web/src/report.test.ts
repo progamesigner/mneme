@@ -8,6 +8,7 @@ import {
   groupFiles,
   groupWindows,
   mergeCasts,
+  mergeSpans,
   type Report,
   rangeStats,
   type SkillRow,
@@ -782,6 +783,13 @@ test("gcdIdle sums time past each GCD's lock, skips pairs around a death and lis
     spanMs: 51500,
     gaps: [{ offsetMs: 11500, idleMs: 18500, long: true }],
     skipped: 1,
+    downtimeMs: 0,
+  });
+  // Downtime 15–25 s takes 10 s out of the 9 → 30 s gap (idle 11.5–30 s).
+  expect(gcdIdle(skills, [40000], [[15000, 25000]])).toMatchObject({
+    idleMs: 10000,
+    gaps: [{ offsetMs: 11500, idleMs: 8500, long: false }],
+    downtimeMs: 10000,
   });
   expect(gcdIdle([skill("gcd", [0])], [])).toBeUndefined();
   expect(
@@ -937,6 +945,26 @@ test("cooldownUses models a shared group's charges once", () => {
   ]);
 });
 
+test("mergeSpans joins overlapping and touching spans", () => {
+  expect(
+    mergeSpans(
+      [
+        [0, 10],
+        [30, 40],
+      ],
+      [
+        [5, 20],
+        [40, 50],
+        [60, 70],
+      ],
+    ),
+  ).toEqual([
+    [0, 20],
+    [30, 50],
+    [60, 70],
+  ]);
+});
+
 test("deadSpans runs from each death to the next revive, else to the window end", () => {
   const w = {
     durationMs: 100000,
@@ -953,4 +981,35 @@ test("deadSpans runs from each death to the next revive, else to the window end"
     [50000, 100000],
   ]);
   expect(deadSpans(w, 3)).toEqual([]);
+});
+
+test("windows give downtime when no hit enemy can be targeted", () => {
+  // Target HP fields set so the boss counts as hit (progress needs a known HP and max HP).
+  const hitBoss = (s: number) => {
+    const tail = Array<string>(30).fill("0");
+    [tail[0], tail[1], tail[22], tail[23]] = ["5000", "10000", "1", "00"];
+    const pairs = ["3", "640000", ...Array(14).fill("0")];
+    return `21|${T(s)}|10000001|Caster|7|Ability|40000001|Boss|${[...pairs, ...tail].join("|")}|c\n`;
+  };
+  const toggle = (s: number, flag: string) =>
+    `34|${T(s)}|40000001|Boss|40000001|Boss|${flag}|c\n`;
+  const report = buildReport(
+    chunks(
+      [
+        combatant("10000001", 0x18),
+        combat(1, true),
+        hitBoss(2),
+        toggle(10, "00"),
+        toggle(20, "01"),
+        hitBoss(21),
+        toggle(30, "00"),
+        combat(40, false),
+      ].join(""),
+    ),
+  );
+  expect(report.windows[0]?.progress?.name).toBe("Boss");
+  expect(report.windows[0]?.downtime).toEqual([
+    [9000, 19000],
+    [29000, 39000],
+  ]);
 });

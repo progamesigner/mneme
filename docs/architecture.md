@@ -397,6 +397,22 @@
   `gcdMs`（GCD 鎖定）用 gcdRecast，沒有就用 min(XIVAPI recast, 2.5 秒)；`group` 是共用充能的群組（職業名加群組名，AST 自稱「不是真的群組」的不收）。
 - 缺口：兩份資料都是國際版最新，臺灣伺服器是 7.3，個別技能可能不同；沒有中文技能名，畫面用紀錄中的名稱。
 
+### 無法選取的時段（34）
+
+- `decodeActEvents` 把 34 行解成 `targetable`（[LogGuide Line 34 NetworkNameToggle](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line-34-0x22-networknametoggle)：
+  sourceId、source、targetId、target、toggle 00／01、checksum，6 欄；其他排列保留原始並報 invalid-fields）。
+  LogGuide 說這行是名牌顯示（01）或隱藏（00），可以用來判斷何時能選取；這裡把它當成可選取與否的近似，不是遊戲直接給的旗標。
+- `targetability`（targetable.ts）列出每個關閉場次內（依行號）、時間在 [start, end + 500] 的 34 行，只留 40 開頭的目標；`summarizeLog` 一樣交給一般解碼器，輸出 targetable 項目。
+  `BossProgress.enemies` 是場次內被玩家（或玩家寵物）打到、HP 已知的敵人 ID。
+- `downtimeSpans(toggles, enemies, start, end)`：每個被打到的敵人預設可選取；若它在場次內第一筆 34 是 01，之前算不可選取；之後依 34 切換。
+  所有這些敵人都不可選取的時段就是停機（`WindowReport.downtime`，距開場毫秒）。沒有被打到的敵人（寵物、沒人打的 NPC）不看；沒有敵人就沒有停機。
+  死掉的敵人不會發 34，所以仍算可選取：只扣得到能證明的停機。
+- 紀錄裡的例子：青龍 66 秒不可選取，93 秒小怪出現（34 為 01），中間 27 秒是停機。三份紀錄 6、12、9 段，合計 47.0、309.8、243.2 秒。
+- GCD 空轉扣掉落在停機的部分（`downtimeMs`），冷卻延遲把停機和死亡時段合併（`mergeSpans`）後一起扣。時間軸多一列「敵人都無法選取」。
+- 驗證：private/downtime-expect.py（自己的分行、場次、ISO 時間與規則）逐場寫出停機，private/downtime-check.mjs 比對報表：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致；改壞一段報 1 筆。
+  隨機測試加入 34 行（含錯的 toggle 與 ID），一般與快速路徑相同；快速路徑不送 34 的突變會失敗。gcd-idle 與 cooldown 檢查加上停機後仍是 0 筆不一致；
+  三份合計空轉占 GCD 跨度從 26.1% 降到 22.5%（扣掉 4,083 秒）。
+
 ### GCD 空轉
 
 - `gcdIdle(skills, deathOffsets)`（apps/web/src/report.ts）取一位玩家自己（不含寵物）所有 GCD 技能的施放時間排序，
@@ -406,7 +422,7 @@
 - 畫面：展開玩家先看「GCD 空轉」：總秒數、占第一到最後一個 GCD 之間的比例、約少打幾個 GCD（空轉除以 2.5 秒取整）、最長 5 段、依據與下次可試的做法。
   個人軌道第一列（全部 GCD）用紅色區段標出 >= 2 秒的空轉。
 - 限制：用基礎 2.5 秒，不算技速與加速，所以空轉是下限；詠唱技能以 21 行（生效）時間計，詠唱與瞬發交錯時間隔會有偏差；
-  開場第一個 GCD 之前與最後一個之後不算；轉場與機制沒有排除，只用 10 秒門檻提示。
+  開場第一個 GCD 之前與最後一個之後不算；敵人都無法選取的時段已扣除，其他不能施放的機制沒有排除，只用 10 秒門檻提示。
 - 驗證：private/gcd-idle-expect.py 自己從 XIVAPI 原始資料選 GCD，從 casts 與 deaths 預期檔取施放與死亡、依行號回讀紀錄取得玩家 ID，
   每場每位玩家寫出 GCD 數、空轉、跨度、略過段數、>= 2 秒與 >= 10 秒段數；private/gcd-idle-check.mjs 對報表逐列比對，
   三份紀錄在 64 KiB 與 4097 B 下都是 0 筆不一致（200、96、72 列；改用 gcdMs 後 681、1025、845 段）；改壞一筆報 1 筆。
@@ -424,7 +440,7 @@
 - 驗證：private/xa_actions.py 自己讀 xivanalysis 原始檔並和 XIVAPI 合併；private/cooldown-expect.py 用它、casts／deaths／revives 預期檔與依行號回讀的玩家 ID
   獨立模擬，private/cooldown-check.mjs 逐列比對：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致（584、987、757 列）。actions-check 也比對全部 51,501 個 ID 的新欄位：0 筆不一致。
   `early` 合計 13、577、724 次，其中 1,179 次是 Double Check／Checkmate；改用 xivanalysis 前是 48、1,155、1,259 次。
-- 限制：開場一律假設全滿（不知道開打前是否用過）；沒有排除 Boss 無法選取的時段；共用冷卻但不共用充能的情況照 xivanalysis 的群組處理。
+- 限制：開場一律假設全滿（不知道開打前是否用過）；共用冷卻但不共用充能的情況照 xivanalysis 的群組處理。停機時段已扣除（見上）。
 
 ### 區間統計
 

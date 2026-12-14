@@ -19,6 +19,7 @@ import { type EncounterOutcome, outcomeTracker } from "./outcomes";
 import { type BossProgress, progressTracker } from "./progress";
 import { type ReviveWindow, reviveTracker } from "./revives";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
+import { type TargetableWindow, targetableTracker } from "./targetable";
 import { timestampMs } from "./time";
 
 const PIPE = 124;
@@ -34,7 +35,7 @@ const STATUS_FIELDS = 11;
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
 // summaryKinds plus the status lines (26, 30) that uptime reads, the deaths (25) with their DoT/HoT ticks (24) and the
-// director lines (33) that outcomes read, and the cast bar lines (20).
+// director lines (33) that outcomes read, the cast bar lines (20) and the targetable lines (34).
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
   "24",
@@ -43,6 +44,7 @@ export const reportKinds: ReadonlySet<string> = new Set([
   "30",
   "33",
   "20",
+  "34",
 ]);
 
 export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
@@ -59,6 +61,10 @@ export type ProgressItem = Readonly<{
 }>;
 export type CastsItem = Readonly<{ type: "casts"; casts: CastWindow }>;
 export type BarsItem = Readonly<{ type: "bars"; bars: CastBarWindow }>;
+export type TargetableItem = Readonly<{
+  type: "targetable";
+  targetable: TargetableWindow;
+}>;
 export type NameItem = Readonly<{ type: "name"; name: PlayerName }>;
 export type RevivesItem = Readonly<{ type: "revives"; revives: ReviveWindow }>;
 // Items that come out beside the job summaries, before the next one.
@@ -71,6 +77,7 @@ type SideItem =
   | ProgressItem
   | CastsItem
   | BarsItem
+  | TargetableItem
   | NameItem
   | RevivesItem;
 
@@ -82,7 +89,8 @@ type SideItem =
 // seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
 // the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
 // bossProgress(decodeActEvents(chunks, reportKinds)), in order; the CastsItems hold playerCasts(decodeActEvents(chunks,
-// reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order; the NameItems
+// reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order; the
+// TargetableItems hold targetability(decodeActEvents(chunks, reportKinds)), in order; the NameItems
 // hold playerNames(decodeActEvents(chunks, reportKinds)), in order; the RevivesItems hold playerRevives(decodeActEvents(chunks,
 // reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
@@ -131,6 +139,7 @@ function* inputs(
   const progress = progressTracker();
   const casts = castTracker();
   const bars = castBarTracker();
+  const targets = targetableTracker();
   const playerName = nameTracker();
   const revives = reviveTracker();
   const decided: EncounterOutcome[] = [];
@@ -186,6 +195,9 @@ function* inputs(
         uptime.push(Object.freeze({ type: "progress", progress: boss }));
       const barred = bars.close(item.encounter);
       if (barred) uptime.push(Object.freeze({ type: "bars", bars: barred }));
+      const toggled = targets.close(item.encounter);
+      if (toggled)
+        uptime.push(Object.freeze({ type: "targetable", targetable: toggled }));
       const revived = revives.close(item.encounter);
       if (revived)
         uptime.push(Object.freeze({ type: "revives", revives: revived }));
@@ -288,6 +300,8 @@ function* inputs(
           tracker.remove(time, source, target, event.effectId, scanner.window);
       } else if (event.type === "cast-start") {
         bars.start(event, scanner.window?.lineNumber);
+      } else if (event.type === "targetable") {
+        targets.toggle(event, scanner.window?.lineNumber);
       } else if (event.type === "director") {
         outcomes.event(event, scanner.window?.lineNumber, decided);
         pushOutcomes();

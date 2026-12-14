@@ -15,6 +15,7 @@ import { encounterOutcomes } from "./outcomes";
 import { bossProgress } from "./progress";
 import { playerRevives } from "./revives";
 import { statusUptime } from "./status-uptime";
+import { targetability } from "./targetable";
 
 const encoder = new TextEncoder();
 
@@ -54,6 +55,7 @@ const general = (bytes: Uint8Array) => ({
   progress: [...bossProgress(decodeActEvents([bytes], reportKinds))],
   casts: [...playerCasts(decodeActEvents([bytes], reportKinds))],
   bars: [...castBars(decodeActEvents([bytes], reportKinds))],
+  targetable: [...targetability(decodeActEvents([bytes], reportKinds))],
   names: [...playerNames(decodeActEvents([bytes], reportKinds))],
   revives: [...playerRevives(decodeActEvents([bytes], reportKinds))],
   series: [
@@ -79,6 +81,7 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "progress" &&
         i.type !== "casts" &&
         i.type !== "bars" &&
+        i.type !== "targetable" &&
         i.type !== "name" &&
         i.type !== "revives",
     ),
@@ -90,6 +93,9 @@ const fast = (chunks: Iterable<Uint8Array>) => {
     progress: items.flatMap((i) => (i.type === "progress" ? [i.progress] : [])),
     casts: items.flatMap((i) => (i.type === "casts" ? [i.casts] : [])),
     bars: items.flatMap((i) => (i.type === "bars" ? [i.bars] : [])),
+    targetable: items.flatMap((i) =>
+      i.type === "targetable" ? [i.targetable] : [],
+    ),
     names: items.flatMap((i) => (i.type === "name" ? [i.name] : [])),
     revives: items.flatMap((i) => (i.type === "revives" ? [i.revives] : [])),
   };
@@ -241,7 +247,13 @@ function line(r: Random, second: number): string {
     const cast = r.pick(["3.700", "0.000", "NaN", "12"]);
     return `20|${at}|${r.pick([...players, ...others, ...others, "G1"])}|S|${r.pick(["ABBA", "ABBA", "x"])}|A|${r.pick(players)}|T|${cast}|1|2|3|4|c`;
   }
-  if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
+  if (kind < 0.297)
+    return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
+  if (kind < 0.3 || kind >= 0.985) {
+    // Targetable toggles, mostly on an enemy; bad toggles and ids too.
+    const id = r.pick(["40000001", "40000001", "400000AA", ...players, "G1"]);
+    return `34|${at}|${id}|N|${id}|N|${r.pick(["00", "01", "01", "2"])}|c`;
+  }
   if (kind >= 0.33 && kind < 0.34) {
     // Raise and Transcendent, mostly on the player that dies most, so revives reach closed windows with a raiser.
     const effect = kind < 0.336 ? "94" : "1A2";
@@ -375,6 +387,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let joined = 0;
   let petCasts = 0;
   let barCount = 0;
+  let toggles = 0;
   let nameRows = 0;
   let revived = 0;
   let credited = 0;
@@ -394,6 +407,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     for (const o of expected.outcomes) decided[o.outcome]++;
     progressed += expected.progress.length;
     for (const w of expected.bars) barCount += w.bars.length;
+    for (const w of expected.targetable) toggles += w.toggles.length;
     nameRows += expected.names.length;
     for (const w of expected.revives)
       for (const v of w.revives) {
@@ -445,6 +459,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(petCasts).toBeGreaterThan(5);
   // 20 lines always go through the decoder, so a few windows with bars cover the routing.
   expect(barCount).toBeGreaterThan(10);
+  expect(toggles).toBeGreaterThan(10);
   expect(nameRows).toBeGreaterThan(100);
   expect(revived).toBeGreaterThan(20);
   expect(credited).toBeGreaterThan(10);

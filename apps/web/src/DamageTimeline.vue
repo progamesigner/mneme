@@ -6,6 +6,7 @@ import {
   deadSpans,
   gcdIdle,
   mergeCasts,
+  mergeSpans,
   type ReviveReport,
   rangeStats,
   type WindowReport,
@@ -157,7 +158,9 @@ const track = computed(() => {
     .filter((d) => d.player === who.value)
     .map((d) => d.offsetMs);
   // Idle gaps of at least GAP_LIST_MS, drawn on the first GCD row.
-  const idle = (gcdIdle(row.skills, deaths)?.gaps ?? []).map((g) => ({
+  const idle = (
+    gcdIdle(row.skills, deaths, props.window.downtime)?.gaps ?? []
+  ).map((g) => ({
     left: left(g.offsetMs),
     width: `${(g.idleMs / span.value) * 100}%`,
     title: `${clock(g.offsetMs)} 起空轉 ${(g.idleMs / 1000).toFixed(1)} 秒${g.long ? "（可能是轉場或機制）" : ""}`,
@@ -167,7 +170,7 @@ const track = computed(() => {
     cooldownUses(
       row.skills.filter((k) => !k.pet),
       props.window.durationMs ?? 0,
-      deadSpans(props.window, who.value),
+      mergeSpans(deadSpans(props.window, who.value), props.window.downtime),
     ).flatMap((u) => {
       const spans = u.held.map(([a, b]) => ({
         left: left(a),
@@ -323,6 +326,23 @@ const left = (offsetMs: number) =>
       <span>0:00</span>
       <span>{{ clock(span / 2) }}</span>
       <span>{{ clock(span) }}</span>
+    </div>
+    <div v-if="window.downtime.length > 0" class="track">
+      <div class="skill">
+        <span class="name">敵人都無法選取</span>
+        <span class="ticks" aria-hidden="true">
+          <b
+            v-for="([ from, to ], i) in window.downtime"
+            :key="i"
+            class="down"
+            :style="{
+              left: left(from),
+              width: `${((to - from) / span) * 100}%`,
+            }"
+            :title="`${clock(from)}–${clock(to)} 敵人都無法選取，不算 GCD 空轉與冷卻延遲`"
+          ></b>
+        </span>
+      </div>
     </div>
     <div v-if="window.buffBands.length > 0" class="track">
       <p>團隊增益（任一位玩家身上有就算，同一增益的不同 id 合併）</p>
@@ -554,6 +574,10 @@ rect:hover {
   border-radius: 2px;
   background: #c9a0ff;
   opacity: 0.8;
+}
+.ticks b.down {
+  background: var(--muted);
+  opacity: 0.35;
 }
 .ticks b.held {
   background: #f0b35a;

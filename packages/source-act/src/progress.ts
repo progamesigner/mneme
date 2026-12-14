@@ -17,10 +17,13 @@ export type BossProgress = Readonly<{
   // first. Lines stamped in [start, end + END_GRACE_MS] count, later grace lines in the last second, as the damage
   // series does. Undefined for a window without a valid end.
   curve: readonly number[] | undefined;
+  // Every enemy hit with a known HP in the window, as 8 uppercase hex digits, sorted.
+  enemies: readonly string[];
 }>;
 
 // LogGuide "Object ID": players start with byte 10, NPCs and enemies with 40.
 const prefix = (id: number) => Math.floor(id / 0x1000000);
+const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 
 type Seen = {
   id: number;
@@ -98,17 +101,19 @@ export function progressTracker() {
       let best: Seen | undefined;
       for (const s of seen.values())
         if (!best || s.maxHp > best.maxHp) best = s;
+      const enemies = Object.freeze([...seen.keys()].map(hex8).sort());
       window = 0;
       seen = new Map();
       if (best === undefined) return undefined;
       return Object.freeze({
         curve: curveOf(best, encounter),
         windowId,
-        targetId: best.id.toString(16).toUpperCase().padStart(8, "0"),
+        targetId: hex8(best.id),
         name: best.name,
         hp: best.hp,
         maxHp: best.maxHp,
         lineNumber: best.lineNumber,
+        enemies,
       });
     },
   };

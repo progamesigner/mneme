@@ -19,6 +19,7 @@ import {
   GCD_LOCK_MS,
   gcdIdle,
   groupFiles,
+  mergeSpans,
   type RecapReport,
   type Report,
   type SkillRow,
@@ -193,13 +194,17 @@ const idleText = (player: number) => {
   const deaths = w.deaths
     .filter((d) => d.player === player)
     .map((d) => d.offsetMs);
-  const idle = gcdIdle(row.skills, deaths);
+  const idle = gcdIdle(row.skills, deaths, w.downtime);
   if (!idle) return undefined;
   const share = ((idle.idleMs / (idle.spanMs || 1)) * 100).toFixed(1);
   const skipped =
     idle.skipped > 0 ? `有 ${idle.skipped} 段中間有死亡，不計入。` : "";
+  const down =
+    idle.downtimeMs > 0
+      ? `敵人都無法選取的 ${seconds(idle.downtimeMs)}已扣除。`
+      : "";
   return {
-    summary: `估計空轉 ${seconds(idle.idleMs)}，占第一到最後一個 GCD 之間 ${elapsed(idle.spanMs)} 的 ${share}%，約等於少打 ${Math.floor(idle.idleMs / GCD_LOCK_MS)} 個 GCD。${skipped}`,
+    summary: `估計空轉 ${seconds(idle.idleMs)}，占第一到最後一個 GCD 之間 ${elapsed(idle.spanMs)} 的 ${share}%，約等於少打 ${Math.floor(idle.idleMs / GCD_LOCK_MS)} 個 GCD。${skipped}${down}`,
     gaps: [...idle.gaps]
       .sort((a, b) => b.idleMs - a.idleMs)
       .slice(0, MAX_GAPS)
@@ -215,7 +220,11 @@ const cooldownText = (player: number) => {
   const w = current.value;
   const row = w?.rows.find((r) => r.player === player);
   if (!w || !row || w.durationMs === undefined) return [];
-  return cooldownUses(row.skills, w.durationMs, deadSpans(w, player))
+  return cooldownUses(
+    row.skills,
+    w.durationMs,
+    mergeSpans(deadSpans(w, player), w.downtime),
+  )
     .filter((u) => u.heldMs > 0)
     .sort((a, b) => Number(b.dealsDamage) - Number(a.dealsDamage))
     .slice(0, MAX_COOLDOWNS)
@@ -679,7 +688,7 @@ onBeforeUnmount(() => {
                           </li>
                         </ul>
                         <p>
-                          依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
+                          依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間、敵人都無法選取的時段也不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
                         </p>
                         <p>
                           冷卻與充能取自 xivanalysis
