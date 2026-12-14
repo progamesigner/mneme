@@ -213,6 +213,8 @@ Do not upload logs, publish, deploy, or push without a request.
 - Personal statuses: UptimeRow.spans (status-uptime-expect.py S rows: 0 mismatches both paths, 64 KiB and 4097 B); report effects carry offsets;
   personalStatuses draws up to 8 non-party, non-whole-window statuses on the personal track (mitigation = name of a defensive anyone used, green);
   the death recap lists statuses held just before killingBlow. Deaths with mitigation then: 2/34, 41/128, 48/82.
+- Personal analysis view: a member opens 個人分析 in place of the member table and main events; one shared DamageTimeline keeps
+  window, range and cursor (choose); back returns focus to the member button. Checked in the browser with private/browser.
 - Support matrix (docs/support.md, apps/web/src/support.ts): only TC 7.3 with plugin 3.0.3.7 is verified; supportOf uses the manual region and
   version (the log has no game version) and the file table shows 已驗證 or what is missing. Other regions and versions are designed, not sampled.
 - Main events and phases: windowPhases splits at downtime; windowEvents lists phase starts, downtime, deaths (likely killing blow) and revives;
@@ -220,7 +222,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - Icons: scripts/gen-icons.mjs (XIVAPI v2, pinned version) wrote icon-data.ts and 1262 WebP icons in apps/web/public/icons (3.1 MB); job icons
   are precached, action icons cached on use, text stays when missing. Square Enix art: release needs the user's license check (third-party/xivapi).
 - Narrow and keyboard: at 320 px no page-level side scroll; file table stacks as cards under a 480 px container; member column and
-  expanded detail stay in view (sticky, 100cqi). Tab order and focus rings checked in the remote Chrome with a synthetic log.
+  personal view outside the table. Tab order and focus rings checked in the remote Chrome with a synthetic log.
 - Shared cursor: one line across chart and tracks (pointer, arrows, [ and ] set range ends); cursorInfo gives DPS, HP, enemy casts, buffs, last cast.
 - Weaving: badWeaves follows xivanalysis Weaving.tsx (allowed by leading cast time 2/1/0, -1 under 1.8 s recast; flagged when late); SkillRow.castMs.
   Delays >= 10 s are long (likely mechanics). gcd-idle-expect.py checks it: 0 mismatches at 64 KiB and 4097 B (808 flagged, 72 long).
@@ -231,12 +233,13 @@ Do not upload logs, publish, deploy, or push without a request.
 ## Next task for 1.0
 
 Done in order (user's plan): advice with timeline links, shared cursor and weaving, 320 px and keyboard; then icons, main events and phases,
-support matrix, defensives. Still open for 1.0, next one first:
-
-1. A separate personal analysis view (now a row that expands in the member table); deploy only after these basic checks, on request.
-   Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (now 10.0.6.184,
-   hc terminal mneme-preview; check with ip -4 addr outside the sandbox). The funnel publishes apps/web/dist, so put only synthetic logs there and remove them after the run.
-   Synthetic log and feeder: private/browser (gen-status.py, feed.js).
+support matrix, defensives. Then the personal status track, cooldown reductions and data fixes, and the personal analysis view. Boss invulnerability needs no
+extra rule for now (see docs/architecture.md, 無法選取的時段). Still open in docs/product.md: resources the personal track can rebuild
+(job gauges) and an audit that every empty section says why its data is missing. Deployment (Cloudflare) and the icon license decision
+come only on the user's request.
+Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (now 10.0.6.184,
+hc terminal mneme-preview; check with ip -4 addr outside the sandbox). The funnel publishes apps/web/dist, so put only synthetic logs there and remove them after the run.
+Synthetic log and feeder: private/browser (gen-status.py, feed.js).
 
 ## Working agreement
 

@@ -45,6 +45,10 @@ watch(
 const FOCUS_PAD_MS = 5000;
 // Shows one player's track (or the team) and selects [fromMs, toMs] with some context; used by advice and event links.
 defineExpose({
+  // Shows one player's track (or the team) and keeps the range and cursor.
+  choose(player: number | "team") {
+    who.value = player;
+  },
   focus(player: number | "team", fromMs: number, toMs: number) {
     who.value = player;
     cursor.value = fromMs;
