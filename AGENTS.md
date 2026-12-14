@@ -179,6 +179,8 @@ Do not upload logs, publish, deploy, or push without a request.
 - Revives: playerRevives (revives.ts): a 26 Transcendent (1A2) on a player is a revive; raiser = last 26 Raise (94) on it since its last death or revive.
   Window rule as casts. summarizeLog yields revives items; report windows carry revives; the timeline draws green diamonds and each death says who raised it.
   Verified with private/revives-expect.py and revives-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B (19/33/26 revives, 14/33/23 raised).
+- Buff bands: UptimeWindow.bands = per party-buff group, the union over all players of its clipped spans; report buffBands per merged column (offsets);
+  the timeline draws one purple row per buff. status-uptime-expect.py B rows: 0 mismatches general and fast, 64 KiB and 4097 B (14/24/18 bands).
 - Personal track: choosing a player on the timeline draws one row of cast ticks per skill (SkillRow.times), most casts first, up to 14 rows.
 
 ## Next task for 1.0

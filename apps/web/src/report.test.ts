@@ -178,6 +178,11 @@ test("party buffs become columns in cactbot order; every status is listed per pl
     [0.25, 1],
     [1, 0],
   ]);
+  // Bands per merged column: embolden on anyone from 1 s (4D7, 30 s duration) clipped to the window end.
+  expect(w?.buffBands).toEqual([
+    { name: "Embolden", spans: [[0, 4000]] },
+    { name: "Circle", spans: [[0, 4000]] },
+  ]);
   expect(w?.rows[0]?.effects).toEqual([
     { effectId: 0x31, name: "Food", share: 1, party: false },
     { effectId: 0xa27, name: "Circle", share: 1, party: true },

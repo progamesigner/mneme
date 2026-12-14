@@ -269,6 +269,23 @@ const left = (offsetMs: number) =>
       <span>{{ clock(span / 2) }}</span>
       <span>{{ clock(span) }}</span>
     </div>
+    <div v-if="window.buffBands.length > 0" class="track">
+      <p>團隊增益（任一位玩家身上有就算，同一增益的不同 id 合併）</p>
+      <div v-for="b in window.buffBands" :key="b.name" class="skill">
+        <span class="name" :title="b.name">{{ b.name }}</span>
+        <span class="ticks" aria-hidden="true">
+          <b
+            v-for="([ from, to ], i) in b.spans"
+            :key="i"
+            :style="{
+              left: left(from),
+              width: `${((to - from) / span) * 100}%`,
+            }"
+            :title="`${clock(from)}–${clock(to)}`"
+          ></b>
+        </span>
+      </div>
+    </div>
     <div v-if="track" class="track">
       <p>
         {{ label(who as number) }}的施放（每列一個技能，依次數排序；目前不分 GCD
@@ -455,6 +472,14 @@ rect:hover {
   position: absolute;
   inset: 3px 0 0;
   border-bottom: 1px solid var(--line);
+}
+.ticks b {
+  position: absolute;
+  top: 1px;
+  height: 10px;
+  border-radius: 2px;
+  background: #c9a0ff;
+  opacity: 0.8;
 }
 .ticks i {
   position: absolute;

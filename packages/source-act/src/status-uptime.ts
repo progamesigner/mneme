@@ -27,6 +27,13 @@ export type UptimeWindow = Readonly<{
   rows: readonly UptimeRow[];
   // Sorted by player id, then group; only groups the player had.
   groups: readonly GroupUptimeRow[];
+  // Per group any player had, sorted by group: when at least one player had one of its effects, as merged
+  // [fromMs, toMs) spans in time order (touching spans merge).
+  bands: readonly GroupBand[];
+}>;
+export type GroupBand = Readonly<{
+  group: string;
+  spans: readonly (readonly [number, number])[];
 }>;
 
 const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
@@ -47,6 +54,18 @@ function unionMs(list: [number, number][]) {
     } else to = Math.max(to, e);
   }
   return total + to - from;
+}
+
+// The union of [from, to) intervals as sorted, merged spans; sorts list.
+function unionSpans(list: [number, number][]) {
+  list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const spans: [number, number][] = [];
+  for (const [s, e] of list) {
+    const last = spans[spans.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else spans.push([s, e]);
+  }
+  return spans;
 }
 
 // The uptime state machine shared by statusUptime and summarizeLog. Ids are numbers (hex of 1-8 digits).
@@ -196,6 +215,22 @@ export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
           a.target - b.target ||
           (a.group < b.group ? -1 : a.group > b.group ? 1 : 0),
       );
+      const bandLists = new Map<string, [number, number][]>();
+      for (const { group, list } of grouped.values()) {
+        const all = bandLists.get(group);
+        if (all) all.push(...list);
+        else bandLists.set(group, [...list]);
+      }
+      const bands = [...bandLists]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([group, list]) =>
+          Object.freeze({
+            group,
+            spans: Object.freeze(
+              unionSpans(list).map((span) => Object.freeze(span)),
+            ),
+          }),
+        );
       return Object.freeze({
         windowId: start.lineNumber,
         startMs,
@@ -208,6 +243,7 @@ export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
             Object.freeze({ target: hex8(target), ...row }),
           ),
         ),
+        bands: Object.freeze(bands),
       });
     },
   };

@@ -55,6 +55,7 @@ test("a buff gained before the window counts from the window start; share uses t
       },
     ],
     groups: [],
+    bands: [],
   });
   expect(Object.isFrozen(w?.rows[0])).toBe(true);
 });
@@ -93,6 +94,17 @@ test("a group row is the union of its effects across ids and sources, per player
     ["10000003", 0x4d7, 20000],
   ]);
   expect(Object.isFrozen(w?.groups[0])).toBe(true);
+  // A group's band: when any player had any of its effects, as ms offsets merged into spans.
+  expect(w?.bands).toEqual([
+    {
+      group: "embolden",
+      spans: [
+        [BASE + 10000, BASE + 45000],
+        [BASE + 50000, BASE + 70000],
+      ],
+    },
+  ]);
+  expect(Object.isFrozen(w?.bands[0]?.spans[0])).toBe(true);
 });
 
 test("a 30 after the expiry ends the segment at the expiry; a refresh moves the expiry", () => {

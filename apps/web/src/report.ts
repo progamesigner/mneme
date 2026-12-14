@@ -143,6 +143,12 @@ export type WindowReport = Readonly<{
   series: ReportSeries | undefined;
   // Cast bars of enemies (40 ids) in line order, from the window start.
   enemyCasts: readonly EnemyCast[];
+  // Per merged party buff column, in that order: when any player had it, as [from, to) ms from the window start.
+  buffBands: readonly BuffBand[];
+}>;
+export type BuffBand = Readonly<{
+  name: string;
+  spans: readonly (readonly [number, number])[];
 }>;
 export type ReviveReport = Readonly<{
   player: number;
@@ -539,6 +545,21 @@ export function buildReport(
         skills: skillsOf(casts.get(windowId), row.actor),
       });
     });
+    const bands = uptime.get(windowId)?.bands ?? [];
+    const buffBands = mergedBuffs.flatMap((c) => {
+      const band = bands.find((b) => b.group === c.group);
+      if (!band) return [];
+      return [
+        Object.freeze({
+          name: c.name,
+          spans: Object.freeze(
+            band.spans.map(([from, to]) =>
+              Object.freeze([from - startMs, to - startMs] as const),
+            ),
+          ),
+        }),
+      ];
+    });
     windows.push({
       windowId,
       startMs,
@@ -554,6 +575,7 @@ export function buildReport(
         skills.status === "summary"
           ? seriesOf(series.get(windowId), players)
           : undefined,
+      buffBands: Object.freeze(buffBands),
       enemyCasts: Object.freeze(
         (bars.get(windowId)?.bars ?? [])
           .filter((b) => b.sourceId.startsWith("40"))
