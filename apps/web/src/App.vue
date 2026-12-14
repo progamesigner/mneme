@@ -12,7 +12,9 @@ import {
 } from "vue";
 import DamageTimeline from "./DamageTimeline.vue";
 import {
+  cooldownUses,
   type DeathSource,
+  deadSpans,
   type EffectUptime,
   GCD_LOCK_MS,
   gcdIdle,
@@ -206,6 +208,34 @@ const idleText = (player: number) => {
           `${elapsed(g.offsetMs)} 起空了 ${seconds(g.idleMs)}${g.long ? "，可能是轉場或不能施放的機制，無法確定" : ""}`,
       ),
   };
+};
+// Cooldowns of one player that sat ready, damage skills first; at most MAX_COOLDOWNS lines.
+const MAX_COOLDOWNS = 8;
+const cooldownText = (player: number) => {
+  const w = current.value;
+  const row = w?.rows.find((r) => r.player === player);
+  if (!w || !row || w.durationMs === undefined) return [];
+  return cooldownUses(row.skills, w.durationMs, deadSpans(w, player))
+    .filter((u) => u.heldMs > 0)
+    .sort((a, b) => Number(b.dealsDamage) - Number(a.dealsDamage))
+    .slice(0, MAX_COOLDOWNS)
+    .map((u) => {
+      const longest = u.held.reduce((a, b) =>
+        b[1] - b[0] > a[1] - a[0] ? b : a,
+      );
+      const charges = u.charges > 1 ? `，${u.charges} 次充能` : "";
+      const early =
+        u.early > 0
+          ? `有 ${u.early} 次比資料表的冷卻早用，可能有縮短冷卻的效果，這項不確定。`
+          : "";
+      const role = u.dealsDamage
+        ? ""
+        : "這個技能沒有造成傷害，可能是防禦或治療，留著用不一定是錯。";
+      return {
+        key: u.actionId,
+        text: `${u.name || "（無名稱）"}（冷卻 ${u.recastMs / 1000} 秒${charges}）：用了 ${u.uses} 次，最多可用 ${u.possible} 次；轉好後放著共 ${seconds(u.heldMs)}，最長一次從 ${elapsed(longest[0])} 起 ${seconds(longest[1] - longest[0])}。${early}${role}`,
+      };
+    });
 };
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
@@ -630,6 +660,27 @@ onBeforeUnmount(() => {
                         <p>
                           下次可試：移動時改用瞬發技能，或提前走位，讓 GCD
                           不中斷。
+                        </p>
+                      </template>
+                      <h3>冷卻延遲</h3>
+                      <p v-if="cooldownText(row.player).length === 0">
+                        這場沒有冷卻 20 秒以上、轉好後沒馬上用的技能。
+                      </p>
+                      <template v-else>
+                        <ul>
+                          <li
+                            v-for="c in cooldownText(row.player)"
+                            :key="c.key"
+                          >
+                            {{ c.text }}
+                          </li>
+                        </ul>
+                        <p>
+                          依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間不算。
+                          最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
+                        </p>
+                        <p>
+                          下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。
                         </p>
                       </template>
                       <h3>技能</h3>

@@ -756,3 +756,122 @@ export function gcdIdle(
     skipped,
   });
 }
+
+// Only cooldowns at least this long are checked; shorter ones are spent as they come.
+export const MIN_COOLDOWN_MS = 20000;
+export type CooldownUse = Readonly<{
+  actionId: number;
+  name: string;
+  recastMs: number;
+  charges: number;
+  uses: number;
+  // All charges at the window start, then one charge per recast: charges + floor(duration / recast).
+  possible: number;
+  // Time spent with every charge ready (the cooldown not running), outside the player's dead spans.
+  heldMs: number;
+  // Each held stretch outside dead spans, from the window start; the last one can run to the end.
+  held: readonly (readonly [number, number])[];
+  // Uses with no charge left in the model: a cooldown reduction or data the table does not know.
+  early: number;
+  dealsDamage: boolean;
+}>;
+
+// Parts of [from, to] outside the given spans (sorted, not overlapping).
+function outside(
+  from: number,
+  to: number,
+  spans: readonly (readonly [number, number])[],
+) {
+  const out: [number, number][] = [];
+  let at = from;
+  for (const [a, b] of spans) {
+    if (b <= at || a >= to) continue;
+    if (a > at) out.push([at, a]);
+    at = Math.max(at, b);
+  }
+  if (at < to) out.push([at, to]);
+  return out;
+}
+
+// Spans from each death of the player to its next revive (or the window end), from the window start.
+export function deadSpans(
+  window: Pick<WindowReport, "deaths" | "revives" | "durationMs">,
+  player: number,
+): readonly (readonly [number, number])[] {
+  const end = window.durationMs ?? 0;
+  const spans: [number, number][] = [];
+  for (const d of window.deaths) {
+    if (d.player !== player || d.offsetMs >= end) continue;
+    const back = window.revives.find(
+      (r) => r.player === player && r.offsetMs >= d.offsetMs,
+    )?.offsetMs;
+    const last = spans.at(-1);
+    const to = Math.min(back ?? end, end);
+    if (last && d.offsetMs <= last[1]) last[1] = Math.max(last[1], to);
+    else spans.push([d.offsetMs, to]);
+  }
+  return spans;
+}
+
+// Charge model per own action with a recast of at least MIN_COOLDOWN_MS: full at the start, one charge back
+// per recast while not full, each use spends one. Held time is the time at full charges.
+export function cooldownUses(
+  skills: readonly SkillRow[],
+  durationMs: number,
+  dead: readonly (readonly [number, number])[],
+): readonly CooldownUse[] {
+  const out: CooldownUse[] = [];
+  for (const k of skills) {
+    if (k.kind === "other" || (k.recastMs ?? 0) < MIN_COOLDOWN_MS) continue;
+    const recast = k.recastMs ?? 0;
+    const max = Math.max(1, k.charges ?? 1);
+    let charges = max;
+    let next = Number.POSITIVE_INFINITY;
+    let fullSince: number | undefined = 0;
+    let early = 0;
+    const full: [number, number][] = [];
+    const advance = (to: number) => {
+      while (charges < max && next <= to) {
+        charges++;
+        if (charges === max) {
+          fullSince = next;
+          next = Number.POSITIVE_INFINITY;
+        } else next += recast;
+      }
+    };
+    for (const t of k.times) {
+      advance(t);
+      if (charges === max) {
+        if (fullSince !== undefined && t > fullSince) full.push([fullSince, t]);
+        fullSince = undefined;
+        charges--;
+        next = t + recast;
+      } else if (charges > 0) charges--;
+      else {
+        early++;
+        next = t + recast;
+      }
+    }
+    advance(durationMs);
+    if (fullSince !== undefined && durationMs > fullSince)
+      full.push([fullSince, durationMs]);
+    const held = full.flatMap(([a, b]) => outside(a, b, dead));
+    out.push(
+      Object.freeze({
+        actionId: k.actionId,
+        name: k.name,
+        recastMs: recast,
+        charges: max,
+        uses: k.casts,
+        possible: max + Math.floor(durationMs / recast),
+        heldMs: held.reduce((sum, [a, b]) => sum + b - a, 0),
+        held: Object.freeze(held.map((h) => Object.freeze(h))),
+        early,
+        dealsDamage: k.damage > 0,
+      }),
+    );
+  }
+  return Object.freeze(
+    out.sort((a, b) => b.heldMs - a.heldMs || a.actionId - b.actionId),
+  );
+}

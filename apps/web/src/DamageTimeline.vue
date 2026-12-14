@@ -2,6 +2,8 @@
 import { computed, ref, watch } from "vue";
 import {
   binSeries,
+  cooldownUses,
+  deadSpans,
   gcdIdle,
   mergeCasts,
   type ReviveReport,
@@ -160,6 +162,21 @@ const track = computed(() => {
     width: `${(g.idleMs / span.value) * 100}%`,
     title: `${clock(g.offsetMs)} 起空轉 ${(g.idleMs / 1000).toFixed(1)} 秒${g.long ? "（可能是轉場或機制）" : ""}`,
   }));
+  // Stretches where a cooldown sat ready, drawn on that skill's row.
+  const held = new Map(
+    cooldownUses(
+      row.skills.filter((k) => !k.pet),
+      props.window.durationMs ?? 0,
+      deadSpans(props.window, who.value),
+    ).map((u) => [
+      u.actionId,
+      u.held.map(([a, b]) => ({
+        left: left(a),
+        width: `${((b - a) / span.value) * 100}%`,
+        title: `${clock(a)}–${clock(b)} 冷卻已轉好未使用`,
+      })),
+    ]),
+  );
   return {
     rows: [
       ...(gcds.length > 1
@@ -169,6 +186,7 @@ const track = computed(() => {
               name: "全部 GCD",
               kind: "GCD",
               type: "gcd",
+              held: [],
               casts: all.length,
               ticks: all.map(left),
             },
@@ -180,6 +198,7 @@ const track = computed(() => {
         kind: KIND_TEXT[k.kind],
         type: k.kind,
         casts: k.casts,
+        held: k.pet ? [] : (held.get(k.actionId) ?? []),
         ticks: k.times.map((t) => left(t)),
       })),
     ],
@@ -325,7 +344,7 @@ const left = (offsetMs: number) =>
       <p>
         {{ label(who as number) }} 的施放（第一列是全部 GCD，紅色區段是超過 2
         秒的 GCD 空轉；接著每列一個技能，依
-        GCD、能力技、其他排列，各組內依次數排序）
+        GCD、能力技、其他排列，各組內依次數排序；淡橘色區段是冷卻已轉好但還沒用）
       </p>
       <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
         <span class="name" :title="`${r.name}（${r.kind}）`"
@@ -341,6 +360,13 @@ const left = (offsetMs: number) =>
               :title="g.title"
             ></b>
           </template>
+          <b
+            v-for="(h, i) in r.held"
+            :key="`held${i}`"
+            class="held"
+            :style="{ left: h.left, width: h.width }"
+            :title="h.title"
+          ></b>
           <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
         </span>
       </div>
@@ -527,6 +553,10 @@ rect:hover {
   border-radius: 2px;
   background: #c9a0ff;
   opacity: 0.8;
+}
+.ticks b.held {
+  background: #f0b35a;
+  opacity: 0.3;
 }
 .ticks b.idle {
   background: #ff6b6b;

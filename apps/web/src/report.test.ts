@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import {
   binSeries,
   buildReport,
+  cooldownUses,
+  deadSpans,
   gcdIdle,
   groupFiles,
   groupWindows,
@@ -779,4 +781,108 @@ test("gcdIdle sums time past each GCD's lock, skips pairs around a death and lis
     [11500, 18500, true],
     [33500, 16500, true],
   ]);
+});
+
+test("cooldownUses models charges from a full start and leaves out dead time", () => {
+  const skill = (
+    actionId: number,
+    times: number[],
+    recastMs: number,
+    charges = 0,
+    damage = 1,
+  ) =>
+    ({
+      actionId,
+      name: `a${actionId}`,
+      kind: "ogcd",
+      times,
+      casts: times.length,
+      recastMs,
+      charges,
+      damage,
+    }) as unknown as SkillRow;
+  const uses = cooldownUses(
+    [
+      // 60 s single charge in 200 s: ready 0 → used 10, ready 70 → used 100, ready 160 → end 200.
+      skill(1, [10000, 100000], 60000),
+      // Two 30 s charges: full at 0; uses at 5 and 6 (empty), back to 1 at 35, full at 65; used at 90 and 95.
+      skill(2, [5000, 6000, 90000, 95000], 30000, 2, 0),
+      // Used again before its recast: an early use.
+      skill(3, [0, 1000], 120000),
+      skill(4, [0], 2500), // a GCD-length recast is not checked
+    ],
+    200000,
+    [[150000, 170000]],
+  );
+  expect(
+    uses.map((u) => [
+      u.actionId,
+      u.uses,
+      u.possible,
+      u.heldMs,
+      u.held,
+      u.early,
+      u.dealsDamage,
+    ]),
+  ).toEqual([
+    // Held 0–10, 70–100, 160–200 minus dead 150–170 → 170–200: 10 + 30 + 30.
+    [
+      1,
+      2,
+      4,
+      70000,
+      [
+        [0, 10000],
+        [70000, 100000],
+        [170000, 200000],
+      ],
+      0,
+      true,
+    ],
+    // Held 0–5, 65–90, then back to 1 at 120, full at 150; 150–200 minus dead → 170–200: 5 + 25 + 30.
+    [
+      2,
+      4,
+      8,
+      60000,
+      [
+        [0, 5000],
+        [65000, 90000],
+        [170000, 200000],
+      ],
+      0,
+      false,
+    ],
+    // Held 0–0 (none), early at 1 s, ready again at 121 → end: 121–150 and 170–200.
+    [
+      3,
+      2,
+      2,
+      59000,
+      [
+        [121000, 150000],
+        [170000, 200000],
+      ],
+      1,
+      true,
+    ],
+  ]);
+});
+
+test("deadSpans runs from each death to the next revive, else to the window end", () => {
+  const w = {
+    durationMs: 100000,
+    deaths: [
+      { player: 1, offsetMs: 10000 },
+      { player: 2, offsetMs: 20000 },
+      { player: 1, offsetMs: 50000 },
+      { player: 1, offsetMs: 120000 },
+    ],
+    revives: [{ player: 1, offsetMs: 30000 }],
+  } as unknown as WindowReport;
+  expect(deadSpans(w, 1)).toEqual([
+    [10000, 30000],
+    [50000, 100000],
+  ]);
+  expect(deadSpans(w, 3)).toEqual([]);
 });
