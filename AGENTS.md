@@ -17,7 +17,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
-  Recognized kinds are 00, 01, 03, 11, 21, 22, 25, 26, 30 and 260; other kinds are retained as raw with unknown-record-type.
+  Recognized kinds are 00, 01, 03, 11, 21, 22, 24, 25, 26, 30 and 260; other kinds are retained as raw with unknown-record-type.
   Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 139 tests (119 source-act, 14 combat, 6 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 146 tests (125 source-act, 14 combat, 7 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -74,7 +74,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Tolerance: rows owned by a window by line count if stamped in [start, end+500 ms] (END_GRACE_MS, combat); the denominator stays end-start; rows after the end line never count.
   Reason: the end 260 stamp is back-dated (max 486 ms seen; 17, 0 and 1 damage rows were 44-317 ms later than it). Rerun: 0 mismatches at 64 KiB and 4097 B on all three logs;
   expectation with grace 0 gave 26/0/2 mismatches (1207/1210/1211), grace 316 gave 5 on 1207, a corrupted row 1. Both 17 and 1 rows are now counted. T=500 covers the max observed, it is not derived from a distribution (18 rows, 6 windows).
-- Gaps: status events are decoded but not paired, windowed or measured; heal, status and MP effects inside 21/22 stay raw; the percentage byte of damage is not read.
+- Gaps: status and MP effects inside 21/22 stay raw (heals are decoded for recaps); the percentage byte of damage is not read.
   Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
   a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source.
   Zone id meanings are not mapped. Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
@@ -115,7 +115,12 @@ Do not upload logs, publish, deploy, or push without a request.
   summarizeLog yields the same rows as death items; the report lists deaths per window (time, player number, job, source, after-end tag) and a death column.
   Verified with private/deaths-expect.py and deaths-check.mjs: 0 mismatches, general and fast paths, 64 KiB and 4097 B (27/86/46 inside, 7/42/36 after end, 1/1/0 outside);
   a corrupted afterEnd gives 1. Grace 4-60 s gives the same rows; 2 s drops 2 in 1210. Report JSON without deaths equals the previous hashes.
-  Gaps: no killing blow, damage taken, HP or DoT (24) before death; death time is the 25 stamp, not the hit.
+- Death recap: each PlayerDeath carries recap entries (21/22 on the player with damage or heal, 24 DoT/HoT) since its previous death, stamped >= death - 15 s,
+  last 30. decodeActEvents now decodes heal effects (type 04, damage encoding), target HP fields 22/23 (before the effect) and 24 as periodic.
+  summarizeLog reads player-target 21/22 and 24 from bytes. Verified: deaths-expect.py recap rows, 0 mismatches both paths, 64 KiB and 4097 B (199/838/614 entries);
+  a corrupted HP gives 1; seven fast-path mutants fail tests. Report JSON without deaths still equals the old hashes. Node is 10-30% slower (about +0.1 s per log).
+  The page expands each death into a table (offset, action, source, damage/heal, HP before) and bolds hits >= HP (30/34, 113/128, 73/82 deaths have one).
+  Gaps: death time is the 25 stamp; 37 effect-result lines (HP after) are not read; mitigation statuses are not shown in the recap.
 
 ## Next task for 1.0
 

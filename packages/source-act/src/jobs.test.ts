@@ -69,6 +69,8 @@ const hit = (
     actionName: "a",
     targetId: "40000001",
     targetName: "t",
+    targetHp: undefined,
+    targetMaxHp: undefined,
     sequence: "0",
     targetIndex: 0,
     targetCount: 1,

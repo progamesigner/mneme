@@ -40,6 +40,8 @@ const hit = (
     actionName: "a",
     targetId,
     targetName: "t",
+    targetHp: undefined,
+    targetMaxHp: undefined,
     sequence: "0",
     targetIndex: 0,
     targetCount: 1,

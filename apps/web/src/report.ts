@@ -30,12 +30,28 @@ export type DeathSource =
   | Readonly<{ kind: "enemy"; name: string }>
   | Readonly<{ kind: "player"; player: number }>
   | Readonly<{ kind: "none" }>;
+// One line that hit or healed the player before a death; see RecapEntry in source-act.
+export type RecapReport = Readonly<{
+  // From the death; negative.
+  offsetMs: number;
+  kind: "action" | "dot" | "hot";
+  // Action name as logged; empty for DoT/HoT ticks.
+  name: string;
+  source: DeathSource;
+  damage: number;
+  heal: number;
+  // Target HP as logged, before the line's effects apply.
+  hp: number | undefined;
+  maxHp: number | undefined;
+}>;
 export type DeathReport = Readonly<{
   player: number;
   // From the window start; can pass durationMs when afterEnd.
   offsetMs: number;
   source: DeathSource;
   afterEnd: boolean;
+  // Oldest first.
+  recap: readonly RecapReport[];
 }>;
 export type BuffColumn = Readonly<{ effectId: number; name: string }>;
 // One column per cactbot entry: embolden's party (511) and caster (4D7) ids count as one buff.
@@ -184,13 +200,13 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
     if (!players.has(actor)) players.set(actor, players.size + 1);
     return players.get(actor) ?? 0;
   };
-  const sourceOf = (death: PlayerDeath): DeathSource => {
-    const id = Number.parseInt(death.sourceId, 16);
+  const sourceOf = (sourceId: string, sourceName: string): DeathSource => {
+    const id = Number.parseInt(sourceId, 16);
     if (Math.floor(id / 0x1000000) === 0x10)
-      return Object.freeze({ kind: "player", player: number(death.sourceId) });
-    if (id === 0xe0000000 || death.sourceName === "")
+      return Object.freeze({ kind: "player", player: number(sourceId) });
+    if (id === 0xe0000000 || sourceName === "")
       return Object.freeze({ kind: "none" });
-    return Object.freeze({ kind: "enemy", name: death.sourceName });
+    return Object.freeze({ kind: "enemy", name: sourceName });
   };
   const reports = windows.map((window) =>
     Object.freeze({
@@ -200,8 +216,22 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
           Object.freeze({
             player: number(death.player),
             offsetMs: death.timeMs - window.startMs,
-            source: sourceOf(death),
+            source: sourceOf(death.sourceId, death.sourceName),
             afterEnd: death.afterEnd,
+            recap: Object.freeze(
+              death.recap.map((e) =>
+                Object.freeze({
+                  offsetMs: e.timeMs - death.timeMs,
+                  kind: e.kind,
+                  name: e.name,
+                  source: sourceOf(e.sourceId, e.sourceName),
+                  damage: e.damage,
+                  heal: e.heal,
+                  hp: e.hp,
+                  maxHp: e.maxHp,
+                }),
+              ),
+            ),
           }),
         ),
       ),

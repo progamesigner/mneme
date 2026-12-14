@@ -208,17 +208,75 @@ test("deaths are listed per window with anonymous players, including those just 
       offsetMs: 2000,
       source: { kind: "enemy", name: "Boss" },
       afterEnd: false,
+      recap: [],
     },
-    { player: 1, offsetMs: 7000, source: { kind: "none" }, afterEnd: true },
+    {
+      player: 1,
+      offsetMs: 7000,
+      source: { kind: "none" },
+      afterEnd: true,
+      recap: [],
+    },
     {
       player: 2,
       offsetMs: 7000,
       source: { kind: "player", player: 1 },
       afterEnd: true,
+      recap: [],
     },
   ]);
   expect(second?.deaths).toEqual([]);
   // Damage rows keep their numbers; players seen only in deaths are numbered after them.
   expect(first?.rows.map((r) => r.player)).toEqual([1]);
   expect(second?.rows.map((r) => r.player)).toEqual([2]);
+});
+
+test("each death lists what hit or healed the player before it, sources anonymized", () => {
+  const onPlayer = (
+    s: number,
+    src: string,
+    flags: string,
+    value: string,
+    hp: string,
+  ) => {
+    const tail = Array<string>(30).fill("0");
+    [tail[0], tail[1]] = [hp, "100000"];
+    tail[22] = "1";
+    const pairs = [flags, value, ...Array(14).fill("0")];
+    return `21|${T(s)}|${src}|Caster|ABD4|Strike|10000001|Name|${[...pairs, ...tail].join("|")}|c\n`;
+  };
+  const report = buildReport(
+    chunks(
+      [
+        combat(1, true),
+        hit(2, "10000002", 3000),
+        onPlayer(3, "10000002", "4", "1BE90000", "50000"),
+        onPlayer(4, "40001299", "3", "C3500000", "57145"),
+        death(7, "10000001", "40001299"),
+        combat(9, false),
+      ].join(""),
+    ),
+  );
+  expect(report.windows[0]?.deaths[0]?.recap).toEqual([
+    {
+      offsetMs: -4000,
+      kind: "action",
+      name: "Strike",
+      source: { kind: "player", player: 1 },
+      damage: 0,
+      heal: 7145,
+      hp: 50000,
+      maxHp: 100000,
+    },
+    {
+      offsetMs: -3000,
+      kind: "action",
+      name: "Strike",
+      source: { kind: "enemy", name: "Caster" },
+      damage: 50000,
+      heal: 0,
+      hp: 57145,
+      maxHp: 100000,
+    },
+  ]);
 });

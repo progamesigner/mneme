@@ -87,11 +87,26 @@ function actionLine(r: Random, at: string): string {
   const pairs: string[] = [];
   for (let i = 0; i < 8; i++) {
     pairs.push(
-      r.pick(["0", "3", "750003", "5", "6", "1B", "2003", "4006", "103", "e"]),
+      r.pick([
+        "0",
+        "3",
+        "750003",
+        "5",
+        "6",
+        "1B",
+        "2003",
+        "4006",
+        "103",
+        "e",
+        "4",
+        "2004",
+      ]),
       r.pick(["0", "4620000", "F678000", "1000100", "12344000", "ffffffff"]),
     );
   }
   const tail = Array<string>(30).fill("0");
+  tail[0] = r.pick(["78754", "0", "", "1.5"]);
+  tail[1] = r.pick(["129484", ""]);
   tail[20] = "0000DB6E";
   tail[21] = r.pick(["0", "0", "1", "2", "01", ""]);
   tail[22] = r.pick(["1", "1", "2", "0", "1234567890"]);
@@ -163,12 +178,48 @@ function line(r: Random, second: number): string {
   }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
   if (kind < 0.34) {
-    const id = () => r.pick([...players, ...others, "G1"]);
+    const id = () => r.pick([...players, ...players, ...others, "G1"]);
     const tail = r.pick(["c", "c", "", "c|x"]);
-    return `25|${at}|${id()}|${r.pick(["T", "名\xff字"])}|${id()}|S|${tail}`.replace(
+    const dead = r.next() < 0.5 ? "10000001" : id();
+    return `25|${at}|${dead}|${r.pick(["T", "名\xff字"])}|${id()}|S|${tail}`.replace(
       /\|$/,
       "",
     );
+  }
+  if (kind < 0.4) {
+    const fields = [
+      r.pick([...players, ...players, ...players, ...others]),
+      "T",
+      r.pick(["DoT", "HoT", "DoT", "Other", "HoTT"]),
+      r.pick(["0", "4A1", "G"]),
+      r.pick(["1A", "4386", "x", ""]),
+      r.pick(["64934", "", "1.5"]),
+      "129484",
+      ...Array<string>(8).fill("0"),
+      r.pick([...players, ...others]),
+      r.pick(["S", "名\xff字"]),
+      ...Array<string>(11).fill("0"),
+      "c",
+    ];
+    if (r.next() < 0.05) fields.pop();
+    return `24|${at}|${fields.join("|")}`;
+  }
+  if (kind < 0.48) {
+    // A well-formed hit or heal on a player, so recaps have entries.
+    const tail = Array<string>(30).fill("0");
+    tail[0] = r.pick(["78754", "", "0"]);
+    tail[1] = "129484";
+    tail[22] = "1";
+    const pair = r.pick([
+      ["3", "4620000"],
+      ["4", "1BE90000"],
+      ["4", "1BE90100"],
+      ["2004", "423F4000"],
+      ["3", "1000100"],
+    ]);
+    const pairs = [...pair, ...Array<string>(14).fill("0")];
+    const target = r.pick(["10000001", "10000001", ...players]);
+    return `${r.pick(["21", "22"])}|${at}|${r.pick([...players, ...others])}|S|ABD4|${r.pick(["Hit", "名\xff字"])}|${target}|T|${[...pairs, ...tail].join("|")}|c`;
   }
   if (kind < 0.55) return statusLine(r, at);
   return actionLine(r, at);
@@ -197,6 +248,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let groupRows = 0;
   let deaths = 0;
   let late = 0;
+  let recap = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -209,6 +261,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
         }
     deaths += expected.deaths.filter((d) => d.windowId !== undefined).length;
     late += expected.deaths.filter((d) => d.afterEnd).length;
+    for (const d of expected.deaths) recap += d.recap.length;
     for (const window of expected.uptime) {
       uptimeRows += window.rows.length;
       groupRows += window.groups.length;
@@ -223,6 +276,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(groupRows).toBeGreaterThan(50);
   expect(deaths).toBeGreaterThan(30);
   expect(late).toBeGreaterThan(5);
+  expect(recap).toBeGreaterThan(15);
 });
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
@@ -257,4 +311,30 @@ test("validUtf8 agrees with a fatal TextDecoder", () => {
     }
     expect(validUtf8(bytes, 0, bytes.length), bytes.join(",")).toBe(valid);
   }
+});
+
+test("summarizeLog keeps a recap like the decoder for odd 24 and heal lines before a death", () => {
+  const at = "2026-12-13T12:00:01.000+08:00";
+  const tick = (which: string, target = "10000001") =>
+    `24|${at}|${target}|T|${which}|0|4386|64934|129484|${Array(8).fill("0").join("|")}|40000001|S|${Array(11).fill("0").join("|")}|c`;
+  const heal = (value: string) =>
+    `21|${at}|10000002|H|7|Cure|10000001|T|4|${value}|${Array(14).fill("0").join("|")}|500|1000|${Array(28).fill("0").join("|")}|c`;
+  const text = [
+    `260|${at}|1|1|1|1|c`,
+    tick("HoTT"),
+    tick("DoT"),
+    tick("HoT", "40000001"),
+    tick("Ho"),
+    heal("1BE90100"),
+    heal("1BE94000"),
+    `25|${at}|10000001|T|40000001|S|c`,
+  ].join("\n");
+  const bytes = encoder.encode(text);
+  const expected = general(bytes);
+  expect(expected.deaths[0]?.recap.map((e) => e.kind)).toEqual([
+    "dot",
+    "action",
+    "action",
+  ]);
+  expect(fast([bytes])).toEqual(expected);
 });

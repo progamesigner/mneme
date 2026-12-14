@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Activity } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import type { DeathReport, EffectUptime, Report } from "./report";
+import type { DeathSource, EffectUptime, RecapReport, Report } from "./report";
 import type { WorkerMessage } from "./report.worker";
 
 const file = shallowRef<File>();
@@ -11,6 +11,8 @@ const failure = ref<string>();
 const selected = ref<number>();
 // The player whose statuses are listed in full.
 const expanded = ref<number>();
+// The death whose recap is open, as "windowId:index".
+const openDeath = ref<string>();
 // Party buff columns per status id instead of merged per cactbot entry.
 const splitIds = ref(false);
 let worker: Worker | undefined;
@@ -41,12 +43,32 @@ const jobOf = (player: number) => {
   )?.abbreviation;
   return job === undefined || job === "unknown" ? "未知" : job;
 };
-const sourceText = ({ source }: DeathReport) =>
+const sourceText = (source: DeathSource) =>
   source.kind === "enemy"
     ? source.name
     : source.kind === "player"
       ? `玩家 ${source.player}`
       : "未記錄";
+const deathKey = (i: number) => `${current.value?.windowId}:${i}`;
+const toggleDeath = (i: number) => {
+  openDeath.value = openDeath.value === deathKey(i) ? undefined : deathKey(i);
+};
+const recapName = (e: RecapReport) =>
+  e.kind === "dot"
+    ? "持續傷害"
+    : e.kind === "hot"
+      ? "持續回復"
+      : e.name || "（無名稱）";
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} 秒`;
+// The logged HP is from before the line's effects, so damage at or above it can be the killing blow.
+const lethal = (e: RecapReport) =>
+  e.hp !== undefined && e.damage >= e.hp && e.damage > 0;
+const hpText = (e: RecapReport) =>
+  e.hp === undefined
+    ? "—"
+    : e.maxHp
+      ? `${number.format(e.hp)}（${percent(e.hp / e.maxHp)}）`
+      : number.format(e.hp);
 // Party buffs keep their split column name, which adds the id when two share a name.
 const effectName = (e: EffectUptime) =>
   current.value?.partyBuffs.find((c) => c.effectId === e.effectId)?.name ||
@@ -249,10 +271,59 @@ onBeforeUnmount(() => {
           <p v-if="current.deaths.length === 0">這場沒有玩家死亡。</p>
           <ol v-else class="deaths">
             <li v-for="(d, i) in current.deaths" :key="i">
-              <span class="time">{{ elapsed(d.offsetMs) }}</span>
-              <span>玩家 {{ d.player }}（{{ jobOf(d.player) }}）</span>
-              <span class="source">來源：{{ sourceText(d) }}</span>
-              <span v-if="d.afterEnd" class="tag">結束後</span>
+              <div class="death">
+                <span class="time">{{ elapsed(d.offsetMs) }}</span>
+                <span>玩家 {{ d.player }}（{{ jobOf(d.player) }}）</span>
+                <span class="source">來源：{{ sourceText(d.source) }}</span>
+                <span v-if="d.afterEnd" class="tag">結束後</span>
+                <button
+                  type="button"
+                  class="player"
+                  :aria-expanded="openDeath === deathKey(i)"
+                  @click="toggleDeath(i)"
+                >
+                  死前經過
+                </button>
+              </div>
+              <template v-if="openDeath === deathKey(i)">
+                <p v-if="d.recap.length === 0">
+                  死前 15 秒內沒有這位玩家受到傷害或治療的紀錄。
+                </p>
+                <div v-else class="scroll">
+                  <table class="recap">
+                    <thead>
+                      <tr>
+                        <th>距死亡</th>
+                        <th>技能</th>
+                        <th>來源</th>
+                        <th>數值</th>
+                        <th>命中前 HP</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(e, j) in d.recap"
+                        :key="j"
+                        :class="{ lethal: lethal(e) }"
+                      >
+                        <td>{{ seconds(e.offsetMs) }}</td>
+                        <td>{{ recapName(e) }}</td>
+                        <td>{{ sourceText(e.source) }}</td>
+                        <td>
+                          <span v-if="e.damage > 0" class="damage"
+                            >−{{ number.format(e.damage) }}</span
+                          >
+                          <span v-if="e.heal > 0" class="heal"
+                            >+{{ number.format(e.heal) }}</span
+                          >
+                          <span v-if="lethal(e)" class="tag">≥ HP</span>
+                        </td>
+                        <td>{{ hpText(e) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
             </li>
           </ol>
         </template>
@@ -267,7 +338,8 @@ onBeforeUnmount(() => {
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
       覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
       死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
-      秒內的死亡仍算入該場，標為「結束後」。
+      秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
+      筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。
     </footer>
   </main>
 </template>
@@ -467,11 +539,45 @@ h2 {
   font-size: 14px;
 }
 .deaths li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
   padding: 8px 0;
   border-top: 1px solid var(--line);
+}
+.death {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.death button {
+  margin-left: auto;
+}
+.recap {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.recap td,
+.recap th {
+  padding: 6px 0;
+}
+.recap td + td,
+.recap th + th {
+  padding-left: 12px;
+}
+.recap td:nth-child(2),
+.recap td:nth-child(3),
+.recap th:nth-child(2),
+.recap th:nth-child(3) {
+  text-align: left;
+}
+.recap .damage {
+  color: #ff9b8f;
+}
+.recap .heal {
+  color: var(--accent);
+}
+.recap tr.lethal td {
+  color: white;
+  font-weight: 600;
 }
 .deaths .time {
   min-width: 6ch;

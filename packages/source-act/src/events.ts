@@ -40,6 +40,14 @@ export type Effect =
       critical: boolean;
       directHit: boolean;
     }>
+  // Effect type 04; the amount uses the damage encoding (the LogGuide decodes heals the same way).
+  | Readonly<{
+      kind: "heal";
+      flags: string;
+      value: string;
+      amount: number;
+      critical: boolean;
+    }>
   | Readonly<{ kind: "other"; flags: string; value: string }>;
 
 export type ActionEffect = Source &
@@ -52,6 +60,9 @@ export type ActionEffect = Source &
     actionName: string;
     targetId: string;
     targetName: string;
+    // Target HP as logged on the line (before this effect applies); undefined when not a plain decimal.
+    targetHp: number | undefined;
+    targetMaxHp: number | undefined;
     sequence: string;
     targetIndex: number;
     targetCount: number;
@@ -112,6 +123,22 @@ export type Death = Source &
     checksum: string;
   }>;
 
+// 24 DoT/HoT tick on the target; amount is hex on the line. HP is the target's as logged.
+export type Periodic = Source &
+  Readonly<{
+    type: "periodic";
+    which: "DoT" | "HoT";
+    targetId: string;
+    targetName: string;
+    effectId: number;
+    amount: number;
+    targetHp: number | undefined;
+    targetMaxHp: number | undefined;
+    sourceId: string;
+    sourceName: string;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -122,6 +149,7 @@ export type ActEvent =
   | StatusChange
   | PartyList
   | Death
+  | Periodic
   | RawEvent;
 
 export type ActEventItem =
@@ -134,6 +162,7 @@ const typedKinds = new Set([
   "11",
   "21",
   "22",
+  "24",
   "25",
   "26",
   "30",
@@ -153,6 +182,10 @@ const outcomes: Readonly<Record<number, "damage" | "blocked" | "parried">> = {
 // 0x4000 mask the bytes ABCD give D A B. The percentage byte is not decoded.
 function damageOf(value: number): number | undefined {
   if (value & 0x100) return undefined;
+  return amountOf(value);
+}
+
+function amountOf(value: number): number {
   if (value & 0x4000) {
     return (
       ((value & 0xff) << 16) |
@@ -167,6 +200,15 @@ function effectOf(flags: string, value: string): Effect | undefined {
   const f = Number.parseInt(flags, 16);
   const v = Number.parseInt(value, 16);
   if (f === 0 && v === 0) return undefined;
+  if ((f & 0xff) === 4) {
+    return Object.freeze({
+      kind: "heal",
+      flags,
+      value,
+      amount: amountOf(v),
+      critical: (f & 0x2000) !== 0,
+    });
+  }
   const outcome = outcomes[f & 0xff];
   if (outcome === undefined)
     return Object.freeze({ kind: "other", flags, value });
@@ -216,12 +258,46 @@ function interpretAction(record: ActRecord): ActEvent | undefined {
     actionName: at(3),
     targetId: at(4),
     targetName: at(5),
+    targetHp: decimalOf(at(22)),
+    targetMaxHp: decimalOf(at(23)),
     sequence: at(42),
     targetIndex,
     targetCount,
     ownerId: /^0*$/.test(owner) ? undefined : owner,
     effects: Object.freeze(effects),
     checksum: at(52),
+  });
+}
+
+const decimalOf = (text: string) =>
+  /^\d{1,15}$/.test(text) ? Number(text) : undefined;
+
+// Field layout: LogGuide line 24 minus type and timestamp (29 fields with the checksum); MP, positions and the
+// source's HP are not read.
+function interpretPeriodic(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 29) return undefined;
+  const at = (i: number) => fields[i] as string;
+  const which = at(2);
+  if (which !== "DoT" && which !== "HoT") return undefined;
+  if (![at(0), at(3), at(4), at(15)].every((v) => hex.test(v))) {
+    return undefined;
+  }
+  return Object.freeze({
+    type: "periodic",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    which,
+    targetId: at(0),
+    targetName: at(1),
+    effectId: Number.parseInt(at(3), 16),
+    amount: Number.parseInt(at(4), 16),
+    targetHp: decimalOf(at(5)),
+    targetMaxHp: decimalOf(at(6)),
+    sourceId: at(15),
+    sourceName: at(16),
+    checksum: at(28),
   });
 }
 
@@ -341,6 +417,7 @@ function interpretDeath(record: ActRecord): ActEvent | undefined {
 
 function interpret(record: ActRecord): ActEvent | undefined {
   if (record.kind === "25") return interpretDeath(record);
+  if (record.kind === "24") return interpretPeriodic(record);
   if (record.kind === "11") return interpretParty(record);
   if (record.kind === "26" || record.kind === "30") {
     return interpretStatus(record);

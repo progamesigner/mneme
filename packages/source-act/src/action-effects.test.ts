@@ -7,6 +7,7 @@ const zeros = (n: number) => Array<string>(n).fill("0");
 
 type Spec = {
   kind?: "21" | "22";
+  hp?: [string, string];
   src?: string;
   target?: string;
   action?: string;
@@ -22,6 +23,7 @@ function line(spec: Spec = {}): string {
   const pairs = [...(spec.pairs ?? [])];
   while (pairs.length < 16) pairs.push("0");
   const tail = zeros(30);
+  [tail[0], tail[1]] = spec.hp ?? ["0", "0"];
   tail[20] = "0000DB6E"; // sequence
   tail[21] = spec.index ?? "0";
   tail[22] = spec.count ?? "1";
@@ -68,6 +70,8 @@ test("a single damaging hit becomes a typed action effect", () => {
       actionName: "Ability",
       targetId: "40001299",
       targetName: "Target",
+      targetHp: 0,
+      targetMaxHp: 0,
       sequence: "0000DB6E",
       targetIndex: 0,
       targetCount: 1,
@@ -231,4 +235,40 @@ test("owner id is read from field 45; all-zero or empty means no owner", () => {
   expect(
     effectsOf(decode(line({ owner: "10ff0002" }))[0] as never).ownerId,
   ).toBe("10ff0002");
+});
+
+test("effect type 04 is a heal with the damage encoding; target HP is read as logged", () => {
+  const e = effectsOf(
+    decode(
+      line({
+        target: "10FF0002",
+        pairs: ["4", "1BE90000", "2004", "423F4000"],
+        hp: ["78754", "129484"],
+      }),
+    )[0] as never,
+  );
+  expect(e.effects).toEqual([
+    {
+      kind: "heal",
+      flags: "4",
+      value: "1BE90000",
+      amount: 7145,
+      critical: false,
+    },
+    {
+      kind: "heal",
+      flags: "2004",
+      value: "423F4000",
+      amount: 0x423f,
+      critical: true,
+    },
+  ]);
+  expect([e.targetHp, e.targetMaxHp]).toEqual([78754, 129484]);
+  for (const hp of [
+    ["", ""],
+    ["1.5", "x"],
+  ] as [string, string][]) {
+    const odd = effectsOf(decode(line({ hp }))[0] as never);
+    expect([odd.targetHp, odd.targetMaxHp]).toEqual([undefined, undefined]);
+  }
 });

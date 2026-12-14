@@ -83,6 +83,8 @@ const hit = (line: number, window: number, source: string): AttributedItem => ({
     actionName: "a",
     targetId: "40000001",
     targetName: "t",
+    targetHp: undefined,
+    targetMaxHp: undefined,
     sequence: "0",
     targetIndex: 0,
     targetCount: 1,

@@ -18,14 +18,18 @@ const PIPE = 124;
 // Fields after kind and timestamp in a 21/22 line (LogGuide line 21 layout, as in events.ts).
 const ACTION_FIELDS = 53;
 
+// Fields after kind and timestamp in a 24 line (LogGuide line 24, as in events.ts).
+const PERIODIC_FIELDS = 29;
+
 // Fields after kind and timestamp in a 26/30 line (LogGuide lines 26 and 30, as in events.ts).
 const STATUS_FIELDS = 11;
 
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
-// summaryKinds plus the status lines (26, 30) that uptime reads and the deaths (25).
+// summaryKinds plus the status lines (26, 30) that uptime reads, and the deaths (25) with their DoT/HoT ticks (24).
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
+  "24",
   "25",
   "26",
   "30",
@@ -37,7 +41,8 @@ export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
 // those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order; the DeathItems hold the rows of
-// playerDeaths(decodeActEvents(chunks, reportKinds)), in order, and 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
+// playerDeaths(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
 // target cannot change the result, so they are not read further.
@@ -70,6 +75,38 @@ function* inputs(
   // ignoreBOM keeps a leading U+FEFF in a name, as the line decoder does.
   const names = new TextDecoder("utf-8", { ignoreBOM: true });
   const named = new Map<number, { bytes: Uint8Array; name: string }>();
+  const actionNames = new Map<number, { bytes: Uint8Array; name: string }>();
+  const sourceNames = new Map<number, { bytes: Uint8Array; name: string }>();
+  // Names repeat per key, so decode only when the bytes differ from the last ones seen.
+  const nameOf = (
+    cache: Map<number, { bytes: Uint8Array; name: string }>,
+    key: number,
+    bytes: Uint8Array,
+  ) => {
+    let known = cache.get(key);
+    if (
+      known === undefined ||
+      known.bytes.length !== bytes.length ||
+      !known.bytes.every((v, i) => v === bytes[i])
+    ) {
+      known = { bytes: bytes.slice(), name: names.decode(bytes) };
+      cache.set(key, known);
+    }
+    return known.name;
+  };
+  // Id text as logged, cached per id value like the names.
+  const ids = new Map<number, { bytes: Uint8Array; name: string }>();
+  // As decimalOf in events.ts: 1-15 digits, else undefined.
+  const decimal = (b: Uint8Array, from: number, to: number) => {
+    if (to - from < 1 || to - from > 15) return undefined;
+    let value = 0;
+    for (let i = from; i < to; i++) {
+      const c = b[i] as number;
+      if (c < 48 || c > 57) return undefined;
+      value = value * 10 + c - 48;
+    }
+    return value;
+  };
   const closeWindows = () => {
     for (const item of encounters) {
       if (item.type !== "encounter") continue;
@@ -82,6 +119,7 @@ function* inputs(
     encounters.length = 0;
   };
   const pairs = new Array<number>(16).fill(0);
+  const spans = new Array<number>(34).fill(0);
   // "YYYY-MM-DDT" of a timestamp the decoder accepted, and that day's epoch ms.
   let date = new Uint8Array(0);
   let dateMs = 0;
@@ -122,7 +160,10 @@ function* inputs(
         if (death) uptime.push(Object.freeze({ type: "death", death }));
       } else if (event.type === "party-list") {
         party.observe(event, scanner.window);
+      } else if (event.type === "periodic") {
+        deaths.tick(event);
       } else if (event.type === "action-effect") {
+        deaths.hit(event);
         const window = scanner.window;
         for (const input of combatInput([
           { type: "action-effect", event, window },
@@ -251,12 +292,13 @@ function* inputs(
     return p;
   };
 
-  // Damage inputs of a 21/22 line, or false when the decoder must read it.
+  // Damage inputs of a 21/22 line, or a recap entry when it is on a player; false when the decoder must read it.
   const fast = (
     b: Uint8Array,
     from: number,
     limit: number,
-    windowId: number,
+    windowId: number | undefined,
+    lineNumber: number,
   ): boolean => {
     if (b[from] !== 50 || (b[from + 1] !== 49 && b[from + 1] !== 50)) {
       return false;
@@ -270,9 +312,13 @@ function* inputs(
     let target = 0;
     let owner = 0;
     let targetIndex = 0;
+    let actionId = 0;
+    // Start and end of fields 0-5 (ids and names) and 22-23 (target HP).
+    const at = spans;
     let field = 0;
     for (p++; ; field++) {
       let value = 0;
+      const start = p;
       if (
         field === 0 ||
         field === 2 ||
@@ -282,6 +328,7 @@ function* inputs(
         value = hex(b, p, limit);
         if (value < 0) return false;
         if (field === 0) source = value;
+        else if (field === 2) actionId = value;
         else if (field === 4) target = value;
         else if (field >= 6) pairs[field - 6] = value;
         p = end;
@@ -305,14 +352,64 @@ function* inputs(
         p = text(b, p, limit);
         if (p < 0) return false;
       }
+      if (field < 6) {
+        at[field * 2] = start;
+        at[field * 2 + 1] = p;
+      } else if (field === 22 || field === 23) {
+        at[field * 2 - 32] = start;
+        at[field * 2 - 31] = p;
+      }
       if (p >= limit) break;
       if (b[p] !== PIPE) return false;
       p++;
     }
     if (field !== ACTION_FIELDS - 1) return false;
 
+    if (isPlayer(target)) {
+      // As deathTracker.hit: damage figures and heals on a player go to its recap.
+      let damage = 0;
+      let heal = 0;
+      for (let i = 0; i < 16; i += 2) {
+        const f = (pairs[i] as number) & 0xff;
+        const v = pairs[i + 1] as number;
+        if (f !== 3 && f !== 5 && f !== 6 && f !== 4) continue;
+        if (f !== 4 && v & 0x100) continue;
+        const amount =
+          v & 0x4000
+            ? ((v & 0xff) << 16) |
+              (((v >>> 24) & 0xff) << 8) |
+              ((v >>> 16) & 0xff)
+            : v >>> 16;
+        if (f === 4) heal += amount;
+        else damage += amount;
+      }
+      if (damage === 0 && heal === 0) return true;
+      deaths.remember(nameOf(ids, target, b.subarray(at[8], at[9])), {
+        lineNumber,
+        timeMs,
+        kind: "action",
+        id: actionId,
+        name: nameOf(
+          actionNames,
+          actionId,
+          b.subarray(at[6] as number, at[7] as number),
+        ),
+        sourceId: nameOf(ids, source, b.subarray(at[0], at[1])),
+        sourceName: nameOf(
+          sourceNames,
+          source,
+          b.subarray(at[2] as number, at[3] as number),
+        ),
+        damage,
+        heal,
+        hp: decimal(b, at[12] as number, at[13] as number),
+        maxHp: decimal(b, at[14] as number, at[15] as number),
+      });
+      return true;
+    }
+    if (windowId === undefined) return true;
     const player = isPlayer(source) ? source : owner;
-    if (player === 0 || !isPlayer(player) || isPlayer(target)) return true;
+    if (player === 0 || !isPlayer(player)) return true;
     for (let i = 0; i < 16; i += 2) {
       const f = pairs[i] as number;
       const v = pairs[i + 1] as number;
@@ -329,6 +426,83 @@ function* inputs(
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
     }
+    return true;
+  };
+
+  // A well-formed 24 line on a player goes to its recap (as deathTracker.tick); false when the decoder must read it.
+  const fastPeriodic = (
+    b: Uint8Array,
+    from: number,
+    limit: number,
+    lineNumber: number,
+  ): boolean => {
+    const timeMs = stamp(b, from + 3, limit);
+    if (timeMs < 0) return false;
+    let p = end + 1;
+    const at = spans;
+    let source = 0;
+    let target = 0;
+    let effectId = 0;
+    let amount = 0;
+    let field = 0;
+    for (; ; field++) {
+      const start = p;
+      if (field === 0 || field === 3 || field === 4 || field === 15) {
+        const value = hex(b, p, limit);
+        if (value < 0) return false;
+        // Nothing on a non-player target reaches the result, valid line or not.
+        if (field === 0 && !isPlayer(value)) return true;
+        if (field === 0) target = value;
+        else if (field === 3) effectId = value;
+        else if (field === 4) amount = value;
+        else if (field === 15) source = value;
+        p = end;
+      } else {
+        p = text(b, p, limit);
+        if (p < 0) return false;
+      }
+      if (
+        field <= 2 ||
+        field === 5 ||
+        field === 6 ||
+        field === 15 ||
+        field === 16
+      ) {
+        at[field * 2] = start;
+        at[field * 2 + 1] = p;
+      }
+      if (p >= limit) break;
+      if (b[p] !== PIPE) return false;
+      p++;
+    }
+    if (field !== PERIODIC_FIELDS - 1) return false;
+    // "DoT" or "HoT" exactly.
+    const w = at[4] as number;
+    if (
+      (at[5] as number) - w !== 3 ||
+      (b[w] !== 68 && b[w] !== 72) ||
+      b[w + 1] !== 111 ||
+      b[w + 2] !== 84
+    )
+      return false;
+    const dot = b[w] === 68;
+    deaths.remember(nameOf(ids, target, b.subarray(at[0], at[1])), {
+      lineNumber,
+      timeMs,
+      kind: dot ? "dot" : "hot",
+      id: effectId,
+      name: "",
+      sourceId: nameOf(ids, source, b.subarray(at[30], at[31])),
+      sourceName: nameOf(
+        sourceNames,
+        source,
+        b.subarray(at[32] as number, at[33] as number),
+      ),
+      damage: dot ? amount : 0,
+      heal: dot ? 0 : amount,
+      hp: decimal(b, at[10] as number, at[11] as number),
+      maxHp: decimal(b, at[12] as number, at[13] as number),
+    });
     return true;
   };
 
@@ -439,13 +613,16 @@ function* inputs(
         decode(bytes, from, to, terminated, lineNumber, byteOffset);
         return;
       }
-      const action = b0 === 50 && (b1 === 49 || b1 === 50) && lineNumber > 1;
-      if (action && window === undefined) return;
       if (
-        action &&
-        window !== undefined &&
-        fast(bytes, from, limit, window.lineNumber)
-      ) {
+        lineNumber > 1 &&
+        b0 === 50 &&
+        b1 === 52 &&
+        bytes[from + 2] === PIPE &&
+        fastPeriodic(bytes, from, limit, lineNumber)
+      )
+        return;
+      const action = b0 === 50 && (b1 === 49 || b1 === 50) && lineNumber > 1;
+      if (action && fast(bytes, from, limit, window?.lineNumber, lineNumber)) {
         return;
       }
       decode(bytes, from, to, terminated, lineNumber, byteOffset);
