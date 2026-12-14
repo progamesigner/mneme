@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildReport } from "./report";
+import { binSeries, buildReport } from "./report";
 
 const encoder = new TextEncoder();
 const T = (s: number, ms = 0) =>
@@ -320,4 +320,30 @@ test("rows carry damage taken and direct healing; the window carries HoT ticks",
     [2, 50000 + 0x30, 0],
   ]);
   expect(w?.hot).toBe(0x500);
+});
+
+test("each summarized window has per-second damage per player and for the team", () => {
+  const report = buildReport(chunks(log));
+  // Window 1 runs 1 s to 5 s; the hit 400 ms after the end lands in the last bucket.
+  expect(report.windows[0]?.series).toEqual({
+    bucketMs: 1000,
+    total: [0, 3000, 1000, 1000],
+    players: [
+      { player: 1, buckets: [0, 3000, 0, 1000] },
+      { player: 2, buckets: [0, 0, 1000, 0] },
+    ],
+  });
+  expect(report.windows[1]?.series).toBeUndefined();
+});
+
+test("binSeries merges buckets into at most maxBars bars of DPS; a short last bar uses its own length", () => {
+  const buckets = [1000, 2000, 3000, 4000, 5000, 6000, 7000];
+  expect(binSeries(buckets, 1000, 6500, 3)).toEqual({
+    binMs: 3000,
+    dps: [2000, 5000, 7000 / 0.5],
+  });
+  expect(binSeries(buckets, 1000, 6500, 10)).toEqual({
+    binMs: 1000,
+    dps: [1000, 2000, 3000, 4000, 5000, 6000, 7000 / 0.5],
+  });
 });

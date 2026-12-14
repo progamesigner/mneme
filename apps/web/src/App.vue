@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Activity } from "@lucide/vue";
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+} from "vue";
+import DamageTimeline from "./DamageTimeline.vue";
 import type { DeathSource, EffectUptime, RecapReport, Report } from "./report";
 import type { WorkerMessage } from "./report.worker";
 
@@ -50,6 +58,12 @@ const sourceText = (source: DeathSource) =>
       ? `玩家 ${source.player}`
       : "未記錄";
 const deathKey = (i: number) => `${current.value?.windowId}:${i}`;
+// A marker on the timeline opens that death's recap and brings it into view.
+const showDeath = async (i: number) => {
+  openDeath.value = deathKey(i);
+  await nextTick();
+  document.getElementById(`death-${i}`)?.scrollIntoView({ block: "nearest" });
+};
 const toggleDeath = (i: number) => {
   openDeath.value = openDeath.value === deathKey(i) ? undefined : deathKey(i);
 };
@@ -273,6 +287,8 @@ onBeforeUnmount(() => {
             右側欄是團隊增益的覆蓋率；點選玩家可列出他身上所有狀態的覆蓋率。
           </p>
           <p v-else>這場沒有團隊增益；點選玩家可列出他身上所有狀態的覆蓋率。</p>
+          <h2>時間軸</h2>
+          <DamageTimeline :window="current" @death="showDeath" />
           <p v-if="current.hot > 0">
             持續回復（HoT）共 {{ number.format(current.hot) }}：ACT
             把同一位玩家身上所有 HoT
@@ -281,7 +297,7 @@ onBeforeUnmount(() => {
           <h2>死亡</h2>
           <p v-if="current.deaths.length === 0">這場沒有玩家死亡。</p>
           <ol v-else class="deaths">
-            <li v-for="(d, i) in current.deaths" :key="i">
+            <li v-for="(d, i) in current.deaths" :id="`death-${i}`" :key="i">
               <div class="death">
                 <span class="time">{{ elapsed(d.offsetMs) }}</span>
                 <span>玩家 {{ d.player }}（{{ jobOf(d.player) }}）</span>

@@ -327,6 +327,20 @@
 合成測試的隨機紀錄比對兩條路徑，刻意改壞快速路徑的「敵方才算承傷」「治療算給擁有者」「DoT 算承傷」「HoT 累加」「非玩家目標的治療」或一般路徑的時間範圍與友方判斷，測試都會失敗。
 報表拿掉 `taken`、`healing`、`hot`、`deaths` 後 JSON 雜湊仍和死亡功能之前相同。Node 速度與死前回放版相同（1210 約 0.5–0.66 秒）。
 
+### 時間軸（每秒傷害）
+
+`seriesWindows(items, bucketMs = 1000)`（combat/series.ts）吃與 `summarizeWindows` 相同的輸入，只為有摘要的場次產出 `{ windowId, bucketMs, actors }`。
+`[startMs, endMs]` 切成 `ceil((end - start) / bucketMs)` 個桶（至少一個），時間戳在 `[startMs, endMs + 500 ms]` 的傷害列加到第
+`floor((t - start) / bucketMs)` 桶，超出的併入最後一桶，所以每個玩家的桶總和等於摘要的傷害，全部桶總和等於場次總傷害（隨機測試檢查）。
+`summarizeLog` 讓同一份傷害與場次輸入同時流進 `seriesTracker`，輸出 `{ type: "series", series }`。
+
+報表每場加 `series`（`total` 與依玩家編號排序的 `players`）。頁面的時間軸用 `binSeries` 把桶合併成最多 150 根長條，每根是自己時間長度內的平均 DPS
+（最後一根被場次結束截短時用實際長度），可切換全隊或單一玩家；死亡標記在死亡時間（結束後的死亡貼在右緣），點擊會展開該筆死前經過並捲到它。
+
+驗證：獨立的 private/series-expect.py（沿用 summarize-expect.py 的狀態機與解碼）寫出每場每位玩家的每秒桶，一般管線與 `summarizeLog` 在 64 KiB 與
+4097 B 下都是 0 筆不一致（11／12／9 場、200／96／72 列，非零桶 9320／19800／18059）；改壞一個桶報 1 筆。三個邊界 mutation（不封頂最後一桶、不計寬限、
+桶數改四捨五入）都讓測試失敗。報表拿掉新欄位後雜湊不變；Node 速度與 main 相同（雜訊內）。
+
 ## 瀏覽器報表（第一個切片）
 
 - `apps/web/src/report.ts` 的 `buildReport(chunks)` 串起 `decodeActEvents`、`attributeActionEffects` 與 `summarizeWithJobs`，回傳凍結的 `{ windows, diagnostics }`。

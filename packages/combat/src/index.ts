@@ -137,3 +137,4 @@ export function* summarizeWindows(
     });
   }
 }
+export * from "./series";

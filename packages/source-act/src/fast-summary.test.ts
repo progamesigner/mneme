@@ -1,5 +1,7 @@
+import { seriesWindows, type WindowInput } from "@review/combat";
 import { expect, test } from "vitest";
 import { attributeActionEffects } from "./attribution";
+import { combatInput } from "./combat-input";
 import { playerDeaths } from "./deaths";
 import { decodeActEvents } from "./events";
 import { reportKinds, summarizeLog } from "./fast-summary";
@@ -42,16 +44,30 @@ const general = (bytes: Uint8Array) => ({
   uptime: [...statusUptime(decodeActEvents([bytes], reportKinds), groups)],
   deaths: [...playerDeaths(decodeActEvents([bytes], reportKinds))],
   healing: [...takenAndHealing(decodeActEvents([bytes], reportKinds))],
+  series: [
+    ...seriesWindows(
+      [
+        ...combatInput(
+          attributeActionEffects(decodeActEvents([bytes], summaryKinds)),
+        ),
+      ].filter((i): i is WindowInput => i.type !== "diagnostic"),
+    ),
+  ],
 });
 const fast = (chunks: Iterable<Uint8Array>) => {
   const items = [...summarizeLog(chunks, groups)];
   return {
     summary: items.filter(
-      (i) => i.type !== "uptime" && i.type !== "death" && i.type !== "healing",
+      (i) =>
+        i.type !== "uptime" &&
+        i.type !== "death" &&
+        i.type !== "healing" &&
+        i.type !== "series",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
     healing: items.flatMap((i) => (i.type === "healing" ? [i.healing] : [])),
+    series: items.flatMap((i) => (i.type === "series" ? [i.series] : [])),
   };
 };
 
@@ -257,6 +273,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let taken = 0;
   let healed = 0;
   let hot = 0;
+  let buckets = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -270,6 +287,9 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     deaths += expected.deaths.filter((d) => d.windowId !== undefined).length;
     late += expected.deaths.filter((d) => d.afterEnd).length;
     for (const d of expected.deaths) recap += d.recap.length;
+    for (const w of expected.series)
+      for (const a of w.actors)
+        buckets += a.buckets.filter((v) => v > 0).length;
     for (const w of expected.healing) {
       hot += w.hot > 0 ? 1 : 0;
       for (const row of w.rows) {
@@ -295,7 +315,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(taken).toBeGreaterThan(10);
   expect(healed).toBeGreaterThan(50);
   expect(hot).toBeGreaterThan(2);
-});
+  expect(buckets).toBeGreaterThan(20);
+}, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
   const at = "2026-12-13T12:00:01.000+08:00";

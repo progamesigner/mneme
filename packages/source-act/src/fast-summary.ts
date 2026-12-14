@@ -1,4 +1,4 @@
-import type { ActorId } from "@review/combat";
+import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
 import { combatInput, partyTracker } from "./combat-input";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
@@ -39,12 +39,16 @@ export const reportKinds: ReadonlySet<string> = new Set([
 export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
 export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
 export type HealingItem = Readonly<{ type: "healing"; healing: HealingWindow }>;
+export type SeriesItem = Readonly<{ type: "series"; series: WindowSeries }>;
+// Items that come out beside the job summaries, before the next one.
+type SideItem = UptimeItem | DeathItem | HealingItem | SeriesItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
 // those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order; the DeathItems hold the rows of
 // playerDeaths(decodeActEvents(chunks, reportKinds)), in order; the HealingItems hold the windows of
-// takenAndHealing(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// takenAndHealing(decodeActEvents(chunks, reportKinds)), in order; the SeriesItems hold the windows of
+// seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds))). 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -52,13 +56,21 @@ export type HealingItem = Readonly<{ type: "healing"; healing: HealingWindow }>;
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
   groups: ReadonlyMap<number, string> = new Map(),
-): Generator<
-  JobSummaryItem | UptimeItem | DeathItem | HealingItem,
-  void,
-  undefined
-> {
-  const uptime: (UptimeItem | DeathItem | HealingItem)[] = [];
-  for (const item of summarizeJobInputs(inputs(chunks, uptime, groups))) {
+): Generator<JobSummaryItem | SideItem, void, undefined> {
+  const uptime: SideItem[] = [];
+  const series = seriesTracker();
+  // The same damage and window inputs feed the per-second series.
+  function* tee(items: Iterable<JobInput>) {
+    for (const input of items) {
+      if (input.type !== "combatant" && input.type !== "diagnostic") {
+        const found = series.observe(input);
+        if (found)
+          uptime.push(Object.freeze({ type: "series", series: found }));
+      }
+      yield input;
+    }
+  }
+  for (const item of summarizeJobInputs(tee(inputs(chunks, uptime, groups)))) {
     yield* uptime.splice(0);
     yield item;
   }
@@ -67,7 +79,7 @@ export function* summarizeLog(
 
 function* inputs(
   chunks: Iterable<Uint8Array>,
-  uptime: (UptimeItem | DeathItem | HealingItem)[],
+  uptime: SideItem[],
   groups: ReadonlyMap<number, string>,
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];

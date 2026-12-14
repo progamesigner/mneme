@@ -1,3 +1,4 @@
+import type { WindowSeries } from "@review/combat";
 import {
   type HealingWindow,
   type PlayerDeath,
@@ -58,6 +59,13 @@ export type DeathReport = Readonly<{
   // Oldest first.
   recap: readonly RecapReport[];
 }>;
+export type ReportSeries = Readonly<{
+  bucketMs: number;
+  // Team damage per bucket from the window start.
+  total: readonly number[];
+  // Sorted by player number.
+  players: readonly Readonly<{ player: number; buckets: readonly number[] }>[];
+}>;
 export type BuffColumn = Readonly<{ effectId: number; name: string }>;
 // One column per cactbot entry: embolden's party (511) and caster (4D7) ids count as one buff.
 export type MergedColumn = Readonly<{ group: string; name: string }>;
@@ -77,6 +85,8 @@ export type WindowReport = Readonly<{
   deaths: readonly DeathReport[];
   // HoT ticks on players in the window; a tick sums every HoT on its target, so it has no single healer.
   hot: number;
+  // Damage per second bucket, for windows with a summary.
+  series: ReportSeries | undefined;
 }>;
 export type Report = Readonly<{
   windows: readonly WindowReport[];
@@ -130,6 +140,51 @@ function mergedOf(found: readonly EffectUptime[][]): MergedColumn[] {
   return [...columns].map(([group, name]) => Object.freeze({ group, name }));
 }
 
+// Rows are numbered before this runs, so every actor with damage has a number.
+function seriesOf(
+  window: WindowSeries | undefined,
+  players: ReadonlyMap<number, number>,
+): ReportSeries | undefined {
+  if (window === undefined) return undefined;
+  const length = window.actors[0]?.buckets.length ?? 0;
+  const total = new Array<number>(length).fill(0);
+  for (const { buckets } of window.actors)
+    buckets.forEach((v, i) => {
+      total[i] = (total[i] as number) + v;
+    });
+  const list = window.actors
+    .map((a) =>
+      Object.freeze({ player: players.get(a.actor) ?? 0, buckets: a.buckets }),
+    )
+    .sort((a, b) => a.player - b.player);
+  return Object.freeze({
+    bucketMs: window.bucketMs,
+    total: Object.freeze(total),
+    players: Object.freeze(list),
+  });
+}
+
+// Merges buckets into at most maxBars bars; each bar is damage per second over its own span, so a last bar cut
+// short by the window end is not understated.
+export function binSeries(
+  buckets: readonly number[],
+  bucketMs: number,
+  durationMs: number,
+  maxBars: number,
+) {
+  const per = Math.max(1, Math.ceil(buckets.length / maxBars));
+  const binMs = per * bucketMs;
+  const dps: number[] = [];
+  for (let i = 0; i < buckets.length; i += per) {
+    let sum = 0;
+    for (let j = i; j < i + per && j < buckets.length; j++)
+      sum += buckets[j] as number;
+    const span = Math.min(binMs, durationMs - (i / per) * binMs);
+    dps.push(span > 0 ? sum / (span / 1000) : 0);
+  }
+  return { binMs, dps };
+}
+
 function figuresOf(window: HealingWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
   return { taken: row?.taken ?? 0, healing: row?.healing ?? 0 };
@@ -141,6 +196,7 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const windows: Omit<WindowReport, "deaths">[] = [];
   const uptime = new Map<number, UptimeWindow>();
   const healing = new Map<number, HealingWindow>();
+  const series = new Map<number, WindowSeries>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
@@ -151,6 +207,10 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       const list = deaths.get(windowId) ?? [];
       list.push(item.death);
       deaths.set(windowId, list);
+      continue;
+    }
+    if (item.type === "series") {
+      series.set(item.series.windowId, item.series);
       continue;
     }
     if (item.type === "healing") {
@@ -214,7 +274,12 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       partyBuffs: Object.freeze(partyBuffs),
       mergedBuffs: Object.freeze(mergedBuffs),
       hot: healed?.hot ?? 0,
+      series:
+        skills.status === "summary"
+          ? seriesOf(series.get(windowId), players)
+          : undefined,
     });
+    series.delete(windowId);
   }
   const number = (id: string) => {
     const actor = Number.parseInt(id, 16);
