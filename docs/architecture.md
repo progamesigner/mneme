@@ -506,6 +506,15 @@ Node 上暖機後每 100 MB 約 0.3 秒，一般管線約 2.5 秒。剩下的時
 遠端瀏覽器（只走區網，沒開公開通道）用兩份合成紀錄加一份文字檔：文字檔標為略過，兩天的場次依時間排序並顯示日期，第二天的玩家沿用編號；
 重複加入同一檔案被略過；70 MB 合成紀錄讀到 24 MB 時停止，已讀完的檔案留著。320px 寬時檔案表可左右捲動，頁面本身不捲動。
 
+### 離線使用
+
+- vite-plugin-pwa（generateSW、autoUpdate、以 script 註冊）在建置時產生 service worker，預先快取全部建置檔：頁面、樣式、主程式、報表 Worker 與註冊腳本（5 個檔案，約 197 KiB）。
+  不產生 manifest，頁面不需要安裝。Workbox 在新版本全部下載完成後才切換快取，下載中斷就繼續用舊版。
+- 驗證：遠端 Chrome 以 `--unsafely-treat-insecure-origin-as-secure` 把區網測試網址當成安全來源（service worker 需要安全來源；正式站在 HTTPS 上不需要），
+  第一次載入後快取有 5 個檔案；切到離線（測試請求失敗）後重新整理，頁面由 service worker 提供，再匯入兩份紀錄，
+  從沒載入過的報表 Worker 也從快取取得，兩份都讀出場次。測試紀錄放在另一個快取，測完刪除。
+- 依賴：vite-plugin-pwa 2.0.0 與 workbox-build 7.4.1，只在建置時使用；npm audit 列出 4 個 moderate（minimatch，建置工具鏈）。
+
 ## 資料安全與不可變狀態
 
 - 核心只依賴純 TypeScript。禁用 DOM、Vue、網路、資料庫及隱含的系統時間。外部輸入先驗證，可採 Valibot 或 Zod。type-fest Tagged 區分 ID 與單位。

@@ -171,6 +171,9 @@ Do not upload logs, publish, deploy, or push without a request.
 - Names: playerNames (names.ts) yields a row per 03 name change on a player id; summarizeLog yields name items; Report.names maps player number to the
   latest name. The page shows numbers by default; the 顯示角色名稱 checkbox swaps in names (not stored). Verified with private/names-expect.py: 0 mismatches.
 
+- Offline: vite-plugin-pwa (generateSW, autoUpdate, script register, no manifest) precaches all 5 built files. Verified in the remote Chrome (test origin
+  treated as secure): offline reload serves the page and the never-loaded report worker from the cache and reads two logs. Service workers need HTTPS in production.
+
 ## Next task for 1.0
 
 Ask the user (via t1xh) for the next 1.0 feature (timeline and overheal are done). Report each milestone or blocker with hc send t1xh.

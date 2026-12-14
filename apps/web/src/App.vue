@@ -662,7 +662,8 @@ onBeforeUnmount(() => {
       </template>
     </section>
     <footer>
-      DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500
+      開過一次之後，這個頁面可以離線使用。DPS 以 ACT
+      記錄的進出戰鬥時間為分母，結束後 500
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
       場次依進入地區的時段分組；通關與滅團取自 ACT
       記下的副本勝利與淡出／淡入訊號（cactbot LogGuide 第 33
