@@ -1,5 +1,5 @@
 import type { ActorId } from "@review/combat";
-import { combatInput } from "./combat-input";
+import { combatInput, partyTracker } from "./combat-input";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
 import { type ActEventItem, typeItem } from "./events";
@@ -33,15 +33,16 @@ export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
 
 // Two streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
-// those of statusUptime(decodeActEvents(chunks, reportKinds)), in order. A 21/22 line inside a window and a 26/30
+// those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
 // target cannot change the result, so they are not read further.
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
+  groups: ReadonlyMap<number, string> = new Map(),
 ): Generator<JobSummaryItem | UptimeItem, void, undefined> {
   const uptime: UptimeItem[] = [];
-  for (const item of summarizeJobInputs(inputs(chunks, uptime))) {
+  for (const item of summarizeJobInputs(inputs(chunks, uptime, groups))) {
     yield* uptime.splice(0);
     yield item;
   }
@@ -51,6 +52,7 @@ export function* summarizeLog(
 function* inputs(
   chunks: Iterable<Uint8Array>,
   uptime: UptimeItem[],
+  groups: ReadonlyMap<number, string>,
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];
   const records: ActItem[] = [];
@@ -58,7 +60,8 @@ function* inputs(
   const encounters: EncounterItem[] = [];
   const parser = lineParser(reportKinds, records);
   const scanner = encounterScanner();
-  const tracker = uptimeTracker();
+  const tracker = uptimeTracker(groups);
+  const party = partyTracker();
   // ignoreBOM keeps a leading U+FEFF in a name, as the line decoder does.
   const names = new TextDecoder("utf-8", { ignoreBOM: true });
   const named = new Map<number, { bytes: Uint8Array; name: string }>();
@@ -69,7 +72,7 @@ function* inputs(
       if (window)
         uptime.push(Object.freeze({ type: "uptime", uptime: window }));
     }
-    for (const input of combatInput(encounters)) out.push(input);
+    for (const input of combatInput(encounters, party)) out.push(input);
     encounters.length = 0;
   };
   const pairs = new Array<number>(16).fill(0);
@@ -108,6 +111,8 @@ function* inputs(
       remember(event.timestamp);
       if (event.type === "add-combatant") {
         out.push(Object.freeze({ type: "combatant", event }));
+      } else if (event.type === "party-list") {
+        party.observe(event, scanner.window);
       } else if (event.type === "action-effect") {
         const window = scanner.window;
         for (const input of combatInput([

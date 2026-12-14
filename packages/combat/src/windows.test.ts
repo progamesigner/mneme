@@ -139,3 +139,25 @@ test("a row stamped before the start is still dropped", () => {
   const [r] = run([dmg(1, 1, -1, 99), dmg(1, 1, 0, 1), win(1, 0, 1000)]);
   expect(damageOf(r).damage).toBe(1);
 });
+
+test("members without damage get a 0 row after the others; members alone are no skill data", () => {
+  const member = (windowId: number, actor: number): WindowInput => ({
+    type: "member",
+    windowId,
+    actor: a(actor),
+  });
+  const [r, empty] = run([
+    member(10, 3),
+    dmg(10, 1, 1000, 600),
+    member(10, 1),
+    member(20, 1),
+    win(10, 1000, 11000),
+    win(20, 12000, 13000),
+  ]);
+  if (r?.skills.status !== "summary") throw Error();
+  expect(r.skills.summary.rows).toEqual([
+    { actor: 1, damage: 600, dps: 60 },
+    { actor: 3, damage: 0, dps: 0 },
+  ]);
+  expect(empty?.skills.status).toBe("no-skill-data");
+});

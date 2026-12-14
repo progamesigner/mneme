@@ -54,8 +54,45 @@ test("a buff gained before the window counts from the window start; share uses t
         share: 0.25,
       },
     ],
+    groups: [],
   });
   expect(Object.isFrozen(w?.rows[0])).toBe(true);
+});
+
+test("a group row is the union of its effects across ids and sources, per player", () => {
+  const lines = [
+    "01|2026-12-13T12:00:00.000Z|31F|zone|c",
+    combat(0, true),
+    // Player 2: 511 from 1 over [10,30), 4D7 from itself over [20,40) and 511 from 3 over [35,45): union 35 s.
+    gain(10, "10000001", "10000002", "511", "20.00"),
+    gain(20, "10000002", "10000002", "4D7", "20.00"),
+    gain(35, "10000003", "10000002", "511", "10.00"),
+    // Player 3: only 4D7, and an effect outside every group.
+    gain(50, "10000003", "10000003", "4D7", "20.00"),
+    gain(50, "10000003", "10000003", "31", "20.00"),
+    combat(100, false),
+  ];
+  const groups = new Map([
+    [0x511, "embolden"],
+    [0x4d7, "embolden"],
+  ]);
+  const [w] = [
+    ...statusUptime(
+      decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
+      groups,
+    ),
+  ];
+  expect(w?.groups).toEqual([
+    { target: "10000002", group: "embolden", uptimeMs: 35000, share: 0.35 },
+    { target: "10000003", group: "embolden", uptimeMs: 20000, share: 0.2 },
+  ]);
+  expect(w?.rows.map((r) => [r.target, r.effectId, r.uptimeMs])).toEqual([
+    ["10000002", 0x4d7, 20000],
+    ["10000002", 0x511, 30000],
+    ["10000003", 0x31, 20000],
+    ["10000003", 0x4d7, 20000],
+  ]);
+  expect(Object.isFrozen(w?.groups[0])).toBe(true);
 });
 
 test("a 30 after the expiry ends the segment at the expiry; a refresh moves the expiry", () => {

@@ -1,5 +1,10 @@
 import { type EncounterItem, type Mark, scanEncounters } from "./encounters";
-import type { ActEventItem, ActionEffect, AddCombatant } from "./events";
+import type {
+  ActEventItem,
+  ActionEffect,
+  AddCombatant,
+  PartyList,
+} from "./events";
 
 export type AttributedItem =
   | EncounterItem
@@ -10,7 +15,9 @@ export type AttributedItem =
       window: Mark | undefined;
     }>
   // 03 lines pass through in input order so job labels can follow them.
-  | Readonly<{ type: "combatant"; event: AddCombatant }>;
+  | Readonly<{ type: "combatant"; event: AddCombatant }>
+  // 11 lines, with the window open at them, so windows can list members without damage.
+  | Readonly<{ type: "party"; event: PartyList; window: Mark | undefined }>;
 
 // Hits come out at once in input order; windows come out when they close.
 export function* attributeActionEffects(
@@ -18,7 +25,10 @@ export function* attributeActionEffects(
 ): Generator<AttributedItem, void, undefined> {
   for (const item of scanEncounters(
     items,
-    (e) => e.type === "action-effect" || e.type === "add-combatant",
+    (e) =>
+      e.type === "action-effect" ||
+      e.type === "add-combatant" ||
+      e.type === "party-list",
   )) {
     if (item.type !== "pass") yield item;
     else if (item.event.type === "action-effect") {
@@ -29,6 +39,12 @@ export function* attributeActionEffects(
       });
     } else if (item.event.type === "add-combatant") {
       yield Object.freeze({ type: "combatant", event: item.event });
+    } else if (item.event.type === "party-list") {
+      yield Object.freeze({
+        type: "party",
+        event: item.event,
+        window: item.window,
+      });
     }
   }
 }

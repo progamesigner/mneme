@@ -23,6 +23,13 @@ function random(seed: number) {
 }
 type Random = ReturnType<typeof random>;
 
+// 31 and A27 share a group, as embolden's two ids do; 312 has one of its own.
+const groups = new Map([
+  [0x31, "pair"],
+  [0xa27, "pair"],
+  [0x312, "litany"],
+]);
+
 // The reference: the general pipelines, each over its own decode.
 const general = (bytes: Uint8Array) => ({
   summary: [
@@ -30,10 +37,10 @@ const general = (bytes: Uint8Array) => ({
       attributeActionEffects(decodeActEvents([bytes], summaryKinds)),
     ),
   ],
-  uptime: [...statusUptime(decodeActEvents([bytes], reportKinds))],
+  uptime: [...statusUptime(decodeActEvents([bytes], reportKinds), groups)],
 });
 const fast = (chunks: Iterable<Uint8Array>) => {
-  const items = [...summarizeLog(chunks)];
+  const items = [...summarizeLog(chunks, groups)];
   return {
     summary: items.filter((i) => i.type !== "uptime"),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
@@ -145,6 +152,12 @@ function line(r: Random, second: number): string {
     const job = r.pick(["0", "13", "18", "2B", "2C", "7F"]);
     return `03|${at}|${id}|N|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
   }
+  if (kind < 0.26) {
+    const ids = Array.from({ length: r.int(5) }, () =>
+      r.pick([...players, ...players, ...others, "G"]),
+    );
+    return `11|${at}|${r.pick(["0", "4", "8", "x"])}|${[...ids, "c"].join("|")}`;
+  }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
   if (kind < 0.55) return statusLine(r, at);
   return actionLine(r, at);
@@ -168,21 +181,31 @@ function log(r: Random): Uint8Array {
 
 test("summarizeLog yields what the general pipelines yield on random logs and splits", () => {
   let rows = 0;
+  let zeroRows = 0;
   let uptimeRows = 0;
+  let groupRows = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
     const expected = general(bytes);
     for (const item of expected.summary)
       if (item.type === "result" && item.result.skills.status === "summary")
-        rows += item.result.skills.summary.rows.length;
-    for (const window of expected.uptime) uptimeRows += window.rows.length;
+        for (const row of item.result.skills.summary.rows) {
+          rows++;
+          if (row.damage === 0) zeroRows++;
+        }
+    for (const window of expected.uptime) {
+      uptimeRows += window.rows.length;
+      groupRows += window.groups.length;
+    }
     expect(fast([bytes]), `seed ${seed}`).toEqual(expected);
     expect(fast(split(bytes, r)), `seed ${seed}`).toEqual(expected);
   }
   // The generator must reach the fast paths with credited damage and uptime, not just fallbacks.
   expect(rows).toBeGreaterThan(30);
   expect(uptimeRows).toBeGreaterThan(50);
+  expect(zeroRows).toBeGreaterThan(20);
+  expect(groupRows).toBeGreaterThan(50);
 });
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {

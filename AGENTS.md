@@ -17,7 +17,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
-  Recognized kinds are 00, 01, 03, 21, 22, 26, 30 and 260; other kinds are retained as raw with unknown-record-type.
+  Recognized kinds are 00, 01, 03, 11, 21, 22, 26, 30 and 260; other kinds are retained as raw with unknown-record-type.
   Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 120 tests (103 source-act, 13 combat, 4 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 129 tests (110 source-act, 14 combat, 5 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -103,10 +103,16 @@ Do not upload logs, publish, deploy, or push without a request.
   the page shows the columns and expands a player on click. Real logs: 0 mismatches (both streams, 64 KiB and 4097 B); damage JSON unchanged.
   Remote browser medians 0.80, 0.69, 2.29 s (0.92, 0.92, 0.64 s per 100 MB) on a browser slower than at the earlier measurement.
 
+- Party members and merged buffs (user decision): decodeActEvents types 11 as party-list; a window's members are the list at its start plus every
+  list inside it (partyTracker, combat-input.ts); members without damage get a 0 row (combat summarize members). statusUptime(items, groups) adds
+  per-player group rows (union across a group's ids); the report merges embolden 511+4D7 into one column by default, a checkbox splits by id,
+  and the player detail always shows raw ids. Real logs: 0 zero-damage members and no player with both embolden ids in one window, so those
+  paths are synthetic-only; jobs-expect.py (with own 11 rule) and status-uptime-expect.py (G rows) give 0 mismatches at 64 KiB and 4097 B.
+  Report JSON without mergedBuffs equals the previous hashes. Remote browser medians 0.74, 0.63, 1.62 s (0.86, 0.83, 0.46 s per 100 MB).
+
 ## Next task for 1.0
 
-Ask the user (via t1xh) for the next 1.0 feature. Open questions: players without damage in a window are not listed for uptime;
-embolden 511 and 4D7 are separate columns. Report each milestone or blocker with hc send t1xh.
+Ask the user (via t1xh) for the next 1.0 feature. Report each milestone or blocker with hc send t1xh.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
 now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
 

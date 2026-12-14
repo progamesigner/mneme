@@ -2,7 +2,17 @@ import { iso } from "zod";
 import type { ActItem, Diagnostic } from "./envelope";
 
 const timestampSchema = iso.datetime({ offset: true });
-const knownKinds = new Set(["00", "01", "03", "21", "22", "26", "30", "260"]);
+const knownKinds = new Set([
+  "00",
+  "01",
+  "03",
+  "11",
+  "21",
+  "22",
+  "26",
+  "30",
+  "260",
+]);
 
 // Time part of zod's iso.datetime({ offset: true }); the date part is the first 10 characters.
 const timeAfterDate =

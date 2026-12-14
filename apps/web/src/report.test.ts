@@ -57,6 +57,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       dps: 1000,
       share: 0.8,
       buffs: [],
+      mergedBuffs: [],
       effects: [],
     },
     {
@@ -66,6 +67,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       dps: 250,
       share: 0.2,
       buffs: [],
+      mergedBuffs: [],
       effects: [],
     },
   ]);
@@ -131,9 +133,49 @@ test("party buffs become columns in cactbot order; every status is listed per pl
     [0.25, 0, 1],
     [0, 1, 0],
   ]);
+  // Merged by default: embolden's two ids are one column, named after its first.
+  expect(w?.mergedBuffs).toEqual([
+    { group: "embolden", name: "Embolden" },
+    { group: "arcaneCircle", name: "Circle" },
+  ]);
+  expect(w?.rows.map((r) => r.mergedBuffs)).toEqual([
+    [0.25, 1],
+    [1, 0],
+  ]);
   expect(w?.rows[0]?.effects).toEqual([
     { effectId: 0x31, name: "Food", share: 1, party: false },
     { effectId: 0xa27, name: "Circle", share: 1, party: true },
     { effectId: 0x511, name: "Embolden", share: 0.25, party: true },
   ]);
+});
+
+test("party members without damage are listed with 0 DPS and their buff uptime", () => {
+  const report = buildReport(
+    chunks(
+      [
+        combatant("10000003", 0x18),
+        `11|${T(0)}|3|10000001|10000002|10000003|c\n`,
+        combat(1, true),
+        status("26", 1, "A27", "10000003", "Circle"),
+        hit(2, "10000001", 1000),
+        combat(5, false),
+      ].join(""),
+    ),
+  );
+  const [w] = report.windows;
+  expect(
+    w?.rows.map((r) => [
+      r.player,
+      r.abbreviation,
+      r.damage,
+      r.dps,
+      r.share,
+      r.mergedBuffs,
+    ]),
+  ).toEqual([
+    [1, "unknown", 1000, 250, 1, [0]],
+    [2, "unknown", 0, 0, 0, [0]],
+    [3, "WHM", 0, 0, 0, [1]],
+  ]);
+  expect(w?.dps).toBe(250);
 });

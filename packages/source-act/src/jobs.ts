@@ -1,6 +1,10 @@
 import { type Row, summarizeWindows, type WindowResult } from "@review/combat";
 import type { AttributedItem } from "./attribution";
-import { type CombatInputItem, combatInput } from "./combat-input";
+import {
+  type CombatInputItem,
+  combatInput,
+  partyTracker,
+} from "./combat-input";
 import type { AddCombatant } from "./events";
 import { jobAbbreviation } from "./job-abbreviations";
 
@@ -54,11 +58,12 @@ export type JobSummaryItem =
   | Extract<CombatInputItem, { type: "diagnostic" }>
   | JobDiagnostic;
 
-// The record kinds summarizeWithJobs reads (zone, combatant, ability, AoE ability, combat state); pass
-// them to decodeActEvents to skip every other line.
+// The record kinds summarizeWithJobs reads (zone, combatant, party, ability, AoE ability, combat state);
+// pass them to decodeActEvents to skip every other line.
 export const summaryKinds: ReadonlySet<string> = new Set([
   "01",
   "03",
+  "11",
   "21",
   "22",
   "260",
@@ -79,9 +84,10 @@ export type JobInput =
   | Readonly<{ type: "combatant"; event: AddCombatant }>;
 
 function* jobInputs(items: Iterable<AttributedItem>): Generator<JobInput> {
+  const party = partyTracker();
   for (const item of items) {
     if (item.type === "combatant") yield item;
-    else yield* combatInput([item]);
+    else yield* combatInput([item], party);
   }
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Activity } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import type { Report } from "./report";
+import type { EffectUptime, Report } from "./report";
 import type { WorkerMessage } from "./report.worker";
 
 const file = shallowRef<File>();
@@ -11,6 +11,8 @@ const failure = ref<string>();
 const selected = ref<number>();
 // The player whose statuses are listed in full.
 const expanded = ref<number>();
+// Party buff columns per status id instead of merged per cactbot entry.
+const splitIds = ref(false);
 let worker: Worker | undefined;
 
 const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
@@ -28,6 +30,16 @@ const duration = (ms: number | undefined) =>
     : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const current = computed(() =>
   report.value?.windows.find((w) => w.windowId === selected.value),
+);
+// Party buffs keep their split column name, which adds the id when two share a name.
+const effectName = (e: EffectUptime) =>
+  current.value?.partyBuffs.find((c) => c.effectId === e.effectId)?.name ||
+  e.name ||
+  "（無名稱）";
+const buffColumns = computed(() =>
+  splitIds.value
+    ? (current.value?.partyBuffs ?? []).map((c) => c.name)
+    : (current.value?.mergedBuffs ?? []).map((c) => c.name),
 );
 
 function stop() {
@@ -130,6 +142,13 @@ onBeforeUnmount(() => {
             <strong>{{ number.format(current.dps) }}</strong> DPS · 總傷害
             {{ number.format(current.damage) }}
           </p>
+          <label
+            v-if="current.partyBuffs.length !== current.mergedBuffs.length"
+            class="toggle"
+          >
+            <input v-model="splitIds" type="checkbox">
+            團隊增益依原始 ID 分欄（自身與隊伍分開）
+          </label>
           <div class="scroll">
             <table>
               <thead>
@@ -138,12 +157,8 @@ onBeforeUnmount(() => {
                   <th>職業</th>
                   <th>傷害占比</th>
                   <th>DPS</th>
-                  <th
-                    v-for="c in current.partyBuffs"
-                    :key="c.effectId"
-                    class="buff"
-                  >
-                    {{ c.name }}
+                  <th v-for="(name, i) in buffColumns" :key="i" class="buff">
+                    {{ name }}
                   </th>
                 </tr>
               </thead>
@@ -179,12 +194,16 @@ onBeforeUnmount(() => {
                       >
                     </td>
                     <td>{{ number.format(row.dps) }}</td>
-                    <td v-for="(b, i) in row.buffs" :key="i" class="buff">
+                    <td
+                      v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
+                      :key="i"
+                      class="buff"
+                    >
                       {{ b > 0 ? percent(b) : "—" }}
                     </td>
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
-                    <td :colspan="4 + current.partyBuffs.length">
+                    <td :colspan="4 + buffColumns.length">
                       <p v-if="row.effects.length === 0">
                         這場沒有這位玩家的狀態紀錄。
                       </p>
@@ -194,7 +213,7 @@ onBeforeUnmount(() => {
                           :key="e.effectId"
                           :class="{ party: e.party }"
                         >
-                          <span>{{ e.name || "（無名稱）" }}</span>
+                          <span>{{ effectName(e) }}</span>
                           <span>{{ percent(e.share) }}</span>
                         </li>
                       </ul>
@@ -364,6 +383,17 @@ th:first-child {
 }
 .scroll {
   overflow-x: auto;
+}
+.toggle {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toggle input {
+  accent-color: var(--accent);
 }
 button.player {
   min-height: 32px;

@@ -91,6 +91,16 @@ export type StatusChange = Source &
     checksum: string;
   }>;
 
+// 11 PartyList: the players in the party (alliances list all members); sent when the makeup changes.
+export type PartyList = Source &
+  Readonly<{
+    type: "party-list";
+    // The partyCount field; alliance lines list more ids than this.
+    partyCount: number;
+    ids: readonly string[];
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -99,13 +109,14 @@ export type ActEvent =
   | ActionEffect
   | AddCombatant
   | StatusChange
+  | PartyList
   | RawEvent;
 
 export type ActEventItem =
   | Readonly<{ type: "event"; event: ActEvent }>
   | Readonly<{ type: "diagnostic"; diagnostic: Diagnostic }>;
 
-const typedKinds = new Set(["01", "03", "21", "22", "26", "30", "260"]);
+const typedKinds = new Set(["01", "03", "11", "21", "22", "26", "30", "260"]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
 
 const hex = /^[0-9A-Fa-f]{1,8}$/;
@@ -261,7 +272,28 @@ function interpretStatus(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// Field layout: LogGuide line 11 minus type and timestamp: partyCount, up to 24 ids, then the checksum.
+function interpretParty(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length < 2 || fields.length > 26) return undefined;
+  const [count] = fields as [string];
+  const ids = fields.slice(1, -1);
+  if (!/^\d{1,2}$/.test(count) || !ids.every((v) => hex.test(v))) {
+    return undefined;
+  }
+  return Object.freeze({
+    type: "party-list",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    partyCount: Number(count),
+    ids: Object.freeze(ids),
+    checksum: fields[fields.length - 1] as string,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "11") return interpretParty(record);
   if (record.kind === "26" || record.kind === "30") {
     return interpretStatus(record);
   }

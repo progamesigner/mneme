@@ -12,12 +12,21 @@ export type UptimeRow = Readonly<{
   // uptimeMs / (endMs - startMs).
   share: number;
 }>;
+// One player's uptime of any effect in a group (union across the group's effect ids).
+export type GroupUptimeRow = Readonly<{
+  target: string;
+  group: string;
+  uptimeMs: number;
+  share: number;
+}>;
 export type UptimeWindow = Readonly<{
   windowId: number;
   startMs: number;
   endMs: number;
   // Sorted by player id, then effect id.
   rows: readonly UptimeRow[];
+  // Sorted by player id, then group; only groups the player had.
+  groups: readonly GroupUptimeRow[];
 }>;
 
 const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
@@ -26,9 +35,24 @@ const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
 type Segment = { target: number; effectId: number; start: number; end: number };
 
+// Total length of the union of [from, to) intervals; sorts list.
+function unionMs(list: [number, number][]) {
+  list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let total = 0;
+  let [from, to] = list[0] as [number, number];
+  for (const [s, e] of list.slice(1)) {
+    if (s > to) {
+      total += to - from;
+      [from, to] = [s, e];
+    } else to = Math.max(to, e);
+  }
+  return total + to - from;
+}
+
 // The uptime state machine shared by statusUptime and summarizeLog. Ids are numbers (hex of 1-8 digits).
 // window is the start of the window open at the line, as scanEncounters reports it.
-export function uptimeTracker() {
+// groups maps effect ids to a group name; each group also gets one merged row per player.
+export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
   // source -> (effect, player) -> segment; numbers make cheaper keys than strings.
   const open = new Map<number, Map<number | string, Segment>>();
   // (effect, player) -> name on the latest 26.
@@ -133,18 +157,21 @@ export function uptimeTracker() {
       };
       for (const s of segments) clip(s);
       for (const map of open.values()) for (const s of map.values()) clip(s);
+      const grouped = new Map<
+        string,
+        { target: number; group: string; list: [number, number][] }
+      >();
+      for (const { target, effectId, list } of parts.values()) {
+        const group = groups.get(effectId);
+        if (group === undefined) continue;
+        const key = `${target}|${group}`;
+        const entry = grouped.get(key);
+        if (entry) entry.list.push(...list);
+        else grouped.set(key, { target, group, list: [...list] });
+      }
       const rows: (UptimeRow & { id: number })[] = [];
       for (const [key, { target, effectId, list }] of parts) {
-        list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        let total = 0;
-        let [from, to] = list[0] as [number, number];
-        for (const [s, e] of list.slice(1)) {
-          if (s > to) {
-            total += to - from;
-            [from, to] = [s, e];
-          } else to = Math.max(to, e);
-        }
-        total += to - from;
+        const total = unionMs(list);
         rows.push({
           id: target,
           target: hex8(target),
@@ -155,12 +182,31 @@ export function uptimeTracker() {
         });
       }
       rows.sort((a, b) => a.id - b.id || a.effectId - b.effectId);
+      const merged = [...grouped.values()].map(({ target, group, list }) => {
+        const total = unionMs(list);
+        return {
+          target,
+          group,
+          uptimeMs: total,
+          share: total / (endMs - startMs),
+        };
+      });
+      merged.sort(
+        (a, b) =>
+          a.target - b.target ||
+          (a.group < b.group ? -1 : a.group > b.group ? 1 : 0),
+      );
       return Object.freeze({
         windowId: start.lineNumber,
         startMs,
         endMs,
         rows: Object.freeze(
           rows.map(({ id: _, ...row }) => Object.freeze(row)),
+        ),
+        groups: Object.freeze(
+          merged.map(({ target, ...row }) =>
+            Object.freeze({ target: hex8(target), ...row }),
+          ),
         ),
       });
     },
@@ -172,11 +218,13 @@ export function uptimeTracker() {
 // expiry, or ends the segment at a passed expiry and opens a new one; a 30 ends it at min(time, expiry).
 // A window counts segments that end on a line inside it or are open at its end line (those end at their expiry),
 // clipped to [startMs, endMs] and merged per (player, effect) across sources. Windows that are unterminated or
-// whose end is not after their start are skipped. Rules and sources are in docs/architecture.md.
+// whose end is not after their start are skipped. A group's row merges its effects' clipped parts per player
+// across sources and effect ids. Rules and sources are in docs/architecture.md.
 export function* statusUptime(
   items: Iterable<ActEventItem>,
+  groups: ReadonlyMap<number, string> = new Map(),
 ): Generator<UptimeWindow, void, undefined> {
-  const tracker = uptimeTracker();
+  const tracker = uptimeTracker(groups);
   for (const item of scanEncounters(
     items,
     (e) => e.type === "status-add" || e.type === "status-remove",
