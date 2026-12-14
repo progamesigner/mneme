@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 114 tests (98 source-act, 13 combat, 3 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 119 tests (103 source-act, 13 combat, 3 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -93,10 +93,15 @@ Do not upload logs, publish, deploy, or push without a request.
   0 mismatches at 64 KiB and 4097 B (26/30 filter) and unfiltered 64 KiB on all three logs (49660, 46731, 20295 lines, 0 invalid-fields);
   a corrupted count gives 1 mismatch. Max HP fields are not read. Details: docs/architecture.md.
 
+- Status uptime: statusUptime (source-act/src/status-uptime.ts) yields per closed window one row per player (10 prefix) and effect: uptime ms and
+  share of the window. Segments per (source, player, effect), capped at the latest 26 time + duration; rules in docs/architecture.md.
+  Verified with private/status-uptime-expect.py and uptime-check.mjs: 0 mismatches at 64 KiB and 4097 B on all three logs (61/12/9 windows,
+  2365/4505/3301 rows); a corrupted row gives 1, and three code mutants give 1002, 11 and 4516 mismatches.
+
 ## Next task for 1.0
 
-Ask the user (via t1xh) what status events should feed first, e.g. per-window buff uptime per player, then build that slice with an
-independent Python expectation. Report each milestone or blocker with hc send t1xh.
+Ask the user (via t1xh) whether and how the web report should show uptime: which effects (all rows include food and stances) and where.
+Then add it to buildReport and the page, verified in the remote browser. Report each milestone or blocker with hc send t1xh.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
 now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
 
