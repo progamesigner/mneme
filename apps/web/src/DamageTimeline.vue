@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import GameIcon from "./GameIcon.vue";
+import { actionIcon } from "./icons";
 import {
   badWeaves,
   binSeries,
@@ -12,6 +14,7 @@ import {
   type ReviveReport,
   rangeStats,
   type WindowReport,
+  windowPhases,
 } from "./report";
 
 // label names a player by number: "玩家 n", or the character name when the page shows names.
@@ -38,9 +41,9 @@ watch(
 
 // Context around a focused stretch, so the lead-in and what follows are in view.
 const FOCUS_PAD_MS = 5000;
-// Shows one player's track and selects [fromMs, toMs] with some context; used by the advice links.
+// Shows one player's track (or the team) and selects [fromMs, toMs] with some context; used by advice and event links.
 defineExpose({
-  focus(player: number, fromMs: number, toMs: number) {
+  focus(player: number | "team", fromMs: number, toMs: number) {
     who.value = player;
     cursor.value = fromMs;
     range.value = [
@@ -171,6 +174,11 @@ const key = (event: KeyboardEvent) => {
   } else return;
   event.preventDefault();
 };
+// Phase labels on the plot, only when downtime splits the window.
+const phases = computed(() => {
+  const list = windowPhases(props.window);
+  return list.length > 1 ? list : [];
+});
 const info = computed(() =>
   cursor.value === undefined
     ? undefined
@@ -268,6 +276,7 @@ const track = computed(() => {
         ? [
             {
               key: "all-gcd",
+              icon: undefined,
               name: "全部 GCD",
               kind: "GCD",
               type: "gcd",
@@ -279,6 +288,7 @@ const track = computed(() => {
         : []),
       ...skills.slice(0, MAX_SKILLS).map((k) => ({
         key: `${k.pet}:${k.actionId}`,
+        icon: k.pet ? undefined : actionIcon(k.actionId),
         name: `${k.name || "（無名稱）"}${k.pet ? "（寵物）" : ""}`,
         kind: KIND_TEXT[k.kind],
         type: k.kind,
@@ -408,6 +418,13 @@ const left = (offsetMs: number) =>
           @click="emit('death', i)"
         ></button>
         <span
+          v-for="([ from ], i) in phases"
+          :key="`p${i}`"
+          class="phase"
+          :style="{ left: left(from) }"
+          >P{{ i + 1 }}</span
+        >
+        <span
           v-for="(r, i) in window.revives"
           :key="`r${i}`"
           class="revive"
@@ -479,7 +496,8 @@ const left = (offsetMs: number) =>
         </p>
         <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
           <span class="name" :title="`${r.name}（${r.kind}）`"
-            >{{ r.name }} · {{ r.casts }}</span
+            ><GameIcon :src="r.icon" :size="14" />{{ r.name }} ·
+            {{ r.casts }}</span
           >
           <span class="ticks" aria-hidden="true">
             <template v-if="r.key === track.rows[0]?.key && r.type === 'gcd'">
@@ -617,6 +635,15 @@ select {
   margin: 8px 0 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.phase {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  padding: 0 3px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
 }
 .plot {
   position: relative;

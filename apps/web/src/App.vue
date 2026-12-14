@@ -11,6 +11,8 @@ import {
   shallowRef,
 } from "vue";
 import DamageTimeline from "./DamageTimeline.vue";
+import GameIcon from "./GameIcon.vue";
+import { actionIcon, jobIcon } from "./icons";
 import {
   type Advice,
   badWeaves,
@@ -27,6 +29,8 @@ import {
   type RecapReport,
   type Report,
   type SkillRow,
+  type WindowEvent,
+  windowEvents,
 } from "./report";
 import type { WorkerMessage, WorkerRequest } from "./report.worker";
 
@@ -288,7 +292,10 @@ const cooldownText = (player: number) => {
 };
 // The timeline, for jumping to an advised stretch.
 const timeline = ref<InstanceType<typeof DamageTimeline>>();
-const review = async (player: number, a: Advice) => {
+const review = async (
+  player: number | "team",
+  a: { fromMs: number; toMs: number },
+) => {
   timeline.value?.focus(player, a.fromMs, a.toMs);
   await nextTick();
   document.getElementById("timeline")?.scrollIntoView({ block: "start" });
@@ -327,6 +334,22 @@ const adviceText = (a: Advice) => {
     uncertain: (u?.early ?? 0) > 0 || !u?.levelCap,
   };
 };
+// One line per main event of the selected window.
+const eventText = (e: WindowEvent) => {
+  if (e.kind === "phase") return `第 ${e.phase} 階段開始`;
+  if (e.kind === "downtime") return `敵人都無法選取，到 ${elapsed(e.toMs)}`;
+  if (e.kind === "revive")
+    return `${label(e.player)} 復活${e.raiser === undefined ? "" : `（由${label(e.raiser)}）`}`;
+  const b = e.blow;
+  const blow = b
+    ? `，最後重擊可能是${b.source.kind === "none" ? "" : `${sourceText(b.source)}的`}${recapName(b)}（${number.format(b.damage)}${b.hp === undefined ? "" : `，當時 HP ${number.format(b.hp)}`}）`
+    : "，死前 15 秒內沒有受到傷害的紀錄";
+  return `${label(e.player)} 死亡${blow}`;
+};
+const eventSpan = (e: WindowEvent) => ({
+  fromMs: e.offsetMs,
+  toMs: e.kind === "downtime" ? e.toMs : e.offsetMs,
+});
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
 const showDeath = async (i: number) => {
@@ -699,8 +722,8 @@ onBeforeUnmount(() => {
                         {{ label(row.player) }}
                       </button>
                     </th>
-                    <td>
-                      {{
+                    <td class="job">
+                      <GameIcon :src="jobIcon(row.abbreviation)" />{{
                         row.abbreviation === "unknown"
                           ? "未知"
                           : row.abbreviation
@@ -875,7 +898,11 @@ onBeforeUnmount(() => {
                                 :key="`${k.pet}:${k.actionId}`"
                               >
                                 <td>
-                                  {{ k.name || "（無名稱）"
+                                  <GameIcon
+                                    :src="
+                                      k.pet ? undefined : actionIcon(k.actionId)
+                                    "
+                                  />{{ k.name || "（無名稱）"
                                   }}<template v-if="k.pet">（寵物）</template>
                                 </td>
                                 <td>{{ kindText[k.kind] }}</td>
@@ -924,6 +951,35 @@ onBeforeUnmount(() => {
           </p>
           <p v-else>
             這場沒有團隊增益；點選玩家可列出他的技能與身上所有狀態的覆蓋率。
+          </p>
+          <h2>主要事件</h2>
+          <p v-if="windowEvents(current).length === 0">
+            這場沒有死亡、復活或敵人都無法選取的時段，只有一個階段。
+          </p>
+          <ol v-else class="events">
+            <li v-for="(e, i) in windowEvents(current)" :key="i">
+              <button
+                type="button"
+                class="time"
+                :aria-label="`在時間軸上看 ${elapsed(e.offsetMs)}`"
+                @click="review('team', eventSpan(e))"
+              >
+                {{ elapsed(e.offsetMs) }}
+              </button>
+              <span>{{ eventText(e) }}</span>
+              <button
+                v-if="e.kind === 'death'"
+                type="button"
+                class="time"
+                @click="showDeath(e.deathIndex)"
+              >
+                死前經過
+              </button>
+            </li>
+          </ol>
+          <p v-if="windowEvents(current).some((e) => e.kind === 'phase')">
+            階段以敵人都無法選取的時段切分（ACT 34
+            行，名牌隱藏）；沒有轉場的戰鬥只有一個階段。
           </p>
           <h2 id="timeline" tabindex="-1">時間軸</h2>
           <DamageTimeline
@@ -1025,6 +1081,10 @@ onBeforeUnmount(() => {
       的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
       秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
       筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。
+      <p lang="en">
+        Job and action icons and action data via XIVAPI. FINAL FANTASY is a
+        registered trademark of Square Enix Holdings Co., Ltd. © SQUARE ENIX
+      </p>
     </footer>
   </main>
 </template>
@@ -1331,6 +1391,26 @@ ol.advice {
 }
 .advice p {
   margin: 2px 0;
+}
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.events li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.events button.time {
+  min-height: 28px;
+  padding: 0 8px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
 }
 .advice strong {
   font-size: inherit;

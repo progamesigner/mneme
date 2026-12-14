@@ -1295,3 +1295,76 @@ export function badWeaves(
   }
   return out;
 }
+
+// Phases: the stretches between spans with no targetable enemy (window.downtime), numbered from 1.
+// One phase covering the window when there is no downtime.
+export function windowPhases(
+  window: Pick<WindowReport, "downtime" | "durationMs">,
+): readonly (readonly [number, number])[] {
+  const end = window.durationMs ?? 0;
+  const out: [number, number][] = [];
+  let at = 0;
+  for (const [a, b] of window.downtime) {
+    if (a > at) out.push([at, Math.min(a, end)]);
+    at = Math.max(at, b);
+  }
+  if (at < end) out.push([at, end]);
+  return out;
+}
+
+export type WindowEvent = Readonly<
+  | { kind: "phase"; offsetMs: number; phase: number }
+  | { kind: "downtime"; offsetMs: number; toMs: number }
+  | {
+      kind: "death";
+      offsetMs: number;
+      player: number;
+      deathIndex: number;
+      // The hit at or above the player's HP closest before the death, else the last damage; undefined without one.
+      blow: RecapReport | undefined;
+    }
+  | {
+      kind: "revive";
+      offsetMs: number;
+      player: number;
+      raiser: number | undefined;
+    }
+>;
+
+// The window's main events in time order: phase starts (only with more than one phase), downtime, deaths with
+// their likely killing blow, and revives.
+export function windowEvents(
+  window: Pick<WindowReport, "downtime" | "durationMs" | "deaths" | "revives">,
+): readonly WindowEvent[] {
+  const phases = windowPhases(window);
+  const out: WindowEvent[] = [];
+  if (phases.length > 1)
+    for (const [i, [from]] of phases.entries())
+      out.push({ kind: "phase", offsetMs: from, phase: i + 1 });
+  for (const [a, b] of window.downtime)
+    out.push({ kind: "downtime", offsetMs: a, toMs: b });
+  window.deaths.forEach((d, deathIndex) => {
+    const hits = d.recap.filter((e) => e.damage > 0);
+    const blow =
+      hits.findLast((e) => e.hp !== undefined && e.damage >= e.hp) ??
+      hits.at(-1);
+    out.push({
+      kind: "death",
+      offsetMs: d.offsetMs,
+      player: d.player,
+      deathIndex,
+      blow,
+    });
+  });
+  for (const r of window.revives)
+    out.push({
+      kind: "revive",
+      offsetMs: r.offsetMs,
+      player: r.player,
+      raiser: r.raiser,
+    });
+  const order = { phase: 0, downtime: 1, death: 2, revive: 3 } as const;
+  return out.sort(
+    (a, b) => a.offsetMs - b.offsetMs || order[a.kind] - order[b.kind],
+  );
+}

@@ -13,10 +13,13 @@ import {
   mergeCasts,
   mergeSpans,
   playerAdvice,
+  type RecapReport,
   type Report,
   rangeStats,
   type SkillRow,
   type WindowReport,
+  windowEvents,
+  windowPhases,
 } from "./report";
 
 const encoder = new TextEncoder();
@@ -1269,4 +1272,58 @@ test("badWeaves flags more abilities than the leading GCD allows when the next G
   expect(badWeaves(fast, [])).toEqual([
     { fromMs: 0, toMs: 2000, weaves: 2, allowed: 1, delayMs: 500, long: false },
   ]);
+});
+
+test("windowPhases splits at downtime and windowEvents lists phases, deaths and revives in order", () => {
+  const hit = (offsetMs: number, damage: number, hp: number) =>
+    ({
+      offsetMs,
+      kind: "action",
+      name: `h${damage}`,
+      damage,
+      heal: 0,
+      hp,
+    }) as unknown as RecapReport;
+  const w = {
+    durationMs: 100000,
+    downtime: [
+      [30000, 40000],
+      [95000, 100000],
+    ],
+    deaths: [
+      {
+        player: 2,
+        offsetMs: 20000,
+        recap: [hit(-3000, 9000, 8000), hit(-1000, 100, 50)],
+      },
+      { player: 3, offsetMs: 50000, recap: [hit(-2000, 10, 5000)] },
+      { player: 4, offsetMs: 60000, recap: [] },
+    ],
+    revives: [{ player: 2, offsetMs: 40000, raiser: 5 }],
+  } as unknown as WindowReport;
+  expect(windowPhases(w)).toEqual([
+    [0, 30000],
+    [40000, 95000],
+  ]);
+  expect(windowPhases({ downtime: [], durationMs: 5000 })).toEqual([[0, 5000]]);
+  const events = windowEvents(w);
+  expect(events.map((e) => `${e.kind}@${e.offsetMs}`)).toEqual([
+    "phase@0",
+    "death@20000",
+    "downtime@30000",
+    "phase@40000",
+    "revive@40000",
+    "death@50000",
+    "death@60000",
+    "downtime@95000",
+  ]);
+  const blows = events.flatMap((e) =>
+    e.kind === "death" ? [e.blow?.name] : [],
+  );
+  // The later lethal hit wins; without one the last damage; none without damage.
+  expect(blows).toEqual(["h100", "h10", undefined]);
+  // One phase: no phase events.
+  expect(
+    windowEvents({ ...w, downtime: [] }).some((e) => e.kind === "phase"),
+  ).toBe(false);
 });

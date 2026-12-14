@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 213 tests (161 source-act, 17 combat, 35 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 215 tests (161 source-act, 17 combat, 37 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -204,6 +204,10 @@ Do not upload logs, publish, deploy, or push without a request.
   delay leave them out; the timeline shows a row. Verified with private/downtime-expect.py and downtime-check.mjs: 0 mismatches (6/12/9 spans).
 - Advice: playerAdvice (report.ts) gives per player at most the longest death, the longest GCD gap under 10 s and the longest damage-cooldown hold of
   at least 10 s, in that order (certainty, not length); the player detail lists them first, and a button focuses the timeline (player + range +-5 s).
+- Main events and phases: windowPhases splits at downtime; windowEvents lists phase starts, downtime, deaths (likely killing blow) and revives;
+  the team overview lists them above the timeline with jump buttons; the plot labels P1, P2.
+- Icons: scripts/gen-icons.mjs (XIVAPI v2, pinned version) wrote icon-data.ts and 1262 WebP icons in apps/web/public/icons (3.1 MB); job icons
+  are precached, action icons cached on use, text stays when missing. Square Enix art: release needs the user's license check (third-party/xivapi).
 - Narrow and keyboard: at 320 px no page-level side scroll; file table stacks as cards under a 480 px container; member column and
   expanded detail stay in view (sticky, 100cqi). Tab order and focus rings checked in the remote Chrome with a synthetic log.
 - Shared cursor: one line across chart and tracks (pointer, arrows, [ and ] set range ends); cursorInfo gives DPS, HP, enemy casts, buffs, last cast.
