@@ -4,6 +4,7 @@ import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
 import { type ActEventItem, typeItem } from "./events";
+import { type HealingWindow, healingTracker } from "./healing";
 import {
   type JobInput,
   type JobSummaryItem,
@@ -37,11 +38,13 @@ export const reportKinds: ReadonlySet<string> = new Set([
 
 export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
 export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
+export type HealingItem = Readonly<{ type: "healing"; healing: HealingWindow }>;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
 // those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order; the DeathItems hold the rows of
-// playerDeaths(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// playerDeaths(decodeActEvents(chunks, reportKinds)), in order; the HealingItems hold the windows of
+// takenAndHealing(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -49,8 +52,12 @@ export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
   groups: ReadonlyMap<number, string> = new Map(),
-): Generator<JobSummaryItem | UptimeItem | DeathItem, void, undefined> {
-  const uptime: (UptimeItem | DeathItem)[] = [];
+): Generator<
+  JobSummaryItem | UptimeItem | DeathItem | HealingItem,
+  void,
+  undefined
+> {
+  const uptime: (UptimeItem | DeathItem | HealingItem)[] = [];
   for (const item of summarizeJobInputs(inputs(chunks, uptime, groups))) {
     yield* uptime.splice(0);
     yield item;
@@ -60,7 +67,7 @@ export function* summarizeLog(
 
 function* inputs(
   chunks: Iterable<Uint8Array>,
-  uptime: (UptimeItem | DeathItem)[],
+  uptime: (UptimeItem | DeathItem | HealingItem)[],
   groups: ReadonlyMap<number, string>,
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];
@@ -71,6 +78,7 @@ function* inputs(
   const scanner = encounterScanner();
   const tracker = uptimeTracker(groups);
   const deaths = deathTracker();
+  const healing = healingTracker();
   const party = partyTracker();
   // ignoreBOM keeps a leading U+FEFF in a name, as the line decoder does.
   const names = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -111,6 +119,9 @@ function* inputs(
     for (const item of encounters) {
       if (item.type !== "encounter") continue;
       deaths.close(item.encounter);
+      const healed = healing.close(item.encounter);
+      if (healed)
+        uptime.push(Object.freeze({ type: "healing", healing: healed }));
       const window = tracker.close(item.encounter);
       if (window)
         uptime.push(Object.freeze({ type: "uptime", uptime: window }));
@@ -162,8 +173,10 @@ function* inputs(
         party.observe(event, scanner.window);
       } else if (event.type === "periodic") {
         deaths.tick(event);
+        healing.periodic(event, scanner.window?.lineNumber);
       } else if (event.type === "action-effect") {
         deaths.hit(event);
+        healing.action(event, scanner.window?.lineNumber);
         const window = scanner.window;
         for (const input of combatInput([
           { type: "action-effect", event, window },
@@ -365,6 +378,7 @@ function* inputs(
     }
     if (field !== ACTION_FIELDS - 1) return false;
 
+    const caster = isPlayer(source) ? source : isPlayer(owner) ? owner : 0;
     if (isPlayer(target)) {
       // As deathTracker.hit: damage figures and heals on a player go to its recap.
       let damage = 0;
@@ -383,6 +397,9 @@ function* inputs(
         if (f === 4) heal += amount;
         else damage += amount;
       }
+      // As healingTracker.action: enemies' damage is taken, a player's (or its pet's) heal is healing.
+      if (caster === 0) healing.taken(windowId, target, timeMs, damage);
+      else healing.heal(windowId, caster, timeMs, heal);
       if (damage === 0 && heal === 0) return true;
       deaths.remember(nameOf(ids, target, b.subarray(at[8], at[9])), {
         lineNumber,
@@ -407,9 +424,20 @@ function* inputs(
       });
       return true;
     }
-    if (windowId === undefined) return true;
-    const player = isPlayer(source) ? source : owner;
-    if (player === 0 || !isPlayer(player)) return true;
+    if (windowId === undefined || caster === 0) return true;
+    const player = caster;
+    let heal = 0;
+    for (let i = 0; i < 16; i += 2) {
+      if (((pairs[i] as number) & 0xff) !== 4) continue;
+      const v = pairs[i + 1] as number;
+      heal +=
+        v & 0x4000
+          ? ((v & 0xff) << 16) |
+            (((v >>> 24) & 0xff) << 8) |
+            ((v >>> 16) & 0xff)
+          : v >>> 16;
+    }
+    healing.heal(windowId, caster, timeMs, heal);
     for (let i = 0; i < 16; i += 2) {
       const f = pairs[i] as number;
       const v = pairs[i + 1] as number;
@@ -435,6 +463,7 @@ function* inputs(
     from: number,
     limit: number,
     lineNumber: number,
+    windowId: number | undefined,
   ): boolean => {
     const timeMs = stamp(b, from + 3, limit);
     if (timeMs < 0) return false;
@@ -486,6 +515,9 @@ function* inputs(
     )
       return false;
     const dot = b[w] === 68;
+    // As healingTracker.periodic.
+    if (dot) healing.taken(windowId, target, timeMs, amount);
+    else healing.hot(windowId, timeMs, amount);
     deaths.remember(nameOf(ids, target, b.subarray(at[0], at[1])), {
       lineNumber,
       timeMs,
@@ -618,7 +650,7 @@ function* inputs(
         b0 === 50 &&
         b1 === 52 &&
         bytes[from + 2] === PIPE &&
-        fastPeriodic(bytes, from, limit, lineNumber)
+        fastPeriodic(bytes, from, limit, lineNumber, window?.lineNumber)
       )
         return;
       const action = b0 === 50 && (b1 === 49 || b1 === 50) && lineNumber > 1;

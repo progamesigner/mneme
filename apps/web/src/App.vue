@@ -195,6 +195,8 @@ onBeforeUnmount(() => {
                   <th>職業</th>
                   <th>傷害占比</th>
                   <th>DPS</th>
+                  <th>承傷</th>
+                  <th>治療</th>
                   <th>死亡</th>
                   <th v-for="(name, i) in buffColumns" :key="i" class="buff">
                     {{ name }}
@@ -233,6 +235,10 @@ onBeforeUnmount(() => {
                       >
                     </td>
                     <td>{{ number.format(row.dps) }}</td>
+                    <td>{{ row.taken ? number.format(row.taken) : "—" }}</td>
+                    <td>
+                      {{ row.healing ? number.format(row.healing) : "—" }}
+                    </td>
                     <td>{{ deathCount(row.player) || "—" }}</td>
                     <td
                       v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
@@ -243,7 +249,7 @@ onBeforeUnmount(() => {
                     </td>
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
-                    <td :colspan="5 + buffColumns.length">
+                    <td :colspan="7 + buffColumns.length">
                       <p v-if="row.effects.length === 0">
                         這場沒有這位玩家的狀態紀錄。
                       </p>
@@ -267,6 +273,11 @@ onBeforeUnmount(() => {
             右側欄是團隊增益的覆蓋率；點選玩家可列出他身上所有狀態的覆蓋率。
           </p>
           <p v-else>這場沒有團隊增益；點選玩家可列出他身上所有狀態的覆蓋率。</p>
+          <p v-if="current.hot > 0">
+            持續回復（HoT）共 {{ number.format(current.hot) }}：ACT
+            把同一位玩家身上所有 HoT
+            合成一筆，無法分給個別治療者，所以不算在治療欄。
+          </p>
           <h2>死亡</h2>
           <p v-if="current.deaths.length === 0">這場沒有玩家死亡。</p>
           <ol v-else class="deaths">
@@ -337,6 +348,7 @@ onBeforeUnmount(() => {
       DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
       覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
+      承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。
       死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
       秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
       筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。

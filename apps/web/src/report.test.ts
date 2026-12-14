@@ -59,6 +59,8 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       buffs: [],
       mergedBuffs: [],
       effects: [],
+      taken: 0,
+      healing: 0,
     },
     {
       player: 2,
@@ -69,6 +71,8 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       buffs: [],
       mergedBuffs: [],
       effects: [],
+      taken: 0,
+      healing: 0,
     },
   ]);
   // Numbers follow first appearance in the file, so the same player keeps one number.
@@ -279,4 +283,41 @@ test("each death lists what hit or healed the player before it, sources anonymiz
       maxHp: 100000,
     },
   ]);
+});
+
+test("rows carry damage taken and direct healing; the window carries HoT ticks", () => {
+  const on = (
+    s: number,
+    src: string,
+    target: string,
+    flags: string,
+    value: string,
+  ) => {
+    const tail = Array<string>(30).fill("0");
+    tail[22] = "1";
+    const pairs = [flags, value, ...Array(14).fill("0")];
+    return `21|${T(s)}|${src}|Caster|7|A|${target}|Name|${[...pairs, ...tail].join("|")}|c\n`;
+  };
+  const tick = (s: number, which: string, amount: number) =>
+    `24|${T(s)}|10000002|T|${which}|0|${amount.toString(16)}|1|2|0|0|||1|2|3|4|10000001|S|0|1|1|1|1|||1|2|3|4|c\n`;
+  const report = buildReport(
+    chunks(
+      [
+        combat(1, true),
+        hit(2, "10000001", 3000),
+        hit(2, "10000002", 1000),
+        on(3, "40001299", "10000002", "3", "C3500000"),
+        on(3, "10000001", "10000002", "4", "1BE90000"),
+        tick(4, "DoT", 0x30),
+        tick(4, "HoT", 0x500),
+        combat(9, false),
+      ].join(""),
+    ),
+  );
+  const [w] = report.windows;
+  expect(w?.rows.map((r) => [r.player, r.taken, r.healing])).toEqual([
+    [1, 0, 7145],
+    [2, 50000 + 0x30, 0],
+  ]);
+  expect(w?.hot).toBe(0x500);
 });

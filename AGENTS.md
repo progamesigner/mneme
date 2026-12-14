@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 146 tests (125 source-act, 14 combat, 7 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 150 tests (128 source-act, 14 combat, 8 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -121,6 +121,13 @@ Do not upload logs, publish, deploy, or push without a request.
   a corrupted HP gives 1; seven fast-path mutants fail tests. Report JSON without deaths still equals the old hashes. Node is 10-30% slower (about +0.1 s per log).
   The page expands each death into a table (offset, action, source, damage/heal, HP before) and bolds hits >= HP (30/34, 113/128, 73/82 deaths have one).
   Gaps: death time is the 25 stamp; 37 effect-result lines (HP after) are not read; mitigation statuses are not shown in the recap.
+
+- Taken and healing (user decisions: HoT listed per window, not per healer; raw heal amounts with overheal): takenAndHealing (healing.ts) per closed window:
+  taken = enemy 21/22 damage figures + DoT on the player; healing = heals cast by a player or its pet (owner), any target; hot = HoT on players.
+  Lines count by window line and stamp in [start, end+500]. summarizeLog yields healing items from the fast path. Report rows get taken/healing, windows hot;
+  the page adds two columns and a HoT note. Verified with private/healing-expect.py and healing-check.mjs: 0 mismatches both paths, 64 KiB and 4097 B
+  (185/96/72 rows); a corrupted row gives 1; report totals equal the script's. 24 amounts are hex (two thirds contain A-F); a 24 line sums all DoT/HoT on its target.
+  Gaps: no overheal, shields or mitigation; 37 lines unread.
 
 ## Next task for 1.0
 

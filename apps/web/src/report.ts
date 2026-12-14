@@ -1,4 +1,5 @@
 import {
+  type HealingWindow,
   type PlayerDeath,
   partyBuffs,
   summarizeLog,
@@ -24,6 +25,10 @@ export type ReportRow = Readonly<{
   mergedBuffs: readonly number[];
   // Every status the player had in the window, highest share first.
   effects: readonly EffectUptime[];
+  // Damage enemies dealt to the player (21/22 and DoT ticks).
+  taken: number;
+  // Direct heals the player and its pets cast, overheal included; HoT ticks are not credited.
+  healing: number;
 }>;
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
@@ -70,6 +75,8 @@ export type WindowReport = Readonly<{
   mergedBuffs: readonly MergedColumn[];
   // Player deaths in line order.
   deaths: readonly DeathReport[];
+  // HoT ticks on players in the window; a tick sums every HoT on its target, so it has no single healer.
+  hot: number;
 }>;
 export type Report = Readonly<{
   windows: readonly WindowReport[];
@@ -123,11 +130,17 @@ function mergedOf(found: readonly EffectUptime[][]): MergedColumn[] {
   return [...columns].map(([group, name]) => Object.freeze({ group, name }));
 }
 
+function figuresOf(window: HealingWindow | undefined, actor: number) {
+  const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
+  return { taken: row?.taken ?? 0, healing: row?.healing ?? 0 };
+}
+
 // Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
 export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const players = new Map<number, number>();
   const windows: Omit<WindowReport, "deaths">[] = [];
   const uptime = new Map<number, UptimeWindow>();
+  const healing = new Map<number, HealingWindow>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
@@ -138,6 +151,10 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       const list = deaths.get(windowId) ?? [];
       list.push(item.death);
       deaths.set(windowId, list);
+      continue;
+    }
+    if (item.type === "healing") {
+      healing.set(item.healing.windowId, item.healing);
       continue;
     }
     if (item.type === "uptime") {
@@ -156,6 +173,8 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
     const partyBuffs = columnsOf(effects);
     const mergedBuffs = mergedOf(effects);
     const groups = uptime.get(windowId)?.groups ?? [];
+    const healed = healing.get(windowId);
+    healing.delete(windowId);
     const rows = (summary?.rows ?? []).map((row, i) => {
       if (!players.has(row.actor)) players.set(row.actor, players.size + 1);
       const own = effects[i] ?? [];
@@ -181,6 +200,7 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
           ),
         ),
         effects: Object.freeze(own),
+        ...figuresOf(healed, row.actor),
       });
     });
     windows.push({
@@ -193,6 +213,7 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       rows: Object.freeze(rows),
       partyBuffs: Object.freeze(partyBuffs),
       mergedBuffs: Object.freeze(mergedBuffs),
+      hot: healed?.hot ?? 0,
     });
   }
   const number = (id: string) => {

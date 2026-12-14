@@ -3,6 +3,7 @@ import { attributeActionEffects } from "./attribution";
 import { playerDeaths } from "./deaths";
 import { decodeActEvents } from "./events";
 import { reportKinds, summarizeLog } from "./fast-summary";
+import { takenAndHealing } from "./healing";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
 import { validUtf8 } from "./lines";
 import { statusUptime } from "./status-uptime";
@@ -40,13 +41,17 @@ const general = (bytes: Uint8Array) => ({
   ],
   uptime: [...statusUptime(decodeActEvents([bytes], reportKinds), groups)],
   deaths: [...playerDeaths(decodeActEvents([bytes], reportKinds))],
+  healing: [...takenAndHealing(decodeActEvents([bytes], reportKinds))],
 });
 const fast = (chunks: Iterable<Uint8Array>) => {
   const items = [...summarizeLog(chunks, groups)];
   return {
-    summary: items.filter((i) => i.type !== "uptime" && i.type !== "death"),
+    summary: items.filter(
+      (i) => i.type !== "uptime" && i.type !== "death" && i.type !== "healing",
+    ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
+    healing: items.flatMap((i) => (i.type === "healing" ? [i.healing] : [])),
   };
 };
 
@@ -249,6 +254,9 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let deaths = 0;
   let late = 0;
   let recap = 0;
+  let taken = 0;
+  let healed = 0;
+  let hot = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -262,6 +270,13 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     deaths += expected.deaths.filter((d) => d.windowId !== undefined).length;
     late += expected.deaths.filter((d) => d.afterEnd).length;
     for (const d of expected.deaths) recap += d.recap.length;
+    for (const w of expected.healing) {
+      hot += w.hot > 0 ? 1 : 0;
+      for (const row of w.rows) {
+        if (row.taken > 0) taken++;
+        if (row.healing > 0) healed++;
+      }
+    }
     for (const window of expected.uptime) {
       uptimeRows += window.rows.length;
       groupRows += window.groups.length;
@@ -277,6 +292,9 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(deaths).toBeGreaterThan(30);
   expect(late).toBeGreaterThan(5);
   expect(recap).toBeGreaterThan(15);
+  expect(taken).toBeGreaterThan(10);
+  expect(healed).toBeGreaterThan(50);
+  expect(hot).toBeGreaterThan(2);
 });
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {
