@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { binSeries, buildReport } from "./report";
+import {
+  binSeries,
+  buildReport,
+  groupWindows,
+  type WindowReport,
+} from "./report";
 
 const encoder = new TextEncoder();
 const T = (s: number, ms = 0) =>
@@ -353,4 +358,73 @@ test("binSeries merges buckets into at most maxBars bars of DPS; a short last ba
     binMs: 1000,
     dps: [1000, 2000, 3000, 4000, 5000, 6000, 7000 / 0.5],
   });
+});
+
+test("windows carry their zone, visit and outcome from 33 signals", () => {
+  const zone = (s: number, id: string, name: string) =>
+    `01|${T(s)}|${id}|${name}|c\n`;
+  const signal = (s: number, command: string) =>
+    `33|${T(s, 300)}|80030516|${command}|00|00|00|00|c\n`;
+  const report = buildReport(
+    chunks(
+      [
+        zone(0, "516", "Arena"),
+        combat(1, true),
+        hit(2, "10000001", 1000),
+        signal(3, "40000005"),
+        combat(3, false),
+        combat(4, true),
+        hit(5, "10000001", 1000),
+        signal(6, "40000003"),
+        combat(6, false),
+        zone(7, "1B0", "Field"),
+        combat(8, true),
+        combat(9, false),
+      ].join(""),
+    ),
+  );
+  expect(
+    report.windows.map((w) => [w.windowId, w.zone?.name, w.visit, w.outcome]),
+  ).toEqual([
+    [2, "Arena", 1, "wipe"],
+    [6, "Arena", 1, "clear"],
+    [11, "Field", 10, "unknown"],
+  ]);
+});
+
+test("groupWindows puts consecutive windows of one visit together and counts outcomes", () => {
+  const w = (
+    windowId: number,
+    visit: number,
+    outcome: string,
+    startMs = windowId,
+  ) =>
+    ({
+      windowId,
+      visit,
+      outcome,
+      startMs,
+      zone: visit ? { id: visit, name: `Z${visit}` } : undefined,
+    }) as unknown as WindowReport;
+  const groups = groupWindows([
+    w(2, 1, "wipe"),
+    w(6, 1, "clear"),
+    w(9, 1, "wipe"),
+    w(11, 10, "unknown"),
+    w(15, 0, "unknown"),
+  ]);
+  expect(
+    groups.map((g) => [
+      g.visit,
+      g.zone?.name,
+      g.startMs,
+      g.windows.map((x) => x.windowId),
+      g.clears,
+      g.wipes,
+    ]),
+  ).toEqual([
+    [1, "Z1", 2, [2, 6, 9], 1, 2],
+    [10, "Z10", 11, [11], 0, 0],
+    [0, undefined, 15, [15], 0, 0],
+  ]);
 });

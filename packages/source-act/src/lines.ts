@@ -13,6 +13,7 @@ const knownKinds = new Set([
   "25",
   "26",
   "30",
+  "33",
   "260",
 ]);
 

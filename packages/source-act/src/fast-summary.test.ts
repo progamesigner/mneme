@@ -8,6 +8,7 @@ import { reportKinds, summarizeLog } from "./fast-summary";
 import { takenAndHealing } from "./healing";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
 import { validUtf8 } from "./lines";
+import { encounterOutcomes } from "./outcomes";
 import { statusUptime } from "./status-uptime";
 
 const encoder = new TextEncoder();
@@ -44,6 +45,7 @@ const general = (bytes: Uint8Array) => ({
   uptime: [...statusUptime(decodeActEvents([bytes], reportKinds), groups)],
   deaths: [...playerDeaths(decodeActEvents([bytes], reportKinds))],
   healing: [...takenAndHealing(decodeActEvents([bytes], reportKinds))],
+  outcomes: [...encounterOutcomes(decodeActEvents([bytes], reportKinds))],
   series: [
     ...seriesWindows(
       [
@@ -62,12 +64,14 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "uptime" &&
         i.type !== "death" &&
         i.type !== "healing" &&
-        i.type !== "series",
+        i.type !== "series" &&
+        i.type !== "outcome",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
     healing: items.flatMap((i) => (i.type === "healing" ? [i.healing] : [])),
     series: items.flatMap((i) => (i.type === "series" ? [i.series] : [])),
+    outcomes: items.flatMap((i) => (i.type === "outcome" ? [i.outcome] : [])),
   };
 };
 
@@ -197,6 +201,19 @@ function line(r: Random, second: number): string {
     );
     return `11|${at}|${r.pick(["0", "4", "8", "x"])}|${[...ids, "c"].join("|")}`;
   }
+  if (kind < 0.28) {
+    const command = r.pick([
+      "40000003",
+      "40000002",
+      "40000005",
+      "4000000F",
+      "4000000f",
+      "8000000C",
+      "40000003x",
+    ]);
+    const tail = r.pick(["00|00|00|00|c", "00|00|00|00|c", "00|c"]);
+    return `33|${at}|${r.pick(["80030516", "8003"])}|${command}|${tail}`;
+  }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
   if (kind < 0.34) {
     const id = () => r.pick([...players, ...players, ...others, "G1"]);
@@ -250,8 +267,16 @@ function line(r: Random, second: number): string {
 function log(r: Random): Uint8Array {
   const lines: string[] = [];
   const count = 20 + r.int(200);
-  for (let i = 0; i < count; i++)
-    lines.push(line(r, Math.floor((i * 90) / count)));
+  for (let i = 0; i < count; i++) {
+    const next = line(r, Math.floor((i * 90) / count));
+    lines.push(next);
+    // A signal stamped as the end 260, as victories and fades follow it in real logs.
+    const [kind, at, , game] = next.split("|");
+    if (kind === "260" && game === "0" && r.next() < 0.6) {
+      const command = r.pick(["40000003", "40000002", "40000005", "4000000F"]);
+      lines.push(`33|${at}|80030516|${command}|00|00|00|00|c`);
+    }
+  }
   const eol = () => (r.next() < 0.5 ? "\r\n" : "\n");
   let text = lines.map((l) => l + eol()).join("");
   if (r.next() < 0.3) text = text.slice(0, -1);
@@ -276,6 +301,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let overhealed = 0;
   let hot = 0;
   let buckets = 0;
+  const decided = { clear: 0, wipe: 0, unknown: 0 };
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -289,6 +315,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     deaths += expected.deaths.filter((d) => d.windowId !== undefined).length;
     late += expected.deaths.filter((d) => d.afterEnd).length;
     for (const d of expected.deaths) recap += d.recap.length;
+    for (const o of expected.outcomes) decided[o.outcome]++;
     for (const w of expected.series)
       for (const a of w.actors)
         buckets += a.buckets.filter((v) => v > 0).length;
@@ -320,6 +347,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(overhealed).toBeGreaterThan(20);
   expect(hot).toBeGreaterThan(2);
   expect(buckets).toBeGreaterThan(20);
+  expect(decided.clear).toBeGreaterThan(20);
+  expect(decided.wipe).toBeGreaterThan(20);
 }, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {

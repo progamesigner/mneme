@@ -346,6 +346,30 @@
 4097 B 下都是 0 筆不一致（11／12／9 場、200／96／72 列，非零桶 9320／19800／18059）；改壞一個桶報 1 筆。三個邊界 mutation（不封頂最後一桶、不計寬限、
 桶數改四捨五入）都讓測試失敗。報表拿掉新欄位後雜湊不變；Node 速度與 main 相同（雜訊內）。
 
+### 副本分組與通關／滅團
+
+`decodeActEvents` 把 33 行解成 `director`（instance、command 為 8 位十六進位，data0–3 與 checksum；共 7 欄，否則留 raw 加 invalid-fields）；33 不再產生 `unknown-record-type`。
+訊號依 cactbot LogGuide 第 33 行（commit 36b206c）：`40000003` Victory、`40000002` Victory (variant/criterion) 是通關；
+`40000005` Fade out "(wipe)" 與 `4000000F` Fade in（指南寫的 6.2 之後滅團判定）是滅團。
+
+`encounterOutcomes(items)`（outcomes.ts）每個場次一筆 `{ windowId, zone, visit, outcome }`：
+
+- 場次開啟期間記下的訊號屬於該場：有勝利就是 `clear`，否則有淡出／淡入就是 `wipe`。
+  原因：三份紀錄中勝利比結束 260 早 12–47 行、淡出早 1 行出現，但時間戳都比它晚（結束 260 的時間是回填的）。
+- 開啟期間沒有訊號、且以 260 結束的場次，等結束後第一個訊號：時間戳 ≤ 結束 + 10 秒（`OUTCOME_GRACE_MS`，餘裕，不是擬合值）才算；
+  下一場開啟、01、超時的訊號或輸入結束都讓它成為 `unknown`。被 01 切斷或未結束的場次不等待。
+- `visit` 是場次開始前最後一行 01 的行號（沒有則 0）；同一 visit 的連續場次是一組，回到同一副本會另開一組。
+
+`summarizeLog` 讓 33 行走一般解碼器（`reportKinds` 加 33），輸出 `{ type: "outcome", outcome }`，等於 `encounterOutcomes(decodeActEvents(chunks, reportKinds))`。
+報表每場加 `zone`、`visit`、`outcome`；`groupWindows` 依 visit 分組並計算通關與滅團數。頁面依時段列出場次與結果標籤，
+只有無傷害或無效場次的時段（野外、城鎮）預設收起，可按鈕展開；若沒有任何有傷害的時段則全部顯示。
+
+驗證：獨立的 private/outcomes-expect.py（自己的場次狀態機、01 與 33 解析）逐場比對 windowId、地區 id 與名稱、visit 與結果，一般管線、只篩
+`reportKinds` 與 `summarizeLog` 在 64 KiB 與 4097 B 下都是 0 筆不一致；把一場通關改成滅團報 1 筆。結果：1207 為 3 通關、2 滅團、56 未判定
+（50 場野外空場次與 6 場水晶塔場次沒有訊號），1210 為 12 滅團，1211 為 7 滅團、2 通關，與按時間戳的分析一致。三份紀錄的 33 行（132／1162／916）全部合格。
+寬限改為 0.5 秒或 4 秒結果相同：每一場都在開啟期間就有訊號，所以結束後等待的路徑只有合成測試涵蓋。分組數 20／2／3（1207 只有 3 組有傷害資料）。
+報表拿掉新欄位後雜湊不變，Node 速度與 main 相同。
+
 ## 瀏覽器報表（第一個切片）
 
 - `apps/web/src/report.ts` 的 `buildReport(chunks)` 串起 `decodeActEvents`、`attributeActionEffects` 與 `summarizeWithJobs`，回傳凍結的 `{ windows, diagnostics }`。

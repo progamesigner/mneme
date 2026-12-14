@@ -17,7 +17,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
-  Recognized kinds are 00, 01, 03, 11, 21, 22, 24, 25, 26, 30 and 260; other kinds are retained as raw with unknown-record-type.
+  Recognized kinds are 00, 01, 03, 11, 21, 22, 24, 25, 26, 30, 33 and 260; other kinds are retained as raw with unknown-record-type.
   Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 156 tests (129 source-act, 17 combat, 10 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 165 tests (136 source-act, 17 combat, 12 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -136,6 +136,13 @@ Do not upload logs, publish, deploy, or push without a request.
   The report adds series (team total, players by number); DamageTimeline.vue draws at most 150 bars of DPS (binSeries), team or one player, with death markers
   that open the recap. Verified with private/series-expect.py and series-check.mjs: 0 mismatches both paths, 64 KiB and 4097 B; a corrupted bucket gives 1.
   Gaps: no boss casts, buff bands or range selection yet.
+
+- Groups and outcomes: decodeActEvents types 33 as director. encounterOutcomes (outcomes.ts) gives per window zone, visit (last 01 line before the start)
+  and clear/wipe/unknown from LogGuide 33 signals (victory 40000003/2; fade out 40000005, fade in 4000000F). Signals logged while the window is open count
+  (victory comes 12-47 lines before the back-dated end 260); without one, a 260-ended window waits for a signal stamped <= end + 10 s. summarizeLog yields
+  outcome items; the report adds zone/visit/outcome and groupWindows; the page groups by visit, tags results and folds stays without damage data.
+  Verified with private/outcomes-expect.py and outcomes-check.mjs: 0 mismatches all paths, 64 KiB and 4097 B; 3c/2w/56u, 12w, 7w/2c. The wait path is synthetic-only.
+  Gaps: no progress (boss HP at wipe), no multi-file import, no manual zone or version correction.
 
 ## Next task for 1.0
 

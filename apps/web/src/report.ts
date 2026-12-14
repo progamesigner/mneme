@@ -1,5 +1,6 @@
 import type { WindowSeries } from "@review/combat";
 import {
+  type EncounterOutcome,
   type HealingWindow,
   type PlayerDeath,
   partyBuffs,
@@ -73,6 +74,12 @@ export type BuffColumn = Readonly<{ effectId: number; name: string }>;
 export type MergedColumn = Readonly<{ group: string; name: string }>;
 export type WindowReport = Readonly<{
   windowId: number;
+  // The zone at the window's start; undefined before any 01.
+  zone: EncounterOutcome["zone"];
+  // Line of the 01 that began this stay in the zone (0 if none); windows of one visit form a group.
+  visit: number;
+  // From 33 victory and fade signals (outcomes.ts in source-act).
+  outcome: EncounterOutcome["outcome"];
   startMs: number;
   durationMs: number | undefined;
   status: "summary" | "no-skill-data" | "invalid";
@@ -90,6 +97,48 @@ export type WindowReport = Readonly<{
   // Damage per second bucket, for windows with a summary.
   series: ReportSeries | undefined;
 }>;
+export type WindowGroup<W> = Readonly<{
+  visit: number;
+  zone: EncounterOutcome["zone"];
+  startMs: number;
+  windows: readonly W[];
+  clears: number;
+  wipes: number;
+}>;
+
+// Consecutive windows with the same visit form one group: one stay in one zone, in log order.
+export function groupWindows<
+  W extends Pick<WindowReport, "visit" | "zone" | "startMs" | "outcome">,
+>(windows: readonly W[]): readonly WindowGroup<W>[] {
+  const groups: {
+    visit: number;
+    zone: W["zone"];
+    startMs: number;
+    windows: W[];
+  }[] = [];
+  for (const window of windows) {
+    const last = groups.at(-1);
+    if (last && last.visit === window.visit) last.windows.push(window);
+    else
+      groups.push({
+        visit: window.visit,
+        zone: window.zone,
+        startMs: window.startMs,
+        windows: [window],
+      });
+  }
+  return Object.freeze(
+    groups.map((g) =>
+      Object.freeze({
+        ...g,
+        windows: Object.freeze(g.windows),
+        clears: g.windows.filter((w) => w.outcome === "clear").length,
+        wipes: g.windows.filter((w) => w.outcome === "wipe").length,
+      }),
+    ),
+  );
+}
+
 export type Report = Readonly<{
   windows: readonly WindowReport[];
   diagnostics: number;
@@ -199,7 +248,10 @@ function figuresOf(window: HealingWindow | undefined, actor: number) {
 // Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
 export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const players = new Map<number, number>();
-  const windows: Omit<WindowReport, "deaths">[] = [];
+  const windows: Omit<WindowReport, "deaths" | "zone" | "visit" | "outcome">[] =
+    [];
+  // A window's outcome can wait for lines after its summary, so outcomes are joined at the end too.
+  const outcomes = new Map<number, EncounterOutcome>();
   const uptime = new Map<number, UptimeWindow>();
   const healing = new Map<number, HealingWindow>();
   const series = new Map<number, WindowSeries>();
@@ -213,6 +265,10 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
       const list = deaths.get(windowId) ?? [];
       list.push(item.death);
       deaths.set(windowId, list);
+      continue;
+    }
+    if (item.type === "outcome") {
+      outcomes.set(item.outcome.windowId, item.outcome);
       continue;
     }
     if (item.type === "series") {
@@ -303,6 +359,9 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const reports = windows.map((window) =>
     Object.freeze({
       ...window,
+      zone: outcomes.get(window.windowId)?.zone,
+      visit: outcomes.get(window.windowId)?.visit ?? 0,
+      outcome: outcomes.get(window.windowId)?.outcome ?? "unknown",
       deaths: Object.freeze(
         (deaths.get(window.windowId) ?? []).map((death) =>
           Object.freeze({

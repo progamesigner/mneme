@@ -12,6 +12,7 @@ import {
   summaryKinds,
 } from "./jobs";
 import { eachLine, lineParser, utf8Sequence } from "./lines";
+import { type EncounterOutcome, outcomeTracker } from "./outcomes";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
 import { timestampMs } from "./time";
 
@@ -27,28 +28,35 @@ const STATUS_FIELDS = 11;
 
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
-// summaryKinds plus the status lines (26, 30) that uptime reads, and the deaths (25) with their DoT/HoT ticks (24).
+// summaryKinds plus the status lines (26, 30) that uptime reads, the deaths (25) with their DoT/HoT ticks (24) and the
+// director lines (33) that outcomes read.
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
   "24",
   "25",
   "26",
   "30",
+  "33",
 ]);
 
 export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
 export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
 export type HealingItem = Readonly<{ type: "healing"; healing: HealingWindow }>;
 export type SeriesItem = Readonly<{ type: "series"; series: WindowSeries }>;
+export type OutcomeItem = Readonly<{
+  type: "outcome";
+  outcome: EncounterOutcome;
+}>;
 // Items that come out beside the job summaries, before the next one.
-type SideItem = UptimeItem | DeathItem | HealingItem | SeriesItem;
+type SideItem = UptimeItem | DeathItem | HealingItem | SeriesItem | OutcomeItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
 // those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order; the DeathItems hold the rows of
 // playerDeaths(decodeActEvents(chunks, reportKinds)), in order; the HealingItems hold the windows of
 // takenAndHealing(decodeActEvents(chunks, reportKinds)), in order; the SeriesItems hold the windows of
-// seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds))). 21/22 lines outside every window are read too, since a
+// seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
+// the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -91,6 +99,13 @@ function* inputs(
   const tracker = uptimeTracker(groups);
   const deaths = deathTracker();
   const healing = healingTracker();
+  const outcomes = outcomeTracker();
+  const decided: EncounterOutcome[] = [];
+  const pushOutcomes = () => {
+    for (const outcome of decided)
+      uptime.push(Object.freeze({ type: "outcome", outcome }));
+    decided.length = 0;
+  };
   const party = partyTracker();
   // ignoreBOM keeps a leading U+FEFF in a name, as the line decoder does.
   const names = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -130,6 +145,8 @@ function* inputs(
   const closeWindows = () => {
     for (const item of encounters) {
       if (item.type !== "encounter") continue;
+      outcomes.close(item.encounter, decided);
+      pushOutcomes();
       deaths.close(item.encounter);
       const healed = healing.close(item.encounter);
       if (healed)
@@ -214,7 +231,15 @@ function* inputs(
           );
         else
           tracker.remove(time, source, target, event.effectId, scanner.window);
+      } else if (event.type === "director") {
+        outcomes.event(event, scanner.window?.lineNumber, decided);
+        pushOutcomes();
       } else {
+        // As encounterOutcomes: a 01 reaches the tracker before the scanner closes a window at it.
+        if (event.type === "change-zone") {
+          outcomes.event(event, scanner.window?.lineNumber, decided);
+          pushOutcomes();
+        }
         scanner.step(event, encounters);
         closeWindows();
       }
@@ -696,5 +721,7 @@ function* inputs(
   }
   scanner.finish(encounters);
   closeWindows();
+  outcomes.finish(decided);
+  pushOutcomes();
   yield* out;
 }

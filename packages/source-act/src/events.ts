@@ -139,6 +139,16 @@ export type Periodic = Source &
     checksum: string;
   }>;
 
+// 33 Network6D (actor control) as the LogGuide calls it; the parsed log names it Director. Command meanings: outcomes.ts.
+export type Director = Source &
+  Readonly<{
+    type: "director";
+    instance: string;
+    command: number;
+    data: readonly string[];
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -150,6 +160,7 @@ export type ActEvent =
   | PartyList
   | Death
   | Periodic
+  | Director
   | RawEvent;
 
 export type ActEventItem =
@@ -166,6 +177,7 @@ const typedKinds = new Set([
   "25",
   "26",
   "30",
+  "33",
   "260",
 ]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
@@ -415,7 +427,35 @@ function interpretDeath(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// LogGuide line 33: instance, command, data0-3, checksum; instance and command are 8 hex digits.
+function interpretDirector(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 7) return undefined;
+  const [instance, command, d0, d1, d2, d3, checksum] = fields as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  if (!/^[0-9A-Fa-f]{8}$/.test(instance) || !/^[0-9A-Fa-f]{8}$/.test(command))
+    return undefined;
+  return Object.freeze({
+    type: "director",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    instance,
+    command: Number.parseInt(command, 16),
+    data: Object.freeze([d0, d1, d2, d3]),
+    checksum,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "33") return interpretDirector(record);
   if (record.kind === "25") return interpretDeath(record);
   if (record.kind === "24") return interpretPeriodic(record);
   if (record.kind === "11") return interpretParty(record);

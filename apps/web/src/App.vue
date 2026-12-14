@@ -9,7 +9,13 @@ import {
   shallowRef,
 } from "vue";
 import DamageTimeline from "./DamageTimeline.vue";
-import type { DeathSource, EffectUptime, RecapReport, Report } from "./report";
+import {
+  type DeathSource,
+  type EffectUptime,
+  groupWindows,
+  type RecapReport,
+  type Report,
+} from "./report";
 import type { WorkerMessage } from "./report.worker";
 
 const file = shallowRef<File>();
@@ -38,6 +44,20 @@ const duration = (ms: number | undefined) =>
   ms === undefined
     ? "未結束"
     : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+// Stays with only empty or invalid windows (fields, towns) fold away below the rest.
+const groups = computed(() => {
+  const all = groupWindows(report.value?.windows ?? []);
+  const active = all.filter((g) =>
+    g.windows.some((w) => w.status === "summary"),
+  );
+  return { active, idle: all.filter((g) => !active.includes(g)) };
+});
+const showIdle = ref(false);
+const shownGroups = computed(() =>
+  showIdle.value || groups.value.active.length === 0
+    ? [...groups.value.active, ...groups.value.idle]
+    : groups.value.active,
+);
 const current = computed(() =>
   report.value?.windows.find((w) => w.windowId === selected.value),
 );
@@ -172,23 +192,41 @@ onBeforeUnmount(() => {
         這份紀錄裡沒有找到戰鬥場次。
       </p>
       <template v-else>
-        <fieldset class="windows">
-          <legend>場次</legend>
+        <fieldset v-for="g in shownGroups" :key="g.visit" class="windows">
+          <legend>
+            {{ g.zone?.name || "未知地區" }} · {{ clock.format(g.startMs) }}
+            <template v-if="g.clears || g.wipes">
+              · 通關 {{ g.clears }} · 滅團 {{ g.wipes }}
+            </template>
+          </legend>
           <button
-            v-for="(w, i) in report.windows"
+            v-for="w in g.windows"
             :key="w.windowId"
             type="button"
             :aria-pressed="w.windowId === selected"
             :class="{ empty: w.status !== 'summary' }"
             @click="selected = w.windowId"
           >
-            {{ i + 1 }}. {{ clock.format(w.startMs) }} ·
+            {{ report.windows.indexOf(w) + 1 }}.
+            {{ clock.format(w.startMs) }} ·
             {{ duration(w.durationMs) }}
+            <span v-if="w.outcome === 'clear'" class="tag clear">通關</span>
+            <span v-else-if="w.outcome === 'wipe'" class="tag wipe">滅團</span>
             <span v-if="w.status !== 'summary'" class="tag">{{
               w.status === "no-skill-data" ? "無傷害" : "無效"
             }}</span>
           </button>
         </fieldset>
+        <button
+          v-if="groups.idle.length > 0 && groups.active.length > 0"
+          type="button"
+          class="idle"
+          :aria-expanded="showIdle"
+          @click="showIdle = !showIdle"
+        >
+          {{ showIdle ? "隱藏" : "顯示" }}另外
+          {{ groups.idle.length }} 個沒有傷害資料的時段
+        </button>
         <template v-if="current?.status === 'summary'">
           <p aria-live="polite">
             <strong>{{ number.format(current.dps) }}</strong> DPS · 總傷害
@@ -369,6 +407,9 @@ onBeforeUnmount(() => {
     <footer>
       DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
+      場次依進入地區的時段分組；通關與滅團取自 ACT
+      記下的副本勝利與淡出／淡入訊號（cactbot LogGuide 第 33
+      行），沒有訊號的場次（例如野外或小怪）不標示。
       覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
       承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。
       溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前
@@ -468,6 +509,22 @@ button.empty {
 .tag {
   margin-left: 6px;
   font-size: 12px;
+}
+.tag.clear {
+  color: var(--accent);
+}
+.tag.wipe {
+  color: #ff9b8f;
+}
+button[aria-pressed="true"] .tag {
+  color: inherit;
+}
+.windows + .windows {
+  margin-top: 0;
+}
+button.idle {
+  margin-bottom: 20px;
+  font-size: 14px;
 }
 .share {
   display: inline-block;
