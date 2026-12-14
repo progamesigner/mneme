@@ -1,6 +1,7 @@
 import { seriesWindows, type WindowInput } from "@review/combat";
 import { expect, test } from "vitest";
 import { attributeActionEffects } from "./attribution";
+import { playerCasts } from "./casts";
 import { combatInput } from "./combat-input";
 import { playerDeaths } from "./deaths";
 import { decodeActEvents } from "./events";
@@ -48,6 +49,7 @@ const general = (bytes: Uint8Array) => ({
   healing: [...takenAndHealing(decodeActEvents([bytes], reportKinds))],
   outcomes: [...encounterOutcomes(decodeActEvents([bytes], reportKinds))],
   progress: [...bossProgress(decodeActEvents([bytes], reportKinds))],
+  casts: [...playerCasts(decodeActEvents([bytes], reportKinds))],
   series: [
     ...seriesWindows(
       [
@@ -68,7 +70,8 @@ const fast = (chunks: Iterable<Uint8Array>) => {
         i.type !== "healing" &&
         i.type !== "series" &&
         i.type !== "outcome" &&
-        i.type !== "progress",
+        i.type !== "progress" &&
+        i.type !== "casts",
     ),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
@@ -76,6 +79,7 @@ const fast = (chunks: Iterable<Uint8Array>) => {
     series: items.flatMap((i) => (i.type === "series" ? [i.series] : [])),
     outcomes: items.flatMap((i) => (i.type === "outcome" ? [i.outcome] : [])),
     progress: items.flatMap((i) => (i.type === "progress" ? [i.progress] : [])),
+    casts: items.flatMap((i) => (i.type === "casts" ? [i.casts] : [])),
   };
 };
 
@@ -136,7 +140,7 @@ function actionLine(r: Random, at: string): string {
   const tail = Array<string>(30).fill("0");
   tail[0] = r.pick(["78754", "0", "", "1.5", "129484"]);
   tail[1] = r.pick(["129484", ""]);
-  tail[20] = "0000DB6E";
+  tail[20] = r.pick(["0000DB6E", "0000DB6E", "db6e", "", "x", "123456789"]);
   tail[21] = r.pick(["0", "0", "1", "2", "01", ""]);
   tail[22] = r.pick(["1", "1", "2", "0", "1234567890"]);
   tail[23] = r.pick(["", "0", "00000000", ...players, ...others, "G1"]);
@@ -232,7 +236,7 @@ function line(r: Random, second: number): string {
     const fields = [
       r.pick([...players, ...players, ...players, ...others]),
       "T",
-      r.pick(["DoT", "HoT", "DoT", "Other", "HoTT"]),
+      r.pick(["DoT", "HoT", "HoT", "Other", "HoTT"]),
       r.pick(["0", "4A1", "G"]),
       r.pick(["1A", "4386", "x", ""]),
       r.pick(["64934", "", "1.5"]),
@@ -250,9 +254,16 @@ function line(r: Random, second: number): string {
     // A well-formed hit or heal on a player, so recaps have entries.
     const tail = Array<string>(30).fill("0");
     // 125000 and 129484 leave less room than one heal, so overheal is estimated.
-    tail[0] = r.pick(["78754", "", "0", "125000", "129484"]);
+    tail[0] = r.pick(["78754", "", "0", "125000", "129484", "129484"]);
     tail[1] = "129484";
-    tail[22] = "1";
+    // Index 1 of 2 with a sequence the line before may share, so AoE lines join a cast.
+    tail[20] = r.pick(["0000DB6E", "0000DB6F", "名"]);
+    [tail[21], tail[22]] = r.pick([
+      ["0", "1"],
+      ["0", "1"],
+      ["0", "2"],
+      ["1", "2"],
+    ]);
     const pair = r.pick([
       ["3", "4620000"],
       ["4", "1BE90000"],
@@ -281,6 +292,18 @@ function log(r: Random): Uint8Array {
   for (let i = 0; i < count; i++) {
     const next = line(r, Math.floor((i * 90) / count));
     lines.push(next);
+    // The second target of a two-target action: same source and sequence, index 1.
+    const parts = next.split("|");
+    if (
+      (parts[0] === "21" || parts[0] === "22") &&
+      parts[45] === "0" &&
+      parts[46] === "2" &&
+      r.next() < 0.7
+    ) {
+      parts[45] = "1";
+      parts[6] = r.pick(["40000001", "400000AA", "10000002"]);
+      lines.push(parts.join("|"));
+    }
     // A signal stamped as the end 260, as victories and fades follow it in real logs.
     const [kind, at, , game] = next.split("|");
     if (kind === "260" && game === "0" && r.next() < 0.6) {
@@ -314,6 +337,9 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let buckets = 0;
   const decided = { clear: 0, wipe: 0, unknown: 0 };
   let progressed = 0;
+  let casts = 0;
+  let joined = 0;
+  let petCasts = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -329,6 +355,12 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     for (const d of expected.deaths) recap += d.recap.length;
     for (const o of expected.outcomes) decided[o.outcome]++;
     progressed += expected.progress.length;
+    for (const w of expected.casts)
+      for (const c of w.casts) {
+        casts++;
+        if (c.targets > 1) joined++;
+        if (c.pet) petCasts++;
+      }
     for (const w of expected.series)
       for (const a of w.actors)
         buckets += a.buckets.filter((v) => v > 0).length;
@@ -363,6 +395,9 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(decided.clear).toBeGreaterThan(20);
   expect(decided.wipe).toBeGreaterThan(20);
   expect(progressed).toBeGreaterThan(20);
+  expect(casts).toBeGreaterThan(100);
+  expect(joined).toBeGreaterThan(10);
+  expect(petCasts).toBeGreaterThan(5);
 }, 30_000);
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {

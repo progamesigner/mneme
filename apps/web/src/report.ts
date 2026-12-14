@@ -1,6 +1,7 @@
 import type { WindowSeries } from "@review/combat";
 import {
   type BossProgress,
+  type CastWindow,
   type EncounterOutcome,
   type HealingWindow,
   type PlayerDeath,
@@ -34,6 +35,16 @@ export type ReportRow = Readonly<{
   healing: number;
   // Estimated part of healing above the target's missing HP (overhealOf).
   overheal: number;
+  // Per action (a pet's apart from the player's own), most damage first, then most casts.
+  skills: readonly SkillRow[];
+}>;
+export type SkillRow = Readonly<{
+  actionId: number;
+  name: string;
+  pet: boolean;
+  casts: number;
+  damage: number;
+  heal: number;
 }>;
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
@@ -277,6 +288,47 @@ function progressOf(boss: BossProgress | undefined) {
   return Object.freeze({ name, hp, maxHp });
 }
 
+function skillsOf(window: CastWindow | undefined, actor: number) {
+  const found = new Map<
+    string,
+    {
+      actionId: number;
+      name: string;
+      pet: boolean;
+      casts: number;
+      damage: number;
+      heal: number;
+    }
+  >();
+  for (const cast of window?.casts ?? []) {
+    if (Number.parseInt(cast.player, 16) !== actor) continue;
+    const key = `${cast.pet ? "p" : "s"}${cast.actionId}`;
+    let row = found.get(key);
+    if (row === undefined) {
+      row = {
+        actionId: cast.actionId,
+        name: cast.name,
+        pet: cast.pet,
+        casts: 0,
+        damage: 0,
+        heal: 0,
+      };
+      found.set(key, row);
+    }
+    row.casts++;
+    row.damage += cast.damage;
+    row.heal += cast.heal;
+  }
+  return Object.freeze(
+    [...found.values()]
+      .sort(
+        (a, b) =>
+          b.damage - a.damage || b.casts - a.casts || a.actionId - b.actionId,
+      )
+      .map((row) => Object.freeze(row)),
+  );
+}
+
 function figuresOf(window: HealingWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
   return {
@@ -302,6 +354,7 @@ export function buildReport(
   const uptime = new Map<number, UptimeWindow>();
   const healing = new Map<number, HealingWindow>();
   const series = new Map<number, WindowSeries>();
+  const casts = new Map<number, CastWindow>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
@@ -320,6 +373,10 @@ export function buildReport(
     }
     if (item.type === "outcome") {
       outcomes.set(item.outcome.windowId, item.outcome);
+      continue;
+    }
+    if (item.type === "casts") {
+      casts.set(item.casts.windowId, item.casts);
       continue;
     }
     if (item.type === "series") {
@@ -374,6 +431,7 @@ export function buildReport(
         ),
         effects: Object.freeze(own),
         ...figuresOf(healed, row.actor),
+        skills: skillsOf(casts.get(windowId), row.actor),
       });
     });
     windows.push({
@@ -393,6 +451,7 @@ export function buildReport(
           : undefined,
     });
     series.delete(windowId);
+    casts.delete(windowId);
   }
   const number = (id: string) => {
     const actor = Number.parseInt(id, 16);

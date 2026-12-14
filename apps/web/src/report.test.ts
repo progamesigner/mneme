@@ -68,6 +68,16 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       taken: 0,
       healing: 0,
       overheal: 0,
+      skills: [
+        {
+          actionId: 7,
+          name: "Ability",
+          pet: false,
+          casts: 2,
+          damage: 4000,
+          heal: 0,
+        },
+      ],
     },
     {
       player: 2,
@@ -81,6 +91,16 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       taken: 0,
       healing: 0,
       overheal: 0,
+      skills: [
+        {
+          actionId: 7,
+          name: "Ability",
+          pet: false,
+          casts: 1,
+          damage: 1000,
+          heal: 0,
+        },
+      ],
     },
   ]);
   // Numbers follow first appearance in the file, so the same player keeps one number.
@@ -521,4 +541,22 @@ test("groupFiles groups each file's windows apart and orders groups by start tim
     ],
     [["2:9", 2, 2, 9, 900]],
   ]);
+});
+
+test("rows list damage and casts per skill, summing to the row's damage", () => {
+  const report = buildReport(chunks(log));
+  const [first] = report.windows;
+  expect(first?.rows.find((r) => r.player === 1)?.skills).toEqual([
+    {
+      actionId: 7,
+      name: "Ability",
+      pet: false,
+      casts: 2,
+      damage: 4000,
+      heal: 0,
+    },
+  ]);
+  for (const w of report.windows)
+    for (const row of w.rows)
+      expect(row.skills.reduce((sum, s) => sum + s.damage, 0)).toBe(row.damage);
 });

@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 176 tests (144 source-act, 17 combat, 15 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 181 tests (148 source-act, 17 combat, 16 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -155,6 +155,11 @@ Do not upload logs, publish, deploy, or push without a request.
   buildReport(chunks, players) shares numbers across files; groupFiles groups per file and sorts by start. The page adds files, skips duplicates, stops reading
   (keeping finished files), clears, and offers manual region and game version fields (memory only, not used by the analysis yet).
   Verified: three logs give plugin 3.0.3.7, regions Global/TC/TC; shared numbering is a pure relabel (0 conflicts, JSON equal after relabel; 36 players in all).
+
+- Casts and skills: playerCasts (casts.ts) lists per closed window every 21/22 cast by a player or its pet (owner credited): index 0 starts a cast, later lines of
+  the same source with index > 0 and the same hex sequence join it; lines count by window line and stamp in [start, end+500]. summarizeLog yields casts items;
+  report rows carry skills (per action and pet flag: casts, damage, heal); the expanded player shows a skill table. Verified with private/casts-expect.py and
+  casts-check.mjs: 0 mismatches both paths, 64 KiB and 4097 B; per-player cast damage equals the summary rows. Gap: GCD/oGCD and recast need an action data source.
 
 ## Next task for 1.0
 

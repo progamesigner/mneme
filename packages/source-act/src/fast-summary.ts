@@ -1,4 +1,5 @@
 import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
+import { type CastWindow, castTracker } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
@@ -52,6 +53,7 @@ export type ProgressItem = Readonly<{
   type: "progress";
   progress: BossProgress;
 }>;
+export type CastsItem = Readonly<{ type: "casts"; casts: CastWindow }>;
 // Items that come out beside the job summaries, before the next one.
 type SideItem =
   | UptimeItem
@@ -59,7 +61,8 @@ type SideItem =
   | HealingItem
   | SeriesItem
   | OutcomeItem
-  | ProgressItem;
+  | ProgressItem
+  | CastsItem;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
@@ -68,7 +71,8 @@ type SideItem =
 // takenAndHealing(decodeActEvents(chunks, reportKinds)), in order; the SeriesItems hold the windows of
 // seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
 // the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
-// bossProgress(decodeActEvents(chunks, reportKinds)), in order. 21/22 lines outside every window are read too, since a
+// bossProgress(decodeActEvents(chunks, reportKinds)), in order; the CastsItems hold playerCasts(decodeActEvents(chunks,
+// reportKinds)), in order. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
@@ -113,6 +117,7 @@ function* inputs(
   const healing = healingTracker();
   const outcomes = outcomeTracker();
   const progress = progressTracker();
+  const casts = castTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -164,6 +169,8 @@ function* inputs(
       const boss = progress.close(item.encounter);
       if (boss)
         uptime.push(Object.freeze({ type: "progress", progress: boss }));
+      const cast = casts.close(item.encounter);
+      if (cast) uptime.push(Object.freeze({ type: "casts", casts: cast }));
       const healed = healing.close(item.encounter);
       if (healed)
         uptime.push(Object.freeze({ type: "healing", healing: healed }));
@@ -223,6 +230,7 @@ function* inputs(
         deaths.hit(event);
         healing.action(event, scanner.window?.lineNumber);
         progress.action(event, scanner.window?.lineNumber);
+        casts.action(event, scanner.window?.lineNumber);
         const window = scanner.window;
         for (const input of combatInput([
           { type: "action-effect", event, window },
@@ -380,6 +388,8 @@ function* inputs(
     let owner = 0;
     let targetIndex = 0;
     let actionId = 0;
+    // As sequenceOf: 1-8 hex digits, else -1.
+    let sequence = -1;
     // Start and end of fields 0-5 (ids and names) and 22-23 (target HP).
     const at = spans;
     let field = 0;
@@ -408,6 +418,13 @@ function* inputs(
           return false;
         }
         p = end;
+      } else if (field === 42) {
+        sequence = hex(b, p, limit);
+        if (sequence >= 0) p = end;
+        else {
+          p = text(b, p, limit);
+          if (p < 0) return false;
+        }
       } else if (field === 45) {
         if (b[p] !== PIPE && p < limit) {
           owner = hex(b, p, limit);
@@ -463,6 +480,26 @@ function* inputs(
           heal,
           overhealOf(heal, hp, maxHp),
         );
+      // As castTracker.action: damage on a player is not a cast's damage.
+      casts.line(
+        windowId,
+        source,
+        caster,
+        sequence,
+        targetIndex,
+        actionId,
+        () =>
+          nameOf(
+            actionNames,
+            actionId,
+            b.subarray(at[6] as number, at[7] as number),
+          ),
+        timeMs,
+        lineNumber,
+        target,
+        0,
+        heal,
+      );
       if (damage === 0 && heal === 0) return true;
       deaths.remember(nameOf(ids, target, b.subarray(at[8], at[9])), {
         lineNumber,
@@ -521,6 +558,7 @@ function* inputs(
         decimal(b, at[14] as number, at[15] as number),
       ),
     );
+    let dealt = 0;
     for (let i = 0; i < 16; i += 2) {
       const f = pairs[i] as number;
       const v = pairs[i + 1] as number;
@@ -536,7 +574,27 @@ function* inputs(
           : v >>> 16;
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
+      dealt += amount;
     }
+    casts.line(
+      windowId,
+      source,
+      caster,
+      sequence,
+      targetIndex,
+      actionId,
+      () =>
+        nameOf(
+          actionNames,
+          actionId,
+          b.subarray(at[6] as number, at[7] as number),
+        ),
+      timeMs,
+      lineNumber,
+      target,
+      dealt,
+      heal,
+    );
     return true;
   };
 

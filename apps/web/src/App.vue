@@ -510,6 +510,45 @@ onBeforeUnmount(() => {
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
                     <td :colspan="8 + buffColumns.length">
+                      <h3>技能</h3>
+                      <p v-if="row.skills.length === 0">
+                        這場沒有這位玩家施放技能的紀錄。
+                      </p>
+                      <table v-else class="skills">
+                        <thead>
+                          <tr>
+                            <th>技能</th>
+                            <th>次數</th>
+                            <th>傷害</th>
+                            <th>占比</th>
+                            <th>治療</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr
+                            v-for="k in row.skills"
+                            :key="`${k.pet}:${k.actionId}`"
+                          >
+                            <td>
+                              {{ k.name || "（無名稱）"
+                              }}<template v-if="k.pet">（寵物）</template>
+                            </td>
+                            <td>{{ k.casts }}</td>
+                            <td>
+                              {{ k.damage ? number.format(k.damage) : "—" }}
+                            </td>
+                            <td>
+                              {{
+                                k.damage && row.damage
+                                  ? `${((k.damage / row.damage) * 100).toFixed(1)}%`
+                                  : "—"
+                              }}
+                            </td>
+                            <td>{{ k.heal ? number.format(k.heal) : "—" }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <h3>狀態覆蓋率</h3>
                       <p v-if="row.effects.length === 0">
                         這場沒有這位玩家的狀態紀錄。
                       </p>
@@ -530,9 +569,11 @@ onBeforeUnmount(() => {
             </table>
           </div>
           <p v-if="current.partyBuffs.length > 0">
-            右側欄是團隊增益的覆蓋率；點選玩家可列出他身上所有狀態的覆蓋率。
+            右側欄是團隊增益的覆蓋率；點選玩家可列出他的技能與身上所有狀態的覆蓋率。
           </p>
-          <p v-else>這場沒有團隊增益；點選玩家可列出他身上所有狀態的覆蓋率。</p>
+          <p v-else>
+            這場沒有團隊增益；點選玩家可列出他的技能與身上所有狀態的覆蓋率。
+          </p>
           <h2>時間軸</h2>
           <DamageTimeline :window="current" @death="showDeath" />
           <p v-if="current.hot > 0">
@@ -834,6 +875,10 @@ button.player[aria-expanded="true"] {
   padding-top: 4px;
   white-space: normal;
 }
+.effects h3 {
+  margin: 8px 0 4px;
+  font-size: 14px;
+}
 .effects ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -909,6 +954,35 @@ h2 {
 }
 .deaths .source {
   color: var(--muted);
+}
+.skills {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
+.skills td {
+  padding: 4px 0;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
+.skills th {
+  padding: 4px 0;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
+.skills td + td {
+  padding-left: 12px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
+.skills th + th {
+  padding-left: 12px;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
+.skills td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+.skills th:first-child {
+  text-align: left;
+  white-space: normal;
 }
 @media (max-width: 480px) {
   table {
