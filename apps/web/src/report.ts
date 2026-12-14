@@ -1,4 +1,5 @@
 import {
+  type PlayerDeath,
   partyBuffs,
   summarizeLog,
   type UptimeWindow,
@@ -24,6 +25,18 @@ export type ReportRow = Readonly<{
   // Every status the player had in the window, highest share first.
   effects: readonly EffectUptime[];
 }>;
+// Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
+export type DeathSource =
+  | Readonly<{ kind: "enemy"; name: string }>
+  | Readonly<{ kind: "player"; player: number }>
+  | Readonly<{ kind: "none" }>;
+export type DeathReport = Readonly<{
+  player: number;
+  // From the window start; can pass durationMs when afterEnd.
+  offsetMs: number;
+  source: DeathSource;
+  afterEnd: boolean;
+}>;
 export type BuffColumn = Readonly<{ effectId: number; name: string }>;
 // One column per cactbot entry: embolden's party (511) and caster (4D7) ids count as one buff.
 export type MergedColumn = Readonly<{ group: string; name: string }>;
@@ -39,6 +52,8 @@ export type WindowReport = Readonly<{
   partyBuffs: readonly BuffColumn[];
   // The same buffs merged per cactbot entry, named after its first column.
   mergedBuffs: readonly MergedColumn[];
+  // Player deaths in line order.
+  deaths: readonly DeathReport[];
 }>;
 export type Report = Readonly<{
   windows: readonly WindowReport[];
@@ -92,13 +107,23 @@ function mergedOf(found: readonly EffectUptime[][]): MergedColumn[] {
   return [...columns].map(([group, name]) => Object.freeze({ group, name }));
 }
 
-// Players are numbered by first appearance in a summary row, so the report shows no ids or names.
+// Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
 export function buildReport(chunks: Iterable<Uint8Array>): Report {
   const players = new Map<number, number>();
-  const windows: WindowReport[] = [];
+  const windows: Omit<WindowReport, "deaths">[] = [];
   const uptime = new Map<number, UptimeWindow>();
+  // Deaths just after a window's end arrive after its summary, so they are joined at the end.
+  const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
   for (const item of summarizeLog(chunks, partyBuffs)) {
+    if (item.type === "death") {
+      const { windowId } = item.death;
+      if (windowId === undefined) continue;
+      const list = deaths.get(windowId) ?? [];
+      list.push(item.death);
+      deaths.set(windowId, list);
+      continue;
+    }
     if (item.type === "uptime") {
       uptime.set(item.uptime.windowId, item.uptime);
       continue;
@@ -142,19 +167,45 @@ export function buildReport(chunks: Iterable<Uint8Array>): Report {
         effects: Object.freeze(own),
       });
     });
-    windows.push(
-      Object.freeze({
-        windowId,
-        startMs,
-        durationMs: endMs === undefined ? undefined : endMs - startMs,
-        status: skills.status,
-        damage: summary?.damage ?? 0,
-        dps: summary?.dps ?? 0,
-        rows: Object.freeze(rows),
-        partyBuffs: Object.freeze(partyBuffs),
-        mergedBuffs: Object.freeze(mergedBuffs),
-      }),
-    );
+    windows.push({
+      windowId,
+      startMs,
+      durationMs: endMs === undefined ? undefined : endMs - startMs,
+      status: skills.status,
+      damage: summary?.damage ?? 0,
+      dps: summary?.dps ?? 0,
+      rows: Object.freeze(rows),
+      partyBuffs: Object.freeze(partyBuffs),
+      mergedBuffs: Object.freeze(mergedBuffs),
+    });
   }
-  return Object.freeze({ windows: Object.freeze(windows), diagnostics });
+  const number = (id: string) => {
+    const actor = Number.parseInt(id, 16);
+    if (!players.has(actor)) players.set(actor, players.size + 1);
+    return players.get(actor) ?? 0;
+  };
+  const sourceOf = (death: PlayerDeath): DeathSource => {
+    const id = Number.parseInt(death.sourceId, 16);
+    if (Math.floor(id / 0x1000000) === 0x10)
+      return Object.freeze({ kind: "player", player: number(death.sourceId) });
+    if (id === 0xe0000000 || death.sourceName === "")
+      return Object.freeze({ kind: "none" });
+    return Object.freeze({ kind: "enemy", name: death.sourceName });
+  };
+  const reports = windows.map((window) =>
+    Object.freeze({
+      ...window,
+      deaths: Object.freeze(
+        (deaths.get(window.windowId) ?? []).map((death) =>
+          Object.freeze({
+            player: number(death.player),
+            offsetMs: death.timeMs - window.startMs,
+            source: sourceOf(death),
+            afterEnd: death.afterEnd,
+          }),
+        ),
+      ),
+    }),
+  );
+  return Object.freeze({ windows: Object.freeze(reports), diagnostics });
 }

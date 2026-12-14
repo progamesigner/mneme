@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { attributeActionEffects } from "./attribution";
+import { playerDeaths } from "./deaths";
 import { decodeActEvents } from "./events";
 import { reportKinds, summarizeLog } from "./fast-summary";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
@@ -38,12 +39,14 @@ const general = (bytes: Uint8Array) => ({
     ),
   ],
   uptime: [...statusUptime(decodeActEvents([bytes], reportKinds), groups)],
+  deaths: [...playerDeaths(decodeActEvents([bytes], reportKinds))],
 });
 const fast = (chunks: Iterable<Uint8Array>) => {
   const items = [...summarizeLog(chunks, groups)];
   return {
-    summary: items.filter((i) => i.type !== "uptime"),
+    summary: items.filter((i) => i.type !== "uptime" && i.type !== "death"),
     uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
+    deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
   };
 };
 
@@ -159,6 +162,14 @@ function line(r: Random, second: number): string {
     return `11|${at}|${r.pick(["0", "4", "8", "x"])}|${[...ids, "c"].join("|")}`;
   }
   if (kind < 0.3) return `${r.pick(["00", "26", "251", "2", "21x"])}|${at}|x|y`;
+  if (kind < 0.34) {
+    const id = () => r.pick([...players, ...others, "G1"]);
+    const tail = r.pick(["c", "c", "", "c|x"]);
+    return `25|${at}|${id()}|${r.pick(["T", "名\xff字"])}|${id()}|S|${tail}`.replace(
+      /\|$/,
+      "",
+    );
+  }
   if (kind < 0.55) return statusLine(r, at);
   return actionLine(r, at);
 }
@@ -184,6 +195,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let zeroRows = 0;
   let uptimeRows = 0;
   let groupRows = 0;
+  let deaths = 0;
+  let late = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -194,6 +207,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
           rows++;
           if (row.damage === 0) zeroRows++;
         }
+    deaths += expected.deaths.filter((d) => d.windowId !== undefined).length;
+    late += expected.deaths.filter((d) => d.afterEnd).length;
     for (const window of expected.uptime) {
       uptimeRows += window.rows.length;
       groupRows += window.groups.length;
@@ -206,6 +221,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   expect(uptimeRows).toBeGreaterThan(50);
   expect(zeroRows).toBeGreaterThan(20);
   expect(groupRows).toBeGreaterThan(50);
+  expect(deaths).toBeGreaterThan(30);
+  expect(late).toBeGreaterThan(5);
 });
 
 test("summarizeLog reads a 21 line on line 1 and an unterminated last line like the decoder", () => {

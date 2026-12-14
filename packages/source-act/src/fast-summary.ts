@@ -1,5 +1,6 @@
 import type { ActorId } from "@review/combat";
 import { combatInput, partyTracker } from "./combat-input";
+import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
 import { type ActEventItem, typeItem } from "./events";
@@ -22,26 +23,29 @@ const STATUS_FIELDS = 11;
 
 const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
-// summaryKinds plus the status lines (26, 30) that uptime reads.
+// summaryKinds plus the status lines (26, 30) that uptime reads and the deaths (25).
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
+  "25",
   "26",
   "30",
 ]);
 
 export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
+export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
 
-// Two streams in one pass. The JobSummaryItems are the items of
+// Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
-// those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order. A 21/22 line inside a window and a 26/30
+// those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order; the DeathItems hold the rows of
+// playerDeaths(decodeActEvents(chunks, reportKinds)), in order, and 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
 // line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
 // that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
 // target cannot change the result, so they are not read further.
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
   groups: ReadonlyMap<number, string> = new Map(),
-): Generator<JobSummaryItem | UptimeItem, void, undefined> {
-  const uptime: UptimeItem[] = [];
+): Generator<JobSummaryItem | UptimeItem | DeathItem, void, undefined> {
+  const uptime: (UptimeItem | DeathItem)[] = [];
   for (const item of summarizeJobInputs(inputs(chunks, uptime, groups))) {
     yield* uptime.splice(0);
     yield item;
@@ -51,7 +55,7 @@ export function* summarizeLog(
 
 function* inputs(
   chunks: Iterable<Uint8Array>,
-  uptime: UptimeItem[],
+  uptime: (UptimeItem | DeathItem)[],
   groups: ReadonlyMap<number, string>,
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];
@@ -61,6 +65,7 @@ function* inputs(
   const parser = lineParser(reportKinds, records);
   const scanner = encounterScanner();
   const tracker = uptimeTracker(groups);
+  const deaths = deathTracker();
   const party = partyTracker();
   // ignoreBOM keeps a leading U+FEFF in a name, as the line decoder does.
   const names = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -68,6 +73,7 @@ function* inputs(
   const closeWindows = () => {
     for (const item of encounters) {
       if (item.type !== "encounter") continue;
+      deaths.close(item.encounter);
       const window = tracker.close(item.encounter);
       if (window)
         uptime.push(Object.freeze({ type: "uptime", uptime: window }));
@@ -111,6 +117,9 @@ function* inputs(
       remember(event.timestamp);
       if (event.type === "add-combatant") {
         out.push(Object.freeze({ type: "combatant", event }));
+      } else if (event.type === "death") {
+        const death = deaths.observe(event, scanner.window);
+        if (death) uptime.push(Object.freeze({ type: "death", death }));
       } else if (event.type === "party-list") {
         party.observe(event, scanner.window);
       } else if (event.type === "action-effect") {

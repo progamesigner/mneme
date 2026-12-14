@@ -179,3 +179,46 @@ test("party members without damage are listed with 0 DPS and their buff uptime",
   ]);
   expect(w?.dps).toBe(250);
 });
+
+const death = (s: number, target: string, source: string, name = "Boss") =>
+  `25|${T(s)}|${target}|Name|${source}|${name}|c\n`;
+
+test("deaths are listed per window with anonymous players, including those just after the end", () => {
+  const report = buildReport(
+    chunks(
+      [
+        combat(1, true),
+        hit(2, "10000002", 3000),
+        death(3, "10000001", "40001299"),
+        death(3, "40001299", "10000002"),
+        combat(5, false),
+        // A wipe's deaths come after the end line; this one is 3 s later.
+        death(8, "10000002", "E0000000", ""),
+        death(8, "10000003", "10000002"),
+        combat(20, true),
+        hit(21, "10000003", 10),
+        combat(22, false),
+      ].join(""),
+    ),
+  );
+  const [first, second] = report.windows;
+  expect(first?.deaths).toEqual([
+    {
+      player: 3,
+      offsetMs: 2000,
+      source: { kind: "enemy", name: "Boss" },
+      afterEnd: false,
+    },
+    { player: 1, offsetMs: 7000, source: { kind: "none" }, afterEnd: true },
+    {
+      player: 2,
+      offsetMs: 7000,
+      source: { kind: "player", player: 1 },
+      afterEnd: true,
+    },
+  ]);
+  expect(second?.deaths).toEqual([]);
+  // Damage rows keep their numbers; players seen only in deaths are numbered after them.
+  expect(first?.rows.map((r) => r.player)).toEqual([1]);
+  expect(second?.rows.map((r) => r.player)).toEqual([2]);
+});

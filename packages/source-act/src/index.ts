@@ -1,5 +1,6 @@
 export * from "./attribution";
 export * from "./combat-input";
+export * from "./deaths";
 export * from "./encounters";
 export * from "./envelope";
 export * from "./events";

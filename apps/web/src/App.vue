@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Activity } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import type { EffectUptime, Report } from "./report";
+import type { DeathReport, EffectUptime, Report } from "./report";
 import type { WorkerMessage } from "./report.worker";
 
 const file = shallowRef<File>();
@@ -31,6 +31,22 @@ const duration = (ms: number | undefined) =>
 const current = computed(() =>
   report.value?.windows.find((w) => w.windowId === selected.value),
 );
+const elapsed = (ms: number) =>
+  `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, "0")}`;
+const deathCount = (player: number) =>
+  current.value?.deaths.filter((d) => d.player === player).length ?? 0;
+const jobOf = (player: number) => {
+  const job = current.value?.rows.find(
+    (r) => r.player === player,
+  )?.abbreviation;
+  return job === undefined || job === "unknown" ? "未知" : job;
+};
+const sourceText = ({ source }: DeathReport) =>
+  source.kind === "enemy"
+    ? source.name
+    : source.kind === "player"
+      ? `玩家 ${source.player}`
+      : "未記錄";
 // Party buffs keep their split column name, which adds the id when two share a name.
 const effectName = (e: EffectUptime) =>
   current.value?.partyBuffs.find((c) => c.effectId === e.effectId)?.name ||
@@ -157,6 +173,7 @@ onBeforeUnmount(() => {
                   <th>職業</th>
                   <th>傷害占比</th>
                   <th>DPS</th>
+                  <th>死亡</th>
                   <th v-for="(name, i) in buffColumns" :key="i" class="buff">
                     {{ name }}
                   </th>
@@ -194,6 +211,7 @@ onBeforeUnmount(() => {
                       >
                     </td>
                     <td>{{ number.format(row.dps) }}</td>
+                    <td>{{ deathCount(row.player) || "—" }}</td>
                     <td
                       v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
                       :key="i"
@@ -203,7 +221,7 @@ onBeforeUnmount(() => {
                     </td>
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
-                    <td :colspan="4 + buffColumns.length">
+                    <td :colspan="5 + buffColumns.length">
                       <p v-if="row.effects.length === 0">
                         這場沒有這位玩家的狀態紀錄。
                       </p>
@@ -227,6 +245,16 @@ onBeforeUnmount(() => {
             右側欄是團隊增益的覆蓋率；點選玩家可列出他身上所有狀態的覆蓋率。
           </p>
           <p v-else>這場沒有團隊增益；點選玩家可列出他身上所有狀態的覆蓋率。</p>
+          <h2>死亡</h2>
+          <p v-if="current.deaths.length === 0">這場沒有玩家死亡。</p>
+          <ol v-else class="deaths">
+            <li v-for="(d, i) in current.deaths" :key="i">
+              <span class="time">{{ elapsed(d.offsetMs) }}</span>
+              <span>玩家 {{ d.player }}（{{ jobOf(d.player) }}）</span>
+              <span class="source">來源：{{ sourceText(d) }}</span>
+              <span v-if="d.afterEnd" class="tag">結束後</span>
+            </li>
+          </ol>
         </template>
         <p v-else-if="current?.status === 'no-skill-data'">
           這場沒有任何玩家造成傷害的紀錄。
@@ -238,6 +266,8 @@ onBeforeUnmount(() => {
       DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
       覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
+      死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
+      秒內的死亡仍算入該場，標為「結束後」。
     </footer>
   </main>
 </template>
@@ -425,6 +455,30 @@ button.player[aria-expanded="true"] {
 }
 .effects li.party {
   color: var(--accent);
+}
+h2 {
+  font-size: 18px;
+  margin: 24px 0 8px;
+}
+.deaths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.deaths li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.deaths .time {
+  min-width: 6ch;
+  color: var(--accent);
+}
+.deaths .source {
+  color: var(--muted);
 }
 @media (max-width: 480px) {
   table {

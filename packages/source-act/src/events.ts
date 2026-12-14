@@ -101,6 +101,17 @@ export type PartyList = Source &
     checksum: string;
   }>;
 
+// 25 NetworkDeath: who died, and the source the log names for it (E0000000 when none).
+export type Death = Source &
+  Readonly<{
+    type: "death";
+    targetId: string;
+    targetName: string;
+    sourceId: string;
+    sourceName: string;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -110,13 +121,24 @@ export type ActEvent =
   | AddCombatant
   | StatusChange
   | PartyList
+  | Death
   | RawEvent;
 
 export type ActEventItem =
   | Readonly<{ type: "event"; event: ActEvent }>
   | Readonly<{ type: "diagnostic"; diagnostic: Diagnostic }>;
 
-const typedKinds = new Set(["01", "03", "11", "21", "22", "26", "30", "260"]);
+const typedKinds = new Set([
+  "01",
+  "03",
+  "11",
+  "21",
+  "22",
+  "25",
+  "26",
+  "30",
+  "260",
+]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
 
 const hex = /^[0-9A-Fa-f]{1,8}$/;
@@ -292,7 +314,33 @@ function interpretParty(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// Field layout: LogGuide line 25 minus type and timestamp: targetId, target, sourceId, source, checksum.
+function interpretDeath(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 5) return undefined;
+  const [targetId, targetName, sourceId, sourceName, checksum] = fields as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  if (!hex.test(targetId) || !hex.test(sourceId)) return undefined;
+  return Object.freeze({
+    type: "death",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    targetId,
+    targetName,
+    sourceId,
+    sourceName,
+    checksum,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "25") return interpretDeath(record);
   if (record.kind === "11") return interpretParty(record);
   if (record.kind === "26" || record.kind === "30") {
     return interpretStatus(record);
