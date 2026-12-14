@@ -2,11 +2,13 @@ import { expect, test } from "vitest";
 import {
   binSeries,
   buildReport,
+  gcdIdle,
   groupFiles,
   groupWindows,
   mergeCasts,
   type Report,
   rangeStats,
+  type SkillRow,
   type WindowReport,
 } from "./report";
 
@@ -749,4 +751,32 @@ test("snapshots after each window hold the windows so far and leave the final re
     [0x10000003, 3],
   ]);
   expect(snapshots[1]?.windows[1]).toEqual(report.windows[1]);
+});
+
+test("gcdIdle sums time past each GCD's lock, skips pairs around a death and lists long gaps", () => {
+  const skill = (kind: SkillRow["kind"], times: number[], recastMs?: number) =>
+    ({ kind, times, recastMs }) as unknown as SkillRow;
+  const skills = [
+    skill("gcd", [0, 2500, 9000, 30000, 31000], 2500),
+    skill("gcd", [5000], 120000), // a GCD with its own cooldown still locks 2.5 s
+    skill("gcd", [50000, 51500], 1500),
+    skill("ogcd", [1000, 3000], 40000),
+    skill("other", [100, 200]),
+  ];
+  // Pairs: 0→2500 (0), 2500→5000 (0), 5000→9000 (1500), 9000→30000 (18500, long),
+  // 30000→31000 (0, early), 31000→50000 (death inside, skipped), 50000→51500 (0 with a 1.5 s lock).
+  expect(gcdIdle(skills, [40000])).toEqual({
+    gcds: 8,
+    idleMs: 20000,
+    spanMs: 51500,
+    gaps: [{ offsetMs: 11500, idleMs: 18500, long: true }],
+    skipped: 1,
+  });
+  expect(gcdIdle([skill("gcd", [0])], [])).toBeUndefined();
+  expect(
+    gcdIdle(skills, [])?.gaps.map((g) => [g.offsetMs, g.idleMs, g.long]),
+  ).toEqual([
+    [11500, 18500, true],
+    [33500, 16500, true],
+  ]);
 });

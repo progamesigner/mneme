@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import {
   binSeries,
+  gcdIdle,
   mergeCasts,
   type ReviveReport,
   rangeStats,
@@ -150,6 +151,15 @@ const track = computed(() => {
   );
   const gcds = skills.filter((k) => k.kind === "gcd");
   const all = gcds.flatMap((k) => k.times);
+  const deaths = props.window.deaths
+    .filter((d) => d.player === who.value)
+    .map((d) => d.offsetMs);
+  // Idle gaps of at least GAP_LIST_MS, drawn on the first GCD row.
+  const idle = (gcdIdle(row.skills, deaths)?.gaps ?? []).map((g) => ({
+    left: left(g.offsetMs),
+    width: `${(g.idleMs / span.value) * 100}%`,
+    title: `${clock(g.offsetMs)} 起空轉 ${(g.idleMs / 1000).toFixed(1)} 秒${g.long ? "（可能是轉場或機制）" : ""}`,
+  }));
   return {
     rows: [
       ...(gcds.length > 1
@@ -174,6 +184,7 @@ const track = computed(() => {
       })),
     ],
     hidden: skills.length - MAX_SKILLS,
+    idle,
   };
 });
 // The main target's HP share at the end of each second, as an SVG polyline over the bars.
@@ -312,14 +323,24 @@ const left = (offsetMs: number) =>
     </div>
     <div v-if="track" class="track">
       <p>
-        {{ label(who as number) }} 的施放（第一列是全部
-        GCD，接著每列一個技能，依 GCD、能力技、其他排列，各組內依次數排序）
+        {{ label(who as number) }} 的施放（第一列是全部 GCD，紅色區段是超過 2
+        秒的 GCD 空轉；接著每列一個技能，依
+        GCD、能力技、其他排列，各組內依次數排序）
       </p>
       <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
         <span class="name" :title="`${r.name}（${r.kind}）`"
           >{{ r.name }} · {{ r.casts }}</span
         >
         <span class="ticks" aria-hidden="true">
+          <template v-if="r.key === track.rows[0]?.key && r.type === 'gcd'">
+            <b
+              v-for="(g, i) in track.idle"
+              :key="`idle${i}`"
+              class="idle"
+              :style="{ left: g.left, width: g.width }"
+              :title="g.title"
+            ></b>
+          </template>
           <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
         </span>
       </div>
@@ -506,6 +527,10 @@ rect:hover {
   border-radius: 2px;
   background: #c9a0ff;
   opacity: 0.8;
+}
+.ticks b.idle {
+  background: #ff6b6b;
+  opacity: 0.45;
 }
 .ticks i {
   position: absolute;

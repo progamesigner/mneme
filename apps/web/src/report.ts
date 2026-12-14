@@ -690,3 +690,69 @@ export function buildReport(
   }
   return assemble(players);
 }
+
+// Base GCD lock; skill speed and haste make the real one shorter, so idle time is a lower bound.
+export const GCD_LOCK_MS = 2500;
+export const GAP_LIST_MS = 2000;
+// Gaps this long may be a phase change or a mechanic that forbids casting; the log cannot tell.
+export const LONG_GAP_MS = 10000;
+export type GcdGap = Readonly<{
+  // When the idle part starts (previous GCD + its lock), from the window start.
+  offsetMs: number;
+  idleMs: number;
+  long: boolean;
+}>;
+export type GcdIdle = Readonly<{
+  gcds: number;
+  // Sum over consecutive own GCDs of the time past the earlier one's lock.
+  idleMs: number;
+  // From the first to the last GCD.
+  spanMs: number;
+  // Gaps of at least GAP_LIST_MS, in time order.
+  gaps: readonly GcdGap[];
+  // Pairs with a death of the player between them; not counted.
+  skipped: number;
+}>;
+// Idle time between a player's own GCDs; undefined with fewer than two. deathOffsets: the player's deaths.
+export function gcdIdle(
+  skills: readonly SkillRow[],
+  deathOffsets: readonly number[],
+): GcdIdle | undefined {
+  const casts = skills
+    .filter((k) => k.kind === "gcd")
+    .flatMap((k) =>
+      k.times.map(
+        (t) => [t, Math.min(k.recastMs ?? GCD_LOCK_MS, GCD_LOCK_MS)] as const,
+      ),
+    )
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (casts.length < 2) return undefined;
+  let idleMs = 0;
+  let skipped = 0;
+  const gaps: GcdGap[] = [];
+  for (let i = 1; i < casts.length; i++) {
+    const [from, lock] = casts[i - 1] as readonly [number, number];
+    const to = (casts[i] as readonly [number, number])[0];
+    if (deathOffsets.some((d) => d > from && d <= to)) {
+      skipped++;
+      continue;
+    }
+    const idle = Math.max(0, to - from - lock);
+    idleMs += idle;
+    if (idle >= GAP_LIST_MS)
+      gaps.push(
+        Object.freeze({
+          offsetMs: from + lock,
+          idleMs: idle,
+          long: idle >= LONG_GAP_MS,
+        }),
+      );
+  }
+  return Object.freeze({
+    gcds: casts.length,
+    idleMs,
+    spanMs: (casts.at(-1)?.[0] ?? 0) - (casts[0]?.[0] ?? 0),
+    gaps: Object.freeze(gaps),
+    skipped,
+  });
+}

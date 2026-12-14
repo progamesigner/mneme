@@ -14,6 +14,8 @@ import DamageTimeline from "./DamageTimeline.vue";
 import {
   type DeathSource,
   type EffectUptime,
+  GCD_LOCK_MS,
+  gcdIdle,
   groupFiles,
   type RecapReport,
   type Report,
@@ -179,6 +181,31 @@ const reviveText = (i: number) => {
   return revive.raiser === undefined
     ? `${after} 秒後復活`
     : `${after} 秒後由${label(revive.raiser)} 復活`;
+};
+// GCD idle of one player in the selected window, leaving out gaps around the player's deaths.
+const MAX_GAPS = 5;
+const idleText = (player: number) => {
+  const w = current.value;
+  const row = w?.rows.find((r) => r.player === player);
+  if (!w || !row) return undefined;
+  const deaths = w.deaths
+    .filter((d) => d.player === player)
+    .map((d) => d.offsetMs);
+  const idle = gcdIdle(row.skills, deaths);
+  if (!idle) return undefined;
+  const share = ((idle.idleMs / (idle.spanMs || 1)) * 100).toFixed(1);
+  const skipped =
+    idle.skipped > 0 ? `有 ${idle.skipped} 段中間有死亡，不計入。` : "";
+  return {
+    summary: `估計空轉 ${seconds(idle.idleMs)}，占第一到最後一個 GCD 之間 ${elapsed(idle.spanMs)} 的 ${share}%，約等於少打 ${Math.floor(idle.idleMs / GCD_LOCK_MS)} 個 GCD。${skipped}`,
+    gaps: [...idle.gaps]
+      .sort((a, b) => b.idleMs - a.idleMs)
+      .slice(0, MAX_GAPS)
+      .map(
+        (g) =>
+          `${elapsed(g.offsetMs)} 起空了 ${seconds(g.idleMs)}${g.long ? "，可能是轉場或不能施放的機制，無法確定" : ""}`,
+      ),
+  };
 };
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
 // A marker on the timeline opens that death's recap and brings it into view.
@@ -583,6 +610,28 @@ onBeforeUnmount(() => {
                   </tr>
                   <tr v-if="expanded === row.player" class="effects">
                     <td :colspan="8 + buffColumns.length">
+                      <h3>GCD 空轉</h3>
+                      <p v-if="!idleText(row.player)">
+                        這場這位玩家的 GCD
+                        不到兩次，或施放的技能不在技能資料表中，無法估算。
+                      </p>
+                      <template v-else>
+                        <p>{{ idleText(row.player)?.summary }}</p>
+                        <ul v-if="idleText(row.player)?.gaps.length">
+                          <li v-for="g in idleText(row.player)?.gaps" :key="g">
+                            {{ g }}
+                          </li>
+                        </ul>
+                        <p>
+                          依據：相鄰兩個 GCD 的間隔扣掉基礎 GCD 2.5
+                          秒（較短的技能用自己的冷卻）。技速與加速會讓實際 GCD
+                          更短，所以實際空轉可能更多；詠唱技能以生效時間計。
+                        </p>
+                        <p>
+                          下次可試：移動時改用瞬發技能，或提前走位，讓 GCD
+                          不中斷。
+                        </p>
+                      </template>
                       <h3>技能</h3>
                       <p v-if="row.skills.length === 0">
                         這場沒有這位玩家施放技能的紀錄。

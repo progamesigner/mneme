@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 196 tests (156 source-act, 17 combat, 23 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 197 tests (156 source-act, 17 combat, 24 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -189,6 +189,10 @@ Do not upload logs, publish, deploy, or push without a request.
   kind/recastMs/charges (pets: other); the skill table shows type and base recast; the personal track adds an all-GCD row and groups GCD, ability, other.
   Verified with private/actions-expect.py and actions-check.mjs: 0 mismatches over 51501 ids and per-kind cast totals on the three logs.
   Gaps: global data vs TC 7.3; speed and buffs do not change recastMs.
+- GCD idle: gcdIdle(skills, deathOffsets) (report.ts) sums, over consecutive own GCDs, the gap past the earlier one's lock (min(recast, 2.5 s)),
+  skipping pairs around the player's death; lists gaps >= 2 s, flags >= 10 s as possibly a phase or mechanic. The player detail shows total, share,
+  missed GCDs and the longest 5 gaps; the all-GCD track row marks gaps in red. Verified with private/gcd-idle-expect.py and gcd-idle-check.mjs:
+  0 mismatches at 64 KiB and 4097 B (200/96/72 rows). Gaps: base 2.5 s ignores speed (lower bound); phases are not excluded.
 
 ## Next task for 1.0
 
