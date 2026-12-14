@@ -17,7 +17,7 @@ Do not upload logs, publish, deploy, or push without a request.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
-  Recognized kinds are 00, 01 and 260; other kinds are retained as raw with unknown-record-type.
+  Recognized kinds are 00, 01, 03, 21, 22, 26, 30 and 260; other kinds are retained as raw with unknown-record-type.
   Typed: only 01 ChangeZone (hex zone id, name) and 260 InCombat (four 0/1 flags); the checksum stays opaque.
   Fields that do not match the documented layout stay raw with an invalid-fields diagnostic. Source is in docs/architecture.md.
 - packages/source-act/src/encounters.ts: windowEncounters turns typed events into encounter windows one at a time.
@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 111 tests (95 source-act, 13 combat, 3 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 114 tests (98 source-act, 13 combat, 3 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -74,7 +74,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Tolerance: rows owned by a window by line count if stamped in [start, end+500 ms] (END_GRACE_MS, combat); the denominator stays end-start; rows after the end line never count.
   Reason: the end 260 stamp is back-dated (max 486 ms seen; 17, 0 and 1 damage rows were 44-317 ms later than it). Rerun: 0 mismatches at 64 KiB and 4097 B on all three logs;
   expectation with grace 0 gave 26/0/2 mismatches (1207/1210/1211), grace 316 gave 5 on 1207, a corrupted row 1. Both 17 and 1 rows are now counted. T=500 covers the max observed, it is not derived from a distribution (18 rows, 6 windows).
-- Gaps: no status events are decoded; heal, status and MP effects stay raw; the percentage byte of damage is not read.
+- Gaps: status events are decoded but not paired, windowed or measured; heal, status and MP effects inside 21/22 stay raw; the percentage byte of damage is not read.
   Source and target are object ids; 40-prefix targets are assumed hostile (no friendly NPC case observed or documented). The id-prefix rule comes from
   a LogGuide for plugin 3.0.2.7 and the 3.0.3.7 logs, not from plugin source.
   Zone id meanings are not mapped. Windows live in source-act until a standard event contract exists. The roadmap is not a list of shipped features.
@@ -88,10 +88,15 @@ Do not upload logs, publish, deploy, or push without a request.
   20 job codes and all map (0 unknown rows, 0 unknown-job-code diagnostics); a code outside the table shows "unknown" and emits unknown-job-code once per window (synthetic tests only).
   The private ClassJob.tc.csv abbreviation column agrees with cactbot for codes 1-42 (private check; 43 has none there). No zh-TW names are in the repo; they wait for 1.1.
 
+- Status events: decodeActEvents types 26 as status-add and 30 as status-remove (effectId, name, duration or undefined, source/target ids and
+  names, count, checksum; 11 fields, hex ids and count, else raw + invalid-fields). Verified with private/status-expect.py and status-check.mjs:
+  0 mismatches at 64 KiB and 4097 B (26/30 filter) and unfiltered 64 KiB on all three logs (49660, 46731, 20295 lines, 0 invalid-fields);
+  a corrupted count gives 1 mismatch. Max HP fields are not read. Details: docs/architecture.md.
+
 ## Next task for 1.0
 
-Decode status events (buffs): the user's next step via t1xh. Start with the 26 (gain) and 30 (lose) layouts in the LogGuide and
-an independent Python expectation on the three logs, as for the other kinds. Report each milestone or blocker with hc send t1xh.
+Ask the user (via t1xh) what status events should feed first, e.g. per-window buff uptime per player, then build that slice with an
+independent Python expectation. Report each milestone or blocker with hc send t1xh.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (was 10.0.6.145,
 now 10.0.6.159; check with ip -4 addr outside the sandbox); link private logs into apps/web/dist only for the run, then remove them.
 

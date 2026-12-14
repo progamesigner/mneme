@@ -73,6 +73,24 @@ export type AddCombatant = Source &
     checksum: string;
   }>;
 
+// 26 NetworkBuff (status-add) and 30 NetworkBuffRemove (status-remove); max HP fields are not read.
+export type StatusChange = Source &
+  Readonly<{
+    type: "status-add" | "status-remove";
+    effectId: number;
+    effectName: string;
+    // Seconds as written; undefined when the field is not a plain decimal (NaN occurs). The LogGuide
+    // labels this field "?" on 30 lines.
+    duration: number | undefined;
+    sourceId: string;
+    sourceName: string;
+    targetId: string;
+    targetName: string;
+    // The "count" field; the LogGuide warns it is not always a real stack count.
+    count: number;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -80,13 +98,14 @@ export type ActEvent =
   | InCombat
   | ActionEffect
   | AddCombatant
+  | StatusChange
   | RawEvent;
 
 export type ActEventItem =
   | Readonly<{ type: "event"; event: ActEvent }>
   | Readonly<{ type: "diagnostic"; diagnostic: Diagnostic }>;
 
-const typedKinds = new Set(["01", "03", "21", "22", "260"]);
+const typedKinds = new Set(["01", "03", "21", "22", "26", "30", "260"]);
 const flags: Readonly<Record<string, boolean>> = { "0": false, "1": true };
 
 const hex = /^[0-9A-Fa-f]{1,8}$/;
@@ -199,7 +218,53 @@ function interpretCombatant(record: ActRecord): ActEvent | undefined {
   });
 }
 
+// Field layout: LogGuide lines 26 and 30 minus type and timestamp (11 fields with the checksum).
+function interpretStatus(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 11) return undefined;
+  const [
+    effectId,
+    effectName,
+    duration,
+    sourceId,
+    sourceName,
+    targetId,
+    targetName,
+    count,
+  ] = fields as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  if (![effectId, sourceId, targetId, count].every((v) => hex.test(v))) {
+    return undefined;
+  }
+  return Object.freeze({
+    type: record.kind === "26" ? "status-add" : "status-remove",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    effectId: Number.parseInt(effectId, 16),
+    effectName,
+    duration: /^\d+(?:\.\d+)?$/.test(duration) ? Number(duration) : undefined,
+    sourceId,
+    sourceName,
+    targetId,
+    targetName,
+    count: Number.parseInt(count, 16),
+    checksum: fields[10] as string,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
+  if (record.kind === "26" || record.kind === "30") {
+    return interpretStatus(record);
+  }
   if (record.kind === "03") return interpretCombatant(record);
   if (record.kind === "21" || record.kind === "22") {
     return interpretAction(record);

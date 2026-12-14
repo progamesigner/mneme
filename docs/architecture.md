@@ -205,6 +205,26 @@
 
 三份 3.0.3.7 紀錄與獨立 Python regex 腳本逐筆比對：每場每位有傷害的玩家，職業代碼與縮寫與 TS 輸出一致，0 mismatch，三份共出現 20 種職業代碼，全部對得到縮寫、0 筆 `unknown-job-code`（見 AGENTS.md）。
 
+### 狀態效果（26／30）
+
+`decodeActEvents` 也解 `26`（NetworkBuff，獲得效果）與 `30`（NetworkBuffRemove，失去效果），分別輸出 `status-add` 與 `status-remove` 事件：
+`effectId`（數字）、`effectName`、`duration`、`sourceId`、`sourceName`、`targetId`、`targetName`、`count`（數字）、`checksum`。
+欄位依 cactbot LogGuide 的 [Line 26](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line-26-0x1a-networkbuff) 與
+[Line 30](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line-30-0x1e-networkbuffremove)（commit 88fb0970cc0c89a02bfb5d39079e4daeb29c3534，2026-12-14 取得）：
+去掉類型與時間戳後依序為 effectId、effect、duration（30 行的文件標為「?」）、sourceId、source、targetId、target、count、targetMaxHp、sourceMaxHp，加上 checksum 共 11 欄。
+兩個最大 HP 欄位本層不讀。
+
+- 欄位數必須剛好 11；effectId、sourceId、targetId、count 都是 1–8 位十六進位。不符時輸出 `raw` 並附 `invalid-fields`。26、30 現在屬於已辨識類型，不再產生 `unknown-record-type`。
+- `duration` 是十進位秒數；欄位不是單純的十進位數字時為 `undefined`，整行仍有效（三份紀錄中有 2 行寫 `NaN`）。
+- 名稱可以是空字串（文件與紀錄都有 source 空白的行），ID 保留原字串：紀錄中有 `0000`、`7FFBF0F` 這類不足 8 位的來源 ID，本層不補零也不判斷意義。
+- LogGuide 提醒 count 不一定是真的層數，本層只照寫。文件的範例裡有一行 26 是 12 欄（多一個 ID），三份紀錄沒有這種行，目前會被當成 `invalid-fields`。
+- 本層只解碼，不配對獲得與失去、不歸入場次、不算覆蓋率。文件說明提早刷新只會再來一行 26、不會先有 30，覆蓋時才有 30，死亡時會有 30；這些規則留給之後計算持續時間的那一層。
+- `summaryKinds` 不含 26／30，所以網頁報表的結果與速度不受影響。
+
+三份 3.0.3.7 紀錄與獨立的 Python 腳本（private/status-expect.py，自己切行與欄位，不共用程式碼）逐行比對：行號、位元組位置、類型、effectId、duration、
+來源與目標 ID、count 全部一致。64 KiB 與 4097 B（只篩 26／30）以及不篩選的 64 KiB 都是 0 筆不一致，共 49660、46731、20295 行，0 筆 `invalid-fields`；
+改壞預期檔的一個 count 會報 1 筆不一致。
+
 ## 瀏覽器報表（第一個切片）
 
 - `apps/web/src/report.ts` 的 `buildReport(chunks)` 串起 `decodeActEvents`、`attributeActionEffects` 與 `summarizeWithJobs`，回傳凍結的 `{ windows, diagnostics }`。
