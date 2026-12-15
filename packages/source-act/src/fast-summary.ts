@@ -3,11 +3,7 @@ import { creditOf, isPlayer } from "./actors";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
 import { type CastWindow, castTracker, isComboFlag } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
-import {
-  type BuffShareWindow,
-  buffShareTracker,
-  isMagicFlag,
-} from "./damage-buffs";
+import { type BuffShareWindow, buffShareTracker } from "./damage-buffs";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
@@ -280,9 +276,9 @@ function* inputs(
         casts.action(event, scanner.window?.lineNumber);
         const window = scanner.window;
         // combatInput yields one damage input per damage effect with a figure, in order (playerDamage).
-        const magic = event.effects.flatMap((e) =>
+        const flags = event.effects.flatMap((e) =>
           e.kind === "damage" && e.damage !== undefined
-            ? [isMagicFlag(Number.parseInt(e.flags, 16))]
+            ? [Number.parseInt(e.flags, 16)]
             : [],
         );
         let nth = 0;
@@ -295,7 +291,8 @@ function* inputs(
               input.actor,
               input.timeMs,
               input.amount,
-              magic[nth++] ?? false,
+              flags[nth++] ?? 0,
+              event.actionId,
             );
           out.push(input);
         }
@@ -638,7 +635,7 @@ function* inputs(
       const amount = amountOf(v);
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
-      shares.damage(windowId, actor, timeMs, amount, isMagicFlag(f));
+      shares.damage(windowId, actor, timeMs, amount, f, actionId);
       dealt += amount;
     }
     casts.line(

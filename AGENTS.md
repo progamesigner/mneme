@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 266 tests (171 source-act, 17 combat, 78 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 269 tests (174 source-act, 17 combat, 78 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -278,7 +278,11 @@ Do not upload logs, publish, deploy, or push without a request.
 - nDPS/rDPS step 1 (percentage damage buffs, values from game action tooltips since xivanalysis has none): buffShareTracker
   (source-act damage-buffs.ts) splits each summary damage row by ln(1+b) among its buffs' sources; report rows carry external/given,
   windows givenOutside; the members table shows nDPS and rDPS. private/buffshare-expect.py + buffshare-check.mjs: 0 mismatches.
-  Next: crit and direct hit buffs (Battle Litany, Battle Voice), then enemy debuffs and single-target buffs (aDPS).
+- Crit/DH buffs (step 2, user-approved): Battle Litany +10% crit, Battle Voice +20% DH; own rates per window and player = (outcomes -
+  buff rate added) / random hits (crit floor 5%), in BuffShareWindow.rates; a crit hit gives the crit buffs ln(g), g = m / (1 + p/(p+X)(m-1)),
+  m = 1.35 + p (DH: 1.25). Guaranteed hits (user chose tooltips: 15 actions and gate statuses from 7.38 ActionTransient/Status, saved in
+  private/xiv/transient-7.38.json) are left out of the rate and give ln(1 + X(m-1)). buffshare-expect.py (parses the tooltips itself): 0 mismatches.
+  Next: enemy debuffs (Chain Stratagem, Dokumori), then aDPS.
 
 ## Next task for 1.0
 
