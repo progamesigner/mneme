@@ -1,3 +1,4 @@
+import { burstCheck } from "./burst";
 import {
   type CooldownUse,
   cooldownUses,
@@ -157,6 +158,7 @@ function analyze(window: WindowReport, player: number) {
       row.skills,
       window.durationMs ?? 0,
     ),
+    burst: burstCheck(row, window.durationMs ?? 0, deadSpans(window, player)),
     statuses: personalStatuses(row, mitigationNames(window.rows)),
     // The gauge replay is the costliest part, so it runs only when a view reads it.
     get gauges() {

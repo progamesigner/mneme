@@ -135,6 +135,21 @@
     "data": "Cooldowns and charges are level-cap values compiled by xivanalysis, with game data used where the two differ; skills sharing charges are counted together. Cooldown reductions stated in game tooltips (such as Machinist's Blazing Shot and Warrior's Fell Cleave) are included; other reductions not yet included make a skill look \"used earlier than the data\", and such skills are marked uncertain.",
     "next": "Next time, try: spend a charge as soon as it is ready, or plan it into a fixed burst window instead of waiting for the next burst."
   },
+  "burst": {
+    "title": "Burst alignment",
+    "synced": "This window was synced to level {level}; the burst list is for level 100 and some actions are not learned yet, so it is not checked.",
+    "none": "xivanalysis has no burst window module for this job, and no potion was used in this window.",
+    "status": "{name}: used {uses} time; overlapped {hit} of {windows} party buff windows. | {name}: used {uses} times; overlapped {hit} of {windows} party buff windows.",
+    "noWindow": "{name}: used {uses} time; no party buff window to align with. | {name}: used {uses} times; no party buff window to align with.",
+    "fromCasts": "(No record of this status on you; estimated from the casts plus its duration.)",
+    "missed": "Missed windows:",
+    "buffs": "({names})",
+    "potion": "{name} (from {at}): overlapped party buffs for {covered}.",
+    "potionMiss": "{name} (from {at}): no party buff overlap; the nearest, {buff}, started at {buffAt}.",
+    "potionAlone": "{name} (from {at}): no party buffs in this window to align with.",
+    "basis": "Basis: party buff windows merge the party buffs you had; a party buff is never compared with itself. Every other use of a 60 s cooldown falls outside the windows by design, so only whether each window got a use counts. Parentheses list that window's party buffs; when party buffs drift apart, not every window can be met. Burst statuses come from xivanalysis's buff window modules per job; each potion is checked on its own.",
+    "skipped": "{n} window was not counted because you were dead or it started in the last 10 s of the fight. | {n} windows were not counted because you were dead or they started in the last 10 s of the fight."
+  },
   "advice": {
     "title": "Review these first",
     "none": "No death, GCD idle time or cooldown delay worth reviewing in this window.",

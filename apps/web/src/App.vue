@@ -12,6 +12,7 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
+import type { BurstStatus, PotionUse } from "./burst";
 import type { CooldownUse } from "./cooldowns";
 import DamageTimeline from "./DamageTimeline.vue";
 import GameIcon from "./GameIcon.vue";
@@ -615,6 +616,37 @@ const deathStatusText = (d: DeathReport) => {
     : t("recap.noStatuses", { when });
 };
 const seconds = (ms: number) => t("seconds", { s: (ms / 1000).toFixed(1) });
+// Burst statuses by their action's name in the shown language when one matches.
+const burstName = (s: BurstStatus) =>
+  s.actionId ? skillName(s.actionId, s.name) : s.name;
+const burstText = (s: BurstStatus) =>
+  s.windows === 0
+    ? t("burst.noWindow", { name: burstName(s), uses: s.uses }, s.uses)
+    : t(
+        "burst.status",
+        {
+          name: burstName(s),
+          uses: s.uses,
+          windows: s.windows,
+          hit: s.windows - s.missed.length,
+        },
+        s.uses,
+      );
+const potionText = (p: PotionUse) =>
+  p.nearest === undefined
+    ? t("burst.potionAlone", { name: p.name, at: elapsed(p.fromMs) })
+    : p.coveredMs > 0
+      ? t("burst.potion", {
+          name: p.name,
+          at: elapsed(p.fromMs),
+          covered: seconds(p.coveredMs),
+        })
+      : t("burst.potionMiss", {
+          name: p.name,
+          at: elapsed(p.fromMs),
+          buff: p.nearest.name,
+          buffAt: elapsed(Math.max(0, p.fromMs + p.nearest.offsetMs)),
+        });
 // The logged HP is from before the line's effects, so damage at or above it can be the killing blow.
 const lethal = (e: RecapReport) =>
   e.hp !== undefined && e.damage >= e.hp && e.damage > 0;
@@ -1119,6 +1151,54 @@ onBeforeUnmount(() => {
                 <p>{{ t("cooldown.basis") }}</p>
                 <p>{{ t("cooldown.data") }}</p>
                 <p>{{ t("cooldown.next") }}</p>
+              </template>
+              <h3>{{ t("burst.title") }}</h3>
+              <p v-if="!analysis?.burst">
+                {{ t("burst.synced", { level: personRow.level ?? 0 }) }}
+              </p>
+              <p
+                v-else-if="
+                  !analysis.burst.statuses.length &&
+                  !analysis.burst.potions.length
+                "
+              >
+                {{ t("burst.none") }}
+              </p>
+              <template v-else>
+                <ul class="burst">
+                  <li v-for="b in analysis.burst.statuses" :key="b.effectId">
+                    {{ burstText(b) }}
+                    <template v-if="b.fromCasts">
+                      {{ t("burst.fromCasts") }}
+                    </template>
+                    <template v-if="b.missed.length">
+                      {{ t("burst.missed") }}
+                      <span v-for="m in b.missed" :key="m.fromMs">
+                        <button
+                          type="button"
+                          class="time"
+                          @click="review(personRow.player, m)"
+                        >
+                          {{ elapsed(m.fromMs) }}
+                        </button>
+                        {{ t("burst.buffs", { names: list(m.names) }) }}
+                      </span>
+                    </template>
+                  </li>
+                  <li v-for="p in analysis.burst.potions" :key="p.fromMs">
+                    {{ potionText(p) }}
+                  </li>
+                </ul>
+                <p>{{ t("burst.basis") }}</p>
+                <p v-if="analysis.burst.skipped">
+                  {{
+                    t(
+                      "burst.skipped",
+                      { n: analysis.burst.skipped },
+                      analysis.burst.skipped,
+                    )
+                  }}
+                </p>
               </template>
               <h3>{{ t("person.gaugeTitle") }}</h3>
               <template v-if="gaugeView">
@@ -1975,5 +2055,11 @@ h2 {
 }
 .trend th button {
   min-width: 3em;
+}
+.burst button.time {
+  min-height: 28px;
+  margin: 2px 4px 2px 0;
+  padding: 0 8px;
+  color: inherit;
 }
 </style>

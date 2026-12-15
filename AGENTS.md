@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 259 tests (168 source-act, 17 combat, 74 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 263 tests (168 source-act, 17 combat, 78 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -272,6 +272,9 @@ Do not upload logs, publish, deploy, or push without a request.
 - Trends (1.2): fightTrends (trends.ts) joins summarized windows with the same zone id and main target across files and visits
   (2+ pulls); the team overview lists pulls (result, remaining HP bar, team DPS, deaths) and switches on click. Real logs: 583 x3, 1302 x21,
   equal to an independent Python grouping. Synthetic 3-pull feeder: private/browser/gen-pulls.py <out.js>.
+- Burst alignment (1.2, user chose xivanalysis): scripts/gen-burst-data.mjs (xivanalysis BuffWindow modules + Medicated, same-name action
+  ids) writes burst-data.ts; burstCheck (burst.ts) per party buff window (union of the player's party buffs, own group excluded; dead or
+  last-10 s windows skipped) lists uses and missed windows; potions per use. Skipped below level 100. Personal view section 爆發對齊.
 
 ## Next task for 1.0
 
