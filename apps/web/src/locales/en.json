@@ -115,8 +115,6 @@
     "estimate": "From the GCD intervals, this player's GCD is estimated at {s} s.",
     "downtime": "{time} when no enemy could be targeted is left out.",
     "summary": "{gcd} Estimated idle time {idle}, {share}% of the {span} between the first and last GCD, about {missed} GCD lost. {skipped} {down} | {gcd} Estimated idle time {idle}, {share}% of the {span} between the first and last GCD, about {missed} GCDs lost. {skipped} {down}",
-    "gap": "Idle for {idle} from {at}",
-    "gapLong": "; possibly a phase change or a mechanic that prevents casting, cannot be sure",
     "title": "GCD idle time",
     "none": "This player used fewer than two GCDs in this window, or used skills missing from the action data, so it cannot be estimated.",
     "basis": "Basis: the interval between two consecutive GCDs minus this player's estimated GCD length (shorter skills scaled down). The estimate follows xivanalysis: intervals are grouped in 45 ms steps, the most common group and two on each side are averaged with weights, rounded to 0.01 s and kept between 1.50 and 2.50 s. Cast skills count from their own cast bar. The estimate is off if the player had a speed buff all fight or often delayed casts.",
@@ -133,16 +131,15 @@
     "next": "Next time, try: weave fewer oGCDs after cast skills and move them after instant GCDs."
   },
   "cooldown": {
-    "charges": ", {n} charge | , {n} charges",
     "early": "Used {n} time earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain. | Used {n} times earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain.",
     "base": "Cooldown and charges are XIVAPI base values and may not include level traits.",
     "role": "This skill dealt no damage; it may be defensive or healing, so holding it is not necessarily wrong.",
-    "item": "{name} ({recast} s cooldown{charges}): used {uses} time, up to {possible} possible; sat ready for {held} in all, the longest from {from} for {longest}. {early} {base} {role} | {name} ({recast} s cooldown{charges}): used {uses} times, up to {possible} possible; sat ready for {held} in all, the longest from {from} for {longest}. {early} {base} {role}",
     "title": "Cooldown delays",
     "none": "No skill with a cooldown of 20 s or more sat ready unused in this window.",
     "basis": "Basis: every skill is assumed ready with full charges at the start; time after a cooldown is ready (charges full) until the skill is used counts as delay, except between death and revival and when no enemy can be targeted. Possible uses are the charges plus the window length divided by the cooldown. A delay is not the same as a lost use; read them together.",
     "data": "Cooldowns and charges are level-cap values compiled by xivanalysis, with game data used where the two differ; skills sharing charges are counted together. Cooldown reductions stated in game tooltips (such as Machinist's Blazing Shot and Warrior's Fell Cleave) are included; other reductions not yet included make a skill look \"used earlier than the data\", and such skills are marked uncertain.",
-    "next": "Next time, try: spend a charge as soon as it is ready, or plan it into a fixed burst window instead of waiting for the next burst."
+    "next": "Next time, try: spend a charge as soon as it is ready, or plan it into a fixed burst window instead of waiting for the next burst.",
+    "chargeCount": "{n} charge | {n} charges"
   },
   "burst": {
     "title": "Burst alignment",
@@ -163,7 +160,6 @@
     "title": "Review these first",
     "none": "No death, GCD idle time or cooldown delay worth reviewing in this window.",
     "uncertain": "Some uses came earlier than the data allows, or only base values are known; this item is uncertain.",
-    "basis": "Basis: {text}",
     "next": "Next time, try: {text}",
     "review": "View {from}–{to} on the timeline",
     "recap": "See what led to the death",
@@ -181,7 +177,9 @@
     "cooldownNever": ", and was not used again before the window ended",
     "cooldownWhat": "{name} was ready at {at} and sat for {s}{used}. Used {uses} time in this window, up to {possible} possible. | {name} was ready at {at} and sat for {s}{used}. Used {uses} times in this window, up to {possible} possible.",
     "cooldownBasis": "Time after the cooldown was ready until it was used. A delay is not the same as a lost use; holding it for a party buff may be right.",
-    "cooldownNext": "Unless you are holding it for burst, use it as soon as it is ready."
+    "cooldownNext": "Unless you are holding it for burst, use it as soon as it is ready.",
+    "kindDeath": "Death",
+    "basisTip": "How this is found"
   },
   "event": {
     "phase": "Phase {n} begins",
@@ -256,11 +254,8 @@
     "target": "Main target {name}: {hp} HP left"
   },
   "person": {
-    "heading": "Personal analysis: {player} ({job}{synced})",
-    "synced": ", synced to level {level}",
+    "synced": "Synced to level {level}",
     "back": "Back to party overview",
-    "stats": "{dps} DPS · Damage share {share}% · {deaths} death · Damage taken {taken} | {dps} DPS · Damage share {share}% · {deaths} deaths · Damage taken {taken}",
-    "healing": "· Healing {healing} (overheal about {overheal})",
     "gaugeTitle": "Job gauges",
     "gauge": "Gauge",
     "generated": "Generated",
@@ -274,8 +269,6 @@
     "defensiveTitle": "Mitigation and defensive skills",
     "noDefensive": "This job has no defensive skills on the list.",
     "skill": "Skill",
-    "used": "Used",
-    "possible": "Possible",
     "useTimes": "Use times",
     "defensiveBasis": "Basis: the list follows xivanalysis's Defensives modules (job skills plus role actions); possible uses are the charges plus the window length divided by the level-cap cooldown. Skills sharing a cooldown are listed separately, so their counts overlap. Skill names come from game data; when a name is missing, the logged or English name is shown.",
     "defensiveNext": "This shows usage, not right or wrong: mitigation depends on whether heavy damage was coming. Next time, try: compare with the main events and death recaps, and plan mitigation before heavy damage.",
@@ -288,7 +281,32 @@
     "share": "Share",
     "heal": "Healing",
     "statusTitle": "Status uptime",
-    "noStatus": "No statuses recorded for this player in this window (no status lines 26/30 target this player)."
+    "noStatus": "No statuses recorded for this player in this window (no status lines 26/30 target this player).",
+    "title": "{player} · {job}",
+    "level": "Level {level}",
+    "gcdEstimate": "Estimated GCD {s} s",
+    "burstOf": "{hit} of {total} windows aligned",
+    "rotation": "Rotation",
+    "rotationTip": "How rotation is checked",
+    "idleShare": "{share}% · about {n} GCD | {share}% · about {n} GCDs",
+    "weaveCount": "{n} weave delayed a GCD | {n} weaves delayed a GCD",
+    "weaveOk": "Fine",
+    "longestGaps": "Longest gaps",
+    "length": "Length",
+    "maybeMechanic": "10 s or more, maybe a mechanic",
+    "burstTip": "How burst alignment is checked",
+    "gaugeTip": "How gauges are rebuilt",
+    "cooldownTitle": "Cooldowns and defensives",
+    "cooldownTip": "How cooldown holds are found",
+    "usedOf": "Used / possible",
+    "held": "Held while ready",
+    "recast": "{s} s recast",
+    "longestFrom": "Longest from",
+    "defensiveTip": "How defensives are counted",
+    "sources": "Damage sources",
+    "sourceValue": "{share} · {n} cast | {share} · {n} casts",
+    "otherSkills": "{n} other skill | {n} other skills",
+    "allSkills": "All {n} skill | All {n} skills"
   },
   "members": {
     "splitIds": "Split party buff columns by raw ID (self and party separate)",

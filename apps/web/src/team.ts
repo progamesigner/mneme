@@ -1,7 +1,7 @@
 import type { BurstCheck } from "./burst";
 import type { GcdIdle } from "./gcd";
 import type { RaidwideReport } from "./raidwides";
-import type { DeathReport, FileWindow, ReportRow } from "./report";
+import type { DeathReport, FileWindow, ReportRow, SkillRow } from "./report";
 import type { FightTrend } from "./trends";
 
 // Members below this GCD uptime are flagged in the table and may become a finding.
@@ -113,4 +113,26 @@ export function sortMembers<R extends Pick<ReportRow, "player">>(
       return (x === undefined ? 1 : 0) - (y === undefined ? 1 : 0);
     return factor * (x - y);
   });
+}
+
+// Party buff windows a player's burst statuses overlapped, out of all counted, summed over statuses.
+export const burstAligned = (burst: BurstCheck | undefined) => {
+  const total = burst?.statuses.reduce((sum, s) => sum + s.windows, 0) ?? 0;
+  return { hit: total - missedBursts(burst), total };
+};
+
+// The skills that dealt the most damage, largest first, and the rest summed into one entry.
+export function damageSources(skills: readonly SkillRow[], top: number) {
+  const dealt = skills
+    .filter((k) => k.damage > 0)
+    .sort((a, b) => b.damage - a.damage);
+  const rest = dealt.slice(top);
+  return {
+    top: dealt.slice(0, top),
+    rest: {
+      count: rest.length,
+      damage: rest.reduce((sum, k) => sum + k.damage, 0),
+      casts: rest.reduce((sum, k) => sum + k.casts, 0),
+    },
+  };
 }

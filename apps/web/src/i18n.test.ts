@@ -142,9 +142,10 @@ test("plural forms follow the count", async () => {
 // Messages the page calls with a plural count; only these may have "a | b" forms.
 const PLURAL = new Set(
   `file.readingWindows file.stopped file.windows gaugeTable.more gaugeTable.down idle.skipped
-  idle.summary weave.long weave.bad weave.item cooldown.charges cooldown.early cooldown.item
+  idle.summary weave.long weave.bad weave.item cooldown.chargeCount cooldown.early
   advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
-  person.stats timeline.weaveTitle timeline.gaugeBroken
+  person.idleShare person.weaveCount person.sourceValue person.otherSkills person.allSkills
+  timeline.weaveTitle timeline.gaugeBroken
   timeline.hiddenSkills timeline.hiddenStatuses timeline.enemyCasts burst.status burst.noWindow
   burst.skipped finding.raidwide finding.burst session.pullCount session.idle nav.files`.split(
     /\s+/,

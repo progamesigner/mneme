@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import type { RaidwideReport } from "./raidwides";
-import type { DeathReport, FileWindow } from "./report";
+import type { DeathReport, FileWindow, SkillRow } from "./report";
 import {
+  burstAligned,
+  damageSources,
   gcdUptime,
   missedBursts,
   pullDps,
@@ -94,4 +96,32 @@ test("members sort by a column with missing values last and ties in report order
     sortMembers(rows, (r) => r.v, d).map((r) => r.player);
   expect(order("descending")).toEqual([3, 1, 4, 2]);
   expect(order("ascending")).toEqual([1, 4, 3, 2]);
+});
+
+test("burst alignment counts overlapped windows over all statuses", () => {
+  expect(burstAligned(undefined)).toEqual({ hit: 0, total: 0 });
+  const burst = {
+    statuses: [
+      { windows: 4, missed: [{}] },
+      { windows: 3, missed: [] },
+    ],
+  } as never;
+  expect(burstAligned(burst)).toEqual({ hit: 6, total: 7 });
+});
+
+test("damage sources keep the top skills and sum the rest", () => {
+  const skill = (actionId: number, damage: number, casts: number) =>
+    ({ actionId, damage, casts }) as unknown as SkillRow;
+  const { top, rest } = damageSources(
+    [
+      skill(1, 10, 1),
+      skill(2, 0, 5),
+      skill(3, 30, 2),
+      skill(4, 20, 3),
+      skill(5, 5, 4),
+    ],
+    2,
+  );
+  expect(top.map((k) => k.actionId)).toEqual([3, 4]);
+  expect(rest).toEqual({ count: 2, damage: 15, casts: 5 });
 });

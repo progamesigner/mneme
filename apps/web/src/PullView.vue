@@ -22,6 +22,8 @@ import type {
 import ScrollRegion from "./ScrollRegion.vue";
 import { mitigationNames } from "./statuses";
 import {
+  burstAligned,
+  damageSources,
   type Finding,
   GCD_UPTIME_WARN,
   gcdUptime,
@@ -188,14 +190,10 @@ const idleView = computed(() => {
       },
       missed,
     ),
-    gaps: [...idle.gaps]
-      .sort((a, b) => b.idleMs - a.idleMs)
-      .slice(0, MAX_GAPS)
-      .map(
-        (g) =>
-          t("idle.gap", { at: elapsed(g.offsetMs), idle: seconds(g.idleMs) }) +
-          (g.long ? t("idle.gapLong") : ""),
-      ),
+    idleMs: idle.idleMs,
+    share,
+    missed,
+    gaps: [...idle.gaps].sort((a, b) => b.idleMs - a.idleMs).slice(0, MAX_GAPS),
   };
 });
 // Windows where too many abilities delayed the next GCD; the longest delays first.
@@ -208,6 +206,7 @@ const weaveView = computed(() => {
   const delay = bad.reduce((sum, b) => sum + b.delayMs, 0);
   const longText = long > 0 ? t("weave.long", { n: long }, long) : "";
   return {
+    count: bad.length,
     summary:
       (bad.length > 0
         ? t("weave.bad", { n: bad.length, delay: seconds(delay) }, bad.length)
@@ -240,31 +239,24 @@ const cooldownView = computed(() =>
       const longest = u.held.reduce((a, b) =>
         b[1] - b[0] > a[1] - a[0] ? b : a,
       );
-      const charges =
-        u.charges > 1 ? t("cooldown.charges", { n: u.charges }, u.charges) : "";
-      const early =
-        u.early > 0 ? t("cooldown.early", { n: u.early }, u.early) : "";
-      const base = u.levelCap ? "" : t("cooldown.base");
-      const role = u.dealsDamage ? "" : t("cooldown.role");
+      const notes = [
+        u.charges > 1
+          ? t("cooldown.chargeCount", { n: u.charges }, u.charges)
+          : "",
+        u.early > 0 ? t("cooldown.early", { n: u.early }, u.early) : "",
+        u.levelCap ? "" : t("cooldown.base"),
+        u.dealsDamage ? "" : t("cooldown.role"),
+      ].filter(Boolean);
       return {
         key: u.actionId,
-        text: t(
-          "cooldown.item",
-          {
-            name: cooldownName(u),
-            recast: u.recastMs / 1000,
-            charges,
-            uses: u.uses,
-            possible: u.possible,
-            held: seconds(u.heldMs),
-            from: elapsed(longest[0]),
-            longest: seconds(longest[1] - longest[0]),
-            early,
-            base,
-            role,
-          },
-          u.uses,
-        ),
+        actionId: u.actionId,
+        name: cooldownName(u),
+        recast: u.recastMs / 1000,
+        uses: u.uses,
+        possible: u.possible,
+        heldMs: u.heldMs,
+        longest,
+        notes: notes.join(t("sentenceSep")),
       };
     }),
 );
@@ -496,6 +488,19 @@ const buffColumns = computed(() =>
     ? (current.value?.partyBuffs ?? []).map((c) => c.name)
     : (current.value?.mergedBuffs ?? []).map((c) => c.name),
 );
+// The open member's header: estimated GCD, burst windows hit, and the largest damage sources.
+const MAX_SOURCES = 5;
+const personBurst = computed(() => burstAligned(analysis.value?.burst));
+const personUptime = computed(() => gcdUptime(analysis.value?.idle));
+const sources = computed(() =>
+  personRow.value
+    ? damageSources(personRow.value.skills, MAX_SOURCES)
+    : undefined,
+);
+const sourceShare = (damage: number) =>
+  personRow.value?.damage ? damage / personRow.value.damage : 0;
+const adviceKind = (a: Advice) =>
+  a.kind === "death" ? t("advice.kindDeath") : t(`${a.kind}.title`);
 // This pull among the fight's pulls, and its result for the header.
 const pull = computed(() =>
   props.fight?.pulls.find((p) => p.window.key === current.value.key),
@@ -691,7 +696,7 @@ const history = (player: number) => {
       </button>
     </nav>
     <div class="main">
-      <header class="pull-head">
+      <header v-if="!personRow" class="pull-head">
         <ProgressRing
           v-if="current.outcome === 'clear'"
           :value="1"
@@ -742,293 +747,176 @@ const history = (player: number) => {
           </p>
         </div>
       </header>
-      <section v-if="personRow" class="person" aria-labelledby="person">
-        <h2 id="person" tabindex="-1">
-          {{
-            t("person.heading", {
-              player: label(personRow.player),
-              job:
-                personRow.abbreviation === "unknown"
-                  ? t("unknownJob")
-                  : personRow.abbreviation,
-              synced:
-                personRow.level !== undefined && personRow.level < 100
-                  ? t("person.synced", { level: personRow.level })
-                  : "",
-            })
-          }}
-        </h2>
-        <p>
+      <section v-if="personRow" class="person-head" aria-labelledby="person">
+        <nav class="member-nav" :aria-label="t('nav.player')">
           <button type="button" @click="closePerson">
-            {{ t("person.back") }}
+            ← {{ t("person.back") }}
           </button>
-        </p>
-        <p>
-          {{
-            t(
-              "person.stats",
-              {
-                dps: number(personRow.dps),
-                share: (personRow.share * 100).toFixed(1),
-                deaths: deathCount(personRow.player),
-                taken: number(personRow.taken),
-              },
-              deathCount(personRow.player),
-            )
-          }}
-          <template v-if="personRow.healing">
-            {{
-              t("person.healing", {
-                healing: number(personRow.healing),
-                overheal: percent(personRow.overheal / personRow.healing),
-              })
-            }}
-          </template>
-        </p>
-        <div class="detail">
-          <h3>{{ t("advice.title") }}</h3>
-          <p v-if="!analysis?.advice.length">{{ t("advice.none") }}</p>
-          <ol v-else class="advice">
-            <li v-for="a in analysis?.advice ?? []" :key="a.kind">
-              <p>
-                <strong>{{ adviceText(a).what }}</strong>
-                <template v-if="adviceText(a).uncertain">
-                  {{ t("advice.uncertain") }}
-                </template>
-              </p>
-              <p>{{ t("advice.basis", { text: adviceText(a).basis }) }}</p>
-              <p>{{ t("advice.next", { text: adviceText(a).next }) }}</p>
-              <p class="actions">
-                <button type="button" @click="review(personRow.player, a)">
-                  {{
-                    t("advice.review", {
-                      from: elapsed(a.fromMs),
-                      to: elapsed(a.toMs),
-                    })
-                  }}
-                </button>
-                <button
-                  v-if="a.deathIndex !== undefined"
-                  type="button"
-                  @click="showDeath(a.deathIndex)"
-                >
-                  {{ t("advice.recap") }}
-                </button>
-              </p>
-            </li>
-          </ol>
-          <h3>{{ t("idle.title") }}</h3>
-          <p v-if="!idleView">{{ t("idle.none") }}</p>
-          <template v-else>
-            <p>{{ idleView?.summary }}</p>
-            <ul v-if="idleView?.gaps.length">
-              <li v-for="g in idleView?.gaps" :key="g">
-                {{ g }}
-              </li>
-            </ul>
-            <p>{{ t("idle.basis") }}</p>
-            <p>{{ t("advice.next", { text: t("idle.next") }) }}</p>
-          </template>
-          <h3>{{ t("weave.title") }}</h3>
-          <p v-if="!weaveView">{{ t("weave.none") }}</p>
-          <template v-else>
-            <p>{{ weaveView?.summary }}</p>
-            <ul>
-              <li v-for="g in weaveView?.list" :key="g">
-                {{ g }}
-              </li>
-            </ul>
-            <p>{{ t("weave.basis") }}</p>
-            <p>{{ t("weave.next") }}</p>
-          </template>
-          <h3>{{ t("cooldown.title") }}</h3>
-          <p v-if="cooldownView.length === 0">{{ t("cooldown.none") }}</p>
-          <template v-else>
-            <ul>
-              <li v-for="c in cooldownView" :key="c.key">
-                {{ c.text }}
-              </li>
-            </ul>
-            <p>{{ t("cooldown.basis") }}</p>
-            <p>{{ t("cooldown.data") }}</p>
-            <p>{{ t("cooldown.next") }}</p>
-          </template>
-          <h3>{{ t("burst.title") }}</h3>
-          <p v-if="!analysis?.burst">
-            {{ t("burst.synced", { level: personRow.level ?? 0 }) }}
-          </p>
-          <p
-            v-else-if="
-              !analysis.burst.statuses.length && !analysis.burst.potions.length
-            "
+          <button
+            v-for="r in current.rows"
+            :key="r.player"
+            type="button"
+            :aria-pressed="r.player === personRow.player"
+            @click="openPerson(r.player)"
           >
-            {{ t("burst.none") }}
-          </p>
-          <template v-else>
-            <ul class="burst">
-              <li v-for="b in analysis.burst.statuses" :key="b.effectId">
-                {{ burstText(b) }}
-                <template v-if="b.fromCasts">
-                  {{ t("burst.fromCasts") }}
-                </template>
-                <template v-if="b.missed.length">
-                  {{ t("burst.missed") }}
-                  <span v-for="m in b.missed" :key="m.fromMs">
-                    <button
-                      type="button"
-                      class="time"
-                      @click="review(personRow.player, m)"
-                    >
-                      {{ elapsed(m.fromMs) }}
-                    </button>
-                    {{ t("burst.buffs", { names: list(m.names) }) }}
-                  </span>
-                </template>
-              </li>
-              <li v-for="p in analysis.burst.potions" :key="p.fromMs">
-                {{ potionText(p) }}
-              </li>
-            </ul>
-            <p>{{ t("burst.basis") }}</p>
-            <p v-if="analysis.burst.skipped">
+            <JobIcon :abbreviation="r.abbreviation" :size="22" />
+            {{ label(r.player) }}
+          </button>
+        </nav>
+        <div class="who">
+          <JobIcon :abbreviation="personRow.abbreviation" :size="48" />
+          <div>
+            <h1 id="person" tabindex="-1">
               {{
-                t(
-                  "burst.skipped",
-                  { n: analysis.burst.skipped },
-                  analysis.burst.skipped,
+                t("person.title", {
+                  player: label(personRow.player),
+                  job: jobOf(personRow.player),
+                })
+              }}
+            </h1>
+            <p class="sub">
+              {{
+                list(
+                  [
+                    pull && (fight?.pulls.length ?? 0) > 1
+                      ? t("session.pull", { n: pull.number })
+                      : "",
+                    personRow.level === undefined
+                      ? ""
+                      : personRow.level < 100
+                        ? t("person.synced", { level: personRow.level })
+                        : t("person.level", { level: personRow.level }),
+                    analysis?.idle?.estimateMs === undefined
+                      ? ""
+                      : t("person.gcdEstimate", {
+                          s: (analysis.idle.estimateMs / 1000).toFixed(2),
+                        }),
+                  ].filter(Boolean),
                 )
               }}
             </p>
-          </template>
-          <h3>{{ t("person.gaugeTitle") }}</h3>
-          <template v-if="gaugeView">
-            <div v-if="gaugeView?.rows.length" class="scroll">
-              <table class="skills">
-                <thead>
-                  <tr>
-                    <th>{{ t("person.gauge") }}</th>
-                    <th>{{ t("person.generated") }}</th>
-                    <th>{{ t("person.spent") }}</th>
-                    <th>{{ t("person.wasted") }}</th>
-                    <th>{{ t("person.wasteTimes") }}</th>
-                    <th>{{ t("person.note") }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="g in gaugeView?.rows" :key="g.key">
-                    <td>{{ g.name }}</td>
-                    <td>{{ g.generated }}</td>
-                    <td>{{ g.spent }}</td>
-                    <td>{{ g.wasted }}</td>
-                    <td>{{ g.when }}</td>
-                    <td>{{ g.note }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p v-if="gaugeView?.missing">
-              {{ gaugeView?.missing }}
-            </p>
-            <p>{{ t("person.gaugeBasis") }}</p>
-            <p>{{ t("person.gaugeNext") }}</p>
-          </template>
-          <p v-else>{{ t("person.noGauge") }}</p>
-          <h3>{{ t("person.defensiveTitle") }}</h3>
-          <p v-if="(analysis?.defensives ?? []).length === 0">
-            {{ t("person.noDefensive") }}
-          </p>
-          <template v-else>
-            <div class="scroll">
-              <table class="skills">
-                <thead>
-                  <tr>
-                    <th>{{ t("person.skill") }}</th>
-                    <th>{{ t("person.used") }}</th>
-                    <th>{{ t("person.possible") }}</th>
-                    <th>{{ t("person.useTimes") }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="d in analysis?.defensives" :key="d.actionId">
-                    <td>
-                      <GameIcon :src="actionIcon(d.actionId)" />{{
-                        skillName(d.actionId, d.name)
-                      }}
-                    </td>
-                    <td>{{ d.uses }}</td>
-                    <td>{{ d.possible ?? "—" }}</td>
-                    <td>
-                      {{ list(d.times.map((at) => elapsed(at))) || "—" }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p>{{ t("person.defensiveBasis") }}</p>
-            <p>{{ t("person.defensiveNext") }}</p>
-          </template>
-          <h3>{{ t("person.skillsTitle") }}</h3>
-          <p v-if="personRow.skills.length === 0">
-            {{ t("person.noSkills") }}
-          </p>
-          <div v-else class="scroll">
-            <table class="skills">
-              <thead>
-                <tr>
-                  <th>{{ t("person.skill") }}</th>
-                  <th>{{ t("person.type") }}</th>
-                  <th>{{ t("person.baseRecast") }}</th>
-                  <th>{{ t("person.casts") }}</th>
-                  <th>{{ t("person.damage") }}</th>
-                  <th>{{ t("person.share") }}</th>
-                  <th>{{ t("person.heal") }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="k in personRow.skills"
-                  :key="`${k.pet}:${k.actionId}`"
-                >
-                  <td>
-                    <GameIcon
-                      :src="k.pet ? undefined : actionIcon(k.actionId)"
-                    />{{ skillName(k.actionId, k.name)
-                    }}<template v-if="k.pet">{{ t("pet") }}</template>
-                  </td>
-                  <td>{{ kindText(k.kind) }}</td>
-                  <td>{{ recastText(k) }}</td>
-                  <td>{{ k.casts }}</td>
-                  <td>
-                    {{ k.damage ? number(k.damage) : "—" }}
-                  </td>
-                  <td>
-                    {{
-                      k.damage && personRow.damage
-                        ? `${((k.damage / personRow.damage) * 100).toFixed(1)}%`
-                        : "—"
-                    }}
-                  </td>
-                  <td>
-                    {{ k.heal ? number(k.heal) : "—" }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
           </div>
-          <h3>{{ t("person.statusTitle") }}</h3>
-          <p v-if="personRow.effects.length === 0">
-            {{ t("person.noStatus") }}
-          </p>
-          <ul v-else>
-            <li
-              v-for="e in personRow.effects"
-              :key="e.effectId"
-              :class="{ party: e.party }"
-            >
-              <span>{{ effectName(e) }}</span>
-              <span>{{ percent(e.share) }}</span>
-            </li>
-          </ul>
+        </div>
+        <dl class="tiles">
+          <div>
+            <dt>DPS</dt>
+            <dd>
+              {{ number(personRow.dps) }}
+              <small>{{
+                t("members.shareOf", {
+                  p: (personRow.share * 100).toFixed(1),
+                })
+              }}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>rDPS</dt>
+            <dd>
+              {{
+                number(
+                  perSecond(
+                    personRow.damage - personRow.external + personRow.given,
+                  ),
+                )
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t("members.deaths") }}</dt>
+            <dd>{{ deathCount(personRow.player) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t("members.taken") }}</dt>
+            <dd>{{ number(personRow.taken) }}</dd>
+          </div>
+          <div v-if="personRow.healing">
+            <dt>{{ t("members.healing") }}</dt>
+            <dd>
+              {{ number(personRow.healing) }}
+              <small>{{
+                t("members.overhealOf", {
+                  p: percent(personRow.overheal / personRow.healing),
+                })
+              }}</small>
+            </dd>
+          </div>
+          <div v-if="personUptime !== undefined" class="ring">
+            <ProgressRing
+              :value="personUptime"
+              :label="t('members.gcd')"
+              :value-text="percent(personUptime)"
+              :size="44"
+              :thickness="5"
+              :tone="personUptime < GCD_UPTIME_WARN ? 'warn' : 'accent'"
+            />
+            <div>
+              <dt>{{ t("members.gcd") }}</dt>
+              <dd>{{ (personUptime * 100).toFixed(1) }}%</dd>
+            </div>
+          </div>
+          <div v-if="personBurst.total > 0" class="ring">
+            <ProgressRing
+              :value="personBurst.hit"
+              :max="personBurst.total"
+              :label="t('burst.title')"
+              :value-text="
+                t('person.burstOf', {
+                  hit: personBurst.hit,
+                  total: personBurst.total,
+                })
+              "
+              :size="44"
+              :thickness="5"
+              :segments="Math.min(personBurst.total, 12)"
+              :tone="personBurst.hit < personBurst.total ? 'warn' : 'good'"
+            />
+            <div>
+              <dt>{{ t("burst.title") }}</dt>
+              <dd>{{ personBurst.hit }} / {{ personBurst.total }}</dd>
+            </div>
+          </div>
+        </dl>
+      </section>
+      <section v-if="personRow" class="advice" aria-labelledby="advice-title">
+        <h2 id="advice-title">{{ t("advice.title") }}</h2>
+        <p v-if="!analysis?.advice.length" class="note">
+          {{ t("advice.none") }}
+        </p>
+        <div v-else class="cards">
+          <article
+            v-for="a in analysis?.advice ?? []"
+            :key="a.kind"
+            class="card"
+          >
+            <p class="kind">
+              {{ adviceKind(a) }}
+              <InfoTip :label="t('advice.basisTip')">
+                {{ adviceText(a).basis }}
+                <template v-if="adviceText(a).uncertain">
+                  {{ t("advice.uncertain") }}
+                </template>
+              </InfoTip>
+            </p>
+            <strong>{{ adviceText(a).what }}</strong>
+            <p>{{ t("advice.next", { text: adviceText(a).next }) }}</p>
+            <p class="actions">
+              <button type="button" @click="review(personRow.player, a)">
+                {{
+                  t("advice.review", {
+                    from: elapsed(a.fromMs),
+                    to: elapsed(a.toMs),
+                  })
+                }}
+              </button>
+              <button
+                v-if="a.deathIndex !== undefined"
+                type="button"
+                @click="showDeath(a.deathIndex)"
+              >
+                {{ t("advice.recap") }}
+              </button>
+            </p>
+          </article>
         </div>
       </section>
       <section
@@ -1059,6 +947,444 @@ const history = (player: number) => {
       <p v-if="current.hot > 0" class="note">
         {{ t("hot", { amount: number(current.hot) }) }}
       </p>
+      <div v-if="personRow" class="panels">
+        <section class="panel" aria-labelledby="rotation-title">
+          <h2 id="rotation-title">
+            {{ t("person.rotation") }}
+            <InfoTip :label="t('person.rotationTip')">
+              {{ t("idle.basis") }} {{ t("weave.basis") }}
+            </InfoTip>
+          </h2>
+          <p v-if="!idleView" class="note">{{ t("idle.none") }}</p>
+          <template v-else>
+            <dl class="tiles small">
+              <div>
+                <dt>{{ t("idle.title") }}</dt>
+                <dd>
+                  {{ seconds(idleView.idleMs) }}
+                  <small>{{
+                    t(
+                      "person.idleShare",
+                      { share: idleView.share, n: idleView.missed },
+                      idleView.missed,
+                    )
+                  }}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t("weave.title") }}</dt>
+                <dd>
+                  {{
+                    weaveView
+                      ? t(
+                          "person.weaveCount",
+                          { n: weaveView.count },
+                          weaveView.count,
+                        )
+                      : t("person.weaveOk")
+                  }}
+                </dd>
+              </div>
+            </dl>
+            <p class="note">{{ idleView.summary }}</p>
+            <table v-if="idleView.gaps.length" class="plain">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t("person.longestGaps") }}</th>
+                  <th scope="col" class="num">{{ t("person.length") }}</th>
+                  <th scope="col">{{ t("person.note") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="g in idleView.gaps" :key="g.offsetMs">
+                  <td>
+                    <button
+                      type="button"
+                      class="time"
+                      :aria-label="
+                        t('events.jump', { at: elapsed(g.offsetMs) })
+                      "
+                      @click="
+                        review(personRow.player, {
+                          fromMs: g.offsetMs - 5000,
+                          toMs: g.offsetMs + g.idleMs + 5000,
+                        })
+                      "
+                    >
+                      {{ elapsed(g.offsetMs) }}
+                    </button>
+                  </td>
+                  <td class="num">{{ seconds(g.idleMs) }}</td>
+                  <td>{{ g.long ? t("person.maybeMechanic") : "—" }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <template v-if="weaveView">
+              <p class="note">{{ weaveView.summary }}</p>
+              <ul class="note">
+                <li v-for="g in weaveView.list" :key="g">{{ g }}</li>
+              </ul>
+            </template>
+          </template>
+        </section>
+        <section class="panel" aria-labelledby="burst-title">
+          <h2 id="burst-title">
+            {{ t("burst.title") }}
+            <InfoTip :label="t('person.burstTip')">{{
+              t("burst.basis")
+            }}</InfoTip>
+          </h2>
+          <p v-if="!analysis?.burst" class="note">
+            {{ t("burst.synced", { level: personRow.level ?? 0 }) }}
+          </p>
+          <p
+            v-else-if="
+              !analysis.burst.statuses.length && !analysis.burst.potions.length
+            "
+            class="note"
+          >
+            {{ t("burst.none") }}
+          </p>
+          <template v-else>
+            <ul class="burst">
+              <li v-for="b in analysis.burst.statuses" :key="b.effectId">
+                <span
+                  class="mark"
+                  :class="b.missed.length ? 'bad' : 'good'"
+                  aria-hidden="true"
+                  >{{
+                    b.missed.length ? "✗" : "✓"
+                  }}</span
+                >
+                <div>
+                  {{ burstText(b) }}
+                  <template v-if="b.fromCasts">
+                    {{ t("burst.fromCasts") }}
+                  </template>
+                  <template v-if="b.missed.length">
+                    {{ t("burst.missed") }}
+                    <span v-for="m in b.missed" :key="m.fromMs">
+                      <button
+                        type="button"
+                        class="time"
+                        @click="review(personRow.player, m)"
+                      >
+                        {{ elapsed(m.fromMs) }}
+                      </button>
+                      {{ t("burst.buffs", { names: list(m.names) }) }}
+                    </span>
+                  </template>
+                </div>
+              </li>
+              <li v-for="p in analysis.burst.potions" :key="p.fromMs">
+                <span
+                  class="mark"
+                  :class="p.coveredMs > 0 ? 'good' : 'bad'"
+                  aria-hidden="true"
+                  >{{
+                    p.coveredMs > 0 ? "✓" : "✗"
+                  }}</span
+                >
+                <div>{{ potionText(p) }}</div>
+              </li>
+            </ul>
+            <p v-if="analysis.burst.skipped" class="note">
+              {{
+                t(
+                  "burst.skipped",
+                  { n: analysis.burst.skipped },
+                  analysis.burst.skipped,
+                )
+              }}
+            </p>
+          </template>
+        </section>
+        <section class="panel" aria-labelledby="gauge-title">
+          <h2 id="gauge-title">
+            {{ t("person.gaugeTitle") }}
+            <InfoTip v-if="gaugeView" :label="t('person.gaugeTip')">
+              {{ t("person.gaugeBasis") }} {{ t("person.gaugeNext") }}
+            </InfoTip>
+          </h2>
+          <template v-if="gaugeView">
+            <ScrollRegion
+              v-if="gaugeView.rows.length"
+              :label="t('person.gaugeTitle')"
+            >
+              <table class="plain">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t("person.gauge") }}</th>
+                    <th scope="col" class="num">{{ t("person.generated") }}</th>
+                    <th scope="col" class="num">{{ t("person.spent") }}</th>
+                    <th scope="col" class="num">{{ t("person.wasted") }}</th>
+                    <th scope="col">{{ t("person.wasteTimes") }}</th>
+                    <th scope="col">{{ t("person.note") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="g in gaugeView.rows" :key="g.key">
+                    <th scope="row">{{ g.name }}</th>
+                    <td class="num">{{ g.generated }}</td>
+                    <td class="num">{{ g.spent }}</td>
+                    <td class="num">{{ g.wasted }}</td>
+                    <td>{{ g.when }}</td>
+                    <td>{{ g.note }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </ScrollRegion>
+            <p v-if="gaugeView.missing" class="note">{{ gaugeView.missing }}</p>
+          </template>
+          <p v-else class="note">{{ t("person.noGauge") }}</p>
+        </section>
+        <section class="panel" aria-labelledby="cooldown-title">
+          <h2 id="cooldown-title">
+            {{ t("person.cooldownTitle") }}
+            <InfoTip :label="t('person.cooldownTip')">
+              {{ t("cooldown.basis") }} {{ t("cooldown.data") }}
+              {{ t("cooldown.next") }}
+            </InfoTip>
+          </h2>
+          <p v-if="cooldownView.length === 0" class="note">
+            {{ t("cooldown.none") }}
+          </p>
+          <ScrollRegion v-else :label="t('cooldown.title')">
+            <table class="plain">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t("person.skill") }}</th>
+                  <th scope="col" class="num">{{ t("person.usedOf") }}</th>
+                  <th scope="col">{{ t("person.held") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="c in cooldownView" :key="c.key">
+                  <th scope="row">
+                    <span class="skill">
+                      <GameIcon :src="actionIcon(c.actionId)" />{{ c.name }}
+                    </span>
+                    <small>{{ t("person.recast", { s: c.recast }) }}</small>
+                    <small v-if="c.notes">{{ c.notes }}</small>
+                  </th>
+                  <td class="num">{{ c.uses }} / {{ c.possible }}</td>
+                  <td>
+                    <span class="held">
+                      <span class="hbar" aria-hidden="true">
+                        <span
+                          :style="{
+                            width: `${Math.min(1, c.heldMs / (current.durationMs || 1)) * 100}%`,
+                          }"
+                        ></span>
+                      </span>
+                      {{ seconds(c.heldMs) }}
+                    </span>
+                    <small>
+                      {{ t("person.longestFrom") }}
+                      <button
+                        type="button"
+                        class="time"
+                        @click="
+                          review(personRow.player, {
+                            fromMs: c.longest[0] - 5000,
+                            toMs: c.longest[1] + 5000,
+                          })
+                        "
+                      >
+                        {{ elapsed(c.longest[0]) }}
+                      </button>
+                      {{ seconds(c.longest[1] - c.longest[0]) }}
+                    </small>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </ScrollRegion>
+          <h3>
+            {{ t("person.defensiveTitle") }}
+            <InfoTip :label="t('person.defensiveTip')">
+              {{ t("person.defensiveBasis") }} {{ t("person.defensiveNext") }}
+            </InfoTip>
+          </h3>
+          <p v-if="(analysis?.defensives ?? []).length === 0" class="note">
+            {{ t("person.noDefensive") }}
+          </p>
+          <ScrollRegion v-else :label="t('person.defensiveTitle')">
+            <table class="plain">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t("person.skill") }}</th>
+                  <th scope="col" class="num">{{ t("person.usedOf") }}</th>
+                  <th scope="col">{{ t("person.useTimes") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in analysis?.defensives" :key="d.actionId">
+                  <th scope="row">
+                    <span class="skill">
+                      <GameIcon :src="actionIcon(d.actionId)" />{{
+                        skillName(d.actionId, d.name)
+                      }}
+                    </span>
+                  </th>
+                  <td class="num">{{ d.uses }} / {{ d.possible ?? "—" }}</td>
+                  <td>
+                    {{ list(d.times.map((at) => elapsed(at))) || "—" }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </section>
+        <section class="panel wide" aria-labelledby="sources-title">
+          <h2 id="sources-title">{{ t("person.sources") }}</h2>
+          <p v-if="!sources?.top.length" class="note">
+            {{ t("person.noSkills") }}
+          </p>
+          <template v-else>
+            <div
+              class="stack"
+              role="img"
+              :aria-label="
+                list(
+                  sources.top.map(
+                    (k) =>
+                      `${skillName(k.actionId, k.name)} ${percent(sourceShare(k.damage))}`,
+                  ),
+                )
+              "
+            >
+              <span
+                v-for="(k, i) in sources.top"
+                :key="`${k.pet}:${k.actionId}`"
+                :style="{
+                  width: `${sourceShare(k.damage) * 100}%`,
+                  opacity: 1 - i * 0.14,
+                }"
+              ></span>
+              <span
+                class="rest"
+                :style="{ width: `${sourceShare(sources.rest.damage) * 100}%` }"
+              ></span>
+            </div>
+            <ul class="sources">
+              <li v-for="k in sources.top" :key="`${k.pet}:${k.actionId}`">
+                <GameIcon :src="k.pet ? undefined : actionIcon(k.actionId)" />
+                <span class="name"
+                  >{{ skillName(k.actionId, k.name)
+                  }}<template v-if="k.pet">{{ t("pet") }}</template></span
+                >
+                <span class="value">{{
+                  t(
+                    "person.sourceValue",
+                    { share: percent(sourceShare(k.damage)), n: k.casts },
+                    k.casts,
+                  )
+                }}</span>
+                <span class="sbar" aria-hidden="true"
+                  ><span
+                    :style="{
+                      width: `${(k.damage / (sources.top[0]?.damage || 1)) * 100}%`,
+                    }"
+                  ></span></span
+                >
+              </li>
+              <li v-if="sources.rest.count">
+                <GameIcon :src="undefined" />
+                <span class="name">{{
+                  t(
+                    "person.otherSkills",
+                    { n: sources.rest.count },
+                    sources.rest.count,
+                  )
+                }}</span>
+                <span class="value">{{
+                  t(
+                    "person.sourceValue",
+                    {
+                      share: percent(sourceShare(sources.rest.damage)),
+                      n: sources.rest.casts,
+                    },
+                    sources.rest.casts,
+                  )
+                }}</span>
+                <span class="sbar rest" aria-hidden="true"
+                  ><span
+                    :style="{
+                      width: `${(sources.rest.damage / (sources.top[0]?.damage || 1)) * 100}%`,
+                    }"
+                  ></span></span
+                >
+              </li>
+            </ul>
+          </template>
+          <details v-if="personRow.skills.length">
+            <summary>
+              {{
+                t(
+                  "person.allSkills",
+                  { n: personRow.skills.length },
+                  personRow.skills.length,
+                )
+              }}
+            </summary>
+            <ScrollRegion :label="t('person.skillsTitle')">
+              <table class="plain">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t("person.skill") }}</th>
+                    <th scope="col">{{ t("person.type") }}</th>
+                    <th scope="col">{{ t("person.baseRecast") }}</th>
+                    <th scope="col" class="num">{{ t("person.casts") }}</th>
+                    <th scope="col" class="num">{{ t("person.damage") }}</th>
+                    <th scope="col" class="num">{{ t("person.share") }}</th>
+                    <th scope="col" class="num">{{ t("person.heal") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="k in personRow.skills"
+                    :key="`${k.pet}:${k.actionId}`"
+                  >
+                    <th scope="row">
+                      <span class="skill">
+                        <GameIcon
+                          :src="k.pet ? undefined : actionIcon(k.actionId)"
+                        />{{ skillName(k.actionId, k.name)
+                        }}<template v-if="k.pet">{{ t("pet") }}</template>
+                      </span>
+                    </th>
+                    <td>{{ kindText(k.kind) }}</td>
+                    <td>{{ recastText(k) }}</td>
+                    <td class="num">{{ k.casts }}</td>
+                    <td class="num">{{ k.damage ? number(k.damage) : "—" }}</td>
+                    <td class="num">
+                      {{ k.damage ? percent(sourceShare(k.damage)) : "—" }}
+                    </td>
+                    <td class="num">{{ k.heal ? number(k.heal) : "—" }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </ScrollRegion>
+          </details>
+          <details>
+            <summary>{{ t("person.statusTitle") }}</summary>
+            <p v-if="personRow.effects.length === 0" class="note">
+              {{ t("person.noStatus") }}
+            </p>
+            <ul v-else class="statuses">
+              <li
+                v-for="e in personRow.effects"
+                :key="e.effectId"
+                :class="{ party: e.party }"
+              >
+                <span>{{ effectName(e) }}</span>
+                <span>{{ percent(e.share) }}</span>
+              </li>
+            </ul>
+          </details>
+        </section>
+      </div>
       <template v-if="!personRow">
         <div class="tabs" role="tablist" :aria-label="t('pull.details')">
           <button
@@ -1493,51 +1819,6 @@ th + th {
 th:first-child {
   text-align: left;
 }
-.detail table {
-  white-space: nowrap;
-}
-button.player {
-  min-height: 32px;
-  padding: 0 8px;
-  color: inherit;
-}
-button.player[aria-expanded="true"] {
-  border-color: var(--accent);
-}
-.detail h3 {
-  margin: 8px 0 4px;
-  font-size: 14px;
-}
-.detail ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-  color: var(--muted);
-}
-.detail li {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.detail li.party {
-  color: var(--accent);
-}
-ol.advice {
-  margin: 0;
-  padding-left: 24px;
-  font-size: 14px;
-}
-.advice > li {
-  display: list-item;
-  margin-bottom: 12px;
-}
-.advice p {
-  margin: 2px 0;
-}
 .events {
   margin: 0;
   padding: 0;
@@ -1557,20 +1838,6 @@ ol.advice {
   padding: 0 8px;
   color: inherit;
   font-variant-numeric: tabular-nums;
-}
-.advice strong {
-  font-size: inherit;
-}
-.advice .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-.advice button {
-  min-height: 32px;
-  padding: 0 10px;
-  color: inherit;
 }
 h2 {
   font-size: 18px;
@@ -1595,6 +1862,288 @@ h2 {
 .death button {
   margin-left: auto;
 }
+.person-head {
+  display: grid;
+  gap: 16px;
+}
+.member-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.member-nav button {
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.member-nav button:first-child {
+  padding-inline-start: 12px;
+}
+.member-nav button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  font-weight: 600;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.who h1 {
+  margin: 0;
+  font: 700 clamp(22px, 4vw, 30px) / 1.2 var(--display);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.tiles > div {
+  display: grid;
+  align-content: start;
+  padding: 10px 14px;
+  border: var(--bw) solid var(--hair);
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.tiles > div.ring {
+  display: flex;
+  grid-column: span 2;
+  align-items: center;
+  gap: 10px;
+}
+.tiles dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tiles dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tiles.small dd {
+  font-size: 18px;
+}
+.tiles small,
+.plain small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.advice,
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.advice h2,
+.panel h2,
+.panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font: 600 16px / 1.3 var(--display);
+}
+.panel h3 {
+  font-size: 14px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: var(--bw) solid var(--hair);
+  border-inline-start: 4px solid var(--warn);
+  border-radius: var(--r);
+  background: var(--panel);
+  font-size: 14px;
+}
+.card p {
+  margin: 0;
+  color: var(--muted);
+}
+.card .kind {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.card .actions button {
+  min-height: 32px;
+  font-size: 13px;
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+}
+.panel {
+  padding: 16px;
+  border: var(--bw) solid var(--hair);
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.panel.wide {
+  grid-column: 1 / -1;
+}
+.panel :deep(.scroll) {
+  border: 0;
+}
+.plain {
+  width: 100%;
+  font-size: 14px;
+}
+.plain th,
+.plain td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--hair);
+  text-align: start;
+  font-weight: 400;
+  vertical-align: top;
+}
+.plain .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.held {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.stack {
+  display: flex;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--hair);
+}
+.stack span {
+  background: var(--dps);
+  border-inline-end: 1px solid var(--panel);
+}
+.stack span.rest {
+  background: var(--muted);
+  opacity: 0.5;
+}
+.hbar,
+.sbar {
+  display: inline-block;
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.hbar span,
+.sbar span {
+  display: block;
+  height: 100%;
+  background: var(--warn);
+}
+.sbar span {
+  background: var(--dps);
+}
+.sbar.rest span {
+  background: var(--muted);
+}
+ul.burst {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+ul.burst li {
+  display: flex;
+  gap: 8px;
+}
+.mark {
+  flex: none;
+  font-weight: 700;
+}
+.mark.good {
+  color: var(--good);
+}
+.mark.bad {
+  color: var(--bad);
+}
+ul.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+ul.sources li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+}
+ul.sources .value {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+ul.sources .sbar {
+  grid-column: 2 / -1;
+  width: 100%;
+  height: 4px;
+}
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+details[open] summary {
+  margin-bottom: 8px;
+}
+ul.statuses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+ul.statuses li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+ul.statuses li.party {
+  font-weight: 600;
+}
+
 .recap {
   margin-top: 8px;
   font-size: 13px;
@@ -1630,41 +2179,6 @@ h2 {
 .deaths .source {
   color: var(--muted);
 }
-.skills {
-  margin-bottom: 12px;
-  font-size: 13px;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
-.skills td {
-  padding: 4px 0;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
-.skills th {
-  padding: 4px 0;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
-.skills td + td {
-  padding-left: 12px;
-  text-align: right;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
-.skills th + th {
-  padding-left: 12px;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
-.skills td:first-child {
-  text-align: left;
-  white-space: normal;
-}
-.skills th:first-child {
-  text-align: left;
-  white-space: normal;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a separate table from .recap and .files */
-.skills td:nth-child(2),
-.skills th:nth-child(2) {
-  text-align: left;
-}
 .raidwides button.time {
   min-height: 28px;
   padding: 0 8px;
@@ -1677,22 +2191,10 @@ h2 {
   padding: 0 8px;
   color: inherit;
 }
-.person {
-  display: grid;
-  gap: 8px;
-  padding: clamp(12px, 3vw, 24px);
-  background: var(--panel);
-  border: var(--bw) solid var(--hair);
-  border-radius: var(--r);
-}
-.person p,
 .deaths,
 .events {
   color: var(--muted);
   font-size: 14px;
-}
-.advice strong {
-  color: var(--text);
 }
 </style>
 
@@ -1984,5 +2486,11 @@ th[aria-sort="ascending"] .sort::after {
   .rail button {
     flex: 0 0 48px;
   }
+}
+.plain thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
 }
 </style>

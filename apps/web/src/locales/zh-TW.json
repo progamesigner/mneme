@@ -115,8 +115,6 @@
     "estimate": "從 GCD 間隔估計這位玩家的 GCD 是 {s} 秒。",
     "downtime": "敵人都無法選取的 {time}已扣除。",
     "summary": "{gcd}估計空轉 {idle}，占第一到最後一個 GCD 之間 {span} 的 {share}%，約等於少打 {missed} 個 GCD。{skipped}{down}",
-    "gap": "{at} 起空了 {idle}",
-    "gapLong": "，可能是轉場或不能施放的機制，無法確定",
     "title": "GCD 空轉",
     "none": "這場這位玩家的 GCD 不到兩次，或施放的技能不在技能資料表中，無法估算。",
     "basis": "依據：相鄰兩個 GCD 的間隔扣掉這位玩家估計的 GCD 長度（較短的技能依比例縮短）。估計方法和 xivanalysis 相同：把間隔以 45 毫秒分組，取最常見的一組與前後各兩組的加權平均，四捨五入到 0.01 秒，限制在 1.50 到 2.50 秒之間。詠唱技能從自己的讀條開始算。整場都在加速狀態、或常常延後施放時，估計值會有偏差。",
@@ -133,16 +131,15 @@
     "next": "下次可試：讀條技能之後少插能力技，把能力技移到瞬發 GCD 之後。"
   },
   "cooldown": {
-    "charges": "，{n} 次充能",
     "early": "有 {n} 次比資料表的冷卻早用，可能有縮短冷卻的效果，這項不確定。",
     "base": "冷卻與充能是 XIVAPI 的基礎數值，可能沒含等級特性。",
     "role": "這個技能沒有造成傷害，可能是防禦或治療，留著用不一定是錯。",
-    "item": "{name}（冷卻 {recast} 秒{charges}）：用了 {uses} 次，最多可用 {possible} 次；轉好後放著共 {held}，最長一次從 {from} 起 {longest}。{early}{base}{role}",
     "title": "冷卻延遲",
     "none": "這場沒有冷卻 20 秒以上、轉好後沒馬上用的技能。",
     "basis": "依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間、敵人都無法選取的時段也不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。",
     "data": "冷卻與充能取自 xivanalysis 整理的滿等數值，少數與遊戲資料不符的改用遊戲資料；共用充能的技能合併計算。遊戲說明裡寫明的縮短冷卻（例如機工士的烈焰彈、戰士的裂石飛環）已算進去；其他還沒收錄的縮短效果會讓技能「比資料表早用」，這類技能會標成不確定。",
-    "next": "下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。"
+    "next": "下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。",
+    "chargeCount": "{n} 次充能"
   },
   "burst": {
     "title": "爆發對齊",
@@ -163,7 +160,6 @@
     "title": "先回看這幾段",
     "none": "這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。",
     "uncertain": "有比資料表早用的紀錄或只有基礎數值，這項不確定。",
-    "basis": "依據：{text}",
     "next": "下次可試：{text}",
     "review": "在時間軸上看 {from}–{to}",
     "recap": "看死前經過",
@@ -181,7 +177,9 @@
     "cooldownNever": "，到場次結束都沒有再用",
     "cooldownWhat": "{name} 在 {at} 已轉好，放了 {s}{used}。全場用了 {uses} 次，最多可用 {possible} 次。",
     "cooldownBasis": "冷卻轉好之後還沒用掉的時間；延遲不等於少用一次，如果是在等團隊增益，延後可能是對的。",
-    "cooldownNext": "如果不是在等爆發，轉好就先用掉。"
+    "cooldownNext": "如果不是在等爆發，轉好就先用掉。",
+    "kindDeath": "死亡",
+    "basisTip": "這項怎麼判斷"
   },
   "event": {
     "phase": "第 {n} 階段開始",
@@ -256,11 +254,8 @@
     "target": "主要目標 {name}：剩 {hp} HP"
   },
   "person": {
-    "heading": "個人分析：{player}（{job}{synced}）",
-    "synced": "，同步 {level} 級",
+    "synced": "同步 {level} 級",
     "back": "回團隊總覽",
-    "stats": "{dps} DPS · 傷害占比 {share}% · 死亡 {deaths} 次 · 承傷 {taken}",
-    "healing": "· 治療 {healing}（溢補約 {overheal}）",
     "gaugeTitle": "職業量譜",
     "gauge": "量譜",
     "generated": "產生",
@@ -274,8 +269,6 @@
     "defensiveTitle": "減傷與防禦技能",
     "noDefensive": "這個職業沒有在清單中的防禦技能。",
     "skill": "技能",
-    "used": "用了",
-    "possible": "最多可用",
     "useTimes": "使用時間",
     "defensiveBasis": "依據：清單照 xivanalysis 的 Defensives 模組（職業技能加上職能技能），最多可用次數是充能數加上場次長度除以滿等冷卻；共用冷卻的技能分開列，次數會重疊。技能名稱取自遊戲資料，查不到時顯示紀錄裡或英文的名稱。",
     "defensiveNext": "這是用量，不是對錯：減傷要看當時有沒有大傷害。下次可試：對照主要事件與死前經過，把減傷排在大傷害之前。",
@@ -288,7 +281,32 @@
     "share": "占比",
     "heal": "治療",
     "statusTitle": "狀態覆蓋率",
-    "noStatus": "這場沒有這位玩家的狀態紀錄（紀錄裡沒有以這位玩家為對象的狀態行 26／30）。"
+    "noStatus": "這場沒有這位玩家的狀態紀錄（紀錄裡沒有以這位玩家為對象的狀態行 26／30）。",
+    "title": "{player}・{job}",
+    "level": "{level} 級",
+    "gcdEstimate": "估計 GCD {s} 秒",
+    "burstOf": "{total} 個時段對上 {hit} 個",
+    "rotation": "循環",
+    "rotationTip": "循環怎麼判斷",
+    "idleShare": "占 {share}%・約 {n} 個 GCD",
+    "weaveCount": "{n} 處拖慢 GCD",
+    "weaveOk": "正常",
+    "longestGaps": "最長空轉",
+    "length": "長度",
+    "maybeMechanic": "10 秒以上，可能是機制",
+    "burstTip": "爆發對齊怎麼判斷",
+    "gaugeTip": "量譜怎麼重建",
+    "cooldownTitle": "冷卻與防禦",
+    "cooldownTip": "冷卻延遲怎麼判斷",
+    "usedOf": "使用 / 可用",
+    "held": "轉好後放著",
+    "recast": "冷卻 {s} 秒",
+    "longestFrom": "最長一次從",
+    "defensiveTip": "防禦技能怎麼計算",
+    "sources": "傷害來源",
+    "sourceValue": "{share}・{n} 次",
+    "otherSkills": "其他 {n} 個",
+    "allSkills": "全部 {n} 個技能"
   },
   "members": {
     "splitIds": "團隊增益依原始 ID 分欄（自身與隊伍分開）",
