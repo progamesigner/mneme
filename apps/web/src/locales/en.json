@@ -214,6 +214,22 @@
     "show": "Show {n} more window without damage data | Show {n} more windows without damage data",
     "hide": "Hide {n} more window without damage data | Hide {n} more windows without damage data"
   },
+  "trend": {
+    "title": "Pulls of this fight",
+    "count": "{zone} · {target}: {n} pulls",
+    "best": "best wipe at {hp} left",
+    "firstClear": "first clear on pull {n}",
+    "noClear": "not cleared yet",
+    "pull": "Pull",
+    "start": "Start",
+    "duration": "Duration",
+    "result": "Result",
+    "dps": "Team DPS",
+    "deaths": "Deaths",
+    "open": "Open pull {n}",
+    "left": "{hp} left",
+    "note": "Windows in the same zone with the same main target count as one fight, in start order across files. Remaining HP is the main target's last logged HP; deaths include those a few seconds after the fight ends."
+  },
   "summary": {
     "dps": "DPS · Total damage {damage}",
     "target": "Main target {name}: {hp} HP left"

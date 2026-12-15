@@ -214,6 +214,22 @@
     "show": "显示另外 {n} 个没有伤害数据的时段",
     "hide": "隐藏另外 {n} 个没有伤害数据的时段"
   },
+  "trend": {
+    "title": "同一战斗的各次尝试",
+    "count": "{zone} · {target}：共 {n} 次",
+    "best": "最佳灭团剩 {hp}",
+    "firstClear": "第 {n} 次通关",
+    "noClear": "尚未通关",
+    "pull": "次",
+    "start": "开始",
+    "duration": "时长",
+    "result": "结果",
+    "dps": "团队 DPS",
+    "deaths": "死亡",
+    "open": "查看第 {n} 次",
+    "left": "剩 {hp}",
+    "note": "同一地区、主要目标相同的时段算作同一战斗，跨日志按开始时间排序。剩余 HP 是主要目标最后记录到的 HP；死亡包括战斗结束后几秒内的死亡。"
+  },
   "summary": {
     "dps": "DPS · 总伤害 {damage}",
     "target": "主要目标 {name}：剩 {hp} HP"

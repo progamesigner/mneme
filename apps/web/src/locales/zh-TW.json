@@ -214,6 +214,22 @@
     "show": "顯示另外 {n} 個沒有傷害資料的時段",
     "hide": "隱藏另外 {n} 個沒有傷害資料的時段"
   },
+  "trend": {
+    "title": "同一戰鬥的各次嘗試",
+    "count": "{zone} · {target}：共 {n} 次",
+    "best": "最佳滅團剩 {hp}",
+    "firstClear": "第 {n} 次通關",
+    "noClear": "還沒通關",
+    "pull": "次",
+    "start": "開始",
+    "duration": "時長",
+    "result": "結果",
+    "dps": "團隊 DPS",
+    "deaths": "死亡",
+    "open": "看第 {n} 次",
+    "left": "剩 {hp}",
+    "note": "同一地區、主要目標相同的時段算同一戰鬥，跨檔案依開始時間排序。剩餘 HP 是主要目標最後記錄到的 HP；死亡包含戰鬥結束後幾秒內的死亡。"
+  },
   "summary": {
     "dps": "DPS · 總傷害 {damage}",
     "target": "主要目標 {name}：剩 {hp} HP"

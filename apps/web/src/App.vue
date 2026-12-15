@@ -54,6 +54,7 @@ import {
   type WindowEvent,
   windowEvents,
 } from "./timeline";
+import { fightTrends } from "./trends";
 
 const { t, locale } = useI18n();
 // One entry per chosen file, in reading order; replaced as a whole on every change.
@@ -211,6 +212,33 @@ const current = computed(() =>
   groups.value.all
     .flatMap((g) => g.windows)
     .find((w) => w.key === selected.value),
+);
+const trends = computed(() => fightTrends(groups.value.all));
+type Trend = NonNullable<ReturnType<(typeof trends.value)["get"]>>;
+const pullResult = (p: Trend["pulls"][number]) =>
+  p.window.outcome === "clear"
+    ? t("groups.clear")
+    : t(p.window.outcome === "wipe" ? "groups.wipeAt" : "trend.left", {
+        hp: remaining(p.remaining),
+      });
+const trendSummary = (trend: Trend) =>
+  [
+    t("trend.count", {
+      zone: trend.zone?.name || t("groups.unknownZone"),
+      target: trend.target,
+      n: trend.pulls.length,
+    }),
+    trend.bestWipe === undefined
+      ? undefined
+      : t("trend.best", { hp: remaining(trend.bestWipe) }),
+    trend.firstClear === undefined
+      ? t("trend.noClear")
+      : t("trend.firstClear", { n: trend.firstClear }),
+  ]
+    .filter((x) => x !== undefined)
+    .join(t("partSep"));
+const trend = computed(() =>
+  current.value ? trends.value.get(current.value.key) : undefined,
 );
 const elapsed = (ms: number) =>
   `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, "0")}`;
@@ -1335,6 +1363,55 @@ onBeforeUnmount(() => {
             <p v-if="windowEvents(current).some((e) => e.kind === 'phase')">
               {{ t("events.phases") }}
             </p>
+            <template v-if="trend">
+              <h2>{{ t("trend.title") }}</h2>
+              <p>{{ trendSummary(trend) }}</p>
+              <div class="scroll">
+                <table class="trend">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ t("trend.pull") }}</th>
+                      <th scope="col">{{ t("trend.start") }}</th>
+                      <th scope="col">{{ t("trend.duration") }}</th>
+                      <th scope="col">{{ t("trend.result") }}</th>
+                      <th scope="col">{{ t("trend.dps") }}</th>
+                      <th scope="col">{{ t("trend.deaths") }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="p in trend.pulls"
+                      :key="p.window.key"
+                      :class="{ now: p.window.key === current.key }"
+                    >
+                      <th scope="row">
+                        <button
+                          type="button"
+                          :aria-pressed="p.window.key === current.key"
+                          :aria-label="t('trend.open', { n: p.number })"
+                          @click="selected = p.window.key"
+                        >
+                          {{ p.number }}
+                        </button>
+                      </th>
+                      <td>{{ groupTime(p.window.startMs) }}</td>
+                      <td>{{ duration(p.window.durationMs) }}</td>
+                      <td>
+                        {{ pullResult(p) }}
+                        <div class="bar hp">
+                          <span
+                            :style="{ width: `${p.remaining * 100}%` }"
+                          ></span>
+                        </div>
+                      </td>
+                      <td>{{ number.format(p.window.dps) }}</td>
+                      <td>{{ p.window.deaths.length }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>{{ t("trend.note") }}</p>
+            </template>
           </template>
           <h2 id="timeline" tabindex="-1">{{ t("timelineTitle") }}</h2>
           <DamageTimeline
@@ -1886,5 +1963,17 @@ h2 {
   .bar {
     width: 12vw;
   }
+}
+.bar.hp {
+  margin: 0 0 0 8px;
+}
+.bar.hp span {
+  background: var(--bad);
+}
+.trend tr.now > * {
+  background: var(--select);
+}
+.trend th button {
+  min-width: 3em;
 }
 </style>

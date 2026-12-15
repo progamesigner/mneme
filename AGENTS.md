@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 256 tests (168 source-act, 17 combat, 71 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 259 tests (168 source-act, 17 combat, 74 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -269,6 +269,9 @@ Do not upload logs, publish, deploy, or push without a request.
   runtime-cached; actionName falls back to the logged name. Report adds actionId to recap entries and enemy casts (hashes equal without them).
   zh-TW page text equals the old build except the language menu, a names note and zh-TW names for unused defensives.
   Codex reviewed the translations in 3 rounds (last: Another round: no); it also corrected zh-TW gauge names and two notes.
+- Trends (1.2): fightTrends (trends.ts) joins summarized windows with the same zone id and main target across files and visits
+  (2+ pulls); the team overview lists pulls (result, remaining HP bar, team DPS, deaths) and switches on click. Real logs: 583 x3, 1302 x21,
+  equal to an independent Python grouping. Synthetic 3-pull feeder: private/browser/gen-pulls.py <out.js>.
 
 ## Next task for 1.0
 
