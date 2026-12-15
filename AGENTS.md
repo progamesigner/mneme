@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 272 tests (177 source-act, 17 combat, 78 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 278 tests (182 source-act, 17 combat, 79 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -286,6 +286,11 @@ Do not upload logs, publish, deploy, or push without a request.
   (the byte 26/30 reader now lets these ids through on non-player targets); single-target buffs (cards F2F/F31 at 6% or 3% by the
   target's 03 job, Standard Finish 71D/839, Devilment 721) are also summed in BuffShareRow.single; aDPS = (damage - single) / duration,
   shown before nDPS. buffshare-expect.py (own 03 jobs, single column): 0 mismatches. Real logs: only 1207 has cards and Chain Stratagem.
+- Raidwide mitigation (1.2, user choice): scripts/gen-mitigation-data.mjs classifies the 7.38 Status sheet by description into
+  mitigation-data.ts (t taken reduced, s barrier, d enemy damage dealt reduced); raidwideTracker (raidwides.ts) groups enemy 21/22 hits on
+  players by source+action+sequence (3+ targets) with each target's damage, HP before and active statuses, plus d statuses on the enemy;
+  web raidwides.ts keeps hits on >= 75% of members and tags those with nothing covering half. Team overview section 全團傷害.
+  private/raidwides-expect.py + raidwides-check.mjs: 0 mismatches. Synthetic feeder: private/browser/gen-raidwide.py.
 
 ## Next task for 1.0
 

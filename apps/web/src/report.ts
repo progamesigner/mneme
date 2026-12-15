@@ -16,6 +16,7 @@ import {
   summarizeLog,
   type UptimeWindow,
 } from "@review/source-act";
+import { type RaidwideReport, raidwidesOf } from "./raidwides";
 
 export type EffectUptime = Readonly<{
   effectId: number;
@@ -173,6 +174,8 @@ export type WindowReport = Readonly<{
   buffBands: readonly BuffBand[];
   // When none of the enemies players hit could be targeted (34 lines; downtimeSpans), from the window start.
   downtime: readonly (readonly [number, number])[];
+  // Enemy actions that hit most members, with the mitigation then (raidwides.ts).
+  raidwides: readonly RaidwideReport[];
 }>;
 
 export type BuffBand = Readonly<{
@@ -642,6 +645,7 @@ export function buildReport(
       bars,
       targetable,
       buffShares,
+      raidwides,
     } = item;
     const { windowId, startMs, endMs, skills } = item.result;
     if (item.progress) progress.set(windowId, item.progress);
@@ -721,6 +725,11 @@ export function buildReport(
       series:
         skills.status === "summary" ? seriesOf(series, players) : undefined,
       buffBands: Object.freeze(buffBands),
+      raidwides: raidwidesOf(
+        raidwides,
+        startMs,
+        new Set((summary?.rows ?? []).map((r) => r.actor)),
+      ),
       downtime:
         endMs === undefined
           ? Object.freeze([])

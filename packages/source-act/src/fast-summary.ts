@@ -1,7 +1,7 @@
 import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
 import { creditOf, isPlayer } from "./actors";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
-import { type CastWindow, castTracker, isComboFlag } from "./casts";
+import { type CastWindow, castTracker, isComboFlag, sequenceOf } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
 import {
   type BuffShareWindow,
@@ -24,6 +24,11 @@ import { eachLine, lineParser, utf8Sequence } from "./lines";
 import { nameTracker, type PlayerName } from "./names";
 import { type EncounterOutcome, outcomeTracker } from "./outcomes";
 import { type BossProgress, progressTracker } from "./progress";
+import {
+  enemyMitigation,
+  type RaidwideWindow,
+  raidwideTracker,
+} from "./raidwides";
 import { type ReviveWindow, reviveTracker } from "./revives";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
 import { type TargetableWindow, targetableTracker } from "./targetable";
@@ -69,6 +74,7 @@ export type WindowParts = {
   targetable?: TargetableWindow | undefined;
   revives?: ReviveWindow | undefined;
   buffShares?: BuffShareWindow | undefined;
+  raidwides?: RaidwideWindow | undefined;
 };
 // One item per window, at its close: the job summary result and the other analyses of the same window.
 export type WindowItem = Readonly<
@@ -158,6 +164,7 @@ function* inputs(
   const playerName = nameTracker();
   const revives = reviveTracker();
   const shares = buffShareTracker();
+  const raids = raidwideTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -215,6 +222,7 @@ function* inputs(
       found.healing = healing.close(item.encounter);
       found.uptime = tracker.close(item.encounter);
       found.buffShares = shares.close(item.encounter);
+      found.raidwides = raids.close(item.encounter);
     }
     for (const input of combatInput(encounters, party)) out.push(input);
     encounters.length = 0;
@@ -276,6 +284,30 @@ function* inputs(
         healing.periodic(event, scanner.window?.lineNumber);
       } else if (event.type === "action-effect") {
         deaths.hit(event);
+        const hitMs = timestampMs(event.timestamp);
+        if (
+          hitMs !== undefined &&
+          event.effects.some((e) => e.kind === "damage")
+        )
+          raids.hit(
+            scanner.window?.lineNumber,
+            hitMs,
+            event.lineNumber,
+            Number.parseInt(event.sourceId, 16),
+            event.ownerId === undefined
+              ? 0
+              : Number.parseInt(event.ownerId, 16),
+            Number.parseInt(event.targetId, 16),
+            event.actionId,
+            () => event.actionName,
+            sequenceOf(event.sequence),
+            event.effects.reduce(
+              (sum, e) => (e.kind === "damage" ? sum + (e.damage ?? 0) : sum),
+              0,
+            ),
+            event.targetHp,
+            event.targetMaxHp,
+          );
         healing.action(event, scanner.window?.lineNumber);
         progress.action(event, scanner.window?.lineNumber);
         casts.action(event, scanner.window?.lineNumber);
@@ -328,9 +360,18 @@ function* inputs(
             scanner.window,
           );
           shares.add(time, source, target, event.effectId, event.duration);
+          raids.add(
+            time,
+            source,
+            target,
+            event.effectId,
+            event.duration,
+            event.effectName,
+          );
         } else {
           tracker.remove(time, source, target, event.effectId, scanner.window);
           shares.remove(time, source, target, event.effectId);
+          raids.remove(time, source, target, event.effectId);
         }
       } else if (event.type === "cast-start") {
         bars.start(event, scanner.window?.lineNumber);
@@ -534,10 +575,12 @@ function* inputs(
       // As deathTracker.hit: damage figures and heals on a player go to its recap.
       let damage = 0;
       let heal = 0;
+      let damaging = false;
       for (let i = 0; i < 16; i += 2) {
         const f = (pairs[i] as number) & 0xff;
         const v = pairs[i + 1] as number;
         if (f !== 3 && f !== 5 && f !== 6 && f !== 4) continue;
+        if (f !== 4) damaging = true;
         if (f !== 4 && v & 0x100) continue;
         const amount = amountOf(v);
         if (f === 4) heal += amount;
@@ -545,6 +588,26 @@ function* inputs(
       }
       const hp = decimal(b, at[12] as number, at[13] as number);
       const maxHp = decimal(b, at[14] as number, at[15] as number);
+      if (damaging)
+        raids.hit(
+          windowId,
+          timeMs,
+          lineNumber,
+          source,
+          owner,
+          target,
+          actionId,
+          () =>
+            nameOf(
+              actionNames,
+              actionId,
+              b.subarray(at[6] as number, at[7] as number),
+            ),
+          sequence,
+          damage,
+          hp,
+          maxHp,
+        );
       // As healingTracker.action: enemies' damage is taken, a player's (or its pet's) heal is healing.
       if (caster === 0) healing.taken(windowId, target, timeMs, damage);
       else
@@ -768,7 +831,12 @@ function* inputs(
         else if (field === 3) source = value;
         else if (field === 5) {
           // Only debuffs counted for buff shares on a non-player target reach the result, valid line or not.
-          if (!isPlayer(value) && !onEnemies.has(effectId)) return true;
+          if (
+            !isPlayer(value) &&
+            !onEnemies.has(effectId) &&
+            !enemyMitigation.has(effectId)
+          )
+            return true;
           target = value;
         }
         p = end;
@@ -825,9 +893,11 @@ function* inputs(
       revives.add(time, source, target, effectId, window?.lineNumber);
       tracker.add(time, source, target, effectId, duration, name, window);
       shares.add(time, source, target, effectId, duration);
+      raids.add(time, source, target, effectId, duration, name);
     } else {
       tracker.remove(time, source, target, effectId, window);
       shares.remove(time, source, target, effectId);
+      raids.remove(time, source, target, effectId);
     }
     return true;
   };

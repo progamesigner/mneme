@@ -652,6 +652,26 @@
   位元組路徑與 decodeOnly、64 KiB 與 4097 B 都 0 不符（61/12/9 個時段，104/96/72 列，自身機率 200/96/72 列，含 single 欄）；改壞一列得 1 個不符。
   32 個有摘要的時段，加總 (傷害 − external + given) + givenOutside 與總傷害的相對誤差最大 2×10⁻¹⁶。報表拿掉新欄位後雜湊（含每個中間快照）與基準相同。
 
+### 全團傷害與減傷（1.2，使用者選擇）
+
+- 資料：scripts/gen-mitigation-data.mjs 讀存下的 XIVAPI v2 Status 表（7.38，版本 3309dd1cf84f989d），依遊戲狀態說明分三類寫入
+  source-act/src/mitigation-data.ts（376 個）：t「Damage taken is/are reduced」、「reducing damage taken」或以「(Magic) defense … is/are increased」開頭
+  （異想的幻光等；Codex 審查找到漏掉的這類）；s「is/are nullifying (preventing) damage」（護盾）；
+  d「Damage dealt is reduced」或以「Physical and magic damage are reduced」開頭（放在敵人身上）。說明寫「nearby party members」的光環本身不算。
+  xivanalysis 沒有減傷數值與分類，所以不用它。
+- raidwideTracker（raidwides.ts）：t、s 類只看玩家身上的（任何來源）；d 類只看玩家放在非玩家身上的。26 開始、時長或同來源的 30 結束；
+  同一狀態再次施加時前一段在那一刻結束、另起一段，所以刷新前的時間點仍查得到（Codex 審查找到的錯：原本直接覆寫）。
+  敵方招式＝21/22 行的來源與 owner 都不是玩家、目標是玩家、至少一個傷害效果；依（來源、招式、序號）分組（同一次施放的行序號相同；讀不到序號的行各自一組）。
+  時段規則同其他分析，但先逐行套用（行在時段內、時間在 [start, end+500]）再分組（Codex 審查找到兩個方向的邊界錯）。保留的行裡，第一行給這次命中的時間
+  與那個敵人身上的 d 類狀態；每位目標的第一行給命中前 HP、最大 HP 與該行時間點身上的減傷；傷害加總保留的行。只輸出命中至少 3 人的組。位元組路徑的 26/30 對非玩家目標放行 d 類 id，兩條路徑測試一致。
+  紀錄裡 8 人全中的組有 262/275 個（1210/1211），依序號分組比依時間分組乾淨。
+- 報表（apps/web/src/raidwides.ts）：只算成員（摘要列），命中至少 max(3, ⌈成員 × 0.75⌉) 人才列為全團傷害；每筆列時間、招式、命中人數、平均傷害、
+  最低剩餘 HP（命中前 HP − 傷害，除以最大 HP）、各減傷涵蓋人數（敵人身上的算全部命中者），沒有任何一項涵蓋至少一半命中者時標「無減傷」。
+  團隊總覽在主要事件後列表，時間按鈕把時間軸對到前後 5 秒。狀態名稱用紀錄裡的名稱（紀錄語言），沒有時用資料的英文名。
+- 驗證：private/raidwides-expect.py（自己的時段、分組、傷害解碼與狀態分類，從同一份 Status 表重新套規則）與 raidwides-check.mjs：三份紀錄、
+  位元組路徑與 decodeOnly、64 KiB 與 4097 B 都 0 不符（102/374/352 組、1022/2722/2610 位目標）；改壞一位目標的傷害得 1。
+  報表：70/328/316 筆全團傷害，11/21/28 筆無減傷；最常見的是均衡預後、堅角清汁、聖光幕簾。報表拿掉 raidwides 後雜湊與基準相同。
+- 限制：只列狀態，不算減傷百分比與實際少受的傷害；物理或魔法減傷不分招式種類；護盾吸收量不在紀錄裡；最低剩餘 HP 不含同時的治療。
 ### 窄螢幕與鍵盤
 
 - 表格外層 `.scroll` 是 inline-size 容器。檔案清單在容器窄於 480px 時改成一列一張卡片，欄名由 `data-label` 補在值前面（Modern Web Guidance 的 responsive table 做法）。

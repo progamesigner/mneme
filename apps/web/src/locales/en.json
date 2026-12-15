@@ -305,6 +305,19 @@
     "recap": "Death recap",
     "phases": "Phases are split at stretches where no enemy can be targeted (ACT line 34, nameplate hidden); a fight without transitions has only one phase."
   },
+  "raidwide": {
+    "title": "Raidwides",
+    "none": "No enemy action in this pull hit at least three quarters of the members.",
+    "time": "Time",
+    "action": "Action",
+    "hit": "Hit",
+    "average": "Average damage",
+    "lowest": "Lowest HP left",
+    "cover": "Mitigation and barriers",
+    "bare": "Unmitigated",
+    "count": "{name} {n}/{hit}",
+    "note": "Lists enemy actions that hit at least three quarters of the members (21/22 lines with the same source, action and sequence). Mitigation and barriers are the statuses members had at the hit whose game description says they reduce damage taken or put up a barrier, plus statuses players put on the enemy to reduce its damage (such as Reprisal, Feint and Addle), each with how many members had it. A hit is marked unmitigated when none of them covered at least half the members hit. Lowest HP left is the HP before the hit minus its damage."
+  },
   "timelineTitle": "Timeline",
   "hot": "Healing over time (HoT) in all: {amount}. ACT merges all HoTs on a player into one figure that cannot be split among healers, so it is not in the healing column.",
   "deaths": {

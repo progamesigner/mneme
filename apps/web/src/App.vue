@@ -1472,6 +1472,68 @@ onBeforeUnmount(() => {
             <p v-if="windowEvents(current).some((e) => e.kind === 'phase')">
               {{ t("events.phases") }}
             </p>
+            <h2>{{ t("raidwide.title") }}</h2>
+            <p v-if="current.raidwides.length === 0">
+              {{ t("raidwide.none") }}
+            </p>
+            <div v-else class="scroll">
+              <table class="raidwides">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t("raidwide.time") }}</th>
+                    <th scope="col">{{ t("raidwide.action") }}</th>
+                    <th scope="col">{{ t("raidwide.hit") }}</th>
+                    <th scope="col">{{ t("raidwide.average") }}</th>
+                    <th scope="col">{{ t("raidwide.lowest") }}</th>
+                    <th scope="col">{{ t("raidwide.cover") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(r, i) in current.raidwides" :key="i">
+                    <th scope="row">
+                      <button
+                        type="button"
+                        class="time"
+                        :aria-label="
+                          t('events.jump', { at: elapsed(r.offsetMs) })
+                        "
+                        @click="
+                          review('team', {
+                            fromMs: r.offsetMs - 5000,
+                            toMs: r.offsetMs + 5000,
+                          })
+                        "
+                      >
+                        {{ elapsed(r.offsetMs) }}
+                      </button>
+                    </th>
+                    <td>{{ skillName(r.actionId, r.action) }}</td>
+                    <td>{{ r.hit }}</td>
+                    <td>{{ number.format(r.damage / r.hit) }}</td>
+                    <td>
+                      {{ r.lowest === undefined ? "—" : percent(r.lowest) }}
+                    </td>
+                    <td>
+                      <span v-if="r.unmitigated" class="tag">{{
+                        t("raidwide.bare")
+                      }}</span>
+                      {{
+                        r.coverage
+                          .map((c) =>
+                            t("raidwide.count", {
+                              name: c.name,
+                              n: c.count,
+                              hit: r.hit,
+                            }),
+                          )
+                          .join(t("nameSep"))
+                      }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-if="current.raidwides.length > 0">{{ t("raidwide.note") }}</p>
             <template v-if="trend">
               <h2>{{ t("trend.title") }}</h2>
               <p>{{ trendSummary(trend) }}</p>
@@ -2084,6 +2146,12 @@ h2 {
 }
 .trend th button {
   min-width: 3em;
+}
+.raidwides button.time {
+  min-height: 28px;
+  padding: 0 8px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
 }
 .burst button.time {
   min-height: 28px;
