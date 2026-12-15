@@ -4,7 +4,6 @@ import {
   actionInfo,
   type BossProgress,
   type CastBar,
-  type CastBarWindow,
   type CastWindow,
   downtimeSpans,
   type EncounterOutcome,
@@ -15,7 +14,6 @@ import {
   type ReviveWindow,
   recastReductions,
   summarizeLog,
-  type TargetableWindow,
   type UptimeWindow,
 } from "@review/source-act";
 import { DEFENSIVE_NAMES, DEFENSIVE_ROWS } from "./defensive-data";
@@ -568,12 +566,7 @@ export function buildReport(
   const progress = new Map<number, BossProgress>();
   // A window's outcome can wait for lines after its summary, so outcomes are joined at the end too.
   const outcomes = new Map<number, EncounterOutcome>();
-  const uptime = new Map<number, UptimeWindow>();
-  const healing = new Map<number, HealingWindow>();
-  const series = new Map<number, WindowSeries>();
-  const casts = new Map<number, CastWindow>();
-  const bars = new Map<number, CastBarWindow>();
-  const targetable = new Map<number, TargetableWindow>();
+  // Revives and the main target are numbered with the deaths, at the end.
   const revives = new Map<number, ReviveWindow>();
   const names = new Map<number, string>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
@@ -664,10 +657,6 @@ export function buildReport(
       deaths.set(windowId, list);
       continue;
     }
-    if (item.type === "progress") {
-      progress.set(item.progress.windowId, item.progress);
-      continue;
-    }
     if (item.type === "outcome") {
       outcomes.set(item.outcome.windowId, item.outcome);
       continue;
@@ -676,48 +665,21 @@ export function buildReport(
       names.set(Number.parseInt(item.name.id, 16), item.name.name);
       continue;
     }
-    if (item.type === "revives") {
-      revives.set(item.revives.windowId, item.revives);
-      continue;
-    }
-    if (item.type === "bars") {
-      bars.set(item.bars.windowId, item.bars);
-      continue;
-    }
-    if (item.type === "targetable") {
-      targetable.set(item.targetable.windowId, item.targetable);
-      continue;
-    }
-    if (item.type === "casts") {
-      casts.set(item.casts.windowId, item.casts);
-      continue;
-    }
-    if (item.type === "series") {
-      series.set(item.series.windowId, item.series);
-      continue;
-    }
-    if (item.type === "healing") {
-      healing.set(item.healing.windowId, item.healing);
-      continue;
-    }
-    if (item.type === "uptime") {
-      uptime.set(item.uptime.windowId, item.uptime);
-      continue;
-    }
     if (item.type === "diagnostic") {
       diagnostics++;
       continue;
     }
+    const { uptime, healing: healed, series, casts, bars, targetable } = item;
     const { windowId, startMs, endMs, skills } = item.result;
+    if (item.progress) progress.set(windowId, item.progress);
+    if (item.revives) revives.set(windowId, item.revives);
     const summary = skills.status === "summary" ? skills.summary : undefined;
     const effects = (summary?.rows ?? []).map((row) =>
-      effectsOf(uptime.get(windowId), row.actor),
+      effectsOf(uptime, row.actor),
     );
     const partyBuffs = columnsOf(effects);
     const mergedBuffs = mergedOf(effects);
-    const groups = uptime.get(windowId)?.groups ?? [];
-    const healed = healing.get(windowId);
-    healing.delete(windowId);
+    const groups = uptime?.groups ?? [];
     const rows = (summary?.rows ?? []).map((row, i) => {
       if (!players.has(row.actor)) players.set(row.actor, players.size + 1);
       const own = effects[i] ?? [];
@@ -745,14 +707,10 @@ export function buildReport(
         ),
         effects: Object.freeze(own),
         ...figuresOf(healed, row.actor),
-        skills: skillsOf(
-          casts.get(windowId),
-          row.actor,
-          bars.get(windowId)?.bars,
-        ),
+        skills: skillsOf(casts, row.actor, bars?.bars),
       });
     });
-    const bands = uptime.get(windowId)?.bands ?? [];
+    const bands = uptime?.bands ?? [];
     const buffBands = mergedBuffs.flatMap((c) => {
       const band = bands.find((b) => b.group === c.group);
       if (!band) return [];
@@ -779,16 +737,14 @@ export function buildReport(
       mergedBuffs: Object.freeze(mergedBuffs),
       hot: healed?.hot ?? 0,
       series:
-        skills.status === "summary"
-          ? seriesOf(series.get(windowId), players)
-          : undefined,
+        skills.status === "summary" ? seriesOf(series, players) : undefined,
       buffBands: Object.freeze(buffBands),
       downtime:
         endMs === undefined
           ? Object.freeze([])
           : Object.freeze(
               downtimeSpans(
-                targetable.get(windowId)?.toggles ?? [],
+                targetable?.toggles ?? [],
                 progress.get(windowId)?.enemies ?? [],
                 startMs,
                 endMs,
@@ -797,7 +753,7 @@ export function buildReport(
               ),
             ),
       enemyCasts: Object.freeze(
-        (bars.get(windowId)?.bars ?? [])
+        (bars?.bars ?? [])
           .filter((b) => b.sourceId.startsWith("40"))
           .map((b) =>
             Object.freeze({
@@ -809,10 +765,6 @@ export function buildReport(
           ),
       ),
     });
-    series.delete(windowId);
-    casts.delete(windowId);
-    bars.delete(windowId);
-    targetable.delete(windowId);
     // A copy keeps the numbers the final report gives players seen only in deaths or revives.
     onWindow?.(() => {
       const copy = new Map(players);

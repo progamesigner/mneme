@@ -6,7 +6,7 @@ import { playerCasts } from "./casts";
 import { combatInput } from "./combat-input";
 import { playerDeaths } from "./deaths";
 import { decodeActEvents } from "./events";
-import { reportKinds, summarizeLog } from "./fast-summary";
+import { reportKinds, summarizeLog, type WindowParts } from "./fast-summary";
 import { takenAndHealing } from "./healing";
 import { summarizeWithJobs, summaryKinds } from "./jobs";
 import { validUtf8 } from "./lines";
@@ -91,34 +91,30 @@ const general = (bytes: Uint8Array) => ({
 });
 const fast = (chunks: Iterable<Uint8Array>) => {
   const items = [...summarizeLog(chunks, groups)];
+  const windows = items.flatMap((i) => (i.type === "window" ? [i] : []));
+  const parts = <K extends keyof WindowParts>(key: K) =>
+    windows.flatMap((w) =>
+      w[key] ? [w[key] as NonNullable<WindowParts[K]>] : [],
+    );
   return {
-    summary: items.filter(
-      (i) =>
-        i.type !== "uptime" &&
-        i.type !== "death" &&
-        i.type !== "healing" &&
-        i.type !== "series" &&
-        i.type !== "outcome" &&
-        i.type !== "progress" &&
-        i.type !== "casts" &&
-        i.type !== "bars" &&
-        i.type !== "targetable" &&
-        i.type !== "name" &&
-        i.type !== "revives",
+    summary: items.flatMap((i): unknown[] =>
+      i.type === "window"
+        ? [{ type: "result", result: i.result }]
+        : i.type === "diagnostic"
+          ? [i]
+          : [],
     ),
-    uptime: items.flatMap((i) => (i.type === "uptime" ? [i.uptime] : [])),
+    uptime: parts("uptime"),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
-    healing: items.flatMap((i) => (i.type === "healing" ? [i.healing] : [])),
-    series: items.flatMap((i) => (i.type === "series" ? [i.series] : [])),
+    healing: parts("healing"),
+    series: parts("series"),
     outcomes: items.flatMap((i) => (i.type === "outcome" ? [i.outcome] : [])),
-    progress: items.flatMap((i) => (i.type === "progress" ? [i.progress] : [])),
-    casts: items.flatMap((i) => (i.type === "casts" ? [i.casts] : [])),
-    bars: items.flatMap((i) => (i.type === "bars" ? [i.bars] : [])),
-    targetable: items.flatMap((i) =>
-      i.type === "targetable" ? [i.targetable] : [],
-    ),
+    progress: parts("progress"),
+    casts: parts("casts"),
+    bars: parts("bars"),
+    targetable: parts("targetable"),
     names: items.flatMap((i) => (i.type === "name" ? [i.name] : [])),
-    revives: items.flatMap((i) => (i.type === "revives" ? [i.revives] : [])),
+    revives: parts("revives"),
   };
 };
 

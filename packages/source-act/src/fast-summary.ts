@@ -11,6 +11,7 @@ import { type HealingWindow, healingTracker, overhealOf } from "./healing";
 import {
   type JobInput,
   type JobSummaryItem,
+  type JobWindowResult,
   summarizeJobInputs,
   summaryKinds,
 } from "./jobs";
@@ -46,39 +47,33 @@ export const reportKinds: ReadonlySet<string> = new Set([
   "34",
 ]);
 
-export type UptimeItem = Readonly<{ type: "uptime"; uptime: UptimeWindow }>;
 export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
-export type HealingItem = Readonly<{ type: "healing"; healing: HealingWindow }>;
-export type SeriesItem = Readonly<{ type: "series"; series: WindowSeries }>;
 export type OutcomeItem = Readonly<{
   type: "outcome";
   outcome: EncounterOutcome;
 }>;
-export type ProgressItem = Readonly<{
-  type: "progress";
-  progress: BossProgress;
-}>;
-export type CastsItem = Readonly<{ type: "casts"; casts: CastWindow }>;
-export type BarsItem = Readonly<{ type: "bars"; bars: CastBarWindow }>;
-export type TargetableItem = Readonly<{
-  type: "targetable";
-  targetable: TargetableWindow;
-}>;
 export type NameItem = Readonly<{ type: "name"; name: PlayerName }>;
-export type RevivesItem = Readonly<{ type: "revives"; revives: ReviveWindow }>;
-// Items that come out beside the job summaries, before the next one.
-type SideItem =
-  | UptimeItem
-  | DeathItem
-  | HealingItem
-  | SeriesItem
-  | OutcomeItem
-  | ProgressItem
-  | CastsItem
-  | BarsItem
-  | TargetableItem
-  | NameItem
-  | RevivesItem;
+// What a window's close gives beside its summary; each is undefined where its analysis skips the window.
+export type WindowParts = {
+  uptime?: UptimeWindow | undefined;
+  healing?: HealingWindow | undefined;
+  series?: WindowSeries | undefined;
+  progress?: BossProgress | undefined;
+  casts?: CastWindow | undefined;
+  bars?: CastBarWindow | undefined;
+  targetable?: TargetableWindow | undefined;
+  revives?: ReviveWindow | undefined;
+};
+// One item per window, at its close: the job summary result and the other analyses of the same window.
+export type WindowItem = Readonly<
+  { type: "window"; result: JobWindowResult } & WindowParts
+>;
+// Items that stream as their lines are read, before the next window item.
+type StreamItem = DeathItem | OutcomeItem | NameItem;
+export type LogItem =
+  | WindowItem
+  | StreamItem
+  | Exclude<JobSummaryItem, { type: "result" }>;
 
 // Three streams in one pass. The JobSummaryItems are the items of
 // summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
@@ -99,30 +94,52 @@ type SideItem =
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
   groups: ReadonlyMap<number, string> = new Map(),
-): Generator<JobSummaryItem | SideItem, void, undefined> {
-  const uptime: SideItem[] = [];
+): Generator<LogItem, void, undefined> {
+  const stream: StreamItem[] = [];
+  const parts = new Map<number, WindowParts>();
   const series = seriesTracker();
   // The same damage and window inputs feed the per-second series.
   function* tee(items: Iterable<JobInput>) {
     for (const input of items) {
       if (input.type !== "combatant" && input.type !== "diagnostic") {
         const found = series.observe(input);
-        if (found)
-          uptime.push(Object.freeze({ type: "series", series: found }));
+        if (found) partsOf(parts, found.windowId).series = found;
       }
       yield input;
     }
   }
-  for (const item of summarizeJobInputs(tee(inputs(chunks, uptime, groups)))) {
-    yield* uptime.splice(0);
-    yield item;
+  for (const item of summarizeJobInputs(
+    tee(inputs(chunks, stream, parts, groups)),
+  )) {
+    yield* stream.splice(0);
+    if (item.type !== "result") {
+      yield item;
+      continue;
+    }
+    const { windowId } = item.result;
+    yield Object.freeze({
+      type: "window",
+      result: item.result,
+      ...parts.get(windowId),
+    });
+    parts.delete(windowId);
   }
-  yield* uptime.splice(0);
+  yield* stream.splice(0);
+}
+
+function partsOf(parts: Map<number, WindowParts>, windowId: number) {
+  let found = parts.get(windowId);
+  if (found === undefined) {
+    found = {};
+    parts.set(windowId, found);
+  }
+  return found;
 }
 
 function* inputs(
   chunks: Iterable<Uint8Array>,
-  uptime: SideItem[],
+  stream: StreamItem[],
+  parts: Map<number, WindowParts>,
   groups: ReadonlyMap<number, string>,
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];
@@ -144,7 +161,7 @@ function* inputs(
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
-      uptime.push(Object.freeze({ type: "outcome", outcome }));
+      stream.push(Object.freeze({ type: "outcome", outcome }));
     decided.length = 0;
   };
   const party = partyTracker();
@@ -189,25 +206,14 @@ function* inputs(
       outcomes.close(item.encounter, decided);
       pushOutcomes();
       deaths.close(item.encounter);
-      const boss = progress.close(item.encounter);
-      if (boss)
-        uptime.push(Object.freeze({ type: "progress", progress: boss }));
-      const barred = bars.close(item.encounter);
-      if (barred) uptime.push(Object.freeze({ type: "bars", bars: barred }));
-      const toggled = targets.close(item.encounter);
-      if (toggled)
-        uptime.push(Object.freeze({ type: "targetable", targetable: toggled }));
-      const revived = revives.close(item.encounter);
-      if (revived)
-        uptime.push(Object.freeze({ type: "revives", revives: revived }));
-      const cast = casts.close(item.encounter);
-      if (cast) uptime.push(Object.freeze({ type: "casts", casts: cast }));
-      const healed = healing.close(item.encounter);
-      if (healed)
-        uptime.push(Object.freeze({ type: "healing", healing: healed }));
-      const window = tracker.close(item.encounter);
-      if (window)
-        uptime.push(Object.freeze({ type: "uptime", uptime: window }));
+      const found = partsOf(parts, item.encounter.start.lineNumber);
+      found.progress = progress.close(item.encounter);
+      found.bars = bars.close(item.encounter);
+      found.targetable = targets.close(item.encounter);
+      found.revives = revives.close(item.encounter);
+      found.casts = casts.close(item.encounter);
+      found.healing = healing.close(item.encounter);
+      found.uptime = tracker.close(item.encounter);
     }
     for (const input of combatInput(encounters, party)) out.push(input);
     encounters.length = 0;
@@ -256,11 +262,11 @@ function* inputs(
       if (event.type === "add-combatant") {
         out.push(Object.freeze({ type: "combatant", event }));
         const name = playerName(event);
-        if (name) uptime.push(Object.freeze({ type: "name", name }));
+        if (name) stream.push(Object.freeze({ type: "name", name }));
       } else if (event.type === "death") {
         revives.death(Number.parseInt(event.targetId, 16));
         const death = deaths.observe(event, scanner.window);
-        if (death) uptime.push(Object.freeze({ type: "death", death }));
+        if (death) stream.push(Object.freeze({ type: "death", death }));
       } else if (event.type === "party-list") {
         party.observe(event, scanner.window);
       } else if (event.type === "periodic") {
