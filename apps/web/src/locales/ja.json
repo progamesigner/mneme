@@ -326,7 +326,7 @@
     "historyNone": "このメンバーのほかの回の記録はありません",
     "shareOf": "全体の {p}%",
     "overhealOf": "オーバーヒール {p}",
-    "buffs": "シナジー効果時間",
+    "buffs": "パーティバフの付与率",
     "player": "メンバー",
     "sorted": "{column}の{direction}で並べ替え",
     "ascending": "昇順",
