@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 269 tests (174 source-act, 17 combat, 78 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 272 tests (177 source-act, 17 combat, 78 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -282,7 +282,10 @@ Do not upload logs, publish, deploy, or push without a request.
   buff rate added) / random hits (crit floor 5%), in BuffShareWindow.rates; a crit hit gives the crit buffs ln(g), g = m / (1 + p/(p+X)(m-1)),
   m = 1.35 + p (DH: 1.25). Guaranteed hits (user chose tooltips: 15 actions and gate statuses from 7.38 ActionTransient/Status, saved in
   private/xiv/transient-7.38.json) are left out of the rate and give ln(1 + X(m-1)). buffshare-expect.py (parses the tooltips itself): 0 mismatches.
-  Next: enemy debuffs (Chain Stratagem, Dokumori), then aDPS.
+- Enemy debuffs and aDPS (step 3): Dokumori F09/10CF and Chain Stratagem 4C5 tracked per enemy and applied to hits on it
+  (the byte 26/30 reader now lets these ids through on non-player targets); single-target buffs (cards F2F/F31 at 6% or 3% by the
+  target's 03 job, Standard Finish 71D/839, Devilment 721) are also summed in BuffShareRow.single; aDPS = (damage - single) / duration,
+  shown before nDPS. buffshare-expect.py (own 03 jobs, single column): 0 mismatches. Real logs: only 1207 has cards and Chain Stratagem.
 
 ## Next task for 1.0
 

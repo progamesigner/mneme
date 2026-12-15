@@ -14,13 +14,16 @@ const hit = (
   owner = "",
   flags = "3",
   action = "7",
+  enemy = "40000001",
 ) => {
   const tail = Array<string>(30).fill("0");
   tail[22] = "1";
   tail[23] = owner;
   const pairs = [flags, `${amount.toString(16)}0000`, ...Array(14).fill("0")];
-  return `21|${at(ms)}|${source}|S|${action}|A|40000001|T|${[...pairs, ...tail].join("|")}|c`;
+  return `21|${at(ms)}|${source}|S|${action}|A|${enemy}|T|${[...pairs, ...tail].join("|")}|c`;
 };
+const job = (id: string, code: string) =>
+  `03|${at(0)}|${id}|N|${code}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
 const add = (ms: number, effect: string, source: string, target: string) =>
   `26|${at(ms)}|${effect}|E|10.00|${source}|S|${target}|P|00|1|1|c`;
 const remove = (ms: number, effect: string, source: string, target: string) =>
@@ -220,4 +223,115 @@ test("guaranteed hits stay out of the own rate, and a crit buff on one counts as
   const random = 3 * (1000 - (1000 * (1 + (p / (p + 0.1)) * (m - 1))) / m);
   const drg = out?.rows.find((r) => r.actor === DRG);
   expect(drg?.given).toBeCloseTo(sure + random, 9);
+});
+
+test("debuffs on the enemy credit their source for hits on that enemy only; single-target buffs are tallied apart", () => {
+  const SAM = "10000001";
+  const MCH = "10000002";
+  const NIN = "10000003";
+  const AST = "10000004";
+  const SCH = "10000005";
+  const DNC = "10000006";
+  const [out] = run(
+    job(SAM, "22"), // Samurai (34): melee
+    job(MCH, "1F"), // Machinist (31): ranged
+    start(0),
+    add(100, "F09", NIN, "40000001"), // Dokumori on enemy 1
+    add(100, "4C5", SCH, "40000001"), // Chain Stratagem on enemy 1
+    add(100, "F2F", AST, SAM), // the Balance on a melee: 6%
+    add(100, "F2F", AST, MCH), // the Balance on a ranged job: 3%
+    add(100, "839", DNC, MCH), // Standard Finish from the dancer partner
+    hit(1000, SAM, 1060 * 1.05), // enemy 1, not critical: Dokumori and the card
+    hit(1100, SAM, 1000, "", "3", "7", "40000002"), // enemy 2: only the card
+    hit(1200, MCH, 1000),
+    end(9000),
+  );
+  const rows = new Map(out?.rows.map((r) => [r.actor, r]));
+  const sam1 = split(
+    1060 * 1.05,
+    [
+      [NIN, 0.05],
+      [AST, 0.06],
+    ],
+    SAM,
+  );
+  const sam2 = split(1000, [[AST, 0.06]], SAM);
+  const mch = split(
+    1000,
+    [
+      [AST, 0.03],
+      [DNC, 0.05],
+      [NIN, 0.05],
+    ],
+    MCH,
+  );
+  const part = (parts: readonly (readonly [string, number])[], who: string) =>
+    parts.find(([s]) => s === who)?.[1] ?? 0;
+  expect(rows.get(NIN)?.given).toBeCloseTo(part(sam1, NIN) + part(mch, NIN), 9);
+  expect(rows.get(SCH)).toBeUndefined(); // no critical hit
+  expect(rows.get(AST)?.given).toBeCloseTo(
+    part(sam1, AST) + part(sam2, AST) + part(mch, AST),
+    9,
+  );
+  expect(rows.get(SAM)?.single).toBeCloseTo(
+    part(sam1, AST) + part(sam2, AST),
+    9,
+  );
+  expect(rows.get(MCH)?.single).toBeCloseTo(part(mch, AST) + part(mch, DNC), 9);
+  expect(rows.get(MCH)?.external).toBeCloseTo(
+    part(mch, AST) + part(mch, DNC) + part(mch, NIN),
+    9,
+  );
+});
+
+test("Chain Stratagem on the enemy counts as critical rate for hits on it", () => {
+  const P1 = "10000001";
+  const SCH = "10000005";
+  const [out] = run(
+    start(0),
+    add(100, "4C5", SCH, "40000001"),
+    hit(1000, P1, 1000, "", "2003"), // critical, under Chain Stratagem
+    hit(1100, P1, 1000, "", "3", "7", "40000002"), // other enemy: no debuff
+    end(9000),
+  );
+  // Own rate: (1 critical - 0.1 added) / 2 hits.
+  const p = (1 - 0.1) / 2;
+  const m = 1.35 + p;
+  const g = m / (1 + (p / (p + 0.1)) * (m - 1));
+  expect(out?.rates[0]?.critical).toBeCloseTo(p, 12);
+  expect(out?.rows.find((r) => r.actor === SCH)?.given).toBeCloseTo(
+    1000 - 1000 / g,
+    9,
+  );
+});
+
+test("Devilment counts as single-target crit and direct rate; the Spear gives a melee 3%; a removed debuff stops", () => {
+  const SAM = "10000001";
+  const DNC = "10000006";
+  const AST = "10000004";
+  const NIN = "10000003";
+  const [out] = run(
+    job(SAM, "22"),
+    start(0),
+    add(100, "721", DNC, SAM),
+    add(100, "F31", AST, SAM), // the Spear on a melee: 3%
+    add(100, "F09", NIN, "40000001"),
+    remove(500, "F09", NIN, "40000001"),
+    hit(1000, SAM, 1000, "", "6003"), // critical direct hit: Devilment, the Spear; Dokumori is gone
+    hit(1100, SAM, 1000),
+    end(9000),
+  );
+  const rows = new Map(out?.rows.map((r) => [r.actor, r]));
+  expect(rows.get(NIN)).toBeUndefined();
+  // Own rates: (1 - 2 x 0.2) / 2 for both outcomes.
+  const p = 0.3;
+  const m = 1.35 + p;
+  const wc = Math.log(m / (1 + (p / (p + 0.2)) * (m - 1)));
+  const wd = Math.log(1.25 / (1 + (p / (p + 0.2)) * 0.25));
+  const ws = Math.log1p(0.03);
+  const first = (1000 - 1000 / Math.exp(wc + wd + ws)) / (wc + wd + ws);
+  const second = 1000 - 1000 / 1.03;
+  expect(rows.get(DNC)?.given).toBeCloseTo(first * (wc + wd), 9);
+  expect(rows.get(AST)?.given).toBeCloseTo(first * ws + second, 9);
+  expect(rows.get(SAM)?.single).toBeCloseTo(rows.get(SAM)?.external ?? 0, 9);
 });

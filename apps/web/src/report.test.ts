@@ -95,6 +95,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       overheal: 0,
       external: 0,
       given: 0,
+      single: 0,
       skills: [
         {
           actionId: 7,
@@ -132,6 +133,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       overheal: 0,
       external: 0,
       given: 0,
+      single: 0,
       skills: [
         {
           actionId: 7,

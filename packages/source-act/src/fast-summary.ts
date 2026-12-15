@@ -3,7 +3,11 @@ import { creditOf, isPlayer } from "./actors";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
 import { type CastWindow, castTracker, isComboFlag } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
-import { type BuffShareWindow, buffShareTracker } from "./damage-buffs";
+import {
+  type BuffShareWindow,
+  buffShareTracker,
+  onEnemies,
+} from "./damage-buffs";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
@@ -257,6 +261,7 @@ function* inputs(
       if (event.type === "raw") continue;
       remember(event.timestamp);
       if (event.type === "add-combatant") {
+        shares.job(Number.parseInt(event.id, 16), event.jobId);
         out.push(Object.freeze({ type: "combatant", event }));
         const name = playerName(event);
         if (name) stream.push(Object.freeze({ type: "name", name }));
@@ -293,6 +298,7 @@ function* inputs(
               input.amount,
               flags[nth++] ?? 0,
               event.actionId,
+              Number.parseInt(event.targetId, 16),
             );
           out.push(input);
         }
@@ -635,7 +641,7 @@ function* inputs(
       const amount = amountOf(v);
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
-      shares.damage(windowId, actor, timeMs, amount, f, actionId);
+      shares.damage(windowId, actor, timeMs, amount, f, actionId, target);
       dealt += amount;
     }
     casts.line(
@@ -761,8 +767,8 @@ function* inputs(
         if (field === 0) effectId = value;
         else if (field === 3) source = value;
         else if (field === 5) {
-          // Nothing on a non-player target reaches the result, valid line or not.
-          if (!isPlayer(value)) return true;
+          // Only debuffs counted for buff shares on a non-player target reach the result, valid line or not.
+          if (!isPlayer(value) && !onEnemies.has(effectId)) return true;
           target = value;
         }
         p = end;

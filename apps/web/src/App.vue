@@ -1350,6 +1350,7 @@ onBeforeUnmount(() => {
                     <th>{{ t("members.job") }}</th>
                     <th>{{ t("members.share") }}</th>
                     <th>DPS</th>
+                    <th>aDPS</th>
                     <th>nDPS</th>
                     <th>rDPS</th>
                     <th>{{ t("members.taken") }}</th>
@@ -1392,6 +1393,9 @@ onBeforeUnmount(() => {
                         >
                       </td>
                       <td>{{ number.format(row.dps) }}</td>
+                      <td>
+                        {{ number.format(perSecond(row.damage - row.single)) }}
+                      </td>
                       <td>
                         {{
                           number.format(perSecond(row.damage - row.external))

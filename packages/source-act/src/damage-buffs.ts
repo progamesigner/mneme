@@ -5,7 +5,6 @@ import { windowLists } from "./windowed";
 
 // Party buffs that raise damage dealt by a percentage: status id to the increase. Values from the game's action
 // tooltips (XIVAPI v2 ActionTransient at 7.38, version 3309dd1cf84f989d, retrieved 2026-12-15); action ids noted.
-// Debuffs on enemies (Chain Stratagem, Dokumori) are not player statuses and are not counted.
 export const damageBuffs: ReadonlyMap<number, number> = new Map([
   [0x756, 0.06], // Divination (16552)
   // Technical Finish (16004) gives 1/2/3/5% for 1-4 steps; the status line does not say which, so 4 steps is assumed.
@@ -19,15 +18,41 @@ export const damageBuffs: ReadonlyMap<number, number> = new Map([
   // Embolden on the Red Mage itself raises only its magic damage (patch 7.4 made it 10%).
   [0x4d7, 0.05],
   [0xe65, 0.05], // Starry Muse (34675)
+  [0xf09, 0.05], // Dokumori (36957), on the enemy: damage taken
+  [0x10cf, 0.05], // Dokumori
+  // Single-target: the Balance (37023) and the Spear (37026) give 6% to their roles, else 3% (cardIncrease).
+  [0xf2f, 0.06],
+  [0xf31, 0.06],
+  // Standard Finish (16003) on the dancer and its partner: 2/5% for 1-2 steps; 2 steps is assumed.
+  [0x71d, 0.05],
+  [0x839, 0.05],
 ]);
 
 // Party buffs that raise the critical hit or direct hit rate: status id to the added rate (same tooltips).
 export const critBuffs: ReadonlyMap<number, number> = new Map([
   [0x312, 0.1], // Battle Litany (3557)
+  [0x4c5, 0.1], // Chain Stratagem (7436), on the enemy: critical hits taken
+  [0x721, 0.2], // Devilment (16011), on the dancer and its partner
 ]);
 export const directBuffs: ReadonlyMap<number, number> = new Map([
   [0x8d, 0.2], // Battle Voice (118)
+  [0x721, 0.2], // Devilment
 ]);
+// Debuffs logged on the enemy that raise the damage it takes from everyone.
+export const onEnemies: ReadonlySet<number> = new Set([0xf09, 0x10cf, 0x4c5]);
+// Buffs one player gives one other; aDPS leaves out only these (BuffShareRow.single).
+export const singleTarget: ReadonlySet<number> = new Set([
+  0xf2f, 0xf31, 0x71d, 0x839, 0x721,
+]);
+// Tanks and melee DPS (ClassJob ids, with base classes) get 6% from the Balance; other roles from the Spear.
+const MELEE_OR_TANK = new Set([
+  1, 2, 3, 4, 19, 20, 21, 22, 29, 30, 32, 34, 37, 39, 41,
+]);
+// A card's increase for the target's job; 6% when the job is unknown.
+export const cardIncrease = (effectId: number, job: number | undefined) =>
+  job === undefined || (effectId === 0xf2f) === MELEE_OR_TANK.has(job)
+    ? 0.06
+    : 0.03;
 // A critical hit deals 1.35 + the player's own critical hit rate times the damage (the same stat sets both:
 // 1.4 at the base 5%); a direct hit deals 1.25 times.
 export const critMultiplier = (rate: number) => 1.35 + rate;
@@ -83,6 +108,8 @@ export type BuffShareRow = Readonly<{
   external: number;
   // Damage this actor's buffs added to other players' hits.
   given: number;
+  // The part of external from single-target buffs (singleTarget).
+  single: number;
 }>;
 export type BuffShareWindow = Readonly<{
   windowId: number;
@@ -99,8 +126,10 @@ export type BuffRate = Readonly<{
   direct: number;
 }>;
 
-type Active = { source: number; start: number; end: number };
-type Live = readonly (readonly [number, number])[];
+type Active = { source: number; start: number; end: number; value: number };
+// [source, increase, single-target] of a buff active at a hit.
+type Part = readonly [number, number, boolean];
+type Live = readonly Part[];
 type Hit = {
   timeMs: number;
   actor: number;
@@ -131,7 +160,7 @@ const ownRate = (
     if (h.sure & bit) continue;
     n++;
     if (h.flags & bit) outcomes++;
-    for (const [, x] of h[key]) added += x;
+    for (const part of h[key]) added += part[1];
   }
   return n === 0
     ? floor
@@ -149,8 +178,14 @@ const ownRate = (
 // One buff id counts once: a newer 26 from another source replaces the older one.
 export function buffShareTracker() {
   const onPlayer = new Map<number, Map<number, Active>>();
+  const onEnemy = new Map<number, Map<number, Active>>();
+  const jobs = new Map<number, number>();
   const hits = windowLists<Hit>();
   return {
+    // A 03 line's job of a player, for card values.
+    job(id: number, job: number) {
+      if (isPlayer(id) && job !== 0) jobs.set(id, job);
+    },
     // A 26 line; duration in seconds, undefined when the line has none.
     add(
       time: number,
@@ -159,14 +194,21 @@ export function buffShareTracker() {
       effectId: number,
       duration: number | undefined,
     ) {
-      if (!tracked(effectId) || !isPlayer(target)) return;
-      let buffs = onPlayer.get(target);
+      if (!tracked(effectId)) return;
+      const enemy = onEnemies.has(effectId);
+      if (enemy === isPlayer(target)) return;
+      const byTarget = enemy ? onEnemy : onPlayer;
+      let buffs = byTarget.get(target);
       if (buffs === undefined) {
         buffs = new Map();
-        onPlayer.set(target, buffs);
+        byTarget.set(target, buffs);
       }
       buffs.set(effectId, {
         source,
+        value:
+          effectId === 0xf2f || effectId === 0xf31
+            ? cardIncrease(effectId, jobs.get(target))
+            : 0,
         start: time,
         end:
           duration === undefined
@@ -176,11 +218,14 @@ export function buffShareTracker() {
     },
     // A 30 line; it ends the buff only when it is from the source that applied it.
     remove(time: number, source: number, target: number, effectId: number) {
-      const active = onPlayer.get(target)?.get(effectId);
+      const active = (onEnemies.has(effectId) ? onEnemy : onPlayer)
+        .get(target)
+        ?.get(effectId);
       if (active && active.source === source)
         active.end = Math.min(active.end, time);
     },
-    // A damage row of the summary, credited to actor (a player), with its effect's flags and the line's action id.
+    // A damage row of the summary, credited to actor (a player), with its effect's flags and the line's action
+    // and target ids.
     damage(
       windowId: number,
       actor: number,
@@ -188,14 +233,18 @@ export function buffShareTracker() {
       amount: number,
       flags: number,
       actionId: number,
+      target: number,
     ) {
       if (amount === 0) return;
       let sure = guaranteedActions.get(actionId) ?? 0;
-      const damage: [number, number][] = [];
-      const crit: [number, number][] = [];
-      const direct: [number, number][] = [];
+      const damage: Part[] = [];
+      const crit: Part[] = [];
+      const direct: Part[] = [];
       const magic = isMagicFlag(flags);
-      for (const [effectId, b] of onPlayer.get(actor) ?? []) {
+      for (const [effectId, b] of [
+        ...(onPlayer.get(actor) ?? []),
+        ...(onEnemy.get(target) ?? []),
+      ]) {
         if (timeMs < b.start || timeMs >= b.end) continue;
         if (!magic && magicOnly.has(effectId)) continue;
         const gate = guaranteeing.get(effectId);
@@ -206,12 +255,13 @@ export function buffShareTracker() {
             : actionKind(actionId) === "gcd")
         )
           sure |= gate.outcome;
+        const single = singleTarget.has(effectId);
         const pct = damageBuffs.get(effectId);
-        if (pct !== undefined) damage.push([b.source, pct]);
+        if (pct !== undefined) damage.push([b.source, b.value || pct, single]);
         const c = critBuffs.get(effectId);
-        if (c !== undefined) crit.push([b.source, c]);
+        if (c !== undefined) crit.push([b.source, c, single]);
         const d = directBuffs.get(effectId);
-        if (d !== undefined) direct.push([b.source, d]);
+        if (d !== undefined) direct.push([b.source, d, single]);
       }
       hits.push(windowId, {
         timeMs,
@@ -242,20 +292,24 @@ export function buffShareTracker() {
           },
         ]),
       );
-      const rows = new Map<number, { external: number; given: number }>();
+      const rows = new Map<
+        number,
+        { external: number; given: number; single: number }
+      >();
       const rowOf = (id: number) => {
         let row = rows.get(id);
         if (row === undefined) {
-          row = { external: 0, given: 0 };
+          row = { external: 0, given: 0, single: 0 };
           rows.set(id, row);
         }
         return row;
       };
       for (const hit of taken.items) {
         const own = rates.get(hit.actor) ?? { critical: 0.05, direct: 0 };
-        const weights: [number, number][] = hit.damage.map(([s, b]) => [
+        const weights: Part[] = hit.damage.map(([s, b, single]) => [
           s,
           Math.log1p(b),
+          single,
         ]);
         const rate = (
           live: Live,
@@ -263,18 +317,19 @@ export function buffShareTracker() {
           multiplier: number,
           sure: boolean,
         ) => {
-          const added = live.reduce((sum, [, x]) => sum + x, 0);
+          const added = live.reduce((sum, part) => sum + part[1], 0);
           if (added === 0) return;
           if (sure) {
             const w = Math.log1p(added * (multiplier - 1));
-            for (const [s, x] of live) weights.push([s, (w * x) / added]);
+            for (const [s, x, single] of live)
+              weights.push([s, (w * x) / added, single]);
             return;
           }
           // The buffs' share of this outcome's extra damage, as one equivalent multiplier.
           const share = added / (base + added);
           const g = multiplier / (1 + (1 - share) * (multiplier - 1));
-          for (const [s, x] of live)
-            weights.push([s, (Math.log(g) * x) / added]);
+          for (const [s, x, single] of live)
+            weights.push([s, (Math.log(g) * x) / added, single]);
         };
         if (hit.flags & CRITICAL)
           rate(
@@ -290,13 +345,14 @@ export function buffShareTracker() {
             DIRECT_MULTIPLIER,
             (hit.sure & DIRECT) !== 0,
           );
-        const total = weights.reduce((sum, [, w]) => sum + w, 0);
+        const total = weights.reduce((sum, part) => sum + part[1], 0);
         if (total === 0) continue;
         const added = hit.amount - hit.amount / Math.exp(total);
-        for (const [source, w] of weights) {
+        for (const [source, w, single] of weights) {
           if (source === hit.actor) continue;
           const part = (added * w) / total;
           rowOf(hit.actor).external += part;
+          if (single) rowOf(hit.actor).single += part;
           rowOf(source).given += part;
         }
       }

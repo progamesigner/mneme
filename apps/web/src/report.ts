@@ -51,6 +51,8 @@ export type ReportRow = Readonly<{
   // added to other players' hits (damage-buffs.ts in source-act). nDPS leaves out external; rDPS adds given.
   external: number;
   given: number;
+  // The part of external from single-target buffs (cards, Standard Finish, Devilment); aDPS leaves out only this.
+  single: number;
   // Per action (a pet's apart from the player's own), most damage first, then most casts.
   skills: readonly SkillRow[];
 }>;
@@ -490,7 +492,11 @@ function skillsOf(
 
 function sharesOf(window: BuffShareWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.actor, 16) === actor);
-  return { external: row?.external ?? 0, given: row?.given ?? 0 };
+  return {
+    external: row?.external ?? 0,
+    given: row?.given ?? 0,
+    single: row?.single ?? 0,
+  };
 }
 
 function figuresOf(window: HealingWindow | undefined, actor: number) {
