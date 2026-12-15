@@ -1,4 +1,5 @@
 import { type Row, summarizeWindows, type WindowResult } from "@review/combat";
+import { normalizeId } from "./actors";
 import type { AttributedItem } from "./attribution";
 import {
   type CombatInputItem,
@@ -7,8 +8,6 @@ import {
 } from "./combat-input";
 import type { AddCombatant } from "./events";
 import { jobAbbreviation } from "./job-abbreviations";
-
-const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
 
 export type JobTable = {
   readonly size: number;
@@ -28,13 +27,13 @@ export function createJobTable(): JobTable {
       return jobs.size;
     },
     observe(event) {
-      const id = normalize(event.id);
+      const id = normalizeId(event.id);
       if (!id.startsWith("10") || event.jobId === 0) return;
       jobs.set(id, event.jobId);
       levels.set(id, event.level);
     },
-    get: (id) => jobs.get(normalize(id)),
-    level: (id) => levels.get(normalize(id)),
+    get: (id) => jobs.get(normalizeId(id)),
+    level: (id) => levels.get(normalizeId(id)),
   };
 }
 

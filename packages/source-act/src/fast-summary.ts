@@ -1,11 +1,12 @@
 import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
+import { creditOf, isPlayer } from "./actors";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
 import { type CastWindow, castTracker, isComboFlag } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
-import { type ActEventItem, typeItem } from "./events";
+import { type ActEventItem, amountOf, typeItem } from "./events";
 import { type HealingWindow, healingTracker, overhealOf } from "./healing";
 import {
   type JobInput,
@@ -31,8 +32,6 @@ const PERIODIC_FIELDS = 29;
 
 // Fields after kind and timestamp in a 26/30 line (LogGuide lines 26 and 30, as in events.ts).
 const STATUS_FIELDS = 11;
-
-const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
 // summaryKinds plus the status lines (26, 30) that uptime reads, the deaths (25) with their DoT/HoT ticks (24) and the
 // director lines (33) that outcomes read, the cast bar lines (20) and the targetable lines (34).
@@ -501,7 +500,7 @@ function* inputs(
     }
     if (field !== ACTION_FIELDS - 1) return false;
 
-    const caster = isPlayer(source) ? source : isPlayer(owner) ? owner : 0;
+    const caster = creditOf(source, owner);
     if (isPlayer(target)) {
       // As deathTracker.hit: damage figures and heals on a player go to its recap.
       let damage = 0;
@@ -511,12 +510,7 @@ function* inputs(
         const v = pairs[i + 1] as number;
         if (f !== 3 && f !== 5 && f !== 6 && f !== 4) continue;
         if (f !== 4 && v & 0x100) continue;
-        const amount =
-          v & 0x4000
-            ? ((v & 0xff) << 16) |
-              (((v >>> 24) & 0xff) << 8) |
-              ((v >>> 16) & 0xff)
-            : v >>> 16;
+        const amount = amountOf(v);
         if (f === 4) heal += amount;
         else damage += amount;
       }
@@ -594,12 +588,7 @@ function* inputs(
     for (let i = 0; i < 16; i += 2) {
       if (((pairs[i] as number) & 0xff) !== 4) continue;
       const v = pairs[i + 1] as number;
-      heal +=
-        v & 0x4000
-          ? ((v & 0xff) << 16) |
-            (((v >>> 24) & 0xff) << 8) |
-            ((v >>> 16) & 0xff)
-          : v >>> 16;
+      heal += amountOf(v);
     }
     healing.heal(
       windowId,
@@ -620,12 +609,7 @@ function* inputs(
       if (outcome !== 3 && outcome !== 5 && outcome !== 6) continue;
       // LogGuide "Ability Damage", as damageOf in events.ts.
       if (v & 0x100) continue;
-      const amount =
-        v & 0x4000
-          ? ((v & 0xff) << 16) |
-            (((v >>> 24) & 0xff) << 8) |
-            ((v >>> 16) & 0xff)
-          : v >>> 16;
+      const amount = amountOf(v);
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
       dealt += amount;

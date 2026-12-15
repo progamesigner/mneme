@@ -1,4 +1,5 @@
 import { END_GRACE_MS } from "@review/combat";
+import { creditOf, hex8, isPlayer } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect } from "./events";
 import { timestampMs } from "./time";
@@ -28,9 +29,7 @@ export type CastWindow = Readonly<{
   casts: readonly PlayerCast[];
 }>;
 
-const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 // LogGuide "Object ID": player ids start with byte 10.
-const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 const NO_TARGET = 0xe0000000;
 // The sequence as a number when it is 1-8 hex digits, else -1, which never joins a cast.
 // Effect flags of a landed combo step (observed in the 3.0.3.7 logs: a step without it gets no gauge either).
@@ -111,7 +110,7 @@ export function castTracker() {
       const source = Number.parseInt(event.sourceId, 16);
       const owner =
         event.ownerId === undefined ? 0 : Number.parseInt(event.ownerId, 16);
-      const caster = isPlayer(source) ? source : isPlayer(owner) ? owner : 0;
+      const caster = creditOf(source, owner);
       const target = Number.parseInt(event.targetId, 16);
       let damage = 0;
       let heal = 0;

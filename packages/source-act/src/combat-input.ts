@@ -1,4 +1,5 @@
 import type { ActorId, WindowInput } from "@review/combat";
+import { isPlayer } from "./actors";
 import type { AttributedItem } from "./attribution";
 import type { Mark } from "./encounters";
 import type { PartyList } from "./events";
@@ -24,9 +25,7 @@ export function partyTracker(): PartyTracker {
   let current: readonly string[] = [];
   let inside: { windowId: number; ids: Set<string> } | undefined;
   const players = (ids: Iterable<string>) =>
-    [...ids]
-      .map((id) => Number.parseInt(id, 16))
-      .filter((id) => Math.floor(id / 0x1000000) === 0x10) as ActorId[];
+    [...ids].map((id) => Number.parseInt(id, 16)).filter(isPlayer) as ActorId[];
   return {
     observe(event, window) {
       if (window !== undefined) {

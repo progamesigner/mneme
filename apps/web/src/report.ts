@@ -9,6 +9,7 @@ import {
   downtimeSpans,
   type EncounterOutcome,
   type HealingWindow,
+  isPlayer,
   type PlayerDeath,
   partyBuffs,
   type ReviveWindow,
@@ -587,7 +588,7 @@ export function buildReport(
     };
     const sourceOf = (sourceId: string, sourceName: string): DeathSource => {
       const id = Number.parseInt(sourceId, 16);
-      if (Math.floor(id / 0x1000000) === 0x10)
+      if (isPlayer(id))
         return Object.freeze({ kind: "player", player: number(sourceId) });
       if (id === 0xe0000000 || sourceName === "")
         return Object.freeze({ kind: "none" });

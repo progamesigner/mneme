@@ -1,3 +1,4 @@
+import { normalizeId } from "./actors";
 import type { ActEventItem, AddCombatant } from "./events";
 
 export type PlayerName = Readonly<{
@@ -7,14 +8,12 @@ export type PlayerName = Readonly<{
   lineNumber: number;
 }>;
 
-const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
-
 // Shared by playerNames and summarizeLog: a 03 line on a player id (10 prefix) with a nonempty name gives a row
 // when the name differs from the last one seen for that id.
 export function nameTracker() {
   const names = new Map<string, string>();
   return (event: AddCombatant): PlayerName | undefined => {
-    const id = normalize(event.id);
+    const id = normalizeId(event.id);
     if (!id.startsWith("10") || event.name === "") return undefined;
     if (names.get(id) === event.name) return undefined;
     names.set(id, event.name);

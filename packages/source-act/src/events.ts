@@ -229,7 +229,7 @@ function damageOf(value: number): number | undefined {
   return amountOf(value);
 }
 
-function amountOf(value: number): number {
+export function amountOf(value: number): number {
   if (value & 0x4000) {
     return (
       ((value & 0xff) << 16) |

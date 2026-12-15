@@ -1,3 +1,4 @@
+import { hex8, isPlayer } from "./actors";
 import { type Encounter, type Mark, scanEncounters } from "./encounters";
 import type { ActEventItem, StatusChange } from "./events";
 import { timestampMs } from "./time";
@@ -38,9 +39,7 @@ export type GroupBand = Readonly<{
   spans: readonly (readonly [number, number])[];
 }>;
 
-const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 // LogGuide "Object ID": player ids start with byte 10.
-const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
 type Segment = { target: number; effectId: number; start: number; end: number };
 

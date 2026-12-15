@@ -1,3 +1,4 @@
+import { isPlayerId } from "./actors";
 import { type Encounter, type Mark, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect, Death, Periodic } from "./events";
 import { timestampMs } from "./time";
@@ -45,8 +46,6 @@ export const RECAP_MS = 15000;
 export const RECAP_LIMIT = 30;
 
 // LogGuide "Object ID": player ids start with byte 10.
-const isPlayer = (id: string) =>
-  Math.floor(Number.parseInt(id, 16) / 0x1000000) === 0x10;
 
 // The death state machine shared by playerDeaths and summarizeLog; window is the start of the window open at the
 // line, as scanEncounters reports it.
@@ -74,7 +73,7 @@ export function deathTracker() {
     // An entry read some other way (summarizeLog reads it from bytes); target is the player id as logged.
     remember,
     hit(event: ActionEffect) {
-      if (!isPlayer(event.targetId)) return;
+      if (!isPlayerId(event.targetId)) return;
       let damage = 0;
       let heal = 0;
       for (const e of event.effects) {
@@ -99,7 +98,7 @@ export function deathTracker() {
       });
     },
     tick(event: Periodic) {
-      if (!isPlayer(event.targetId)) return;
+      if (!isPlayerId(event.targetId)) return;
       const timeMs = timestampMs(event.timestamp);
       if (timeMs === undefined) return;
       const dot = event.which === "DoT";
@@ -118,7 +117,7 @@ export function deathTracker() {
       });
     },
     observe(event: Death, window: Mark | undefined): PlayerDeath | undefined {
-      if (!isPlayer(event.targetId)) return undefined;
+      if (!isPlayerId(event.targetId)) return undefined;
       // The envelope accepts the same timestamps as timestampMs, so this does not happen on decoded lines.
       const timeMs = timestampMs(event.timestamp);
       if (timeMs === undefined) return undefined;

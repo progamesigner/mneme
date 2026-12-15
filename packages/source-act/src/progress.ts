@@ -1,4 +1,5 @@
 import { END_GRACE_MS } from "@review/combat";
+import { creditOf, hex8, prefix } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect } from "./events";
 import { timestampMs } from "./time";
@@ -22,8 +23,6 @@ export type BossProgress = Readonly<{
 }>;
 
 // LogGuide "Object ID": players start with byte 10, NPCs and enemies with 40.
-const prefix = (id: number) => Math.floor(id / 0x1000000);
-const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 
 type Seen = {
   id: number;
@@ -82,8 +81,7 @@ export function progressTracker() {
       const source = Number.parseInt(event.sourceId, 16);
       const owner =
         event.ownerId === undefined ? 0 : Number.parseInt(event.ownerId, 16);
-      const caster =
-        prefix(source) === 0x10 ? source : prefix(owner) === 0x10 ? owner : 0;
+      const caster = creditOf(source, owner);
       this.hit(
         windowId,
         caster,

@@ -1,4 +1,5 @@
 import { END_GRACE_MS } from "@review/combat";
+import { isPlayer } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem } from "./events";
 import { timestampMs } from "./time";
@@ -23,7 +24,6 @@ export type ReviveWindow = Readonly<{
 }>;
 
 const hex = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
-const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 
 // Shared by playerRevives and summarizeLog. Ids are numbers; a revive counts for the window open at its line
 // when stamped in [start, end + END_GRACE_MS].

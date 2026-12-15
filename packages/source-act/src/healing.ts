@@ -1,4 +1,5 @@
 import { END_GRACE_MS } from "@review/combat";
+import { creditOf, hex8, isPlayer } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect, Periodic } from "./events";
 import { timestampMs } from "./time";
@@ -23,9 +24,7 @@ export type HealingWindow = Readonly<{
   hot: number;
 }>;
 
-const hex8 = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 // LogGuide "Object ID": player ids start with byte 10.
-const isPlayer = (id: number) => Math.floor(id / 0x1000000) === 0x10;
 // The heal figures of one line above maxHp - hp, both logged before the effect; 0 when either is unknown or maxHp
 // is 0. Several heals on one line share the room. Checked against 37 lines: docs/architecture.md.
 export function overhealOf(
@@ -80,7 +79,7 @@ export function healingTracker() {
       const source = Number.parseInt(event.sourceId, 16);
       const owner =
         event.ownerId === undefined ? 0 : Number.parseInt(event.ownerId, 16);
-      const caster = isPlayer(source) ? source : isPlayer(owner) ? owner : 0;
+      const caster = creditOf(source, owner);
       const target = Number.parseInt(event.targetId, 16);
       let damage = 0;
       let heal = 0;

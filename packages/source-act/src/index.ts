@@ -1,4 +1,5 @@
 export * from "./actions";
+export * from "./actors";
 export * from "./attribution";
 export * from "./cast-bars";
 export * from "./casts";
