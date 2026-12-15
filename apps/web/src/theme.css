@@ -1,0 +1,35 @@
+/* Color tokens for light and dark. The color-scheme meta (set by theme.ts) pins one; "light dark" follows the OS. */
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Text and fill pairs are checked for 4.5:1 (text) and 3:1 (fills) on both --bg and --panel. */
+  --bg: light-dark(#f4f6f8, #101419);
+  --panel: light-dark(#ffffff, #191f26);
+  --text: light-dark(#12181d, #eef4f6);
+  --strong: light-dark(#000000, #ffffff);
+  --muted: light-dark(#4f5b66, #afbac4);
+  --line: light-dark(#c5ced6, #303b44);
+  --accent: light-dark(#00766a, #77e3ca);
+  --on-accent: light-dark(#ffffff, #101419);
+  --good: light-dark(#1a7a44, #7ee0a8);
+  --bad: light-dark(#b8322a, #ff9b8f);
+  /* Timeline marks: cursor, HP line, focus rings and range edges. */
+  --mark: light-dark(#12181d, #ffffff);
+  --overlay: light-dark(rgb(255 255 255 / 0.85), rgb(25 31 38 / 0.8));
+  --select: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.12));
+  --buff: light-dark(#7d4fd0, #c9a0ff);
+  --guard: light-dark(#13845a, #5fd3a0);
+  --self: light-dark(#1d6fd6, #6fb7ff);
+  --gauge: light-dark(#2a63b8, #9fd1ff);
+  --alert: light-dark(#d0312d, #ff6b6b);
+  --hold: light-dark(#a86200, #f0b35a);
+  --weave: light-dark(#8a6d00, #ffd84d);
+  accent-color: var(--accent);
+}

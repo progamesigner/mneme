@@ -746,7 +746,7 @@ select {
   top: 12px;
   bottom: 0;
   width: 0;
-  border-left: 1px solid #fff;
+  border-left: 1px solid var(--mark);
   pointer-events: none;
 }
 .readout {
@@ -783,7 +783,7 @@ rect {
 }
 .hp {
   fill: none;
-  stroke: white;
+  stroke: var(--mark);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
@@ -800,7 +800,7 @@ rect:hover {
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #ff9b8f;
+  background: var(--bad);
   transform: translateX(-1px);
 }
 .marker::before {
@@ -811,18 +811,18 @@ rect:hover {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #ff9b8f;
+  background: var(--bad);
 }
 .revive {
   position: absolute;
   bottom: -6px;
   width: 12px;
   height: 12px;
-  background: #7ee0a8;
+  background: var(--good);
   transform: translateX(-6px) rotate(45deg);
 }
 .marker:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--mark);
 }
 .gaps {
   margin: 6px 0 0;
@@ -850,7 +850,7 @@ rect:hover {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  background: rgb(25 31 38 / 0.8);
+  background: var(--overlay);
   pointer-events: none;
 }
 .ticks {
@@ -863,7 +863,7 @@ rect:hover {
   top: 1px;
   height: 10px;
   border-radius: 2px;
-  background: #c9a0ff;
+  background: var(--buff);
   opacity: 0.8;
 }
 .ticks b.down {
@@ -871,11 +871,11 @@ rect:hover {
   opacity: 0.35;
 }
 .ticks b.guard {
-  background: #5fd3a0;
+  background: var(--guard);
   opacity: 0.6;
 }
 .ticks b.self {
-  background: #6fb7ff;
+  background: var(--self);
   opacity: 0.45;
 }
 .gauge .ticks svg {
@@ -887,12 +887,12 @@ rect:hover {
 }
 .gauge .ticks path {
   fill: none;
-  stroke: #9fd1ff;
+  stroke: var(--gauge);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 .ticks b.gauge-down {
-  background: #ff6b6b;
+  background: var(--alert);
   opacity: 0.45;
 }
 .ticks i.waste {
@@ -901,19 +901,19 @@ rect:hover {
   height: 5px;
   margin-left: -2px;
   border-radius: 50%;
-  background: #ff6b6b;
+  background: var(--alert);
 }
 .ticks b.held {
-  background: #f0b35a;
+  background: var(--hold);
   opacity: 0.3;
 }
 .ticks b.weave {
   top: 11px;
   height: 3px;
-  background: #ffd84d;
+  background: var(--weave);
 }
 .ticks b.idle {
-  background: #ff6b6b;
+  background: var(--alert);
   opacity: 0.45;
 }
 .ticks i {
@@ -925,7 +925,7 @@ rect:hover {
   transform: translateX(-1px);
 }
 .ogcd .ticks i {
-  background: #f0b35a;
+  background: var(--hold);
 }
 .other .ticks i {
   background: var(--muted);
@@ -934,8 +934,8 @@ rect:hover {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgb(255 255 255 / 0.12);
-  border-inline: 1px solid white;
+  background: var(--select);
+  border-inline: 1px solid var(--mark);
   pointer-events: none;
 }
 .range {
@@ -973,7 +973,7 @@ rect:hover {
   position: absolute;
   height: 10px;
   border-radius: 2px;
-  background: #f0b45a;
+  background: var(--hold);
 }
 details {
   margin-top: 8px;

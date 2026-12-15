@@ -29,6 +29,13 @@ import {
 import { mitigationNames } from "./statuses";
 import { supportOf } from "./support";
 import {
+  applyScheme,
+  localStore,
+  readScheme,
+  SCHEME_KEY,
+  type Scheme,
+} from "./theme";
+import {
   killingBlow,
   statusesAt,
   type WindowEvent,
@@ -593,14 +600,35 @@ const drop = (event: DragEvent) => {
   open(event.dataTransfer?.files);
 };
 const allow = (event: DragEvent) => event.preventDefault();
+// Light, dark or the OS setting; only the page's colors change, so selections stay.
+const scheme = ref<Scheme>(readScheme(localStore));
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+const systemDark = ref(darkQuery.matches);
+const onSystem = () => {
+  systemDark.value = darkQuery.matches;
+};
+const onStorage = (event: StorageEvent) => {
+  if (event.key === SCHEME_KEY || event.key === null)
+    scheme.value = readScheme(localStore);
+};
+watch(scheme, (value) => {
+  const meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="color-scheme"]',
+  );
+  if (meta) applyScheme(value, meta, localStore);
+});
 onMounted(() => {
   addEventListener("dragover", allow);
   addEventListener("drop", drop);
+  addEventListener("storage", onStorage);
+  darkQuery.addEventListener("change", onSystem);
 });
 onBeforeUnmount(() => {
   stop();
   removeEventListener("dragover", allow);
   removeEventListener("drop", drop);
+  removeEventListener("storage", onStorage);
+  darkQuery.removeEventListener("change", onSystem);
 });
 </script>
 <template>
@@ -1251,6 +1279,18 @@ onBeforeUnmount(() => {
       </template>
     </section>
     <footer>
+      <p>
+        <label
+          >外觀
+          <select v-model="scheme">
+            <option value="system">
+              跟隨系統（目前{{ systemDark ? "深色" : "淺色" }}）
+            </option>
+            <option value="light">淺色</option>
+            <option value="dark">深色</option>
+          </select></label
+        >
+      </p>
       開過一次之後，這個頁面可以離線使用。DPS 以 ACT
       記錄的進出戰鬥時間為分母，結束後 500
       毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
@@ -1283,17 +1323,14 @@ onBeforeUnmount(() => {
 <style scoped>
 :global(body) {
   margin: 0;
-  background: #101419;
-  color: #eef4f6;
+  background: var(--bg);
+  color: var(--text);
   font:
     16px / 1.6 system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
 main {
-  --accent: #77e3ca;
-  --muted: #afbac4;
-  --line: #303b44;
   max-width: 780px;
   margin: auto;
   padding: 5vh 4vw;
@@ -1319,7 +1356,7 @@ small {
 section {
   margin: 6vh 0 20px;
   padding: clamp(12px, 4vw, 40px);
-  background: #191f26;
+  background: var(--panel);
   border-radius: 16px;
 }
 .top {
@@ -1346,7 +1383,7 @@ button,
 select,
 input:not([type]) {
   min-height: 36px;
-  background: #101419;
+  background: var(--bg);
   color: inherit;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1380,14 +1417,14 @@ button.empty {
   font-size: 12px;
 }
 .revived {
-  color: #7ee0a8;
+  color: var(--good);
   font-size: 14px;
 }
 .tag.clear {
   color: var(--accent);
 }
 .tag.wipe {
-  color: #ff9b8f;
+  color: var(--bad);
 }
 button[aria-pressed="true"] .tag {
   color: inherit;
@@ -1404,7 +1441,7 @@ button.idle {
   min-width: 6ch;
 }
 button[aria-pressed="true"] {
-  color: #101419;
+  color: var(--on-accent);
   background: var(--accent);
 }
 p,
@@ -1414,7 +1451,7 @@ thead {
   font-size: 14px;
 }
 strong {
-  color: white;
+  color: var(--strong);
   font-size: clamp(28px, 5vw, 42px);
 }
 table {
@@ -1489,7 +1526,7 @@ th:first-child {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  background: #191f26;
+  background: var(--panel);
 }
 @container (width < 480px) {
   .files,
@@ -1648,13 +1685,13 @@ h2 {
   text-align: left;
 }
 .recap .damage {
-  color: #ff9b8f;
+  color: var(--bad);
 }
 .recap .heal {
   color: var(--accent);
 }
 .recap tr.lethal td {
-  color: white;
+  color: var(--strong);
   font-weight: 600;
 }
 .deaths .time {

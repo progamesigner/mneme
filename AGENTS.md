@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 247 tests (168 source-act, 17 combat, 62 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 250 tests (168 source-act, 17 combat, 65 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -258,6 +258,11 @@ Do not upload logs, publish, deploy, or push without a request.
   The worker loop is read-batch.ts (readBatch with an injected read, tested): after a read error the batch and the page go on from the
   player map of the last partial report shown. groupFiles reuses one wrapper per window object, so personalAnalysis stays cached while reading.
   actions-check gives 38 charge mismatches on main and here: actions-expect.py predates the XIVAPI_WINS data fixes.
+
+- 1.0 acceptance on https://mneme.0x148.com (remote Chrome, synthetic log passed inline, nothing uploaded): after one visit the service worker
+  controls the page; offline, the page reopens, reads two files and opens the second file's unvisited report and a personal view.
+- Theme (1.1): theme.ts (readScheme/applyScheme, tested) and theme.css (light-dark() tokens, meta[name=color-scheme] via :has); footer select
+  外觀 (system/light/dark, only overrides stored). Checked in the remote Chrome: colors switch, the window and personal view stay, reload keeps it.
 
 ## Next task for 1.0
 

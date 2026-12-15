@@ -558,6 +558,14 @@
 - 離線：service worker 以 CacheFirst 快取看過的圖示（`xivapi-icons`），沒看過的在離線時只顯示文字；分析與頁面本身仍完全離線可用。
   頁尾說明圖示從 XIVAPI 載入，不送出紀錄內容。拿掉 1262 個打包圖示（5.0 MB）後，precache 只剩頁面檔案。
 
+### 深淺色主題（1.1）
+
+- 預設跟隨系統。頁尾的「外觀」可選跟隨系統（並顯示目前是深色或淺色）、淺色、深色；只有選淺色或深色時才寫入 localStorage（`color-scheme`），選回跟隨系統就刪除。
+  做法依 modern-web-guidance 的 dark-mode 與 dark-mode-toggle：`index.html` 的 `<meta name="color-scheme">` 加上一段內嵌 script，在第一次繪製前套用儲存的值；
+  `theme.css` 在 `:root` 保持 `color-scheme: light dark`，用 `:has()` 讀 meta 改成固定的深色或淺色，顏色全部是 `light-dark()` 變數。JS 沒有執行時仍跟隨系統。
+- 切換只改 meta，不重新計算或重繪報表，所以選取的場次、個人頁與區間都保留。其他分頁改了設定會透過 `storage` 事件同步；系統設定改變時選單上的「目前」跟著更新。
+- 淺色的文字色在 `--bg` 與 `--panel` 上都至少 4.5:1，圖形填色至少 3:1；深色沿用 1.0 的色值（兩個只差一個色碼的橘色合為 `--hold`）。`--line` 兩種模式都約 1.5:1，只用於分隔線與輸入框外框，和 1.0 一樣。
+
 ### 窄螢幕與鍵盤
 
 - 表格外層 `.scroll` 是 inline-size 容器。檔案清單在容器窄於 480px 時改成一列一張卡片，欄名由 `data-label` 補在值前面（Modern Web Guidance 的 responsive table 做法）。
