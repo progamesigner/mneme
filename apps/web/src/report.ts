@@ -549,10 +549,16 @@ function figuresOf(window: HealingWindow | undefined, actor: number) {
 // Reports built with one players map (actor id to number) keep each player's number across files.
 // onWindow runs after each summarized window with a way to build the report read so far; outcomes, deaths and
 // revives that come after a window's end may still be missing from it.
+// A report of the windows so far and the player map its numbers come from (reading can stop and go on with it).
+export type Snapshot = Readonly<{
+  report: Report;
+  players: ReadonlyMap<number, number>;
+}>;
+
 export function buildReport(
   chunks: Iterable<Uint8Array>,
   players = new Map<number, number>(),
-  onWindow?: (snapshot: () => Report) => void,
+  onWindow?: (snapshot: () => Snapshot) => void,
 ): Report {
   const windows: Omit<
     WindowReport,
@@ -807,7 +813,10 @@ export function buildReport(
     bars.delete(windowId);
     targetable.delete(windowId);
     // A copy keeps the numbers the final report gives players seen only in deaths or revives.
-    onWindow?.(() => assemble(new Map(players)));
+    onWindow?.(() => {
+      const copy = new Map(players);
+      return Object.freeze({ report: assemble(copy), players: copy });
+    });
   }
   return assemble(players);
 }

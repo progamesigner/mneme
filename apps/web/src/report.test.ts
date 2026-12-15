@@ -798,7 +798,7 @@ test("snapshots after each window hold the windows so far and leave the final re
   const snapshots: Report[] = [];
   const players = new Map<number, number>();
   const report = buildReport(chunks(text), players, (snapshot) => {
-    const r = snapshot();
+    const r = snapshot().report;
     counts.push(r.windows.length);
     snapshots.push(r);
   });
@@ -810,6 +810,43 @@ test("snapshots after each window hold the windows so far and leave the final re
     [0x10000003, 3],
   ]);
   expect(snapshots[1]?.windows[1]).toEqual(report.windows[1]);
+});
+
+test("a snapshot carries the player map its numbers come from, so reading can stop and go on with it", () => {
+  const first = [
+    combat(1, true),
+    hit(2, "10000002", 3000),
+    death(3, "10000003", "40001299"),
+    combat(5, false),
+    combat(7, true),
+    hit(8, "10000004", 1000),
+    combat(9, false),
+  ].join("");
+  let kept:
+    | ReturnType<Parameters<NonNullable<Parameters<typeof buildReport>[2]>>[0]>
+    | undefined;
+  buildReport(chunks(first), new Map(), (snapshot) => {
+    kept ??= snapshot();
+  });
+  if (!kept) throw Error("no snapshot");
+  // Stopped after the first window: its numbers, death-only player 3 included, are the ones shown.
+  expect(kept.report.windows[0]?.deaths.map((d) => d.player)).toEqual([2]);
+  expect([...kept.players]).toEqual([
+    [0x10000002, 1],
+    [0x10000003, 2],
+  ]);
+  const next = buildReport(
+    chunks(
+      [
+        combat(1, true),
+        hit(2, "10000003", 10),
+        hit(3, "10000005", 10),
+        combat(5, false),
+      ].join(""),
+    ),
+    new Map(kept.players),
+  );
+  expect(next.windows[0]?.rows.map((r) => r.player).sort()).toEqual([2, 3]);
 });
 
 test("gcdIdle sums time past each GCD's lock, skips pairs around a death and lists long gaps", () => {

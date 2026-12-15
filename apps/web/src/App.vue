@@ -61,6 +61,8 @@ const entries = shallowRef<readonly Entry[]>([]);
 const duplicates = ref(0);
 // Actor id to player number, carried from file to file so a player keeps one number.
 let players: [number, number][] = [];
+// The map of the latest partial report, which numbers it if reading stops before the file is done.
+let partialPlayers: [number, number][] = [];
 const selected = ref<string>();
 // The member whose personal analysis is open; undefined shows the team overview.
 const person = ref<number>();
@@ -515,6 +517,7 @@ function pump() {
     const index = batch[data.file] as number;
     if (data.type === "progress") return patch(index, { read: data.bytes });
     if (data.type === "partial") {
+      partialPlayers = data.players;
       patch(index, { header: data.header, report: data.report, partial: true });
       return selectFirst();
     }
@@ -585,6 +588,9 @@ function open(list: FileList | null | undefined) {
 // Stops reading; files already read stay, and so do the windows already shown of the file being read.
 function cancel() {
   stop();
+  // A kept partial report numbers players by its own map; later files go on from it.
+  if (entries.value.some((e) => e.state === "reading" && e.report))
+    players = partialPlayers;
   entries.value = entries.value.flatMap((e) =>
     e.state === "done" || e.state === "error"
       ? [e]
@@ -598,6 +604,7 @@ function clear() {
   entries.value = [];
   duplicates.value = 0;
   players = [];
+  partialPlayers = [];
   selected.value = undefined;
 }
 // The whole page accepts a dropped file; the button covers keyboard and touch.

@@ -12,12 +12,13 @@ export type WorkerRequest = Readonly<{
 }>;
 export type WorkerMessage =
   | { type: "progress"; file: number; bytes: number }
-  // The windows read so far, while the file is still being read; done replaces it.
+  // The windows read so far, while the file is still being read; done replaces it. players numbers this report.
   | {
       type: "partial";
       file: number;
       header: LogHeader;
       report: ReturnType<typeof buildReport>;
+      players: [number, number][];
     }
   // report is undefined when the header does not look like an ACT log; the rest of that file is not read.
   | {
@@ -74,11 +75,13 @@ addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
               const now = performance.now();
               if (now - shown < PARTIAL_MS) return;
               shown = now;
+              const { report, players } = snapshot();
               post({
                 type: "partial",
                 file: index,
                 header,
-                report: snapshot(),
+                report,
+                players: [...players],
               });
             })
           : undefined;
