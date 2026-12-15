@@ -238,6 +238,27 @@ export function killingBlow(death: Pick<DeathReport, "recap">) {
   );
 }
 
+// HP share over the rangeMs before a death as step points [x, y] in [0, 1]: each logged HP holds until the
+// next one, then it drops to 0 at the death (x = 1).
+export function hpSteps(
+  recap: readonly RecapReport[],
+  rangeMs: number,
+): readonly (readonly [number, number])[] {
+  const clip = (v: number) => Math.min(1, Math.max(0, v));
+  const known = recap.filter((e) => e.hp !== undefined && e.maxHp);
+  const out: [number, number][] = [];
+  for (const e of known) {
+    const x = clip((e.offsetMs + rangeMs) / rangeMs);
+    const y = clip((e.hp ?? 0) / (e.maxHp || 1));
+    const last = out.at(-1);
+    if (last) out.push([x, last[1]]);
+    out.push([x, y]);
+  }
+  const last = out.at(-1);
+  if (last) out.push([1, last[1]], [1, 0]);
+  return out;
+}
+
 // Statuses the player held just before atMs (from < atMs <= to), whole-window ones left out; mitigation first.
 export function statusesAt(
   row: Pick<ReportRow, "effects">,

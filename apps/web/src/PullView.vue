@@ -20,6 +20,7 @@ import type {
   RecapReport,
 } from "./report";
 import ScrollRegion from "./ScrollRegion.vue";
+import SideSheet from "./SideSheet.vue";
 import { mitigationNames } from "./statuses";
 import {
   burstAligned,
@@ -34,6 +35,7 @@ import {
   teamFindings,
 } from "./team";
 import {
+  hpSteps,
   killingBlow,
   statusesAt,
   type WindowEvent,
@@ -65,7 +67,7 @@ const {
 } = useFormat();
 const current = computed(() => props.window);
 const label = (player: number) => props.label(player);
-// The death whose recap is open, as "windowKey:index".
+// The death whose recap sheet is open, as "windowKey:index".
 const openDeath = ref<string>();
 // Party buff columns per status id instead of merged per cactbot entry.
 const splitIds = ref(false);
@@ -402,14 +404,34 @@ const eventSpan = (e: WindowEvent) => ({
   toMs: e.kind === "downtime" ? e.toMs : e.offsetMs,
 });
 const deathKey = (i: number) => `${current.value?.key}:${i}`;
-// A marker on the timeline opens that death's recap and brings it into view.
-const showDeath = async (i: number) => {
+// A death marker, finding or list button opens that death's recap in the side sheet.
+const showDeath = (i: number) => {
   openDeath.value = deathKey(i);
-  await nextTick();
-  document.getElementById(`death-${i}`)?.scrollIntoView({ block: "nearest" });
 };
-const toggleDeath = (i: number) => {
-  openDeath.value = openDeath.value === deathKey(i) ? undefined : deathKey(i);
+const sheetIndex = computed(() => {
+  const i = current.value.deaths.findIndex(
+    (_, j) => openDeath.value === deathKey(j),
+  );
+  return i < 0 ? undefined : i;
+});
+const sheetDeath = computed(() =>
+  sheetIndex.value === undefined
+    ? undefined
+    : current.value.deaths[sheetIndex.value],
+);
+const RECAP_MS = 15000;
+const sheetSteps = computed(() =>
+  sheetDeath.value ? hpSteps(sheetDeath.value.recap, RECAP_MS) : [],
+);
+const sheetBlow = computed(() =>
+  sheetDeath.value ? killingBlow(sheetDeath.value) : undefined,
+);
+const reviewDeath = (d: DeathReport) => {
+  openDeath.value = undefined;
+  void review(person.value ?? "team", {
+    fromMs: d.offsetMs - RECAP_MS,
+    toMs: d.offsetMs + 2000,
+  });
 };
 const recapName = (e: RecapReport) =>
   e.kind === "dot"
@@ -568,8 +590,7 @@ const findingText = (f: Finding) => {
 };
 const openFinding = (f: Finding) => {
   if (f.kind === "death") {
-    tab.value = "events";
-    void showDeath(f.deathIndex);
+    showDeath(f.deathIndex);
   } else if (f.kind === "raidwide") tab.value = "raid";
   else void openPerson(f.player);
 };
@@ -1740,55 +1761,189 @@ const history = (player: number) => {
               }}</span>
               <button
                 type="button"
-                class="player"
-                :aria-expanded="openDeath === deathKey(i)"
-                @click="toggleDeath(i)"
+                aria-haspopup="dialog"
+                @click="showDeath(i)"
               >
                 {{ t("deaths.recap") }}
               </button>
             </div>
-            <template v-if="openDeath === deathKey(i)">
-              <p v-if="deathStatusText(d)">{{ deathStatusText(d) }}</p>
-              <p v-if="d.recap.length === 0">{{ t("deaths.noRecap") }}</p>
-              <div v-else class="scroll">
-                <table class="recap">
-                  <thead>
-                    <tr>
-                      <th>{{ t("deaths.offset") }}</th>
-                      <th>{{ t("deaths.skill") }}</th>
-                      <th>{{ t("deaths.from") }}</th>
-                      <th>{{ t("deaths.value") }}</th>
-                      <th>{{ t("deaths.hp") }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="(e, j) in d.recap"
-                      :key="j"
-                      :class="{ lethal: lethal(e) }"
-                    >
-                      <td>{{ seconds(e.offsetMs) }}</td>
-                      <td>{{ recapName(e) }}</td>
-                      <td>{{ sourceText(e.source) }}</td>
-                      <td>
-                        <span v-if="e.damage > 0" class="damage"
-                          >−{{ number(e.damage) }}</span
-                        >
-                        <span v-if="e.heal > 0" class="heal"
-                          >+{{ number(e.heal) }}</span
-                        >
-                        <span v-if="lethal(e)" class="tag">≥ HP</span>
-                      </td>
-                      <td>{{ hpText(e) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </template>
           </li>
         </ol>
       </template>
     </div>
+    <SideSheet
+      :open="sheetDeath !== undefined"
+      labelledby="death-title"
+      @close="openDeath = undefined"
+    >
+      <template v-if="sheetDeath && sheetIndex !== undefined">
+        <header class="sheet-head">
+          <h2 id="death-title">{{ t("deaths.recap") }}</h2>
+          <InfoTip :label="t('deaths.recapTip')">{{
+            t("deaths.recapNote")
+          }}</InfoTip>
+          <span class="count">{{
+            t("deaths.position", {
+              i: sheetIndex + 1,
+              n: current.deaths.length,
+            })
+          }}</span>
+          <span class="grow"></span>
+          <button
+            type="button"
+            class="icon"
+            :aria-label="t('deaths.prev')"
+            :disabled="sheetIndex === 0"
+            @click="showDeath(sheetIndex - 1)"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            class="icon"
+            :aria-label="t('deaths.next')"
+            :disabled="sheetIndex + 1 >= current.deaths.length"
+            @click="showDeath(sheetIndex + 1)"
+          >
+            ›
+          </button>
+          <button
+            type="button"
+            class="icon"
+            :aria-label="t('deaths.close')"
+            @click="openDeath = undefined"
+          >
+            ✕
+          </button>
+        </header>
+        <div class="who">
+          <JobIcon
+            :abbreviation="
+              current.rows.find((r) => r.player === sheetDeath?.player)
+                ?.abbreviation ?? 'unknown'
+            "
+            :size="40"
+          />
+          <div>
+            <strong>{{
+              t("deaths.who", {
+                player: label(sheetDeath.player),
+                at: elapsed(sheetDeath.offsetMs),
+              })
+            }}</strong>
+            <p class="note">
+              {{ reviveText(sheetIndex) ?? t("deaths.noRevive") }}
+              <template v-if="sheetDeath.afterEnd">
+                · {{ t("deaths.afterEnd") }}
+              </template>
+            </p>
+          </div>
+        </div>
+        <div v-if="sheetBlow" class="blow">
+          <span class="kind">{{ t("deaths.lastBlow") }}</span>
+          <strong
+            >{{ recapName(sheetBlow) }}
+            {{ number(sheetBlow.damage) }}</strong
+          >
+          <span class="note">{{
+            t("deaths.blowFrom", {
+              source: sourceText(sheetBlow.source),
+              hp: hpText(sheetBlow),
+            })
+          }}</span>
+        </div>
+        <p v-if="deathStatusText(sheetDeath)" class="note">
+          {{ deathStatusText(sheetDeath) }}
+        </p>
+        <h3>{{ t("deaths.window") }}</h3>
+        <p v-if="sheetDeath.recap.length === 0" class="note">
+          {{ t("deaths.noRecap") }}
+        </p>
+        <template v-else>
+          <figure v-if="sheetSteps.length" class="hpchart">
+            <svg role="img" viewBox="0 0 1000 100" preserveAspectRatio="none">
+              <title>
+                {{
+                  t("deaths.chart", {
+                    hp: percent(sheetSteps.at(-2)?.[1] ?? 0),
+                  })
+                }}
+              </title>
+              <polyline
+                :points="
+                  sheetSteps
+                    .map(([x, y]) => `${x * 1000},${100 - y * 100}`)
+                    .join(' ')
+                "
+              />
+            </svg>
+            <figcaption>
+              <span>{{ t("deaths.chartStart", { s: RECAP_MS / 1000 }) }}</span>
+              <span>HP</span>
+              <span>{{ t("deaths.chartEnd") }}</span>
+            </figcaption>
+          </figure>
+          <ScrollRegion :label="t('deaths.window')">
+            <table class="recap">
+              <thead>
+                <tr>
+                  <th scope="col" class="num">{{ t("deaths.offset") }}</th>
+                  <th scope="col">{{ t("deaths.skill") }}</th>
+                  <th scope="col" class="num">{{ t("deaths.value") }}</th>
+                  <th scope="col">{{ t("deaths.hp") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(e, j) in sheetDeath.recap"
+                  :key="j"
+                  :class="{ lethal: lethal(e) }"
+                >
+                  <td class="num">{{ (e.offsetMs / 1000).toFixed(1) }}</td>
+                  <td>
+                    {{ recapName(e) }}
+                    <small>{{ sourceText(e.source) }}</small>
+                  </td>
+                  <td class="num">
+                    <span v-if="e.damage > 0" class="damage"
+                      >−{{ number(e.damage) }}</span
+                    >
+                    <span v-if="e.heal > 0" class="heal"
+                      >+{{ number(e.heal) }}</span
+                    >
+                    <span v-if="lethal(e)" class="chip bad">≥ HP</span>
+                  </td>
+                  <td>
+                    <span v-if="e.hp !== undefined && e.maxHp" class="lowest">
+                      <span class="hpbar" aria-hidden="true">
+                        <span
+                          :class="{ low: e.hp / e.maxHp < 0.3 }"
+                          :style="{
+                            width: `${Math.min(1, e.hp / e.maxHp) * 100}%`,
+                          }"
+                        ></span>
+                      </span>
+                      {{ percent(e.hp / e.maxHp) }}
+                    </span>
+                    <template v-else>{{ hpText(e) }}</template>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </template>
+        <p>
+          <button type="button" @click="reviewDeath(sheetDeath)">
+            {{
+              t("advice.review", {
+                from: elapsed(Math.max(0, sheetDeath.offsetMs - RECAP_MS)),
+                to: elapsed(sheetDeath.offsetMs + 2000),
+              })
+            }}
+          </button>
+        </p>
+      </template>
+    </SideSheet>
   </div>
 </template>
 
@@ -2144,29 +2299,99 @@ ul.statuses li.party {
   font-weight: 600;
 }
 
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sheet-head h2 {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 20px;
+}
+.sheet-head .count {
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.sheet-head .grow {
+  flex: 1;
+}
+.sheet-head .icon {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.blow {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: var(--bw) solid var(--hair);
+  border-inline-start: 4px solid var(--bad);
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.blow .kind {
+  color: var(--bad);
+  font-size: 12px;
+  font-weight: 600;
+}
+.hpchart {
+  margin: 0;
+}
+.hpchart svg {
+  display: block;
+  width: 100%;
+  height: 96px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.hpchart polyline {
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.hpchart figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+.recap small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
 .recap {
-  margin-top: 8px;
+  width: 100%;
   font-size: 13px;
 }
 .recap td,
 .recap th {
-  padding: 6px 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--hair);
+  text-align: start;
+  vertical-align: middle;
 }
-.recap td + td,
-.recap th + th {
-  padding-left: 12px;
+.recap thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
 }
-.recap td:nth-child(2),
-.recap td:nth-child(3),
-.recap th:nth-child(2),
-.recap th:nth-child(3) {
-  text-align: left;
+.recap .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 .recap .damage {
   color: var(--bad);
 }
 .recap .heal {
   color: var(--accent);
+}
+.recap .chip {
+  margin-inline-start: 4px;
 }
 .recap tr.lethal td {
   color: var(--strong);
