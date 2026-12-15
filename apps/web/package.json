@@ -11,7 +11,8 @@
   "dependencies": {
     "@lucide/vue": "^1.91.0",
     "@review/source-act": "*",
-    "vue": "^3.5"
+    "vue": "^3.5",
+    "vue-i18n": "^11.5.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6",

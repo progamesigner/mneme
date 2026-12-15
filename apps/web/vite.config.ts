@@ -5,8 +5,15 @@ import { VitePWA } from "vite-plugin-pwa";
 // The service worker precaches every built file (page, styles, scripts and the report worker) so the page opens and
 // reads logs offline after one visit. A new version waits until the user reloads from the page's prompt, so an open
 // page never loses the worker file it was built with. No manifest: offline use does not need installing.
-// Game icons are linked from XIVAPI (icons.ts) and cached on first use.
+// Game icons are linked from XIVAPI (icons.ts) and cached on first use; so are the action name files (i18n.ts),
+// which are large and needed only for the language shown.
 export default defineConfig({
+  // vue-i18n build flags: Composition API only, no devtools in production.
+  define: {
+    __VUE_I18N_FULL_INSTALL__: true,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
+  },
   plugins: [
     vue(),
     VitePWA({
@@ -26,6 +33,17 @@ export default defineConfig({
               cacheName: "xivapi-icons",
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 2000 },
+            },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && url.pathname.includes("/names/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "action-names",
+              cacheableResponse: { statuses: [200] },
+              // File names carry a content hash, so old versions only take space.
+              expiration: { maxEntries: 8 },
             },
           },
         ],

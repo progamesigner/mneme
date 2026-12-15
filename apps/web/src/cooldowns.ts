@@ -9,10 +9,10 @@ export const MIN_COOLDOWN_MS = 20000;
 export const READY_TOLERANCE_MS = 500;
 
 export type CooldownUse = Readonly<{
-  // The first action of a shared group (lowest id); actionIds lists all, names joined with "／".
+  // The first action of a shared group (lowest id); actionIds lists all, names as logged in the same order.
   actionId: number;
   actionIds: readonly number[];
-  name: string;
+  names: readonly string[];
   // Recast and charges are level-cap values (xivanalysis), not XIVAPI base ones.
   levelCap: boolean;
   recastMs: number;
@@ -163,7 +163,7 @@ export function cooldownUses(
       Object.freeze({
         actionId: k.actionId,
         actionIds: Object.freeze(members.map((m) => m.actionId)),
-        name: members.map((m) => m.name || "（無名稱）").join("／"),
+        names: Object.freeze(members.map((m) => m.name)),
         levelCap: k.levelCap,
         recastMs: recast,
         charges: max,

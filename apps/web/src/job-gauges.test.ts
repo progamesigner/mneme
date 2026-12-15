@@ -65,14 +65,15 @@ test("playerGauges replays a row with its deaths; other jobs and open windows gi
   ]);
   expect(playerGauges(window("WAR", undefined), 1)).toBeUndefined();
   expect(playerGauges(window("unknown", 10000), 1)).toBeUndefined();
-  expect(playerGauges(window("BRD", 10000), 1)?.missing).toBeTruthy();
+  expect(playerGauges(window("BRD", 10000), 1)?.missing).toEqual({
+    key: "brd",
+  });
 });
 
 test("a player below level 100 gets no gauges, only the reason; an unknown level is treated as 100", () => {
   expect(playerGauges(window("WAR", 10000, 50), 1)).toEqual({
     tracks: [],
-    missing:
-      "這場同步到 50 級；量譜規則是 100 級的（低等級的技能與增量不同），因此不推算。",
+    missing: { key: "synced", level: 50 },
   });
   expect(playerGauges(window("WAR", 10000, undefined), 1)?.tracks).toHaveLength(
     1,

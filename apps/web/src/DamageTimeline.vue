@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import GameIcon from "./GameIcon.vue";
+import { actionName } from "./i18n";
 import { actionIcon } from "./icons";
 import { personalAnalysis } from "./personal";
 import type { ReviveReport, WindowReport } from "./report";
@@ -13,12 +15,13 @@ import {
   windowPhases,
 } from "./timeline";
 
-// label names a player by number: "玩家 n", or the character name when the page shows names.
+// label names a player by number ("玩家 n" in zh-TW), or the character name when the page shows names.
 const props = defineProps<{
   window: WindowReport;
   label: (player: number) => string;
 }>();
 const emit = defineEmits<{ death: [index: number] }>();
+const { t, locale } = useI18n();
 
 // "team" or a player number.
 const who = ref<number | "team">("team");
@@ -53,7 +56,16 @@ defineExpose({
   },
 });
 
-const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
+const numberFormat = computed(
+  () => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
+);
+const number = { format: (n: number) => numberFormat.value.format(n) };
+const list = (items: readonly string[]) => items.join(t("listSep"));
+const skillName = (id: number, logged: string) =>
+  actionName(id, logged) || t("noName");
+// An enemy cast as "source：action" (the separator is the language's).
+const castName = (c: { source: string; actionId: number; action: string }) =>
+  `${c.source}${t("nameColon")}${skillName(c.actionId, c.action)}`;
 const clock = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 // Bars are capped so a long fight stays readable at 320 px.
@@ -105,8 +117,10 @@ const casts = computed(() => {
       lane,
       left: left(c.offsetMs),
       width: `${Math.max(0.3, ((to - c.offsetMs) / span.value) * 100)}%`,
-      label: `${clock(c.offsetMs)} ${c.source}：${c.action || "（無名稱）"}${
-        c.castMs ? `（詠唱 ${(c.castMs / 1000).toFixed(1)} 秒）` : ""
+      label: `${clock(c.offsetMs)} ${castName(c)}${
+        c.castMs
+          ? t("timeline.castTime", { s: (c.castMs / 1000).toFixed(1) })
+          : ""
       }${c.count > 1 ? ` ×${c.count}` : ""}`,
     };
   });
@@ -188,16 +202,28 @@ const infoText = computed(() => {
   const i = info.value;
   if (i === undefined || cursor.value === undefined) return "";
   return [
-    `${clock(cursor.value)}，這一秒 ${number.format(i.dps)} DPS`,
+    t("timeline.cursorDps", {
+      at: clock(cursor.value),
+      dps: number.format(i.dps),
+    }),
     i.hpShare === undefined
       ? ""
       : `${props.window.progress?.name} HP ${(i.hpShare * 100).toFixed(1)}%`,
-    i.casting.length > 0 ? `敵方詠唱 ${i.casting.join("、")}` : "",
-    i.buffs.length > 0 ? `團隊增益 ${i.buffs.join("、")}` : "",
-    i.last ? `上一個施放 ${i.last.name}（${clock(i.last.offsetMs)}）` : "",
+    i.casting.length > 0
+      ? t("timeline.cursorCasting", { list: list(i.casting.map(castName)) })
+      : "",
+    i.buffs.length > 0
+      ? t("timeline.cursorBuffs", { list: list(i.buffs) })
+      : "",
+    i.last
+      ? t("timeline.cursorLast", {
+          name: skillName(i.last.actionId, i.last.name),
+          at: clock(i.last.offsetMs),
+        })
+      : "",
   ]
     .filter(Boolean)
-    .join("；");
+    .join(t("partSep"));
 });
 const setEdge = (edge: 0 | 1, seconds: string) => {
   const value = Math.min(span.value, Math.max(0, Number(seconds) * 1000));
@@ -215,13 +241,13 @@ const stats = computed(() => {
 });
 const jobOf = (player: number) => {
   const job = props.window.rows.find((r) => r.player === player)?.abbreviation;
-  return job === undefined || job === "unknown" ? "未知" : job;
+  return job === undefined || job === "unknown" ? t("unknownJob") : job;
 };
 // The chosen player's casts: one row of all GCDs, then one row per skill (GCDs, abilities, others; most cast
 // first within each); rows past MAX_SKILLS are counted, not drawn.
 const MAX_SKILLS = 14;
 const KIND_ORDER = { gcd: 0, ogcd: 1, other: 2 } as const;
-const KIND_TEXT = { gcd: "GCD", ogcd: "能力技", other: "其他" } as const;
+
 const track = computed(() => {
   if (who.value === "team") return undefined;
   const mine = personalAnalysis(props.window, who.value);
@@ -239,13 +265,27 @@ const track = computed(() => {
   const idle = (mine.idle?.gaps ?? []).map((g) => ({
     left: left(g.offsetMs),
     width: `${(g.idleMs / span.value) * 100}%`,
-    title: `${clock(g.offsetMs)} 起空轉 ${(g.idleMs / 1000).toFixed(1)} 秒${g.long ? "（可能是轉場或機制）" : ""}`,
+    title:
+      t("timeline.idleTitle", {
+        at: clock(g.offsetMs),
+        s: (g.idleMs / 1000).toFixed(1),
+      }) + (g.long ? t("timeline.idleLong") : ""),
   }));
   // GCD windows with too many abilities, underlined on the first GCD row.
   const weaves = mine.weaves.map((w) => ({
     left: left(w.fromMs),
     width: `${((w.toMs - w.fromMs) / span.value) * 100}%`,
-    title: `${clock(w.fromMs)} 插了 ${w.weaves} 個能力技（可插 ${w.allowed} 個），下一個 GCD 晚了 ${(w.delayMs / 1000).toFixed(1)} 秒${w.long ? "（可能是機制）" : ""}`,
+    title:
+      t(
+        "timeline.weaveTitle",
+        {
+          at: clock(w.fromMs),
+          weaves: w.weaves,
+          allowed: w.allowed,
+          s: (w.delayMs / 1000).toFixed(1),
+        },
+        w.weaves,
+      ) + (w.long ? t("timeline.weaveLong") : ""),
   }));
   // Stretches where a cooldown sat ready, drawn on that skill's row.
   const held = new Map(
@@ -253,7 +293,7 @@ const track = computed(() => {
       const spans = u.held.map(([a, b]) => ({
         left: left(a),
         width: `${((b - a) / span.value) * 100}%`,
-        title: `${clock(a)}–${clock(b)} 冷卻已轉好未使用`,
+        title: t("timeline.heldTitle", { from: clock(a), to: clock(b) }),
       }));
       // Every action of a shared group shows the group's held stretches.
       return u.actionIds.map((id) => [id, spans] as const);
@@ -267,8 +307,8 @@ const track = computed(() => {
             {
               key: "all-gcd",
               icon: undefined,
-              name: "全部 GCD",
-              kind: "GCD",
+              name: t("timeline.allGcd"),
+              kind: t("kind.gcd"),
               type: "gcd",
               held: [],
               casts: all.length,
@@ -279,8 +319,8 @@ const track = computed(() => {
       ...skills.slice(0, MAX_SKILLS).map((k) => ({
         key: `${k.pet}:${k.actionId}`,
         icon: k.pet ? undefined : actionIcon(k.actionId),
-        name: `${k.name || "（無名稱）"}${k.pet ? "（寵物）" : ""}`,
-        kind: KIND_TEXT[k.kind],
+        name: skillName(k.actionId, k.name) + (k.pet ? t("pet") : ""),
+        kind: t(`kind.${k.kind}`),
         type: k.kind,
         casts: k.casts,
         held: k.pet ? [] : (held.get(k.actionId) ?? []),
@@ -303,38 +343,62 @@ const gauges = computed(() => {
     (Math.min(span.value, Math.max(0, t)) / span.value) * 1000;
   const width = (a: number, b: number) => `${((b - a) / span.value) * 100}%`;
   return {
-    missing: g.missing,
-    rows: g.tracks.map((t) => {
-      const y = (v: number) => 10 - (v / t.max) * 10;
-      const [first, ...rest] = t.steps;
-      const d = t.timer
+    missing:
+      g.missing &&
+      t(`gaugeMissing.${g.missing.key}`, { level: g.missing.level }),
+    rows: g.tracks.map((track) => {
+      const y = (v: number) => 10 - (v / track.max) * 10;
+      const [first, ...rest] = track.steps;
+      const d = track.timer
         ? ""
         : `M0 ${y(first?.[1] ?? 0)}${rest.map(([time, v]) => ` H${x(time)} V${y(v)}`).join("")} H1000`;
-      const unit = t.timer ? "秒" : "";
-      const wasted = t.timer ? Math.round(t.wasted / 1000) : t.wasted;
+      const unit = track.timer ? t("timeline.secondUnit") : "";
+      const wasted = track.timer
+        ? Math.round(track.wasted / 1000)
+        : track.wasted;
+      const name = t(`gauge.${track.key}`);
       return {
-        key: t.key,
-        name: t.name,
-        timer: t.timer,
+        key: track.key,
+        name,
+        timer: track.timer,
         d,
-        summary: t.timer
-          ? `斷了 ${t.down.length} 次`
-          : `溢出 ${gaugeAmount(wasted)}${unit}`,
+        summary: track.timer
+          ? t(
+              "timeline.gaugeBroken",
+              { n: track.down.length },
+              track.down.length,
+            )
+          : t("timeline.gaugeWasted", { n: gaugeAmount(wasted), unit }),
         title:
-          `${t.name}：產生 ${gaugeAmount(t.timer ? Math.round(t.generated / 1000) : t.generated)}${unit}` +
-          (t.timer ? "" : `，使用 ${t.spent}`) +
-          `，溢出 ${gaugeAmount(wasted)}${unit}` +
-          (t.shortfall > 0
-            ? `；有 ${t.shortfall} 的使用找不到來源（可能是開怪前累積的量）`
+          t("timeline.gaugeGenerated", {
+            name,
+            n: gaugeAmount(
+              track.timer
+                ? Math.round(track.generated / 1000)
+                : track.generated,
+            ),
+            unit,
+          }) +
+          (track.timer ? "" : t("timeline.gaugeSpent", { n: track.spent })) +
+          t("timeline.gaugeWastedPart", { n: gaugeAmount(wasted), unit }) +
+          (track.shortfall > 0
+            ? t("timeline.gaugeShortfall", { n: track.shortfall })
             : ""),
-        wastes: t.wastes.map(([time, amount]) => ({
+        wastes: track.wastes.map(([time, amount]) => ({
           left: left(time),
-          title: `${clock(time)} 溢出 ${gaugeAmount(t.timer ? Math.round(amount / 1000) : amount)}${unit}`,
+          title: `${clock(time)} ${t("timeline.gaugeWasted", {
+            n: gaugeAmount(track.timer ? Math.round(amount / 1000) : amount),
+            unit,
+          })}`,
         })),
-        down: t.down.map(([a, b]) => ({
+        down: track.down.map(([a, b]) => ({
           left: left(a),
           width: width(a, b),
-          title: `${clock(a)}–${clock(b)} ${t.name}中斷`,
+          title: t("timeline.gaugeDown", {
+            from: clock(a),
+            to: clock(b),
+            name,
+          }),
         })),
       };
     }),
@@ -343,10 +407,9 @@ const gauges = computed(() => {
 // Rows left out of the timeline and why (timelineGaps), plus the gauge rows for a job without rules.
 const gaps = computed(() => {
   const player = who.value === "team" ? undefined : who.value;
-  const list = timelineGaps(props.window, player);
-  if (player !== undefined && !gauges.value)
-    list.push("職業量譜：職業不明或是基本職業，沒有量譜規則");
-  return list;
+  const keys = timelineGaps(props.window, player).map((key) => t(`gap.${key}`));
+  if (player !== undefined && !gauges.value) keys.push(t("timeline.noGauge"));
+  return keys;
 });
 // The main target's HP share at the end of each second, as an SVG polyline over the bars.
 const hpLine = computed(() => {
@@ -360,11 +423,22 @@ const hpLine = computed(() => {
   });
   return points.join(" ");
 });
+const plotTitle = computed(() =>
+  t("timeline.plotTitle", {
+    who: who.value === "team" ? t("timeline.team") : props.label(who.value),
+  }),
+);
 const reviveText = (r: ReviveReport) =>
-  `${props.label(r.player)} 在 ${clock(r.offsetMs)} 復活` +
+  t("timeline.revive", {
+    player: props.label(r.player),
+    at: clock(r.offsetMs),
+  }) +
   (r.raiser === undefined || r.raiseOffsetMs === undefined
-    ? "（沒有記到復活技能）"
-    : `（${props.label(r.raiser)} 在 ${clock(r.raiseOffsetMs)} 施放）`);
+    ? t("timeline.reviveNone")
+    : t("timeline.reviveBy", {
+        raiser: props.label(r.raiser),
+        at: clock(r.raiseOffsetMs),
+      }));
 // A death after the end sits at the right edge.
 const left = (offsetMs: number) =>
   `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
@@ -373,48 +447,50 @@ const left = (offsetMs: number) =>
   <div v-if="chart" class="timeline">
     <div class="controls">
       <label>
-        顯示
+        {{ t("timeline.show") }}
         <select v-model="who">
-          <option value="team">全隊</option>
+          <option value="team">{{ t("timeline.team") }}</option>
           <option
             v-for="row in window.rows"
             :key="row.player"
             :value="row.player"
           >
             {{ label(row.player) }}（{{
-              row.abbreviation === "unknown" ? "未知" : row.abbreviation
+              row.abbreviation === "unknown"
+                ? t("unknownJob")
+                : row.abbreviation
             }}）
           </option>
         </select>
       </label>
       <span
-        >每 {{ chart.binMs / 1000 }} 秒平均 DPS，最高
-        {{ number.format(chart.max)
-        }}<template v-if="hpLine"
-          >；白線是{{ window.progress?.name }}的 HP（0–100%）</template
-        ><template v-if="window.deaths.length > 0"
-          >；紅點是死亡（點開看死前經過）</template
-        ><template v-if="window.revives.length > 0"
-          >；綠色菱形是復活</template
-        ></span
+        >{{
+          t("timeline.legend", {
+            s: chart.binMs / 1000,
+            max: number.format(chart.max),
+          })
+        }}<template v-if="hpLine">{{
+          t("timeline.legendHp", { name: window.progress?.name })
+        }}</template><template v-if="window.deaths.length > 0">{{
+          t("timeline.legendDeaths")
+        }}</template><template v-if="window.revives.length > 0">{{
+          t("timeline.legendRevives")
+        }}</template></span
       >
     </div>
     <p class="readout">
-      {{
-        infoText ||
-        "把游標移到圖上，或選取下方的時間軸後用方向鍵，可看同一時間各列的狀況。"
-      }}
+      {{ infoText || t("timeline.hint") }}
     </p>
     <div
       ref="stack"
       class="stack"
       tabindex="0"
       role="slider"
-      aria-label="時間游標（方向鍵移動，Shift 一次 10 秒；[ 和 ] 設定區間起點與終點）"
+      :aria-label="t('timeline.cursorLabel')"
       aria-valuemin="0"
       :aria-valuemax="Math.round(span / 1000)"
       :aria-valuenow="cursor === undefined ? 0 : Math.round(cursor / 1000)"
-      :aria-valuetext="infoText || '未放置游標'"
+      :aria-valuetext="infoText || t('timeline.noCursor')"
       @pointermove="hover"
       @keydown="key"
     >
@@ -441,7 +517,7 @@ const left = (offsetMs: number) =>
           }"
         ></div>
         <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
-          <title>{{ who === "team" ? "全隊" : label(who) }}的每秒傷害</title>
+          <title>{{ plotTitle }}</title>
           <rect
             v-for="(bar, i) in chart.bars"
             :key="i"
@@ -460,8 +536,18 @@ const left = (offsetMs: number) =>
           type="button"
           class="marker"
           :style="{ left: left(d.offsetMs) }"
-          :aria-label="`${label(d.player)} 在 ${clock(d.offsetMs)} 死亡，查看死前經過`"
-          :title="`${label(d.player)} 死亡（${clock(d.offsetMs)}）`"
+          :aria-label="
+            t('timeline.deathMarker', {
+              player: label(d.player),
+              at: clock(d.offsetMs),
+            })
+          "
+          :title="
+            t('timeline.deathTitle', {
+              player: label(d.player),
+              at: clock(d.offsetMs),
+            })
+          "
           @click="emit('death', i)"
         ></button>
         <span
@@ -503,7 +589,7 @@ const left = (offsetMs: number) =>
       </div>
       <div v-if="window.downtime.length > 0" class="track">
         <div class="skill">
-          <span class="name">敵人都無法選取</span>
+          <span class="name">{{ t("timeline.downtime") }}</span>
           <span class="ticks" aria-hidden="true">
             <b
               v-for="([ from, to ], i) in window.downtime"
@@ -513,13 +599,18 @@ const left = (offsetMs: number) =>
                 left: left(from),
                 width: `${((to - from) / span) * 100}%`,
               }"
-              :title="`${clock(from)}–${clock(to)} 敵人都無法選取，不算 GCD 空轉與冷卻延遲`"
+              :title="
+                t('timeline.downtimeTitle', {
+                  from: clock(from),
+                  to: clock(to),
+                })
+              "
             ></b>
           </span>
         </div>
       </div>
       <div v-if="window.buffBands.length > 0" class="track">
-        <p>團隊增益（任一位玩家身上有就算，同一增益的不同 id 合併）</p>
+        <p>{{ t("timeline.buffs") }}</p>
         <div v-for="b in window.buffBands" :key="b.name" class="skill">
           <span class="name" :title="b.name">{{ b.name }}</span>
           <span class="ticks" aria-hidden="true">
@@ -536,11 +627,7 @@ const left = (offsetMs: number) =>
         </div>
       </div>
       <div v-if="track" class="track">
-        <p>
-          {{ label(who as number) }} 的施放（第一列是全部 GCD，紅色區段是超過 2
-          秒的 GCD 空轉，黃色底線是插了太多能力技的 GCD；接著每列一個技能，依
-          GCD、能力技、其他排列，各組內依次數排序；淡橘色區段是冷卻已轉好但還沒用）
-        </p>
+        <p>{{ t("timeline.casts", { player: label(who as number) }) }}</p>
         <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
           <span class="name" :title="`${r.name}（${r.kind}）`"
             ><GameIcon :src="r.icon" :size="14" />{{ r.name }} ·
@@ -574,13 +661,10 @@ const left = (offsetMs: number) =>
           </span>
         </div>
         <p v-if="track.hidden > 0">
-          另有 {{ track.hidden }} 個技能未畫出，完整清單在成員表展開的技能表。
+          {{ t("timeline.hiddenSkills", { n: track.hidden }, track.hidden) }}
         </p>
         <template v-if="track.statuses.list.length > 0">
-          <p>
-            {{ label(who as number) }}
-            身上的狀態（綠色是這場有人用過的減傷，藍色是其他狀態；團隊增益與幾乎整場都在的狀態不列）
-          </p>
+          <p>{{ t("timeline.statuses", { player: label(who as number) }) }}</p>
           <div
             v-for="st in track.statuses.list"
             :key="st.effectId"
@@ -588,8 +672,13 @@ const left = (offsetMs: number) =>
           >
             <span
               class="name"
-              :title="`${st.name}：${Math.round(st.share * 100)}% 的時間`"
-              >{{ st.name || "（無名稱）" }} ·
+              :title="
+                t('timeline.statusShare', {
+                  name: st.name,
+                  share: Math.round(st.share * 100),
+                })
+              "
+              >{{ st.name || t("noName") }} ·
               {{ Math.round(st.share * 100) }}%</span
             >
             <span class="ticks" aria-hidden="true">
@@ -606,15 +695,18 @@ const left = (offsetMs: number) =>
             </span>
           </div>
           <p v-if="track.statuses.hidden > 0">
-            另有 {{ track.statuses.hidden }}
-            個狀態未畫出，完整清單在成員表展開的「狀態覆蓋率」。
+            {{
+              t(
+                "timeline.hiddenStatuses",
+                { n: track.statuses.hidden },
+                track.statuses.hidden,
+              )
+            }}
           </p>
         </template>
         <template v-if="gauges">
           <p v-if="gauges.rows.length > 0">
-            {{ label(who as number) }}
-            的職業量譜（由施放推算，依 100
-            級規則；紅點是溢出，紅色區段是持續效果中斷）
+            {{ t("timeline.gauges", { player: label(who as number) }) }}
           </p>
           <div v-for="g in gauges.rows" :key="g.key" class="skill gauge">
             <span class="name" :title="g.title"
@@ -649,48 +741,55 @@ const left = (offsetMs: number) =>
         </template>
       </div>
     </div>
-    <p v-if="gaps.length > 0" class="gaps">沒有畫出：{{ gaps.join("；") }}。</p>
+    <p v-if="gaps.length > 0" class="gaps">
+      {{ t("timeline.gaps", { list: gaps.join(t("partSep")) }) }}
+    </p>
     <div class="range">
-      <span>區間（秒）</span>
+      <span>{{ t("timeline.range") }}</span>
       <input
         type="number"
         min="0"
         :max="Math.ceil(span / 1000)"
         step="1"
-        aria-label="區間開始（秒）"
+        :aria-label="t('timeline.rangeStart')"
         :value="range ? Math.round(range[0] / 1000) : ''"
-        placeholder="開始"
+        :placeholder="t('timeline.start')"
         @change="setEdge(0, ($event.target as HTMLInputElement).value)"
       >
-      <span>到</span>
+      <span>{{ t("timeline.to") }}</span>
       <input
         type="number"
         min="0"
         :max="Math.ceil(span / 1000)"
         step="1"
-        aria-label="區間結束（秒）"
+        :aria-label="t('timeline.rangeEnd')"
         :value="range ? Math.round(range[1] / 1000) : ''"
-        placeholder="結束"
+        :placeholder="t('timeline.end')"
         @change="setEdge(1, ($event.target as HTMLInputElement).value)"
       >
       <button v-if="range" type="button" @click="range = undefined">
-        清除區間
+        {{ t("timeline.clearRange") }}
       </button>
-      <span v-else>或在圖上拖曳選取</span>
+      <span v-else>{{ t("timeline.drag") }}</span>
     </div>
     <div v-if="stats" class="stats" aria-live="polite">
       <p>
-        {{ clock(stats.startMs) }}–{{ clock(stats.endMs) }}：全隊
-        {{ number.format(stats.dps) }} DPS，傷害
-        {{ number.format(stats.damage) }}（以整秒計）
+        {{
+          t("timeline.rangeStats", {
+            from: clock(stats.startMs),
+            to: clock(stats.endMs),
+            dps: number.format(stats.dps),
+            damage: number.format(stats.damage),
+          })
+        }}
       </p>
       <table>
         <thead>
           <tr>
-            <th>成員</th>
-            <th>傷害</th>
+            <th>{{ t("timeline.member") }}</th>
+            <th>{{ t("timeline.damage") }}</th>
             <th>DPS</th>
-            <th>占比</th>
+            <th>{{ t("timeline.share") }}</th>
           </tr>
         </thead>
         <tbody>
@@ -705,8 +804,9 @@ const left = (offsetMs: number) =>
     </div>
     <details v-if="casts.list.length > 0">
       <summary>
-        敵方詠唱 {{ casts.list.length }} 次（圖下方的橘色條；同名技能 0.5
-        秒內同時開始的算一次，標 ×數量）
+        {{
+          t("timeline.enemyCasts", { n: casts.list.length }, casts.list.length)
+        }}
       </summary>
       <ol>
         <li v-for="(c, i) in casts.list" :key="i">{{ c.label }}</li>

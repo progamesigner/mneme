@@ -28,7 +28,6 @@ const status = (effectId: number, spans: [number, number][]) =>
 // A beast-gauge-like spec: Maim +10 on combo, Infuriate +50, Fell Cleave -50 (free under 1177).
 const beast: GaugeSpec = {
   key: "beast",
-  name: "獸魂",
   max: 100,
   rules: [
     { ids: [37], on: "combo", delta: 10 },
@@ -75,7 +74,6 @@ test("simulateGauge spends, counts a shortfall and makes spends free under a sta
 test("simulateGauge counts pet hits, ticks, GCD hits under a status, and empties on death", () => {
   const spec: GaugeSpec = {
     key: "x",
-    name: "x",
     max: 100,
     initial: 20,
     rules: [{ ids: [], on: "pet-hit", delta: 5 }],
@@ -107,7 +105,6 @@ test("simulateGauge counts pet hits, ticks, GCD hits under a status, and empties
 test("a timer gauge extends up to its cap and records when it ran out", () => {
   const darkside: GaugeSpec = {
     key: "darkside",
-    name: "暗黑",
     max: 60000,
     timer: true,
     rules: [{ ids: [16470], on: "hit", delta: 30000 }],
@@ -134,7 +131,6 @@ test("a timer gauge extends up to its cap and records when it ran out", () => {
 test("a paused tick stops at the cap, restarts at the next spend and counts the stopped time", () => {
   const lily: GaugeSpec = {
     key: "lily",
-    name: "百合",
     max: 3,
     rules: [{ ids: [1], on: "cast", delta: -1 }],
     tick: { everyMs: 20000, amount: 1, pauseAtCap: true },
@@ -159,7 +155,6 @@ test("a paused tick stops at the cap, restarts at the next spend and counts the 
 test("refill loses what was left; all spends everything; onlyWith and pet-cast", () => {
   const spec: GaugeSpec = {
     key: "x",
-    name: "x",
     max: 100,
     rules: [
       { ids: [1], on: "cast", delta: 3, refill: true },
@@ -188,7 +183,6 @@ test("refill loses what was left; all spends everything; onlyWith and pet-cast",
 test("simulateGauges halves a gain from the other gauge's value and ticks under a status", () => {
   const white: GaugeSpec = {
     key: "white",
-    name: "白",
     max: 100,
     rules: [
       {
@@ -204,7 +198,6 @@ test("simulateGauges halves a gain from the other gauge's value and ticks under 
   };
   const black: GaugeSpec = {
     key: "black",
-    name: "黑",
     max: 100,
     rules: [],
     statusTick: { status: 5, everyMs: 3000, amount: 20, max: 5 },

@@ -88,6 +88,8 @@ export type RecapReport = Readonly<{
   // From the death; negative.
   offsetMs: number;
   kind: "action" | "dot" | "hot";
+  // Action id for an action, effect id for a tick.
+  actionId: number;
   // Action name as logged; empty for DoT/HoT ticks.
   name: string;
   source: DeathSource;
@@ -180,6 +182,7 @@ export type ReviveReport = Readonly<{
 export type EnemyCast = Readonly<{
   offsetMs: number;
   source: string;
+  actionId: number;
   action: string;
   castMs: number | undefined;
 }>;
@@ -553,6 +556,7 @@ export function buildReport(
                   Object.freeze({
                     offsetMs: e.timeMs - death.timeMs,
                     kind: e.kind,
+                    actionId: e.id,
                     name: e.name,
                     source: sourceOf(e.sourceId, e.sourceName),
                     damage: e.damage,
@@ -702,6 +706,7 @@ export function buildReport(
             Object.freeze({
               offsetMs: b.timeMs - startMs,
               source: b.sourceName,
+              actionId: b.actionId,
               action: b.actionName,
               castMs: b.castMs,
             }),

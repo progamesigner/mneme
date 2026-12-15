@@ -2,7 +2,7 @@
 
 讓 FFXIV 玩家在自己的瀏覽器打開 ACT 紀錄，從團隊表現找到值得回看的時間點，再查看個人操作建議。
 
-紀錄只在瀏覽器內讀取，不會上傳。第一次開啟後可離線使用。目前只驗證過繁中伺服器 7.3、ACT 外掛 3.0.3.7 的紀錄（見 [docs/support.md](docs/support.md)）。
+紀錄只在瀏覽器內讀取，不會上傳。第一次開啟後可離線使用。介面有繁中、簡中、英文與日文（簡中、英文、日文是待審的譯文），技能名稱跟著語言切換。目前只驗證過繁中伺服器 7.3、ACT 外掛 3.0.3.7 的紀錄（見 [docs/support.md](docs/support.md)）。
 
 ## 本機開發
 
@@ -12,6 +12,8 @@
 npm ci
 npm run dev
 ```
+
+技能名稱檔（`apps/web/public/names`）由 `scripts/gen-name-data.mjs` 產生，用法寫在檔案開頭。
 
 執行 `npm run check` 會依序檢查 Biome、TypeScript、各工作區測試和正式建置。執行 `npm run format` 可套用格式。網站輸出在 `apps/web/dist`。
 

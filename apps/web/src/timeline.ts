@@ -99,12 +99,18 @@ export type CursorInfo = Readonly<{
   dps: number;
   // Main target HP share at the end of that bucket (BossProgress.curve); undefined without a curve.
   hpShare: number | undefined;
-  // Enemy casts whose bar covers the moment, as "source：action", once each.
-  casting: readonly string[];
+  // Enemy casts whose bar covers the moment, once per source and action.
+  casting: readonly Readonly<{
+    source: string;
+    actionId: number;
+    action: string;
+  }>[];
   // Party buff columns with any player under them at the moment.
   buffs: readonly string[];
   // The player's latest own cast at or before the moment; undefined for the team or before the first cast.
-  last: Readonly<{ name: string; offsetMs: number }> | undefined;
+  last:
+    | Readonly<{ actionId: number; name: string; offsetMs: number }>
+    | undefined;
 }>;
 
 // What every lane of the timeline shows at one moment (ms from the window start), for the shared cursor.
@@ -124,25 +130,29 @@ export function cursorInfo(
       : window.series?.players.find((p) => p.player === who)?.buckets;
   const p = window.progress;
   const hp = p?.curve?.[Math.min(bucket, p.curve.length - 1)];
-  const casting = new Set<string>();
+  const casting = new Map<string, CursorInfo["casting"][number]>();
   for (const c of window.enemyCasts)
     if (
       c.castMs !== undefined &&
       c.offsetMs <= atMs &&
       atMs <= c.offsetMs + c.castMs
     )
-      casting.add(`${c.source}：${c.action || "（無名稱）"}`);
-  let last: { name: string; offsetMs: number } | undefined;
+      casting.set(`${c.source}\0${c.actionId}\0${c.action}`, {
+        source: c.source,
+        actionId: c.actionId,
+        action: c.action,
+      });
+  let last: { actionId: number; name: string; offsetMs: number } | undefined;
   if (who !== "team")
     for (const k of window.rows.find((r) => r.player === who)?.skills ?? [])
       for (const t of k.times)
         if (t <= atMs && (last === undefined || t > last.offsetMs))
-          last = { name: k.name, offsetMs: t };
+          last = { actionId: k.actionId, name: k.name, offsetMs: t };
   return Object.freeze({
     bucket,
     dps: ((buckets?.[bucket] ?? 0) * 1000) / step,
     hpShare: hp === undefined || !p?.maxHp ? undefined : hp / p.maxHp,
-    casting: [...casting],
+    casting: [...casting.values()],
     buffs: window.buffBands
       .filter((b) => b.spans.some(([a, z]) => a <= atMs && atMs < z))
       .map((b) => b.name),
@@ -245,22 +255,19 @@ export function statusesAt(
 }
 
 // Timeline rows that are not drawn for a window (and, for a player, on the personal track), each with the
-// reason; the page lists them so an empty part of the timeline never goes unexplained.
+// reason as a message key (gap.<key>); the page lists them so an empty part of the timeline never goes unexplained.
 export function timelineGaps(w: WindowReport, player?: number): string[] {
   const gaps: string[] = [];
-  if (!w.progress) gaps.push("敵人 HP 線：沒有被玩家打到的敵人");
-  else if (!w.progress.curve) gaps.push("敵人 HP 線：主要目標沒有逐秒 HP 紀錄");
-  if (w.enemyCasts.length === 0)
-    gaps.push("敵方詠唱：紀錄裡沒有敵人的詠唱（20 行）");
-  if (w.downtime.length === 0)
-    gaps.push("無法選取時段：這場敵人沒有全部無法選取的時候");
-  if (w.buffBands.length === 0) gaps.push("團隊增益：沒有隊員身上有團隊增益");
+  if (!w.progress) gaps.push("hpNone");
+  else if (!w.progress.curve) gaps.push("hpCurve");
+  if (w.enemyCasts.length === 0) gaps.push("casts");
+  if (w.downtime.length === 0) gaps.push("downtime");
+  if (w.buffBands.length === 0) gaps.push("buffs");
   const row =
     player === undefined ? undefined : w.rows.find((r) => r.player === player);
   if (!row) return gaps;
-  if (row.skills.length === 0)
-    gaps.push("施放：這場沒有這位玩家的施放紀錄（可能在隊伍名單中但沒有出手）");
+  if (row.skills.length === 0) gaps.push("playerCasts");
   if (personalStatuses(row, mitigationNames(w.rows)).list.length === 0)
-    gaps.push("狀態：沒有可畫的狀態（團隊增益與幾乎整場都在的狀態不列）");
+    gaps.push("statuses");
   return gaps;
 }

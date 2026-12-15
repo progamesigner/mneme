@@ -27,3 +27,10 @@ a6763f1ad063eb10（取得日期 2026-12-15）。職業圖示是 062101–062143�
   瀏覽器會向 XIVAPI 送出圖示路徑與使用者的 IP（不送 referrer，也不送紀錄內容），頁尾已說明。
   這不是法律意見；Square Enix 要求移除時，把 `GameIcon` 改成不顯示即可全部撤下。
 - 頁面只把圖示當成文字旁的裝飾：圖示缺少或離線時沒有快取，文字照常顯示。
+
+## 技能名稱
+
+`apps/web/public/names/*.json` 由 `scripts/gen-name-data.mjs` 產生，只有技能編號與名稱。英文與日文取自 XIVAPI v2 的 Action 表
+（game data version a6763f1ad063eb10，取得日期 2026-12-15）；繁中與簡中取自 thewakingsands/ffxiv-datamining-tc 與 ffxiv-datamining-cn 的 Action.csv
+（ver 2026.11.05.0000.0000 與 ver 2026.11.25.0000.0000）。名稱是《FINAL FANTASY XIV》遊戲內的文字，著作權屬於 SQUARE ENIX，
+兩個 datamining 專案也沒有另外授權。素材使用規範涵蓋「遊戲內顯示的文字」的非商業使用；Square Enix 要求移除時，刪掉這些檔案，頁面會改顯示紀錄裡的名稱。

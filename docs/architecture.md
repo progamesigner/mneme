@@ -566,6 +566,27 @@
 - 切換只改 meta，不重新計算或重繪報表，所以選取的場次、個人頁與區間都保留。其他分頁改了設定會透過 `storage` 事件同步；系統設定改變時選單上的「目前」跟著更新。
 - 淺色的文字色在 `--bg` 與 `--panel` 上都至少 4.5:1，圖形填色至少 3:1；深色沿用 1.0 的色值（兩個只差一個色碼的橘色合為 `--hold`）。`--line` 兩種模式都約 1.5:1，只用於分隔線與輸入框外框，和 1.0 一樣。
 
+### 介面語言與技能名稱（1.1）
+
+- 介面用 vue-i18n（Composition API）。zh-TW 是原文，打包在主程式裡，也是缺字時的備援；zh-CN、en、ja 第一次選用時才載入（各自一個小 chunk，仍在 precache 內）。
+  頁面等選定語言的訊息載入後才掛載，不會先閃一下別的語言。`html lang` 與 `document.title` 跟著換。
+- 預設跟隨瀏覽器：`navigator.languages` 依序找第一個支援的語言；zh-TW、zh-HK、zh-MO 與 zh-Hant 用繁中，其他 zh 用簡中，都不符合就用繁中（假設：
+  使用者多半在繁中服）。頁尾「語言」只有選定語言時才寫入 localStorage（`locale`），選回跟隨瀏覽器就刪除；其他分頁透過 `storage` 事件同步。
+- 切換只換文字與數字格式，報表不重算，選取的場次、個人頁、區間與游標都保留。數字、時間用 `Intl` 依語言格式化。
+- 分析模組不產生文字：`timelineGaps` 回傳訊息代碼（gap._），量譜規格只有 key（名稱在 gauge._），`playerGauges` 的 missing 是 `{ key, level }`，
+  `cursorInfo` 的詠唱與上一個施放帶技能編號。`CooldownUse.names` 是各技能紀錄裡的名稱。報表的死前經過與敵方詠唱多帶 `actionId`，
+  拿掉這兩個欄位後報表雜湊與先前相同。
+- 技能名稱：`scripts/gen-name-data.mjs` 把每種語言的 Action 表（所有有名稱的列，約 4 萬到 4.5 萬筆）寫成 `apps/web/public/names/<語言>-<內容雜湊>.json`
+  與 `name-files.ts`。繁中、簡中取自 thewakingsands/ffxiv-datamining-tc、-cn 的 Action.csv，英文、日文取自 XIVAPI v2（來源與版本寫在 name-files.ts）。
+  頁面只抓目前語言的檔案（約 1 MB），由 service worker 在第一次使用時快取（`action-names`，CacheFirst，不在 precache 內）；
+  載入前或查不到時顯示紀錄裡的名稱。技能表、個人軌道、冷卻、防禦技能、死前經過、敵方詠唱與游標說明都用 `actionName`。狀態名稱仍是紀錄裡的名稱。
+  三份繁中紀錄裡 597 個玩家技能名稱都和繁中檔一致，所以繁中畫面除了未使用的防禦技能（以前顯示英文名稱）以外不變。
+- 譯文：zh-CN、en、ja 是草稿，頁尾標示「譯文待審稿」，由獨立的 Codex 審稿。i18n.test.ts 檢查四種語言的 key 與預留位置一致、沒有 vue-i18n 的連結字元 `@`，
+  而且只有帶數量呼叫的訊息才有複數形式（vue-i18n 會去掉 `|` 兩側的空白，所以複數形式不能以空白開頭）。
+- 驗證：繁中畫面在新舊版逐字比對（團隊總覽、玩家 1、玩家 2，含 title 與 aria-label），差異只有語言選單、技能名稱來源說明與防禦技能的繁中名稱。
+  Codex 審稿三輪（最後一輪 Another round: no）。審稿也改正了繁中原文的量譜名稱（天龍眼、風纏、魔猿／盜龍／猛虎功力）、鬥氣說明的「義結金蘭」，
+  以及個人軌道「另有 N 個…」指向個人分析的說明。
+
 ### 窄螢幕與鍵盤
 
 - 表格外層 `.scroll` 是 inline-size 容器。檔案清單在容器窄於 480px 時改成一列一張卡片，欄名由 `data-label` 補在值前面（Modern Web Guidance 的 responsive table 做法）。

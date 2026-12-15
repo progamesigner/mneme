@@ -387,6 +387,7 @@ test("each death lists what hit or healed the player before it, sources anonymiz
     {
       offsetMs: -4000,
       kind: "action",
+      actionId: 43988,
       name: "Strike",
       source: { kind: "player", player: 1 },
       damage: 0,
@@ -397,6 +398,7 @@ test("each death lists what hit or healed the player before it, sources anonymiz
     {
       offsetMs: -3000,
       kind: "action",
+      actionId: 43988,
       name: "Strike",
       source: { kind: "enemy", name: "Caster" },
       damage: 50000,
@@ -718,8 +720,20 @@ test("windows list enemies' cast bars from the window start; players' bars are l
     ),
   );
   expect(report.windows[0]?.enemyCasts).toEqual([
-    { offsetMs: 1000, source: "Boss", action: "大技", castMs: 3700 },
-    { offsetMs: 3000, source: "Boss", action: "大技", castMs: undefined },
+    {
+      offsetMs: 1000,
+      source: "Boss",
+      actionId: 43962,
+      action: "大技",
+      castMs: 3700,
+    },
+    {
+      offsetMs: 3000,
+      source: "Boss",
+      actionId: 43962,
+      action: "大技",
+      castMs: undefined,
+    },
   ]);
 });
 
@@ -727,6 +741,7 @@ test("mergeCasts joins one source's same action started within 500 ms", () => {
   const c = (offsetMs: number, action = "A", source = "Boss") => ({
     offsetMs,
     source,
+    actionId: 1,
     action,
     castMs: 3000,
   });
@@ -1015,7 +1030,7 @@ test("cooldownUses models a shared group's charges once", () => {
   expect([
     u?.actionId,
     u?.actionIds,
-    u?.name,
+    u?.names,
     u?.uses,
     u?.possible,
     u?.held,
@@ -1023,7 +1038,7 @@ test("cooldownUses models a shared group's charges once", () => {
   ]).toEqual([
     16498,
     [16498, 16499],
-    "a16498／a16499",
+    ["a16498", "a16499"],
     3,
     5,
     [
@@ -1228,10 +1243,16 @@ test("cursorInfo reads every lane at one moment", () => {
     },
     progress: { name: "B", hp: 10, maxHp: 1000, curve: [1000, 800, 10] },
     enemyCasts: [
-      { offsetMs: 500, source: "B", action: "Big", castMs: 2000 },
-      { offsetMs: 600, source: "B", action: "Big", castMs: 2000 },
-      { offsetMs: 1200, source: "B", action: "", castMs: 100 },
-      { offsetMs: 1000, source: "B", action: "Instant", castMs: undefined },
+      { offsetMs: 500, source: "B", actionId: 7, action: "Big", castMs: 2000 },
+      { offsetMs: 600, source: "B", actionId: 7, action: "Big", castMs: 2000 },
+      { offsetMs: 1200, source: "B", actionId: 8, action: "", castMs: 100 },
+      {
+        offsetMs: 1000,
+        source: "B",
+        actionId: 9,
+        action: "Instant",
+        castMs: undefined,
+      },
     ],
     buffBands: [
       { name: "Divination", spans: [[1000, 2000]] },
@@ -1241,8 +1262,8 @@ test("cursorInfo reads every lane at one moment", () => {
       {
         player: 2,
         skills: [
-          { name: "a", times: [100, 1400] },
-          { name: "b", times: [1000, 1600] },
+          { actionId: 1, name: "a", times: [100, 1400] },
+          { actionId: 2, name: "b", times: [1000, 1600] },
         ],
       },
     ],
@@ -1251,7 +1272,10 @@ test("cursorInfo reads every lane at one moment", () => {
     bucket: 1,
     dps: 300,
     hpShare: 0.8,
-    casting: ["B：Big", "B：（無名稱）"],
+    casting: [
+      { source: "B", actionId: 7, action: "Big" },
+      { source: "B", actionId: 8, action: "" },
+    ],
     buffs: ["Divination"],
     last: undefined,
   });
@@ -1259,9 +1283,9 @@ test("cursorInfo reads every lane at one moment", () => {
   expect(cursorInfo(w, 2, 2000)).toMatchObject({
     dps: 0,
     hpShare: 0.01,
-    casting: ["B：Big"],
+    casting: [{ source: "B", actionId: 7, action: "Big" }],
     buffs: [],
-    last: { name: "b", offsetMs: 1600 },
+    last: { actionId: 2, name: "b", offsetMs: 1600 },
   });
   expect(cursorInfo(w, 2, 50000).hpShare).toBe(0.01);
   expect(cursorInfo(w, 2, 50).last).toBeUndefined();
@@ -1565,16 +1589,11 @@ test("timelineGaps names every timeline row left out and why", () => {
     buffBands: [],
     rows: [{ player: 1, skills: [], effects: [] }],
   } as unknown as WindowReport;
-  expect(timelineGaps(w)).toEqual([
-    "敵人 HP 線：沒有被玩家打到的敵人",
-    "敵方詠唱：紀錄裡沒有敵人的詠唱（20 行）",
-    "無法選取時段：這場敵人沒有全部無法選取的時候",
-    "團隊增益：沒有隊員身上有團隊增益",
-  ]);
+  expect(timelineGaps(w)).toEqual(["hpNone", "casts", "downtime", "buffs"]);
   expect(timelineGaps(w, 1)).toEqual([
     ...timelineGaps(w),
-    "施放：這場沒有這位玩家的施放紀錄（可能在隊伍名單中但沒有出手）",
-    "狀態：沒有可畫的狀態（團隊增益與幾乎整場都在的狀態不列）",
+    "playerCasts",
+    "statuses",
   ]);
   const full = {
     ...w,
@@ -1583,5 +1602,5 @@ test("timelineGaps names every timeline row left out and why", () => {
     downtime: [[0, 1]],
     buffBands: [{}],
   } as unknown as WindowReport;
-  expect(timelineGaps(full)).toEqual(["敵人 HP 線：主要目標沒有逐秒 HP 紀錄"]);
+  expect(timelineGaps(full)).toEqual(["hpCurve"]);
 });

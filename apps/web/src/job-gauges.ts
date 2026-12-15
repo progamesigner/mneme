@@ -10,7 +10,7 @@ import type { WindowReport } from "./report";
 
 export type JobGauges = Readonly<{
   gauges: readonly GaugeSpec[];
-  // Gauges a cast log cannot rebuild, and why; shown instead of a track.
+  // Gauges a cast log cannot rebuild; the message key (gaugeMissing.<key>) says why.
   missing?: string;
 }>;
 
@@ -55,9 +55,8 @@ const MANA_COST: readonly (readonly [number[], number])[] = [
   [[7530, 7527, 45960], 20],
   [[37002, 37003, 7528, 45961, 7529, 45962], 15],
 ];
-const mana = (key: "white" | "black", name: string): GaugeSpec => ({
+const mana = (key: "white" | "black"): GaugeSpec => ({
   key,
-  name,
   max: 100,
   rules: [
     ...MANA.flatMap(([ids, white, black]) => {
@@ -92,7 +91,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "oath",
-        name: "忠義量譜",
         max: 100,
         initial: 100,
         rules: [
@@ -107,7 +105,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "opo",
-        name: "魔猿之力",
         max: 1,
         rules: [
           {
@@ -121,7 +118,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "raptor",
-        name: "盜龍之力",
         max: 1,
         rules: [
           { ids: [61], on: "cast", delta: 1 },
@@ -130,7 +126,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "coeurl",
-        name: "猛豹之力",
         max: 2,
         rules: [
           { ids: [66], on: "cast", delta: 2 },
@@ -138,15 +133,13 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
         ],
       },
     ],
-    missing:
-      "鬥氣來自暴擊與團隊兄弟情誼的機率觸發，紀錄裡看不到每次增加，因此不重建。",
+    missing: "chakra",
   },
   // Warrior: Beast Gauge.
   WAR: {
     gauges: [
       {
         key: "beast",
-        name: "獸魂量譜",
         max: 100,
         rules: [
           { ids: [37, 45], on: "combo", delta: 10 },
@@ -167,7 +160,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "focus",
-        name: "天龍點睛",
         max: 2,
         rules: [
           { ids: [16479, 25770], on: "cast", delta: 1 },
@@ -178,22 +170,19 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
   },
   BRD: {
     gauges: [],
-    missing:
-      "詩人的靈魂之聲與詩心來自 DoT 暴擊的機率觸發，紀錄裡沒有量譜變化，因此不重建。",
+    missing: "brd",
   },
   // White Mage: lilies every 20 s from the window start (before 7.4), stopped at three; Blood Lily.
   WHM: {
     gauges: [
       {
         key: "lily",
-        name: "治療百合",
         max: 3,
         rules: [{ ids: [16534, 16531], on: "cast", delta: -1 }],
         tick: { everyMs: 20000, amount: 1, pauseAtCap: true },
       },
       {
         key: "blood-lily",
-        name: "血百合",
         max: 3,
         rules: [
           { ids: [16534, 16531], on: "cast", delta: 1 },
@@ -207,7 +196,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "polyglot",
-        name: "通曉",
         max: 3,
         rules: [
           { ids: [25796], on: "cast", delta: 1 },
@@ -222,7 +210,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "aetherflow",
-        name: "以太超流",
         max: 2,
         rules: [
           { ids: [16508, 16510], on: "cast", delta: 2, refill: true },
@@ -236,7 +223,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "aetherflow",
-        name: "以太超流",
         max: 3,
         rules: [
           { ids: [166, 3587], on: "cast", delta: 3, refill: true },
@@ -245,7 +231,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "faerie",
-        name: "異想以太",
         max: 100,
         rules: [
           { ids: SCH_SPENDERS, on: "cast", delta: 10, skipWith: [DISSIPATION] },
@@ -260,7 +245,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "ninki",
-        name: "忍氣",
         max: 100,
         rules: [
           // Spinning Edge and Death Blossom start a combo, so they count on a hit.
@@ -281,7 +265,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "kazematoi",
-        name: "風來刃",
         max: 5,
         rules: [
           { ids: [3563], on: "combo", delta: 2 },
@@ -295,7 +278,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "heat",
-        name: "熱量",
         max: 100,
         rules: [
           { ids: [7411, 2870], on: "hit", delta: 5 },
@@ -306,7 +288,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "battery",
-        name: "電能",
         max: 100,
         rules: [
           { ids: [7413], on: "combo", delta: 10 },
@@ -321,7 +302,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "blood",
-        name: "暗血",
         max: 100,
         rules: [
           { ids: [3632, 16468], on: "combo", delta: 20 },
@@ -331,7 +311,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "darkside",
-        name: "暗黑",
         max: 60000,
         timer: true,
         rules: [{ ids: [16469, 16470], on: "cast", delta: 30000 }],
@@ -343,7 +322,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "cards",
-        name: "手中卡牌",
         max: 4,
         rules: [
           { ids: [37017, 37018], on: "cast", delta: 4, refill: true },
@@ -361,7 +339,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "kenki",
-        name: "劍氣",
         max: 100,
         rules: [
           { ids: [7477, 36963], on: "cast", delta: 5 },
@@ -378,7 +355,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "meditation",
-        name: "劍壓",
         max: 3,
         rules: [
           {
@@ -392,13 +368,12 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
     ],
   },
-  RDM: { gauges: [mana("white", "白魔元"), mana("black", "黑魔元")] },
+  RDM: { gauges: [mana("white"), mana("black")] },
   // Gunbreaker: cartridges (Bloodfest +3 and Double Down -1 as in 7.2-7.3).
   GNB: {
     gauges: [
       {
         key: "cartridge",
-        name: "晶壤",
         max: 3,
         rules: [
           { ids: [16145, 16149], on: "combo", delta: 1 },
@@ -410,15 +385,13 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
   },
   DNC: {
     gauges: [],
-    missing:
-      "舞者的幻扇有一半機率觸發，伶俐則有一部分來自隊友的機率觸發，紀錄裡沒有量譜變化，因此不重建。",
+    missing: "dnc",
   },
   // Reaper: Soul and Shroud.
   RPR: {
     gauges: [
       {
         key: "soul",
-        name: "靈魂",
         max: 100,
         rules: [
           { ids: [24373, 24386, 24388, 24376], on: "cast", delta: 10 },
@@ -433,7 +406,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "shroud",
-        name: "魂衣",
         max: 100,
         rules: [
           {
@@ -451,7 +423,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "addersgall",
-        name: "蛇膽",
         max: 3,
         initial: 3,
         rules: [
@@ -467,7 +438,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "coil",
-        name: "飛蛇之魂",
         max: 3,
         rules: [
           { ids: [34620, 34623, 34647], on: "cast", delta: 1 },
@@ -476,7 +446,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "offerings",
-        name: "靈力",
         max: 100,
         rules: [
           { ids: [34621, 34622, 34624, 34625], on: "cast", delta: 5 },
@@ -500,7 +469,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
     gauges: [
       {
         key: "palette",
-        name: "調色量譜",
         max: 100,
         rules: [
           { ids: [34652, 34658], on: "hit", delta: 25 },
@@ -514,7 +482,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
       },
       {
         key: "paint",
-        name: "顏料",
         max: 5,
         rules: [
           { ids: [34652, 34658, 34655, 34661, 34688], on: "hit", delta: 1 },
@@ -532,7 +499,11 @@ export function playerGauges(
   window: WindowReport,
   player: number,
 ):
-  | Readonly<{ tracks: readonly GaugeTrack[]; missing: string | undefined }>
+  | Readonly<{
+      tracks: readonly GaugeTrack[];
+      // Message key (gaugeMissing.<key>) of why gauges are left out; level is the synced level.
+      missing: Readonly<{ key: string; level?: number }> | undefined;
+    }>
   | undefined {
   const row = window.rows.find((r) => r.player === player);
   const job = row && JOB_GAUGES[row.abbreviation];
@@ -541,7 +512,7 @@ export function playerGauges(
   if (row.level !== undefined && row.level < MAX_LEVEL)
     return {
       tracks: [],
-      missing: `這場同步到 ${row.level} 級；量譜規則是 100 級的（低等級的技能與增量不同），因此不推算。`,
+      missing: { key: "synced", level: row.level },
     };
   const deaths = window.deaths
     .filter((d) => d.player === player)
@@ -554,6 +525,6 @@ export function playerGauges(
       deaths,
       window.durationMs,
     ),
-    missing: job.missing,
+    missing: job.missing === undefined ? undefined : { key: job.missing },
   };
 }

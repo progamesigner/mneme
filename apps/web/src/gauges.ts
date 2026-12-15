@@ -25,8 +25,8 @@ export type GaugeRule = Readonly<{
   halveIf?: (values: GaugeValues) => boolean;
 }>;
 export type GaugeSpec = Readonly<{
+  // Also the message key of the gauge's name (gauge.<key>).
   key: string;
-  name: string;
   max: number;
   initial?: number;
   rules: readonly GaugeRule[];
@@ -48,7 +48,6 @@ export type GaugeSpec = Readonly<{
 }>;
 export type GaugeTrack = Readonly<{
   key: string;
-  name: string;
   max: number;
   timer: boolean;
   // [ms from the window start, value after the change]; a timer gauge lists [time, ms left] at each change.
@@ -283,7 +282,6 @@ export function simulateGauges(
     states.map((s) =>
       Object.freeze({
         key: s.spec.key,
-        name: s.spec.name,
         max: s.spec.max,
         timer: s.spec.timer ?? false,
         steps: Object.freeze(s.steps.map((x) => Object.freeze(x))),

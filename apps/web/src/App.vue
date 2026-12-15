@@ -11,9 +11,22 @@ import {
   shallowRef,
   watch,
 } from "vue";
+import { useI18n } from "vue-i18n";
+import type { CooldownUse } from "./cooldowns";
 import DamageTimeline from "./DamageTimeline.vue";
 import GameIcon from "./GameIcon.vue";
 import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "./gcd";
+import {
+  actionName,
+  HTML_LANG,
+  LOCALE_KEY,
+  LOCALES,
+  type LocaleChoice,
+  pickLocale,
+  readLocale,
+  setLocale,
+  storeLocale,
+} from "./i18n";
 import { actionIcon, jobIcon } from "./icons";
 import { type Advice, personalAnalysis } from "./personal";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
@@ -42,6 +55,7 @@ import {
   windowEvents,
 } from "./timeline";
 
+const { t, locale } = useI18n();
 // One entry per chosen file, in reading order; replaced as a whole on every change.
 type Entry = Readonly<{
   file: File;
@@ -78,7 +92,7 @@ const label = (player: number) => {
       const name = e.report?.names[player];
       if (name) return name;
     }
-  return `玩家 ${player}`;
+  return t("player", { n: player });
 };
 let worker: Worker | undefined;
 // A newer version is downloaded and waits; the bar offers to switch to it.
@@ -89,23 +103,36 @@ const updateSW = registerSW({
   },
 });
 
-const number = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
-const kindText = { gcd: "GCD", ogcd: "能力技", other: "—" } as const;
+// Formats follow the shown language; computed so a switch re-renders them.
+const formats = computed(() => ({
+  number: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
+  clock: new Intl.DateTimeFormat(locale.value, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }),
+  day: new Intl.DateTimeFormat(locale.value, {
+    month: "numeric",
+    day: "numeric",
+  }),
+}));
+const number = { format: (n: number) => formats.value.number.format(n) };
+const clock = { format: (ms: number) => formats.value.clock.format(ms) };
+const day = { format: (ms: number) => formats.value.day.format(ms) };
+const kindText = (kind: SkillRow["kind"]) =>
+  kind === "other" ? "—" : t(`kind.${kind}`);
 // Table recast in seconds, with the charge count when an action stores more than one use.
 const recastText = (k: SkillRow) =>
   k.recastMs === undefined
     ? "—"
-    : `${k.recastMs / 1000} 秒${(k.charges ?? 0) > 1 ? `，${k.charges} 次` : ""}`;
-const clock = new Intl.DateTimeFormat("zh-TW", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-const day = new Intl.DateTimeFormat("zh-TW", {
-  month: "numeric",
-  day: "numeric",
-});
+    : (k.charges ?? 0) > 1
+      ? t("recast.charges", { s: k.recastMs / 1000, n: k.charges })
+      : t("recast.base", { s: k.recastMs / 1000 });
+const list = (items: readonly string[]) => items.join(t("listSep"));
+// Action names in the shown language; the logged name until that language's names arrive or when one is missing.
+const skillName = (id: number, logged: string) =>
+  actionName(id, logged) || t("noName");
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 // Boss HP keeps one decimal: wipes near the end differ by fractions of a percent.
 const remaining = (share: number) => `${(share * 100).toFixed(1)}%`;
@@ -114,48 +141,52 @@ const size = (bytes: number) =>
   bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${mb(bytes)} MB`;
 const duration = (ms: number | undefined) =>
   ms === undefined
-    ? "未結束"
+    ? t("open")
     : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 // The plugin's region setting names; others are shown as written.
-const regionNames: Record<string, string> = {
-  Global: "國際",
-  TraditionalChinese: "繁中",
-  Chinese: "中國",
-  Korean: "韓國",
-};
+const REGIONS = ["Global", "TraditionalChinese", "Chinese", "Korean"];
 const regionText = (region: string | undefined) =>
-  region === undefined ? "未記錄" : (regionNames[region] ?? region);
+  region === undefined
+    ? t("notRecorded")
+    : REGIONS.includes(region)
+      ? t(`region.${region}`)
+      : region;
 const busy = computed(() =>
   entries.value.some((e) => e.state === "waiting" || e.state === "reading"),
 );
-const missingText = {
-  plugin: "找不到外掛版本",
-  region: "沒有地區",
-  version: "請填遊戲版本",
-  combination: "這個組合還沒有樣本",
-} as const;
 const supportText = (e: Entry) => {
   const s = supportOf(e.header, e.region, e.version);
   return s.verified
-    ? `已驗證（${regionText(s.region)} ${s.version}）`
-    : `未驗證：${s.missing.map((m) => missingText[m]).join("、")}`;
+    ? t("support.verified", {
+        region: regionText(s.region),
+        version: s.version,
+      })
+    : t("support.unverified", {
+        list: list(s.missing.map((m) => t(`support.${m}`))),
+      });
 };
 const statusText = (e: Entry) => {
-  if (e.state === "waiting") return "等待讀取";
+  if (e.state === "waiting") return t("file.waiting");
+  const windows = e.report?.windows.length ?? 0;
   if (e.state === "reading")
-    return `讀取中 ${mb(e.read)} / ${mb(e.file.size)} MB${
-      e.report ? `，已開放 ${e.report.windows.length} 個時段` : ""
-    }`;
-  if (e.state === "error") return `無法讀取：${e.failure}`;
-  if (e.report === undefined) return "不是 ACT Network 紀錄，已略過";
+    return (
+      t("file.reading", { read: mb(e.read), size: mb(e.file.size) }) +
+      (e.report ? t("file.readingWindows", { n: windows }, windows) : "")
+    );
+  if (e.state === "error") return t("file.error", { reason: e.failure });
+  if (e.report === undefined) return t("file.notAct");
   if (e.partial)
-    return `已停止：讀到 ${mb(e.read)} / ${mb(e.file.size)} MB，${e.report.windows.length} 個時段`;
-  return `${e.report.windows.length} 個戰鬥時段`;
+    return t(
+      "file.stopped",
+      { read: mb(e.read), size: mb(e.file.size), n: windows },
+      windows,
+    );
+  return t("file.windows", { n: windows }, windows);
 };
 const formatText = (header: LogHeader | undefined) =>
   header?.plugin === undefined
-    ? "ACT 紀錄（找不到外掛版本行）"
-    : `ACT 外掛 ${header.plugin}`;
+    ? t("file.noPlugin")
+    : t("file.plugin", { version: header.plugin });
 // Stays with only empty or invalid windows (fields, towns) fold away below the rest.
 const groups = computed(() => {
   const all = groupFiles(entries.value.map((e) => e.report));
@@ -189,14 +220,14 @@ const jobOf = (player: number) => {
   const job = current.value?.rows.find(
     (r) => r.player === player,
   )?.abbreviation;
-  return job === undefined || job === "unknown" ? "未知" : job;
+  return job === undefined || job === "unknown" ? t("unknownJob") : job;
 };
 const sourceText = (source: DeathSource) =>
   source.kind === "enemy"
     ? source.name
     : source.kind === "player"
       ? label(source.player)
-      : "未記錄";
+      : t("notRecorded");
 // The first revive of the dead player after the death and before that player's next death.
 const reviveText = (i: number) => {
   const w = current.value;
@@ -214,8 +245,8 @@ const reviveText = (i: number) => {
   if (!revive) return undefined;
   const after = ((revive.offsetMs - death.offsetMs) / 1000).toFixed(1);
   return revive.raiser === undefined
-    ? `${after} 秒後復活`
-    : `${after} 秒後由${label(revive.raiser)} 復活`;
+    ? t("revive.after", { s: after })
+    : t("revive.afterBy", { s: after, raiser: label(revive.raiser) });
 };
 // One player's rebuilt gauges as table rows (seconds for a timer gauge); undefined for a job without a table.
 const MAX_WASTE_TIMES = 6;
@@ -224,27 +255,40 @@ const gaugeView = computed(() => {
   if (!g) return undefined;
   const n = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
   return {
-    missing: g.missing,
-    rows: g.tracks.map((t) => {
-      const s = (x: number) => (t.timer ? `${Math.round(x / 1000)} 秒` : n(x));
-      const times = t.wastes
+    missing:
+      g.missing &&
+      t(`gaugeMissing.${g.missing.key}`, { level: g.missing.level }),
+    rows: g.tracks.map((track) => {
+      const s = (x: number) =>
+        track.timer ? t("seconds", { s: Math.round(x / 1000) }) : n(x);
+      const times = track.wastes
         .slice(0, MAX_WASTE_TIMES)
         .map(([at]) => elapsed(at));
-      const more = t.wastes.length - times.length;
+      const total = track.wastes.length;
+      const down = Math.round(
+        track.down.reduce((a, [x, y]) => a + y - x, 0) / 1000,
+      );
       return {
-        key: t.key,
-        name: t.name,
-        generated: s(t.generated),
-        spent: t.timer ? "—" : s(t.spent),
-        wasted: s(t.wasted),
+        key: track.key,
+        name: t(`gauge.${track.key}`),
+        generated: s(track.generated),
+        spent: track.timer ? "—" : s(track.spent),
+        wasted: s(track.wasted),
         when:
           times.length === 0
             ? "—"
-            : `${times.join("、")}${more > 0 ? ` 等 ${t.wastes.length} 次` : ""}`,
-        note: t.timer
-          ? `中斷 ${t.down.length} 次，共 ${Math.round(t.down.reduce((a, [x, y]) => a + y - x, 0) / 1000)} 秒`
-          : t.shortfall > 0
-            ? `有 ${n(t.shortfall)} 的使用找不到來源`
+            : list(times) +
+              (total > times.length
+                ? t("gaugeTable.more", { n: total }, total)
+                : ""),
+        note: track.timer
+          ? t(
+              "gaugeTable.down",
+              { n: track.down.length, s: down },
+              track.down.length,
+            )
+          : track.shortfall > 0
+            ? t("gaugeTable.shortfall", { n: n(track.shortfall) })
             : "—",
       };
     }),
@@ -257,24 +301,40 @@ const idleView = computed(() => {
   if (!idle) return undefined;
   const share = ((idle.idleMs / (idle.spanMs || 1)) * 100).toFixed(1);
   const skipped =
-    idle.skipped > 0 ? `有 ${idle.skipped} 段中間有死亡，不計入。` : "";
+    idle.skipped > 0
+      ? t("idle.skipped", { n: idle.skipped }, idle.skipped)
+      : "";
   const length = idle.estimateMs ?? GCD_LOCK_MS;
   const gcd =
     idle.estimateMs === undefined
-      ? `GCD 間隔不到 ${MIN_GCD_INTERVALS} 個，估不出 GCD 長度，用基礎 2.50 秒。`
-      : `從 GCD 間隔估計這位玩家的 GCD 是 ${(idle.estimateMs / 1000).toFixed(2)} 秒。`;
+      ? t("idle.noEstimate", { min: MIN_GCD_INTERVALS })
+      : t("idle.estimate", { s: (idle.estimateMs / 1000).toFixed(2) });
   const down =
     idle.downtimeMs > 0
-      ? `敵人都無法選取的 ${seconds(idle.downtimeMs)}已扣除。`
+      ? t("idle.downtime", { time: seconds(idle.downtimeMs) })
       : "";
+  const missed = Math.floor(idle.idleMs / length);
   return {
-    summary: `${gcd}估計空轉 ${seconds(idle.idleMs)}，占第一到最後一個 GCD 之間 ${elapsed(idle.spanMs)} 的 ${share}%，約等於少打 ${Math.floor(idle.idleMs / length)} 個 GCD。${skipped}${down}`,
+    summary: t(
+      "idle.summary",
+      {
+        gcd,
+        idle: seconds(idle.idleMs),
+        span: elapsed(idle.spanMs),
+        share,
+        missed,
+        skipped,
+        down,
+      },
+      missed,
+    ),
     gaps: [...idle.gaps]
       .sort((a, b) => b.idleMs - a.idleMs)
       .slice(0, MAX_GAPS)
       .map(
         (g) =>
-          `${elapsed(g.offsetMs)} 起空了 ${seconds(g.idleMs)}${g.long ? "，可能是轉場或不能施放的機制，無法確定" : ""}`,
+          t("idle.gap", { at: elapsed(g.offsetMs), idle: seconds(g.idleMs) }) +
+          (g.long ? t("idle.gapLong") : ""),
       ),
   };
 });
@@ -286,18 +346,26 @@ const weaveView = computed(() => {
   const long = all.length - bad.length;
   if (all.length === 0) return undefined;
   const delay = bad.reduce((sum, b) => sum + b.delayMs, 0);
-  const longText =
-    long > 0
-      ? `另有 ${long} 處下一個 GCD 晚了 10 秒以上，比較可能是機制或轉場，不列入。`
-      : "";
+  const longText = long > 0 ? t("weave.long", { n: long }, long) : "";
   return {
-    summary: `${bad.length > 0 ? `有 ${bad.length} 處在兩個 GCD 之間插了太多能力技，下一個 GCD 合計晚了 ${seconds(delay)}。` : "沒有插入太多能力技而拖慢 GCD 的地方。"}${longText}`,
+    summary:
+      (bad.length > 0
+        ? t("weave.bad", { n: bad.length, delay: seconds(delay) }, bad.length)
+        : t("weave.noneShort")) + (longText && t("sentenceSep") + longText),
     list: [...bad]
       .sort((a, b) => b.delayMs - a.delayMs)
       .slice(0, MAX_GAPS)
-      .map(
-        (b) =>
-          `${elapsed(b.fromMs)}：插了 ${b.weaves} 個（可插 ${b.allowed} 個），下一個 GCD 晚了 ${seconds(b.delayMs)}`,
+      .map((b) =>
+        t(
+          "weave.item",
+          {
+            at: elapsed(b.fromMs),
+            weaves: b.weaves,
+            allowed: b.allowed,
+            delay: seconds(b.delayMs),
+          },
+          b.weaves,
+        ),
       ),
   };
 });
@@ -312,20 +380,31 @@ const cooldownView = computed(() =>
       const longest = u.held.reduce((a, b) =>
         b[1] - b[0] > a[1] - a[0] ? b : a,
       );
-      const charges = u.charges > 1 ? `，${u.charges} 次充能` : "";
+      const charges =
+        u.charges > 1 ? t("cooldown.charges", { n: u.charges }, u.charges) : "";
       const early =
-        u.early > 0
-          ? `有 ${u.early} 次比資料表的冷卻早用，可能有縮短冷卻的效果，這項不確定。`
-          : "";
-      const base = u.levelCap
-        ? ""
-        : "冷卻與充能是 XIVAPI 的基礎數值，可能沒含等級特性。";
-      const role = u.dealsDamage
-        ? ""
-        : "這個技能沒有造成傷害，可能是防禦或治療，留著用不一定是錯。";
+        u.early > 0 ? t("cooldown.early", { n: u.early }, u.early) : "";
+      const base = u.levelCap ? "" : t("cooldown.base");
+      const role = u.dealsDamage ? "" : t("cooldown.role");
       return {
         key: u.actionId,
-        text: `${u.name}（冷卻 ${u.recastMs / 1000} 秒${charges}）：用了 ${u.uses} 次，最多可用 ${u.possible} 次；轉好後放著共 ${seconds(u.heldMs)}，最長一次從 ${elapsed(longest[0])} 起 ${seconds(longest[1] - longest[0])}。${early}${base}${role}`,
+        text: t(
+          "cooldown.item",
+          {
+            name: cooldownName(u),
+            recast: u.recastMs / 1000,
+            charges,
+            uses: u.uses,
+            possible: u.possible,
+            held: seconds(u.heldMs),
+            from: elapsed(longest[0]),
+            longest: seconds(longest[1] - longest[0]),
+            early,
+            base,
+            role,
+          },
+          u.uses,
+        ),
       };
     }),
 );
@@ -375,50 +454,99 @@ const review = async (
   document.getElementById("timeline")?.scrollIntoView({ block: "start" });
   document.getElementById("timeline")?.focus({ preventScroll: true });
 };
+// A cooldown or shared group by its action names in the shown language.
+const cooldownName = (u: CooldownUse) =>
+  u.actionIds
+    .map((id, i) => skillName(id, u.names[i] ?? ""))
+    .join(t("nameSep"));
 // Each advice in words: what and when, the basis, the likely effect and what to try next time.
 const adviceText = (a: Advice) => {
   const end = current.value?.durationMs ?? 0;
   if (a.kind === "death") {
     const back =
       a.toMs < end
-        ? `${seconds(a.scoreMs)}後復活`
-        : `到場次結束都沒有復活（${seconds(a.scoreMs)}）`;
+        ? t("advice.deathBack", { s: seconds(a.scoreMs) })
+        : t("advice.deathNever", { s: seconds(a.scoreMs) });
     return {
-      what: `${elapsed(a.fromMs)} 死亡，${back}。${a.count > 1 ? `這場共死亡 ${a.count} 次，這是倒地最久的一次。` : ""}`,
-      basis: "死亡到復活之間沒有任何輸出或治療。",
-      next: "看死前經過，找出致死的傷害，下次提前減傷或避開。",
+      what: t("advice.deathWhat", {
+        at: elapsed(a.fromMs),
+        back,
+        count:
+          a.count > 1 ? t("advice.deathCount", { n: a.count }, a.count) : "",
+      }),
+      basis: t("advice.deathBasis"),
+      next: t("advice.deathNext"),
       uncertain: false,
     };
   }
   if (a.kind === "idle")
     return {
-      what: `${elapsed(a.fromMs)} 起 GCD 空了 ${seconds(a.scoreMs)}。${a.weave ? `前一個 GCD 之後插了 ${a.weave.weaves} 個能力技（可插 ${a.weave.allowed} 個），可能是原因。` : ""}${a.count > 1 ? `這場共有 ${a.count} 段 2 秒以上的空轉，這是最長的一段。` : ""}`,
-      basis:
-        "相鄰兩個 GCD 的間隔扣掉估計的 GCD 長度；10 秒以上、可能是機制的空檔不列入。",
-      next: "移動時改用瞬發技能，或提前走位，讓 GCD 不中斷。",
+      what: t("advice.idleWhat", {
+        at: elapsed(a.fromMs),
+        s: seconds(a.scoreMs),
+        weave: a.weave
+          ? t(
+              "advice.idleWeave",
+              { weaves: a.weave.weaves, allowed: a.weave.allowed },
+              a.weave.weaves,
+            )
+          : "",
+        count:
+          a.count > 1 ? t("advice.idleCount", { n: a.count }, a.count) : "",
+      }),
+      basis: t("advice.idleBasis"),
+      next: t("idle.next"),
       uncertain: false,
     };
   const u = a.cooldown;
-  const used = a.toMs < end ? "才用" : "，到場次結束都沒有再用";
+  const used =
+    a.toMs < end ? t("advice.cooldownUsed") : t("advice.cooldownNever");
   return {
-    what: `${u?.name} 在 ${elapsed(a.fromMs)} 已轉好，放了 ${seconds(a.scoreMs)}${used}。全場用了 ${u?.uses} 次，最多可用 ${u?.possible} 次。`,
-    basis:
-      "冷卻轉好之後還沒用掉的時間；延遲不等於少用一次，如果是在等團隊增益，延後可能是對的。",
-    next: "如果不是在等爆發，轉好就先用掉。",
+    what: t(
+      "advice.cooldownWhat",
+      {
+        name: u ? cooldownName(u) : "",
+        at: elapsed(a.fromMs),
+        s: seconds(a.scoreMs),
+        used,
+        uses: u?.uses ?? 0,
+        possible: u?.possible ?? 0,
+      },
+      u?.uses ?? 0,
+    ),
+    basis: t("advice.cooldownBasis"),
+    next: t("advice.cooldownNext"),
     uncertain: (u?.early ?? 0) > 0 || !u?.levelCap,
   };
 };
 // One line per main event of the selected window.
 const eventText = (e: WindowEvent) => {
-  if (e.kind === "phase") return `第 ${e.phase} 階段開始`;
-  if (e.kind === "downtime") return `敵人都無法選取，到 ${elapsed(e.toMs)}`;
+  if (e.kind === "phase") return t("event.phase", { n: e.phase });
+  if (e.kind === "downtime")
+    return t("event.downtime", { to: elapsed(e.toMs) });
   if (e.kind === "revive")
-    return `${label(e.player)} 復活${e.raiser === undefined ? "" : `（由${label(e.raiser)}）`}`;
+    return (
+      t("event.revive", { player: label(e.player) }) +
+      (e.raiser === undefined
+        ? ""
+        : t("event.reviveBy", { raiser: label(e.raiser) }))
+    );
   const b = e.blow;
   const blow = b
-    ? `，最後重擊可能是${b.source.kind === "none" ? "" : `${sourceText(b.source)}的`}${recapName(b)}（${number.format(b.damage)}${b.hp === undefined ? "" : `，當時 HP ${number.format(b.hp)}`}）`
-    : "，死前 15 秒內沒有受到傷害的紀錄";
-  return `${label(e.player)} 死亡${blow}`;
+    ? t("event.blow", {
+        source:
+          b.source.kind === "none"
+            ? ""
+            : t("event.blowSource", { source: sourceText(b.source) }),
+        action: recapName(b),
+        damage: number.format(b.damage),
+        hp:
+          b.hp === undefined
+            ? ""
+            : t("event.blowHp", { hp: number.format(b.hp) }),
+      })
+    : t("event.noBlow");
+  return t("event.death", { player: label(e.player), blow });
 };
 const eventSpan = (e: WindowEvent) => ({
   fromMs: e.offsetMs,
@@ -436,26 +564,29 @@ const toggleDeath = (i: number) => {
 };
 const recapName = (e: RecapReport) =>
   e.kind === "dot"
-    ? "持續傷害"
+    ? t("recap.dot")
     : e.kind === "hot"
-      ? "持續回復"
-      : e.name || "（無名稱）";
+      ? t("recap.hot")
+      : skillName(e.actionId, e.name);
 // Statuses the player held just before the likely killing blow (else the death line).
 const deathStatusText = (d: DeathReport) => {
   const row = current.value?.rows.find((r) => r.player === d.player);
   if (row === undefined) return undefined;
   const at = d.offsetMs + (killingBlow(d)?.offsetMs ?? 0);
-  const list = statusesAt(
+  const held = statusesAt(
     row,
     at,
     mitigationNames(current.value?.rows ?? []),
-  ).map((s) => `${s.name || "（無名稱）"}${s.mitigation ? "（減傷）" : ""}`);
-  const when = killingBlow(d) ? "最後重擊前" : "死亡前";
-  return list.length > 0
-    ? `${when}身上的狀態：${list.join("、")}`
-    : `${when}身上沒有狀態紀錄（不含幾乎整場都在的狀態）。`;
+  ).map(
+    (s) =>
+      (s.name || t("noName")) + (s.mitigation ? t("recap.mitigation") : ""),
+  );
+  const when = killingBlow(d) ? t("recap.beforeBlow") : t("recap.beforeDeath");
+  return held.length > 0
+    ? t("recap.statuses", { when, list: list(held) })
+    : t("recap.noStatuses", { when });
 };
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} 秒`;
+const seconds = (ms: number) => t("seconds", { s: (ms / 1000).toFixed(1) });
 // The logged HP is from before the line's effects, so damage at or above it can be the killing blow.
 const lethal = (e: RecapReport) =>
   e.hp !== undefined && e.damage >= e.hp && e.damage > 0;
@@ -469,7 +600,7 @@ const hpText = (e: RecapReport) =>
 const effectName = (e: EffectUptime) =>
   current.value?.partyBuffs.find((c) => c.effectId === e.effectId)?.name ||
   e.name ||
-  "（無名稱）";
+  t("noName");
 const buffColumns = computed(() =>
   splitIds.value
     ? (current.value?.partyBuffs ?? []).map((c) => c.name)
@@ -600,6 +731,22 @@ const drop = (event: DragEvent) => {
   open(event.dataTransfer?.files);
 };
 const allow = (event: DragEvent) => event.preventDefault();
+// A chosen language or the browser's; switching keeps every selection. Only a choice is stored.
+const language = ref<LocaleChoice>(readLocale(localStore));
+const browserLocale = ref(pickLocale(navigator.languages));
+const onLanguages = () => {
+  browserLocale.value = pickLocale(navigator.languages);
+};
+const LANGUAGE_NAMES = {
+  "zh-TW": "繁體中文",
+  "zh-CN": "简体中文",
+  en: "English",
+  ja: "日本語",
+} as const;
+watch([language, browserLocale], ([choice, browser]) => {
+  storeLocale(choice, localStore);
+  void setLocale(choice === "auto" ? browser : choice);
+});
 // Light, dark or the OS setting; only the page's colors change, so selections stay.
 const scheme = ref<Scheme>(readScheme(localStore));
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
@@ -610,6 +757,8 @@ const onSystem = () => {
 const onStorage = (event: StorageEvent) => {
   if (event.key === SCHEME_KEY || event.key === null)
     scheme.value = readScheme(localStore);
+  if (event.key === LOCALE_KEY || event.key === null)
+    language.value = readLocale(localStore);
 };
 watch(scheme, (value) => {
   const meta = document.querySelector<HTMLMetaElement>(
@@ -621,6 +770,7 @@ onMounted(() => {
   addEventListener("dragover", allow);
   addEventListener("drop", drop);
   addEventListener("storage", onStorage);
+  addEventListener("languagechange", onLanguages);
   darkQuery.addEventListener("change", onSystem);
 });
 onBeforeUnmount(() => {
@@ -628,25 +778,31 @@ onBeforeUnmount(() => {
   removeEventListener("dragover", allow);
   removeEventListener("drop", drop);
   removeEventListener("storage", onStorage);
+  removeEventListener("languagechange", onLanguages);
+
   darkQuery.removeEventListener("change", onSystem);
 });
 </script>
 <template>
   <main>
     <div v-if="updateReady" class="update" role="status">
-      有新版本可用。
-      <button type="button" @click="updateSW(true)">重新載入</button>
-      <button type="button" @click="updateReady = false">稍後</button>
+      {{ t("update.ready") }}
+      <button type="button" @click="updateSW(true)">
+        {{ t("update.reload") }}
+      </button>
+      <button type="button" @click="updateReady = false">
+        {{ t("update.later") }}
+      </button>
     </div>
     <header>
-      <Activity aria-hidden="true" />戰鬥復盤
-      <small>檔案只在瀏覽器內讀取，不會上傳</small>
+      <Activity aria-hidden="true" />{{ t("app") }}
+      <small>{{ t("privacy") }}</small>
     </header>
     <section>
       <div class="top">
-        <h1>團隊傷害</h1>
+        <h1>{{ t("files.heading") }}</h1>
         <label class="button">
-          {{ entries.length ? "加入 ACT 紀錄" : "選擇 ACT 紀錄" }}
+          {{ entries.length ? t("files.add") : t("files.choose") }}
           <input
             type="file"
             accept=".log,.txt"
@@ -658,20 +814,18 @@ onBeforeUnmount(() => {
           >
         </label>
       </div>
-      <p v-if="entries.length === 0">
-        把 ACT 的 Network 紀錄拖進這裡，或按上方按鈕選取；可以一次選多份。
-      </p>
+      <p v-if="entries.length === 0">{{ t("files.empty") }}</p>
       <template v-else>
         <div class="scroll">
           <table class="files">
             <thead>
               <tr>
-                <th>檔案</th>
-                <th>狀態</th>
-                <th>格式</th>
-                <th>地區</th>
-                <th>遊戲版本</th>
-                <th>驗證</th>
+                <th>{{ t("files.file") }}</th>
+                <th>{{ t("files.state") }}</th>
+                <th>{{ t("files.format") }}</th>
+                <th>{{ t("files.region") }}</th>
+                <th>{{ t("files.version") }}</th>
+                <th>{{ t("files.support") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -680,19 +834,19 @@ onBeforeUnmount(() => {
                   {{ e.file.name }}<br><small>{{ size(e.file.size) }}</small>
                 </th>
                 <td
-                  data-label="狀態"
+                  :data-label="t('files.state')"
                   :role="e.state === 'error' ? 'alert' : undefined"
                 >
                   {{ statusText(e) }}
                 </td>
-                <td data-label="格式">
+                <td :data-label="t('files.format')">
                   {{ e.report ? formatText(e.header) : "—" }}
                 </td>
-                <td data-label="地區">
+                <td :data-label="t('files.region')">
                   <select
                     v-if="e.report"
                     :value="e.region"
-                    :aria-label="`${e.file.name} 的地區`"
+                    :aria-label="t('files.regionOf', { file: e.file.name })"
                     @change="
                       patch(i, {
                         region: ($event.target as HTMLSelectElement).value,
@@ -700,23 +854,23 @@ onBeforeUnmount(() => {
                     "
                   >
                     <option value="">
-                      依紀錄：{{ regionText(e.header?.region) }}
+                      {{
+                        t("files.fromLog", {
+                          region: regionText(e.header?.region),
+                        })
+                      }}
                     </option>
-                    <option
-                      v-for="(name, key) in regionNames"
-                      :key="key"
-                      :value="key"
-                    >
-                      {{ name }}
+                    <option v-for="key in REGIONS" :key="key" :value="key">
+                      {{ regionText(key) }}
                     </option>
                   </select>
                 </td>
-                <td data-label="遊戲版本">
+                <td :data-label="t('files.version')">
                   <input
                     v-if="e.report"
                     :value="e.version"
-                    :aria-label="`${e.file.name} 的遊戲版本`"
-                    placeholder="例如 7.3"
+                    :aria-label="t('files.versionOf', { file: e.file.name })"
+                    :placeholder="t('files.versionExample')"
                     size="6"
                     @change="
                       patch(i, {
@@ -725,7 +879,7 @@ onBeforeUnmount(() => {
                     "
                   >
                 </td>
-                <td data-label="驗證">
+                <td :data-label="t('files.support')">
                   {{ e.report ? supportText(e) : "—" }}
                 </td>
               </tr>
@@ -733,26 +887,24 @@ onBeforeUnmount(() => {
           </table>
         </div>
         <div class="top">
-          <p>
-            地區依 ACT
-            外掛的設定；外掛設定可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行填寫。更正只在這次瀏覽有效，用來比對已驗證的組合（目前只有繁中
-            7.3、外掛 3.0.3.7）；分析本身還不分版本。技能冷卻、充能、GCD
-            與能力技分類取自 XIVAPI 與 xivanalysis
-            的最新資料，未驗證的版本這些結果可能不準。
-          </p>
+          <p>{{ t("files.note") }}</p>
           <label class="toggle">
             <input v-model="showNames" type="checkbox">
-            顯示角色名稱
+            {{ t("files.showNames") }}
           </label>
-          <button v-if="busy" type="button" @click="cancel">停止讀取</button>
-          <button v-else type="button" @click="clear">清除全部</button>
+          <button v-if="busy" type="button" @click="cancel">
+            {{ t("files.stop") }}
+          </button>
+          <button v-else type="button" @click="clear">
+            {{ t("files.clear") }}
+          </button>
         </div>
       </template>
       <p v-if="duplicates > 0">
-        略過 {{ duplicates }} 個已經加入的檔案（名稱、大小與修改時間都相同）。
+        {{ t("files.duplicates", { n: duplicates }, duplicates) }}
       </p>
       <p v-if="entries.length > 0 && !busy && groups.all.length === 0">
-        這些紀錄裡沒有找到戰鬥場次。
+        {{ t("files.noWindows") }}
       </p>
       <template v-if="groups.all.length > 0">
         <fieldset
@@ -761,15 +913,16 @@ onBeforeUnmount(() => {
           class="windows"
         >
           <legend>
-            {{ g.zone?.name || "未知地區" }} · {{ groupTime(g.startMs) }}
+            {{ g.zone?.name || t("groups.unknownZone") }} ·
+            {{ groupTime(g.startMs) }}
             <template v-if="entries.length > 1">
-              · 檔案 {{ (g.windows[0]?.file ?? 0) + 1 }}
+              · {{ t("groups.file", { n: (g.windows[0]?.file ?? 0) + 1 }) }}
             </template>
             <template v-if="g.clears || g.wipes">
-              · 通關 {{ g.clears }} · 滅團 {{ g.wipes }}
+              · {{ t("groups.results", { clears: g.clears, wipes: g.wipes }) }}
             </template>
             <template v-if="g.bestWipe !== undefined">
-              · 最佳 {{ remaining(g.bestWipe) }}
+              · {{ t("groups.best", { hp: remaining(g.bestWipe) }) }}
             </template>
           </legend>
           <button
@@ -783,14 +936,20 @@ onBeforeUnmount(() => {
             {{ w.index }}.
             {{ clock.format(w.startMs) }} ·
             {{ duration(w.durationMs) }}
-            <span v-if="w.outcome === 'clear'" class="tag clear">通關</span>
+            <span v-if="w.outcome === 'clear'" class="tag clear">{{
+              t("groups.clear")
+            }}</span>
             <span v-else-if="w.outcome === 'wipe'" class="tag wipe">{{
               w.progress
-                ? `滅團 ${remaining(w.progress.hp / w.progress.maxHp)}`
-                : "滅團"
+                ? t("groups.wipeAt", {
+                    hp: remaining(w.progress.hp / w.progress.maxHp),
+                  })
+                : t("groups.wipe")
             }}</span>
             <span v-if="w.status !== 'summary'" class="tag">{{
-              w.status === "no-skill-data" ? "無傷害" : "無效"
+              w.status === "no-skill-data"
+                ? t("groups.noDamage")
+                : t("groups.invalid")
             }}</span>
           </button>
         </fieldset>
@@ -801,77 +960,104 @@ onBeforeUnmount(() => {
           :aria-expanded="showIdle"
           @click="showIdle = !showIdle"
         >
-          {{ showIdle ? "隱藏" : "顯示" }}另外
-          {{ groups.idle.length }} 個沒有傷害資料的時段
+          {{
+            t(
+              showIdle ? "groups.hide" : "groups.show",
+              { n: groups.idle.length },
+              groups.idle.length,
+            )
+          }}
         </button>
         <template v-if="current?.status === 'summary'">
           <p aria-live="polite">
-            <strong>{{ number.format(current.dps) }}</strong> DPS · 總傷害
-            {{ number.format(current.damage) }}
+            <strong>{{ number.format(current.dps) }}</strong>
+            {{ t("summary.dps", { damage: number.format(current.damage) }) }}
             <template v-if="current.progress">
-              <br>主要目標 {{ current.progress.name }}：剩
-              {{ remaining(current.progress.hp / current.progress.maxHp) }} HP
+              <br>{{
+                t("summary.target", {
+                  name: current.progress.name,
+                  hp: remaining(current.progress.hp / current.progress.maxHp),
+                })
+              }}
             </template>
           </p>
           <section v-if="personRow" class="person" aria-labelledby="person">
             <h2 id="person" tabindex="-1">
-              個人分析：{{ label(personRow.player) }}（{{
-                personRow.abbreviation === "unknown"
-                  ? "未知"
-                  : personRow.abbreviation
-              }}{{
-                personRow.level !== undefined && personRow.level < 100
-                  ? `，同步 ${personRow.level} 級`
-                  : ""
-              }}）
+              {{
+                t("person.heading", {
+                  player: label(personRow.player),
+                  job:
+                    personRow.abbreviation === "unknown"
+                      ? t("unknownJob")
+                      : personRow.abbreviation,
+                  synced:
+                    personRow.level !== undefined && personRow.level < 100
+                      ? t("person.synced", { level: personRow.level })
+                      : "",
+                })
+              }}
             </h2>
             <p>
-              <button type="button" @click="closePerson">回團隊總覽</button>
+              <button type="button" @click="closePerson">
+                {{ t("person.back") }}
+              </button>
             </p>
             <p>
-              {{ number.format(personRow.dps) }} DPS · 傷害占比
-              {{ (personRow.share * 100).toFixed(1) }}% · 死亡
-              {{ deathCount(personRow.player) }} 次 · 承傷
-              {{ number.format(personRow.taken) }}
+              {{
+                t(
+                  "person.stats",
+                  {
+                    dps: number.format(personRow.dps),
+                    share: (personRow.share * 100).toFixed(1),
+                    deaths: deathCount(personRow.player),
+                    taken: number.format(personRow.taken),
+                  },
+                  deathCount(personRow.player),
+                )
+              }}
               <template v-if="personRow.healing">
-                · 治療 {{ number.format(personRow.healing) }}（溢補約
-                {{ percent(personRow.overheal / personRow.healing) }}）
+                {{
+                  t("person.healing", {
+                    healing: number.format(personRow.healing),
+                    overheal: percent(personRow.overheal / personRow.healing),
+                  })
+                }}
               </template>
             </p>
             <div class="detail">
-              <h3>先回看這幾段</h3>
-              <p v-if="!analysis?.advice.length">
-                這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。
-              </p>
+              <h3>{{ t("advice.title") }}</h3>
+              <p v-if="!analysis?.advice.length">{{ t("advice.none") }}</p>
               <ol v-else class="advice">
                 <li v-for="a in analysis?.advice ?? []" :key="a.kind">
                   <p>
                     <strong>{{ adviceText(a).what }}</strong>
                     <template v-if="adviceText(a).uncertain">
-                      有比資料表早用的紀錄或只有基礎數值，這項不確定。
+                      {{ t("advice.uncertain") }}
                     </template>
                   </p>
-                  <p>依據：{{ adviceText(a).basis }}</p>
-                  <p>下次可試：{{ adviceText(a).next }}</p>
+                  <p>{{ t("advice.basis", { text: adviceText(a).basis }) }}</p>
+                  <p>{{ t("advice.next", { text: adviceText(a).next }) }}</p>
                   <p class="actions">
                     <button type="button" @click="review(personRow.player, a)">
-                      在時間軸上看 {{ elapsed(a.fromMs) }}–{{ elapsed(a.toMs) }}
+                      {{
+                        t("advice.review", {
+                          from: elapsed(a.fromMs),
+                          to: elapsed(a.toMs),
+                        })
+                      }}
                     </button>
                     <button
                       v-if="a.deathIndex !== undefined"
                       type="button"
                       @click="showDeath(a.deathIndex)"
                     >
-                      看死前經過
+                      {{ t("advice.recap") }}
                     </button>
                   </p>
                 </li>
               </ol>
-              <h3>GCD 空轉</h3>
-              <p v-if="!idleView">
-                這場這位玩家的 GCD
-                不到兩次，或施放的技能不在技能資料表中，無法估算。
-              </p>
+              <h3>{{ t("idle.title") }}</h3>
+              <p v-if="!idleView">{{ t("idle.none") }}</p>
               <template v-else>
                 <p>{{ idleView?.summary }}</p>
                 <ul v-if="idleView?.gaps.length">
@@ -879,20 +1065,11 @@ onBeforeUnmount(() => {
                     {{ g }}
                   </li>
                 </ul>
-                <p>
-                  依據：相鄰兩個 GCD 的間隔扣掉這位玩家估計的 GCD
-                  長度（較短的技能依比例縮短）。估計方法和 xivanalysis
-                  相同：把間隔以 45
-                  毫秒分組，取最常見的一組與前後各兩組的加權平均，四捨五入到
-                  0.01 秒，限制在 1.50 到 2.50
-                  秒之間。詠唱技能從自己的讀條開始算。整場都在加速狀態、或常常延後施放時，估計值會有偏差。
-                </p>
-                <p>下次可試：移動時改用瞬發技能，或提前走位，讓 GCD 不中斷。</p>
+                <p>{{ t("idle.basis") }}</p>
+                <p>{{ t("advice.next", { text: t("idle.next") }) }}</p>
               </template>
-              <h3>插入能力技</h3>
-              <p v-if="!weaveView">
-                沒有發現插入太多能力技、拖慢下一個 GCD 的地方。
-              </p>
+              <h3>{{ t("weave.title") }}</h3>
+              <p v-if="!weaveView">{{ t("weave.none") }}</p>
               <template v-else>
                 <p>{{ weaveView?.summary }}</p>
                 <ul>
@@ -900,50 +1077,33 @@ onBeforeUnmount(() => {
                     {{ g }}
                   </li>
                 </ul>
-                <p>
-                  依據：照 xivanalysis 的規則，GCD 詠唱不到 1 秒可插 2
-                  個能力技，1 到 2.5 秒可插 1 個，2.5 秒以上不能插；GCD 冷卻短於
-                  1.8 秒時再少 1 個。超過可插數量、而且下一個 GCD 比這個 GCD
-                  的冷卻晚開始，才算一次。敵人都無法選取的時段與死亡前後不算；藥水等道具不在技能資料表中，不計入。
-                </p>
-                <p>
-                  下次可試：讀條技能之後少插能力技，把能力技移到瞬發 GCD 之後。
-                </p>
+                <p>{{ t("weave.basis") }}</p>
+                <p>{{ t("weave.next") }}</p>
               </template>
-              <h3>冷卻延遲</h3>
-              <p v-if="cooldownView.length === 0">
-                這場沒有冷卻 20 秒以上、轉好後沒馬上用的技能。
-              </p>
+              <h3>{{ t("cooldown.title") }}</h3>
+              <p v-if="cooldownView.length === 0">{{ t("cooldown.none") }}</p>
               <template v-else>
                 <ul>
                   <li v-for="c in cooldownView" :key="c.key">
                     {{ c.text }}
                   </li>
                 </ul>
-                <p>
-                  依據：假設開場時每個技能都已轉好、充能全滿，冷卻轉好（充能滿）之後還沒用掉的時間算延遲，死亡到復活之間、敵人都無法選取的時段也不算。最多可用次數是充能數加上場次長度除以冷卻；延遲不等於少用一次，兩者要一起看。
-                </p>
-                <p>
-                  冷卻與充能取自 xivanalysis
-                  整理的滿等數值，少數與遊戲資料不符的改用遊戲資料；共用充能的技能合併計算。遊戲說明裡寫明的縮短冷卻（例如機工士的
-                  烈焰彈、戰士的裂石飛環）已算進去；其他還沒收錄的縮短效果會讓技能「比資料表早用」，這類技能會標成不確定。
-                </p>
-                <p>
-                  下次可試：轉好就先用掉一層，或把它排進固定的爆發時間，不要等到下一次爆發才一起用。
-                </p>
+                <p>{{ t("cooldown.basis") }}</p>
+                <p>{{ t("cooldown.data") }}</p>
+                <p>{{ t("cooldown.next") }}</p>
               </template>
-              <h3>職業量譜</h3>
+              <h3>{{ t("person.gaugeTitle") }}</h3>
               <template v-if="gaugeView">
                 <div v-if="gaugeView?.rows.length" class="scroll">
                   <table class="skills">
                     <thead>
                       <tr>
-                        <th>量譜</th>
-                        <th>產生</th>
-                        <th>使用</th>
-                        <th>溢出</th>
-                        <th>溢出時間</th>
-                        <th>備註</th>
+                        <th>{{ t("person.gauge") }}</th>
+                        <th>{{ t("person.generated") }}</th>
+                        <th>{{ t("person.spent") }}</th>
+                        <th>{{ t("person.wasted") }}</th>
+                        <th>{{ t("person.wasteTimes") }}</th>
+                        <th>{{ t("person.note") }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -961,72 +1121,59 @@ onBeforeUnmount(() => {
                 <p v-if="gaugeView?.missing">
                   {{ gaugeView?.missing }}
                 </p>
-                <p>
-                  依據：紀錄裡沒有量譜數值，這裡用施放推算。規則取自 xivanalysis
-                  的 100
-                  級量譜模組：連擊要接上才算、要命中才算的技能沒打到就不算，死亡時量譜歸零，每場從
-                  0
-                  開始（白魔與賢者的計時資源依遊戲規則）。「找不到來源」多半是開怪前累積的量；同步等級的副本規則不同，數字不準。
-                </p>
-                <p>
-                  下次可試：快滿的時候先用掉一次，別讓下一個產生量譜的技能溢出。
-                </p>
+                <p>{{ t("person.gaugeBasis") }}</p>
+                <p>{{ t("person.gaugeNext") }}</p>
               </template>
-              <p v-else>
-                這個職業沒有收錄量譜規則（職業不明，或是轉職前的基本職業）。
-              </p>
-              <h3>減傷與防禦技能</h3>
+              <p v-else>{{ t("person.noGauge") }}</p>
+              <h3>{{ t("person.defensiveTitle") }}</h3>
               <p v-if="(analysis?.defensives ?? []).length === 0">
-                這個職業沒有在清單中的防禦技能。
+                {{ t("person.noDefensive") }}
               </p>
               <template v-else>
                 <div class="scroll">
                   <table class="skills">
                     <thead>
                       <tr>
-                        <th>技能</th>
-                        <th>用了</th>
-                        <th>最多可用</th>
-                        <th>使用時間</th>
+                        <th>{{ t("person.skill") }}</th>
+                        <th>{{ t("person.used") }}</th>
+                        <th>{{ t("person.possible") }}</th>
+                        <th>{{ t("person.useTimes") }}</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr v-for="d in analysis?.defensives" :key="d.actionId">
                         <td>
-                          <GameIcon :src="actionIcon(d.actionId)" />{{ d.name }}
+                          <GameIcon :src="actionIcon(d.actionId)" />{{
+                            skillName(d.actionId, d.name)
+                          }}
                         </td>
                         <td>{{ d.uses }}</td>
                         <td>{{ d.possible ?? "—" }}</td>
                         <td>
-                          {{ d.times.map((t) => elapsed(t)).join("、") || "—" }}
+                          {{ list(d.times.map((at) => elapsed(at))) || "—" }}
                         </td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <p>
-                  依據：清單照 xivanalysis 的 Defensives
-                  模組（職業技能加上職能技能），最多可用次數是充能數加上場次長度除以滿等冷卻；共用冷卻的技能分開列，次數會重疊。沒用過的技能顯示英文名稱，因為紀錄裡只有用過的技能名稱。
-                </p>
-                <p>
-                  這是用量，不是對錯：減傷要看當時有沒有大傷害。下次可試：對照主要事件與死前經過，把減傷排在大傷害之前。
-                </p>
+                <p>{{ t("person.defensiveBasis") }}</p>
+                <p>{{ t("person.defensiveNext") }}</p>
               </template>
-              <h3>技能</h3>
+              <h3>{{ t("person.skillsTitle") }}</h3>
               <p v-if="personRow.skills.length === 0">
-                這場沒有這位玩家施放技能的紀錄（可能在隊伍名單中但沒有出手）。
+                {{ t("person.noSkills") }}
               </p>
               <div v-else class="scroll">
                 <table class="skills">
                   <thead>
                     <tr>
-                      <th>技能</th>
-                      <th>類型</th>
-                      <th>基礎冷卻</th>
-                      <th>次數</th>
-                      <th>傷害</th>
-                      <th>占比</th>
-                      <th>治療</th>
+                      <th>{{ t("person.skill") }}</th>
+                      <th>{{ t("person.type") }}</th>
+                      <th>{{ t("person.baseRecast") }}</th>
+                      <th>{{ t("person.casts") }}</th>
+                      <th>{{ t("person.damage") }}</th>
+                      <th>{{ t("person.share") }}</th>
+                      <th>{{ t("person.heal") }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1037,10 +1184,10 @@ onBeforeUnmount(() => {
                       <td>
                         <GameIcon
                           :src="k.pet ? undefined : actionIcon(k.actionId)"
-                        />{{ k.name || "（無名稱）"
-                        }}<template v-if="k.pet">（寵物）</template>
+                        />{{ skillName(k.actionId, k.name)
+                        }}<template v-if="k.pet">{{ t("pet") }}</template>
                       </td>
-                      <td>{{ kindText[k.kind] }}</td>
+                      <td>{{ kindText(k.kind) }}</td>
                       <td>{{ recastText(k) }}</td>
                       <td>{{ k.casts }}</td>
                       <td>
@@ -1060,10 +1207,9 @@ onBeforeUnmount(() => {
                   </tbody>
                 </table>
               </div>
-              <h3>狀態覆蓋率</h3>
+              <h3>{{ t("person.statusTitle") }}</h3>
               <p v-if="personRow.effects.length === 0">
-                這場沒有這位玩家的狀態紀錄（紀錄裡沒有以這位玩家為對象的狀態行
-                26／30）。
+                {{ t("person.noStatus") }}
               </p>
               <ul v-else>
                 <li
@@ -1083,20 +1229,20 @@ onBeforeUnmount(() => {
               class="toggle"
             >
               <input v-model="splitIds" type="checkbox">
-              團隊增益依原始 ID 分欄（自身與隊伍分開）
+              {{ t("members.splitIds") }}
             </label>
             <div class="scroll">
               <table class="members">
                 <thead>
                   <tr>
-                    <th>成員</th>
-                    <th>職業</th>
-                    <th>傷害占比</th>
+                    <th>{{ t("members.member") }}</th>
+                    <th>{{ t("members.job") }}</th>
+                    <th>{{ t("members.share") }}</th>
                     <th>DPS</th>
-                    <th>承傷</th>
-                    <th>治療</th>
-                    <th>溢補（估）</th>
-                    <th>死亡</th>
+                    <th>{{ t("members.taken") }}</th>
+                    <th>{{ t("members.healing") }}</th>
+                    <th>{{ t("members.overheal") }}</th>
+                    <th>{{ t("members.deaths") }}</th>
                     <th v-for="(name, i) in buffColumns" :key="i" class="buff">
                       {{ name }}
                     </th>
@@ -1118,7 +1264,7 @@ onBeforeUnmount(() => {
                       <td class="job">
                         <GameIcon :src="jobIcon(row.abbreviation)" />{{
                           row.abbreviation === "unknown"
-                            ? "未知"
+                            ? t("unknownJob")
                             : row.abbreviation
                         }}
                       </td>
@@ -1158,23 +1304,19 @@ onBeforeUnmount(() => {
               </table>
             </div>
             <p v-if="current.partyBuffs.length > 0">
-              右側欄是團隊增益的覆蓋率；點選成員進入個人分析：建議、GCD
-              空轉、插入能力技、冷卻、減傷、技能與狀態。
+              {{ t("members.buffNote") }}
             </p>
-            <p v-else>
-              這場沒有團隊增益；點選成員進入個人分析：建議、GCD
-              空轉、插入能力技、冷卻、減傷、技能與狀態。
-            </p>
-            <h2>主要事件</h2>
+            <p v-else>{{ t("members.noBuffNote") }}</p>
+            <h2>{{ t("events.title") }}</h2>
             <p v-if="windowEvents(current).length === 0">
-              這場沒有死亡、復活或敵人都無法選取的時段，只有一個階段。
+              {{ t("events.none") }}
             </p>
             <ol v-else class="events">
               <li v-for="(e, i) in windowEvents(current)" :key="i">
                 <button
                   type="button"
                   class="time"
-                  :aria-label="`在時間軸上看 ${elapsed(e.offsetMs)}`"
+                  :aria-label="t('events.jump', { at: elapsed(e.offsetMs) })"
                   @click="review('team', eventSpan(e))"
                 >
                   {{ elapsed(e.offsetMs) }}
@@ -1186,16 +1328,15 @@ onBeforeUnmount(() => {
                   class="time"
                   @click="showDeath(e.deathIndex)"
                 >
-                  死前經過
+                  {{ t("events.recap") }}
                 </button>
               </li>
             </ol>
             <p v-if="windowEvents(current).some((e) => e.kind === 'phase')">
-              階段以敵人都無法選取的時段切分（ACT 34
-              行，名牌隱藏）；沒有轉場的戰鬥只有一個階段。
+              {{ t("events.phases") }}
             </p>
           </template>
-          <h2 id="timeline" tabindex="-1">時間軸</h2>
+          <h2 id="timeline" tabindex="-1">{{ t("timelineTitle") }}</h2>
           <DamageTimeline
             ref="timeline"
             :window="current"
@@ -1203,19 +1344,21 @@ onBeforeUnmount(() => {
             @death="showDeath"
           />
           <p v-if="current.hot > 0">
-            持續回復（HoT）共 {{ number.format(current.hot) }}：ACT
-            把同一位玩家身上所有 HoT
-            合成一筆，無法分給個別治療者，所以不算在治療欄。
+            {{ t("hot", { amount: number.format(current.hot) }) }}
           </p>
-          <h2>死亡</h2>
-          <p v-if="current.deaths.length === 0">這場沒有玩家死亡。</p>
+          <h2>{{ t("deaths.title") }}</h2>
+          <p v-if="current.deaths.length === 0">{{ t("deaths.none") }}</p>
           <ol v-else class="deaths">
             <li v-for="(d, i) in current.deaths" :id="`death-${i}`" :key="i">
               <div class="death">
                 <span class="time">{{ elapsed(d.offsetMs) }}</span>
                 <span>{{ label(d.player) }}（{{ jobOf(d.player) }}）</span>
-                <span class="source">來源：{{ sourceText(d.source) }}</span>
-                <span v-if="d.afterEnd" class="tag">結束後</span>
+                <span class="source">{{
+                  t("deaths.source", { source: sourceText(d.source) })
+                }}</span>
+                <span v-if="d.afterEnd" class="tag">{{
+                  t("deaths.afterEnd")
+                }}</span>
                 <span v-if="reviveText(i)" class="revived">{{
                   reviveText(i)
                 }}</span>
@@ -1225,23 +1368,21 @@ onBeforeUnmount(() => {
                   :aria-expanded="openDeath === deathKey(i)"
                   @click="toggleDeath(i)"
                 >
-                  死前經過
+                  {{ t("deaths.recap") }}
                 </button>
               </div>
               <template v-if="openDeath === deathKey(i)">
                 <p v-if="deathStatusText(d)">{{ deathStatusText(d) }}</p>
-                <p v-if="d.recap.length === 0">
-                  死前 15 秒內沒有這位玩家受到傷害或治療的紀錄。
-                </p>
+                <p v-if="d.recap.length === 0">{{ t("deaths.noRecap") }}</p>
                 <div v-else class="scroll">
                   <table class="recap">
                     <thead>
                       <tr>
-                        <th>距死亡</th>
-                        <th>技能</th>
-                        <th>來源</th>
-                        <th>數值</th>
-                        <th>命中前 HP</th>
+                        <th>{{ t("deaths.offset") }}</th>
+                        <th>{{ t("deaths.skill") }}</th>
+                        <th>{{ t("deaths.from") }}</th>
+                        <th>{{ t("deaths.value") }}</th>
+                        <th>{{ t("deaths.hp") }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1272,47 +1413,49 @@ onBeforeUnmount(() => {
           </ol>
         </template>
         <p v-else-if="current?.status === 'no-skill-data'">
-          這場沒有任何玩家造成傷害的紀錄（紀錄裡沒有玩家的傷害行
-          21／22，例如過場或沒有出手的時段）。
+          {{ t("noSkillData") }}
         </p>
-        <p v-else>這場缺少有效的開始或結束時間，無法計算 DPS。</p>
+        <p v-else>{{ t("invalid") }}</p>
       </template>
     </section>
     <footer>
       <p>
         <label
-          >外觀
+          >{{ t("footer.scheme") }}
           <select v-model="scheme">
             <option value="system">
-              跟隨系統（目前{{ systemDark ? "深色" : "淺色" }}）
+              {{
+                t("footer.system", {
+                  mode: systemDark ? t("footer.dark") : t("footer.light"),
+                })
+              }}
             </option>
-            <option value="light">淺色</option>
-            <option value="dark">深色</option>
+            <option value="light">{{ t("footer.light") }}</option>
+            <option value="dark">{{ t("footer.dark") }}</option>
           </select></label
         >
+        <label
+          >{{ t("footer.language") }}
+          <select v-model="language">
+            <option value="auto">
+              {{ t("footer.auto", { name: LANGUAGE_NAMES[browserLocale] }) }}
+            </option>
+            <option
+              v-for="l in LOCALES"
+              :key="l"
+              :value="l"
+              :lang="HTML_LANG[l]"
+            >
+              {{ LANGUAGE_NAMES[l] }}
+            </option>
+          </select></label
+        >
+        <template v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</template>
       </p>
-      開過一次之後，這個頁面可以離線使用。DPS 以 ACT
-      記錄的進出戰鬥時間為分母，結束後 500
-      毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。
-      場次依進入地區的時段分組；通關與滅團取自 ACT
-      記下的副本勝利與淡出／淡入訊號（cactbot LogGuide 第 33
-      行），沒有訊號的場次（例如野外或小怪）不標示。
-      主要目標是場次內被打過、最大 HP 最高的敵人；剩餘 HP 取它最後一次被打時 ACT
-      記下的值（該擊生效前）。
-      覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。
-      承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。
-      溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前
-      HP）的部分，未計同時發生的傷害與護盾。
-      復活是遊戲在玩家起身時給的「生還」狀態（26 行
-      1A2），施放者取死後最後一次「復活」狀態（94）的來源；
-      沒有記到的（例如極限技）只寫復活時間。死亡時間是 ACT
-      的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
-      秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
-      筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。
-      <p>
-        職業與技能圖示直接從 XIVAPI
-        載入（只送出圖示路徑，不送出紀錄內容），看過的會留在瀏覽器快取；離線時沒看過的圖示只顯示文字。
-      </p>
+      {{ t("footer.method") }}
+      <p>{{ t("footer.icons") }}</p>
+      <p>{{ t("footer.names") }}</p>
+
       <p lang="en">
         Job and action icons and action data via XIVAPI. FINAL FANTASY is a
         registered trademark of Square Enix Holdings Co., Ltd. © SQUARE ENIX
