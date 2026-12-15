@@ -34,6 +34,27 @@ function random(seed: number) {
 }
 type Random = ReturnType<typeof random>;
 
+// cyrb53 of the JSON (undefined kept apart from a missing key): a short, stable digest for the golden outputs.
+function digest(value: unknown): string {
+  const text = JSON.stringify(value, (_, v) =>
+    v === undefined ? "\u0000u" : v,
+  );
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
 // 31 and A27 share a group, as embolden's two ids do; 312 has one of its own.
 const groups = new Map([
   [0x31, "pair"],
@@ -391,6 +412,8 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let nameRows = 0;
   let revived = 0;
   let credited = 0;
+  // Frozen outputs per seed (vitest snapshot): they stay the reference when the general pipelines go.
+  const golden: string[] = [];
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);
     const bytes = log(r);
@@ -435,9 +458,12 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
       uptimeRows += window.rows.length;
       groupRows += window.groups.length;
     }
-    expect(fast([bytes]), `seed ${seed}`).toEqual(expected);
-    expect(fast(split(bytes, r)), `seed ${seed}`).toEqual(expected);
+    const whole = fast([bytes]);
+    expect(whole, `seed ${seed}`).toEqual(expected);
+    expect(fast(split(bytes, r)), `seed ${seed}`).toEqual(whole);
+    golden.push(`${seed} ${digest(whole)}`);
   }
+  expect(golden).toMatchSnapshot();
   // The generator must reach the fast paths with credited damage and uptime, not just fallbacks.
   expect(rows).toBeGreaterThan(30);
   expect(uptimeRows).toBeGreaterThan(50);
