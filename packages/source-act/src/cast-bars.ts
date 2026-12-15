@@ -1,7 +1,7 @@
-import { END_GRACE_MS } from "@review/combat";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, CastStart } from "./events";
 import { timestampMs } from "./time";
+import { windowLists } from "./windowed";
 
 export type CastBar = Readonly<{
   // Ids as 8 uppercase hex digits; names as logged.
@@ -26,18 +26,14 @@ const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
 
 // Shared by castBars and summarizeLog: 20 lines per window, kept when stamped in [startMs, endMs + END_GRACE_MS].
 export function castBarTracker() {
-  const pending = new Map<number, CastBar[]>();
+  const lists = windowLists<CastBar>();
   return {
     start(event: CastStart, windowId: number | undefined) {
       if (windowId === undefined) return;
       const timeMs = timestampMs(event.timestamp);
       if (timeMs === undefined) return;
-      let list = pending.get(windowId);
-      if (list === undefined) {
-        list = [];
-        pending.set(windowId, list);
-      }
-      list.push(
+      lists.push(
+        windowId,
         Object.freeze({
           sourceId: normalize(event.sourceId),
           sourceName: event.sourceName,
@@ -51,22 +47,14 @@ export function castBarTracker() {
       );
     },
     close(encounter: Encounter): CastBarWindow | undefined {
-      const windowId = encounter.start.lineNumber;
-      const list = pending.get(windowId) ?? [];
-      pending.delete(windowId);
-      const startMs = timestampMs(encounter.start.timestamp);
-      const endMs = encounter.end && timestampMs(encounter.end.timestamp);
-      if (startMs === undefined || endMs === undefined || endMs <= startMs)
-        return undefined;
+      const w = lists.take(encounter);
+      if (w === undefined) return undefined;
+      const { windowId, startMs, endMs, items } = w;
       return Object.freeze({
         windowId,
         startMs,
         endMs,
-        bars: Object.freeze(
-          list.filter(
-            (b) => b.timeMs >= startMs && b.timeMs <= endMs + END_GRACE_MS,
-          ),
-        ),
+        bars: Object.freeze(items),
       });
     },
   };

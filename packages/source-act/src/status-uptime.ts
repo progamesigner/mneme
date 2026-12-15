@@ -2,6 +2,7 @@ import { hex8, isPlayer } from "./actors";
 import { type Encounter, type Mark, scanEncounters } from "./encounters";
 import type { ActEventItem, StatusChange } from "./events";
 import { timestampMs } from "./time";
+import { closedRange } from "./windowed";
 
 export type UptimeRow = Readonly<{
   // Player id as 8 uppercase hex digits.
@@ -148,13 +149,12 @@ export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
     },
     // The window's uptime when it closes; undefined for windows that are skipped.
     close(encounter: Encounter): UptimeWindow | undefined {
-      const { start, end: stop } = encounter;
+      const { start } = encounter;
       const segments = closed.get(start.lineNumber) ?? [];
       closed.delete(start.lineNumber);
-      const startMs = timestampMs(start.timestamp);
-      const endMs = stop && timestampMs(stop.timestamp);
-      if (startMs === undefined || endMs === undefined || endMs <= startMs)
-        return undefined;
+      const range = closedRange(encounter);
+      if (range === undefined) return undefined;
+      const { startMs, endMs } = range;
       type Part = {
         target: number;
         effectId: number;

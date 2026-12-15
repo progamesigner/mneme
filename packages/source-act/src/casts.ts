@@ -1,8 +1,8 @@
-import { END_GRACE_MS } from "@review/combat";
 import { creditOf, hex8, isPlayer } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect } from "./events";
 import { timestampMs } from "./time";
+import { closedRange, inWindow } from "./windowed";
 
 export type PlayerCast = Readonly<{
   // Credited player id as 8 uppercase hex digits: the caster, or the owner of a pet.
@@ -141,10 +141,9 @@ export function castTracker() {
       const list = pending.get(windowId) ?? [];
       pending.delete(windowId);
       last.clear();
-      const startMs = timestampMs(encounter.start.timestamp);
-      const endMs = encounter.end && timestampMs(encounter.end.timestamp);
-      if (startMs === undefined || endMs === undefined || endMs <= startMs)
-        return undefined;
+      const range = closedRange(encounter);
+      if (range === undefined) return undefined;
+      const { startMs, endMs } = range;
       const casts: PlayerCast[] = [];
       for (const cast of list) {
         let timeMs: number | undefined;
@@ -155,7 +154,7 @@ export function castTracker() {
         const { lines } = cast;
         for (let i = 0; i < lines.length; i += 5) {
           const t = lines[i] as number;
-          if (t < startMs || t > endMs + END_GRACE_MS) continue;
+          if (!inWindow(t, range)) continue;
           timeMs ??= t;
           targets += lines[i + 1] as number;
           damage += lines[i + 2] as number;

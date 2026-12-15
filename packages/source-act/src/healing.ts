@@ -1,8 +1,8 @@
-import { END_GRACE_MS } from "@review/combat";
 import { creditOf, hex8, isPlayer } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect, Periodic } from "./events";
 import { timestampMs } from "./time";
+import { closedRange, inWindow } from "./windowed";
 
 export type HealingRow = Readonly<{
   // Player id as 8 uppercase hex digits.
@@ -111,10 +111,9 @@ export function healingTracker() {
       const windowId = encounter.start.lineNumber;
       const list = pending.get(windowId) ?? [];
       pending.delete(windowId);
-      const startMs = timestampMs(encounter.start.timestamp);
-      const endMs = encounter.end && timestampMs(encounter.end.timestamp);
-      if (startMs === undefined || endMs === undefined || endMs <= startMs)
-        return undefined;
+      const range = closedRange(encounter);
+      if (range === undefined) return undefined;
+      const { startMs, endMs } = range;
       const rows = new Map<
         number,
         { taken: number; healing: number; overheal: number }
@@ -125,7 +124,7 @@ export function healingTracker() {
         const player = list[i + 1] as number;
         const t = list[i + 2] as number;
         const amount = list[i + 3] as number;
-        if (t < startMs || t > endMs + END_GRACE_MS) continue;
+        if (!inWindow(t, range)) continue;
         if (kind === HOT) {
           hot += amount;
           continue;

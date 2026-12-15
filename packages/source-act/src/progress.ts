@@ -1,8 +1,8 @@
-import { END_GRACE_MS } from "@review/combat";
 import { creditOf, hex8, prefix } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, ActionEffect } from "./events";
 import { timestampMs } from "./time";
+import { closedRange, inWindow } from "./windowed";
 
 export type BossProgress = Readonly<{
   windowId: number;
@@ -119,16 +119,15 @@ export function progressTracker() {
 
 // The last sample in each second wins because samples are in line order.
 function curveOf(seen: Seen, encounter: Encounter) {
-  const startMs = timestampMs(encounter.start.timestamp);
-  const endMs = encounter.end && timestampMs(encounter.end.timestamp);
-  if (startMs === undefined || endMs === undefined || endMs <= startMs)
-    return undefined;
+  const range = closedRange(encounter);
+  if (range === undefined) return undefined;
+  const { startMs, endMs } = range;
   const count = Math.max(1, Math.ceil((endMs - startMs) / 1000));
   const last = new Array<number | undefined>(count).fill(undefined);
   const { samples } = seen;
   for (let i = 0; i < samples.length; i += 2) {
     const t = samples[i] as number;
-    if (t < startMs || t > endMs + END_GRACE_MS) continue;
+    if (!inWindow(t, range)) continue;
     last[Math.min(count - 1, Math.floor((t - startMs) / 1000))] =
       samples[i + 1];
   }

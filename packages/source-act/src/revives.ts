@@ -1,8 +1,8 @@
-import { END_GRACE_MS } from "@review/combat";
 import { isPlayer } from "./actors";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem } from "./events";
 import { timestampMs } from "./time";
+import { windowLists } from "./windowed";
 
 // Status ids as logged on 26 lines (cactbot's effect ids agree): Raise is put on a dead player by the raiser,
 // Transcendent by the game when the player gets up.
@@ -29,7 +29,7 @@ const hex = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 // when stamped in [start, end + END_GRACE_MS].
 export function reviveTracker() {
   const raised = new Map<number, { source: number; timeMs: number }>();
-  const pending = new Map<number, Revive[]>();
+  const lists = windowLists<Revive>();
   return {
     death(target: number) {
       raised.delete(target);
@@ -50,12 +50,8 @@ export function reviveTracker() {
       const raise = raised.get(target);
       raised.delete(target);
       if (windowId === undefined) return;
-      let list = pending.get(windowId);
-      if (list === undefined) {
-        list = [];
-        pending.set(windowId, list);
-      }
-      list.push(
+      lists.push(
+        windowId,
         Object.freeze({
           player: hex(target),
           timeMs,
@@ -65,18 +61,12 @@ export function reviveTracker() {
       );
     },
     close(encounter: Encounter): ReviveWindow | undefined {
-      const windowId = encounter.start.lineNumber;
-      const list = pending.get(windowId) ?? [];
-      pending.delete(windowId);
-      const startMs = timestampMs(encounter.start.timestamp);
-      const endMs = encounter.end && timestampMs(encounter.end.timestamp);
-      if (startMs === undefined || endMs === undefined || endMs <= startMs)
-        return undefined;
-      const revives = list.filter(
-        (r) => r.timeMs >= startMs && r.timeMs <= endMs + END_GRACE_MS,
-      );
-      if (revives.length === 0) return undefined;
-      return Object.freeze({ windowId, revives: Object.freeze(revives) });
+      const w = lists.take(encounter);
+      if (!w?.items.length) return undefined;
+      return Object.freeze({
+        windowId: w.windowId,
+        revives: Object.freeze(w.items),
+      });
     },
   };
 }

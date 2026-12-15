@@ -1,7 +1,7 @@
-import { END_GRACE_MS } from "@review/combat";
 import { type Encounter, scanEncounters } from "./encounters";
 import type { ActEventItem, Targetable } from "./events";
 import { timestampMs } from "./time";
+import { windowLists } from "./windowed";
 
 export type TargetToggle = Readonly<{
   // 8 uppercase hex digits; only targets with the 40 prefix are kept.
@@ -24,7 +24,7 @@ const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
 // Shared by targetability and summarizeLog: 34 lines on a 40-prefix target per window, kept when stamped in
 // [startMs, endMs + END_GRACE_MS].
 export function targetableTracker() {
-  const pending = new Map<number, TargetToggle[]>();
+  const lists = windowLists<TargetToggle>();
   return {
     toggle(event: Targetable, windowId: number | undefined) {
       if (windowId === undefined) return;
@@ -32,12 +32,8 @@ export function targetableTracker() {
       if (!targetId.startsWith("40")) return;
       const timeMs = timestampMs(event.timestamp);
       if (timeMs === undefined) return;
-      let list = pending.get(windowId);
-      if (list === undefined) {
-        list = [];
-        pending.set(windowId, list);
-      }
-      list.push(
+      lists.push(
+        windowId,
         Object.freeze({
           targetId,
           targetName: event.targetName,
@@ -48,22 +44,14 @@ export function targetableTracker() {
       );
     },
     close(encounter: Encounter): TargetableWindow | undefined {
-      const windowId = encounter.start.lineNumber;
-      const list = pending.get(windowId) ?? [];
-      pending.delete(windowId);
-      const startMs = timestampMs(encounter.start.timestamp);
-      const endMs = encounter.end && timestampMs(encounter.end.timestamp);
-      if (startMs === undefined || endMs === undefined || endMs <= startMs)
-        return undefined;
+      const w = lists.take(encounter);
+      if (w === undefined) return undefined;
+      const { windowId, startMs, endMs, items } = w;
       return Object.freeze({
         windowId,
         startMs,
         endMs,
-        toggles: Object.freeze(
-          list.filter(
-            (t) => t.timeMs >= startMs && t.timeMs <= endMs + END_GRACE_MS,
-          ),
-        ),
+        toggles: Object.freeze(items),
       });
     },
   };
