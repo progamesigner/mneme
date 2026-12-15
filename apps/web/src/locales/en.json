@@ -2,6 +2,17 @@
   "title": "Mneme · Combat Review",
   "app": "Combat Review",
   "privacy": "Files are read only in your browser and never uploaded",
+  "settings": {
+    "scheme": "Appearance",
+    "system": "System (currently {mode})",
+    "light": "Light",
+    "dark": "Dark",
+    "retro": "Retro blue window",
+    "parch": "Parchment",
+    "language": "Language",
+    "auto": "Browser ({name})",
+    "names": "Character names"
+  },
   "update": {
     "ready": "A new version is available.",
     "reload": "Reload",
@@ -210,7 +221,6 @@
     "fromLog": "From log: {region}",
     "versionExample": "e.g. 7.3",
     "note": "The region follows the ACT plugin's setting, which may differ from the actual server; you can correct it. Logs carry no game version, so enter it yourself. Corrections last only for this visit and are used to match verified combinations (so far only Traditional Chinese 7.3 with plugin 3.0.3.7); the analysis itself does not depend on the version yet. Skill cooldowns, charges and the GCD/oGCD split come from the latest XIVAPI and xivanalysis data, so these results may be off for unverified versions.",
-    "showNames": "Show character names",
     "stop": "Stop reading",
     "clear": "Clear all",
     "duplicates": "Skipped {n} file already added (same name, size and modified time). | Skipped {n} files already added (same name, size and modified time).",
@@ -336,18 +346,10 @@
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
-    "scheme": "Appearance",
-    "system": "System (currently {mode})",
-    "light": "Light",
-    "dark": "Dark",
-    "language": "Language",
-    "auto": "Browser ({name})",
     "draft": " (translation awaiting review)",
     "method": "After one visit this page works offline. DPS uses the combat start and end times ACT records as the denominator; damage recorded within 500 ms after the end still counts for the window. Job abbreviations and the party buff list come from cactbot. Windows are grouped by visit to a zone; clears and wipes come from the duty victory and fade-out/fade-in signals ACT records (cactbot LogGuide line 33), and windows without a signal (such as open-world or trash fights) are not marked. The main target is the enemy with the highest max HP that was hit in the window; its remaining HP is the value ACT recorded the last time it was hit (before that hit applied). Uptime is a status's share of the window time; a status counts at most until its duration ends. Damage taken is damage from enemy skills and DoTs; healing is the direct healing of skills (overheal included, pets credited to their owners). Overheal is an estimate: the part of each heal above the target's missing HP at that moment (max HP minus current HP as ACT recorded on that line), not counting damage or shields at the same moment. A revival is the Transcendent status the game gives when a player gets up (line 26, 1A2); the raiser is the source of the last Raise status (94) after the death; revivals with none recorded (such as a limit break) show only the time. Death time is ACT's death record, usually 2–4 s after the killing blow; deaths within 5 s after a window ends still count for it and are marked \"After end\". The death recap lists the damage and healing on the player in the 15 s before death (at most 30 entries); HP is the value ACT recorded on that line, before the effect applied.",
     "icons": "Job and action icons load directly from XIVAPI (only the icon path is sent, never log contents) and stay in the browser cache once viewed; offline, icons not viewed before show as text only.",
-    "names": "Skill names come from game data (Traditional and Simplified Chinese from each region's game data, English and Japanese from XIVAPI).",
-    "retro": "Retro blue window",
-    "parch": "Parchment"
+    "names": "Skill names come from game data (Traditional and Simplified Chinese from each region's game data, English and Japanese from XIVAPI)."
   },
   "timeline": {
     "show": "Show",

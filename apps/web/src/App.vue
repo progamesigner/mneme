@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { registerSW } from "virtual:pwa-register";
-import { Activity } from "@lucide/vue";
 import type { LogHeader } from "@review/source-act";
 import {
   computed,
@@ -19,9 +18,7 @@ import GameIcon from "./GameIcon.vue";
 import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "./gcd";
 import {
   actionName,
-  HTML_LANG,
   LOCALE_KEY,
-  LOCALES,
   type LocaleChoice,
   pickLocale,
   readLocale,
@@ -40,8 +37,10 @@ import {
   type Report,
   type SkillRow,
 } from "./report";
+import { NAMES_KEY, readNames, storeNames } from "./settings";
 import { mitigationNames } from "./statuses";
 import { supportOf } from "./support";
+import TopBar from "./TopBar.vue";
 import {
   applyScheme,
   localStore,
@@ -86,8 +85,9 @@ const person = ref<number>();
 const openDeath = ref<string>();
 // Party buff columns per status id instead of merged per cactbot entry.
 const splitIds = ref(false);
-// Character names instead of player numbers; off by default and never stored.
-const showNames = ref(false);
+// Character names instead of player numbers; on unless turned off, and the choice is kept.
+const showNames = ref(readNames(localStore));
+watch(showNames, (show) => storeNames(show, localStore));
 const label = (player: number) => {
   if (showNames.value)
     for (const e of [...entries.value].reverse()) {
@@ -800,12 +800,6 @@ const browserLocale = ref(pickLocale(navigator.languages));
 const onLanguages = () => {
   browserLocale.value = pickLocale(navigator.languages);
 };
-const LANGUAGE_NAMES = {
-  "zh-TW": "繁體中文",
-  "zh-CN": "简体中文",
-  en: "English",
-  ja: "日本語",
-} as const;
 watch([language, browserLocale], ([choice, browser]) => {
   storeLocale(choice, localStore);
   void setLocale(choice === "auto" ? browser : choice);
@@ -822,6 +816,8 @@ const onStorage = (event: StorageEvent) => {
     scheme.value = readScheme(localStore);
   if (event.key === LOCALE_KEY || event.key === null)
     language.value = readLocale(localStore);
+  if (event.key === NAMES_KEY || event.key === null)
+    showNames.value = readNames(localStore);
 };
 watch(scheme, (value) => {
   const meta = document.querySelector<HTMLMetaElement>(
@@ -847,6 +843,13 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
+  <TopBar
+    v-model:scheme="scheme"
+    v-model:language="language"
+    v-model:show-names="showNames"
+    :browser-locale="browserLocale"
+    :system-dark="systemDark"
+  />
   <main>
     <div v-if="updateReady" class="update" role="status">
       {{ t("update.ready") }}
@@ -857,10 +860,6 @@ onBeforeUnmount(() => {
         {{ t("update.later") }}
       </button>
     </div>
-    <header>
-      <Activity aria-hidden="true" />{{ t("app") }}
-      <small>{{ t("privacy") }}</small>
-    </header>
     <section>
       <div class="top">
         <h1>{{ t("files.heading") }}</h1>
@@ -877,6 +876,7 @@ onBeforeUnmount(() => {
           >
         </label>
       </div>
+      <p>{{ t("privacy") }}</p>
       <p v-if="entries.length === 0">{{ t("files.empty") }}</p>
       <template v-else>
         <div class="scroll">
@@ -951,10 +951,6 @@ onBeforeUnmount(() => {
         </div>
         <div class="top">
           <p>{{ t("files.note") }}</p>
-          <label class="toggle">
-            <input v-model="showNames" type="checkbox">
-            {{ t("files.showNames") }}
-          </label>
           <button v-if="busy" type="button" @click="cancel">
             {{ t("files.stop") }}
           </button>
@@ -1667,41 +1663,7 @@ onBeforeUnmount(() => {
       </template>
     </section>
     <footer>
-      <p>
-        <label
-          >{{ t("footer.scheme") }}
-          <select v-model="scheme">
-            <option value="system">
-              {{
-                t("footer.system", {
-                  mode: systemDark ? t("footer.dark") : t("footer.light"),
-                })
-              }}
-            </option>
-            <option value="light">{{ t("footer.light") }}</option>
-            <option value="dark">{{ t("footer.dark") }}</option>
-            <option value="retro">{{ t("footer.retro") }}</option>
-            <option value="parch">{{ t("footer.parch") }}</option>
-          </select></label
-        >
-        <label
-          >{{ t("footer.language") }}
-          <select v-model="language">
-            <option value="auto">
-              {{ t("footer.auto", { name: LANGUAGE_NAMES[browserLocale] }) }}
-            </option>
-            <option
-              v-for="l in LOCALES"
-              :key="l"
-              :value="l"
-              :lang="HTML_LANG[l]"
-            >
-              {{ LANGUAGE_NAMES[l] }}
-            </option>
-          </select></label
-        >
-        <template v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</template>
-      </p>
+      <p v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</p>
       {{ t("footer.method") }}
       <p>{{ t("footer.icons") }}</p>
       <p>{{ t("footer.names") }}</p>
@@ -1714,17 +1676,10 @@ onBeforeUnmount(() => {
   </main>
 </template>
 <style scoped>
-:global(body) {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 16px / 1.6 var(--font);
-  font-variant-numeric: tabular-nums;
-}
 main {
   max-width: 780px;
   margin: auto;
-  padding: 5vh 4vw;
+  padding: 0 4vw 5vh;
 }
 header,
 .top,

@@ -3,6 +3,7 @@ import App from "./App.vue";
 import { i18n, pickLocale, readLocale, setLocale } from "./i18n";
 import { localStore } from "./theme";
 import "./theme.css";
+import "./ui.css";
 
 // The page mounts once the chosen language's messages are in, so it never flashes another language.
 const choice = readLocale(localStore);
