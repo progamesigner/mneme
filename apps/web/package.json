@@ -11,6 +11,7 @@
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",
     "@fontsource/dotgothic16": "^5.3.2",
+    "@oddbird/popover-polyfill": "^0.7.3",
     "@review/source-act": "*",
     "vue": "^3.5",
     "vue-i18n": "^11.5.0"

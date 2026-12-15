@@ -144,9 +144,9 @@ const PLURAL = new Set(
   `file.readingWindows file.stopped file.windows gaugeTable.more gaugeTable.down idle.skipped
   idle.summary weave.long weave.bad weave.item cooldown.charges cooldown.early cooldown.item
   advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
-  groups.show groups.hide person.stats timeline.weaveTitle timeline.gaugeBroken
+  person.stats timeline.weaveTitle timeline.gaugeBroken
   timeline.hiddenSkills timeline.hiddenStatuses timeline.enemyCasts burst.status burst.noWindow
-  burst.skipped`.split(/\s+/),
+  burst.skipped session.pullCount session.idle nav.files`.split(/\s+/),
 );
 
 test("only messages given a count have plural forms", async () => {
@@ -160,10 +160,13 @@ test("only messages given a count have plural forms", async () => {
         expect(PLURAL.has(key), `${locale} ${key}`).toBe(true);
     }
   }
-  const sources = [
-    (await import("./App.vue?raw")).default,
-    (await import("./DamageTimeline.vue?raw")).default,
-  ];
+  const sources = Object.values(
+    import.meta.glob<string>("./*.vue", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  );
   for (const key of PLURAL)
     expect(
       sources.some((s) => s.includes(`"${key}"`)),

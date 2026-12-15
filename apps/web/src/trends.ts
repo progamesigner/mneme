@@ -25,43 +25,59 @@ export type FightTrend<W> = Readonly<{
 }>;
 
 // A fight is a zone and a main target; its pulls are summarized windows across files and visits.
-// Keyed by window key, only for fights with two or more pulls.
-export function fightTrends<W extends Pull>(
+// Every fight with at least one pull, in the order of its first pull; a pull without a zone or main target
+// is its own fight (key from the window).
+export function listFights<W extends Pull>(
   groups: readonly WindowGroup<W>[],
-): ReadonlyMap<string, FightTrend<W>> {
+): readonly FightTrend<W>[] {
   const fights = new Map<string, W[]>();
   for (const window of groups.flatMap((g) => g.windows)) {
+    if (window.status !== "summary") continue;
     const { zone, progress } = window;
-    if (window.status !== "summary" || !zone || !progress) continue;
-    const id = `${zone.id}\0${progress.name}`;
+    const id =
+      zone && progress ? `${zone.id}\0${progress.name}` : `\0${window.key}`;
     const pulls = fights.get(id) ?? [];
     fights.set(id, pulls);
     pulls.push(window);
   }
-  const trends = new Map<string, FightTrend<W>>();
-  for (const windows of fights.values()) {
-    if (windows.length < 2) continue;
-    windows.sort((a, b) => a.startMs - b.startMs);
-    const pulls = windows.map((window, i) =>
-      Object.freeze({
-        window,
-        number: i + 1,
-        remaining: window.progress
-          ? window.progress.hp / window.progress.maxHp
-          : 0,
-      }),
+  return [...fights.values()]
+    .map((windows) => {
+      windows.sort((a, b) => a.startMs - b.startMs);
+      const pulls = windows.map((window, i) =>
+        Object.freeze({
+          window,
+          number: i + 1,
+          remaining: window.progress
+            ? window.progress.hp / window.progress.maxHp
+            : 0,
+        }),
+      );
+      const wipes = pulls.filter((p) => p.window.outcome === "wipe");
+      return Object.freeze({
+        zone: windows[0]?.zone,
+        target: windows[0]?.progress?.name ?? "",
+        pulls: Object.freeze(pulls),
+        bestWipe: wipes.length
+          ? Math.min(...wipes.map((p) => p.remaining))
+          : undefined,
+        firstClear: pulls.find((p) => p.window.outcome === "clear")?.number,
+      });
+    })
+    .sort(
+      (a, b) =>
+        (a.pulls[0]?.window.startMs ?? 0) - (b.pulls[0]?.window.startMs ?? 0),
     );
-    const wipes = pulls.filter((p) => p.window.outcome === "wipe");
-    const trend = Object.freeze({
-      zone: windows[0]?.zone,
-      target: windows[0]?.progress?.name ?? "",
-      pulls: Object.freeze(pulls),
-      bestWipe: wipes.length
-        ? Math.min(...wipes.map((p) => p.remaining))
-        : undefined,
-      firstClear: pulls.find((p) => p.window.outcome === "clear")?.number,
-    });
-    for (const window of windows) trends.set(window.key, trend);
+}
+
+// The fights with a zone, a main target and two or more pulls, keyed by each pull's window key.
+export function fightTrends<W extends Pull>(
+  groups: readonly WindowGroup<W>[],
+): ReadonlyMap<string, FightTrend<W>> {
+  const trends = new Map<string, FightTrend<W>>();
+  for (const fight of listFights(groups)) {
+    const first = fight.pulls[0]?.window;
+    if (fight.pulls.length < 2 || !first?.zone || !first.progress) continue;
+    for (const p of fight.pulls) trends.set(p.window.key, fight);
   }
   return trends;
 }

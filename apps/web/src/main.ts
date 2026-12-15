@@ -5,6 +5,10 @@ import { localStore } from "./theme";
 import "./theme.css";
 import "./ui.css";
 
+// Info tips use the Popover API; older browsers get the polyfill, loaded only there.
+if (!Object.hasOwn(HTMLElement.prototype, "popover"))
+  void import("@oddbird/popover-polyfill");
+
 // The page mounts once the chosen language's messages are in, so it never flashes another language.
 const choice = readLocale(localStore);
 const app = createApp(App).use(i18n);

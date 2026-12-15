@@ -6,7 +6,8 @@ import type { Scheme } from "./theme";
 const scheme = defineModel<Scheme>("scheme", { required: true });
 const language = defineModel<LocaleChoice>("language", { required: true });
 const showNames = defineModel<boolean>("showNames", { required: true });
-defineProps<{ browserLocale: Locale; systemDark: boolean }>();
+defineProps<{ browserLocale: Locale; systemDark: boolean; home: boolean }>();
+const emit = defineEmits<{ home: [] }>();
 const { t } = useI18n();
 const LANGUAGE_NAMES = {
   "zh-TW": "繁體中文",
@@ -18,7 +19,20 @@ const LANGUAGE_NAMES = {
 
 <template>
   <header class="bar">
-    <span class="logo">
+    <button
+      v-if="home"
+      type="button"
+      class="logo"
+      :aria-label="t('nav.home')"
+      @click="emit('home')"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
+        <path d="M12 1 19 9 12 23 5 9Z" class="crystal" />
+        <path d="M5 9h14M12 1v22" class="facet" />
+      </svg>
+      Mneme
+    </button>
+    <span v-else class="logo">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
         <path d="M12 1 19 9 12 23 5 9Z" class="crystal" />
         <path d="M5 9h14M12 1v22" class="facet" />
@@ -81,7 +95,17 @@ const LANGUAGE_NAMES = {
   background: var(--panel);
   border-bottom: var(--bw) solid var(--line);
 }
+/* On narrow screens the wrapped bar would cover too much, so it scrolls away with the page. */
+@media (width < 720px) {
+  .bar {
+    position: static;
+  }
+}
 .logo {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;

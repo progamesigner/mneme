@@ -1,7 +1,5 @@
 {
   "title": "Mneme · Combat Review",
-  "app": "Combat Review",
-  "privacy": "Files are read only in your browser and never uploaded",
   "settings": {
     "scheme": "Appearance",
     "system": "System (currently {mode})",
@@ -206,10 +204,9 @@
     "noStatuses": "{when}, no statuses recorded on the player (statuses held almost the whole window are left out)."
   },
   "files": {
-    "heading": "Party damage",
+    "heading": "ACT logs",
     "add": "Add ACT logs",
     "choose": "Choose ACT logs",
-    "empty": "Drop ACT network logs here, or choose them with the button above; several at once is fine.",
     "file": "File",
     "state": "Status",
     "format": "Format",
@@ -224,20 +221,18 @@
     "stop": "Stop reading",
     "clear": "Clear all",
     "duplicates": "Skipped {n} file already added (same name, size and modified time). | Skipped {n} files already added (same name, size and modified time).",
-    "noWindows": "No combat windows found in these logs."
+    "noWindows": "No combat windows found in these logs.",
+    "drop": "Drop ACT Network logs here",
+    "lock": "Read only on this computer · pick several .log files at once",
+    "open": "View report",
+    "supportTip": "About verification",
+    "progressOf": "Reading progress of {file}"
   },
   "groups": {
     "unknownZone": "Unknown zone",
-    "file": "File {n}",
-    "results": "Clears {clears} · Wipes {wipes}",
     "best": "Best {hp}",
     "clear": "Clear",
-    "wipe": "Wipe",
-    "wipeAt": "Wipe {hp}",
-    "noDamage": "No damage",
-    "invalid": "Invalid",
-    "show": "Show {n} more window without damage data | Show {n} more windows without damage data",
-    "hide": "Hide {n} more window without damage data | Hide {n} more windows without damage data"
+    "wipeAt": "Wipe {hp}"
   },
   "trend": {
     "title": "Pulls of this fight",
@@ -349,7 +344,8 @@
     "draft": " (translation awaiting review)",
     "method": "After one visit this page works offline. DPS uses the combat start and end times ACT records as the denominator; damage recorded within 500 ms after the end still counts for the window. Job abbreviations and the party buff list come from cactbot. Windows are grouped by visit to a zone; clears and wipes come from the duty victory and fade-out/fade-in signals ACT records (cactbot LogGuide line 33), and windows without a signal (such as open-world or trash fights) are not marked. The main target is the enemy with the highest max HP that was hit in the window; its remaining HP is the value ACT recorded the last time it was hit (before that hit applied). Uptime is a status's share of the window time; a status counts at most until its duration ends. Damage taken is damage from enemy skills and DoTs; healing is the direct healing of skills (overheal included, pets credited to their owners). Overheal is an estimate: the part of each heal above the target's missing HP at that moment (max HP minus current HP as ACT recorded on that line), not counting damage or shields at the same moment. A revival is the Transcendent status the game gives when a player gets up (line 26, 1A2); the raiser is the source of the last Raise status (94) after the death; revivals with none recorded (such as a limit break) show only the time. Death time is ACT's death record, usually 2–4 s after the killing blow; deaths within 5 s after a window ends still count for it and are marked \"After end\". The death recap lists the damage and healing on the player in the 15 s before death (at most 30 entries); HP is the value ACT recorded on that line, before the effect applied.",
     "icons": "Job and action icons load directly from XIVAPI (only the icon path is sent, never log contents) and stay in the browser cache once viewed; offline, icons not viewed before show as text only.",
-    "names": "Skill names come from game data (Traditional and Simplified Chinese from each region's game data, English and Japanese from XIVAPI)."
+    "names": "Skill names come from game data (Traditional and Simplified Chinese from each region's game data, English and Japanese from XIVAPI).",
+    "about": "Data and method"
   },
   "timeline": {
     "show": "Show",
@@ -419,5 +415,36 @@
     "buffs": "Party buffs: no party member had a party buff",
     "playerCasts": "Casts: no casts by this player in this window (possibly in the party list but never acted)",
     "statuses": "Statuses: no statuses to draw (party buffs and statuses held almost the whole window are left out)"
+  },
+  "nav": {
+    "label": "Current view",
+    "home": "Back to overview",
+    "fight": "Fight",
+    "pull": "Pull",
+    "player": "Member",
+    "files": "Files {n}",
+    "reading": "Reading progress"
+  },
+  "session": {
+    "range": "{from} – {to}",
+    "fights": "Fights",
+    "pulls": "Pulls",
+    "clears": "Clears",
+    "time": "Combat time",
+    "pullCount": "{n} pull | {n} pulls",
+    "cleared": "Cleared on pull {n}",
+    "where": "Where wipes ended",
+    "whereTip": "How \"where wipes ended\" is counted",
+    "whereText": "Phases are split at stretches where the boss cannot be targeted; each wipe counts in the phase it ended in.",
+    "phase": "P{n}",
+    "progress": "Progress per pull",
+    "progressTip": "How to read \"progress per pull\"",
+    "progressText": "Taller bars took more of the boss's HP; green is a clear. Click a bar to open that pull.",
+    "openPull": "Open pull {n} ({result})",
+    "pull": "Pull {n}",
+    "firstIssue": "First problem",
+    "firstDeath": "{at} {player} died",
+    "others": "Other fights",
+    "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed."
   }
 }

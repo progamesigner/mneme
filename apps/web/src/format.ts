@@ -1,0 +1,70 @@
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { actionName } from "./i18n";
+import type { SkillRow } from "./report";
+
+// Number, time and name formats shared by the views; they follow the shown language.
+export function useFormat() {
+  const { t, locale } = useI18n();
+  const formats = computed(() => ({
+    number: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
+    clock: new Intl.DateTimeFormat(locale.value, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }),
+    day: new Intl.DateTimeFormat(locale.value, {
+      month: "long",
+      day: "numeric",
+    }),
+  }));
+  const number = (n: number) => formats.value.number.format(n);
+  const clock = (ms: number) => formats.value.clock.format(ms);
+  const day = (ms: number) => formats.value.day.format(ms);
+  const list = (items: readonly string[]) => items.join(t("listSep"));
+  // Action names in the shown language; the logged name until that language's names arrive or when one is missing.
+  const skillName = (id: number, logged: string) =>
+    actionName(id, logged) || t("noName");
+  const percent = (share: number) => `${Math.round(share * 100)}%`;
+  // Boss HP keeps one decimal: wipes near the end differ by fractions of a percent.
+  const remaining = (share: number) => `${(share * 100).toFixed(1)}%`;
+  const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
+  const size = (bytes: number) =>
+    bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${mb(bytes)} MB`;
+  const duration = (ms: number | undefined) =>
+    ms === undefined
+      ? t("open")
+      : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+  const elapsed = (ms: number) =>
+    `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, "0")}`;
+  const seconds = (ms: number) => t("seconds", { s: (ms / 1000).toFixed(1) });
+  const kindText = (kind: SkillRow["kind"]) =>
+    kind === "other" ? "—" : t(`kind.${kind}`);
+  // Table recast in seconds, with the charge count when an action stores more than one use.
+  const recastText = (k: SkillRow) =>
+    k.recastMs === undefined
+      ? "—"
+      : (k.charges ?? 0) > 1
+        ? t("recast.charges", { s: k.recastMs / 1000, n: k.charges })
+        : t("recast.base", { s: k.recastMs / 1000 });
+  const job = (abbreviation: string) =>
+    abbreviation === "unknown" ? t("unknownJob") : abbreviation;
+  return {
+    number,
+    clock,
+    day,
+    list,
+    skillName,
+    percent,
+    remaining,
+    mb,
+    size,
+    duration,
+    elapsed,
+    seconds,
+    kindText,
+    recastText,
+    job,
+  };
+}

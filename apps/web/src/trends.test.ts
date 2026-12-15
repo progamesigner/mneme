@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { type FileWindow, groupWindows } from "./report";
-import { fightTrends } from "./trends";
+import { fightTrends, listFights } from "./trends";
 
 const w = (
   key: string,
@@ -82,4 +82,23 @@ test("a fight without wipes has no best wipe", () => {
     ]),
   ).get("b");
   expect([trend?.bestWipe, trend?.firstClear]).toEqual([undefined, 1]);
+});
+
+test("the fight list keeps single pulls and pulls without a zone or target, ordered by first pull", () => {
+  const fights = listFights(
+    groupWindows([
+      w("a", 1, 1, "wipe", ["Boss", 50]),
+      w("b", 2, 1, "unknown", ["Add", 50]),
+      w("c", 3, 1, "unknown"),
+      w("d", 4, 1, "wipe", ["Boss", 30], 7, "no-skill-data"),
+      w("e", 5, 1, "clear", ["Boss", 0]),
+    ]),
+  );
+  expect(fights.map((f) => f.pulls.map((p) => p.window.key))).toEqual([
+    ["a", "e"],
+    ["b"],
+    ["c"],
+  ]);
+  expect([fights[0]?.bestWipe, fights[0]?.firstClear]).toEqual([0.5, 2]);
+  expect(fights[2]?.target).toBe("");
 });
