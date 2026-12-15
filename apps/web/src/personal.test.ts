@@ -1,0 +1,41 @@
+import { expect, test } from "vitest";
+import { gcdIdle } from "./gcd";
+import { playerGauges } from "./job-gauges";
+import { personalAnalysis } from "./personal";
+import { buildReport } from "./report";
+
+const T = (s: number) =>
+  `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
+const combatant = (id: string, job: number) =>
+  `03|${T(0)}|${id}|Name|${job.toString(16)}|64|0000|FBF|World|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c\n`;
+const combat = (s: number, on: boolean) => `260|${T(s)}|${+on}|${+on}|1|1|c\n`;
+// Infuriate (52) on an enemy, so the warrior has a gauge.
+const hit = (s: number) => {
+  const tail = Array<string>(30).fill("0");
+  tail[22] = "1";
+  const pairs = ["3", "100000", ...Array(14).fill("0")];
+  return `21|${T(s)}|10000001|A|34|Infuriate|40000001|B|${[...pairs, ...tail].join("|")}|c\n`;
+};
+const report = buildReport([
+  new TextEncoder().encode(
+    combatant("10000001", 21) +
+      combat(1, true) +
+      hit(2) +
+      hit(9) +
+      combat(20, false),
+  ),
+]);
+const window = report.windows[0];
+
+test("a player's analysis is computed once per window object and matches the single analyses", () => {
+  if (!window) throw Error("no window");
+  const a = personalAnalysis(window, 1);
+  expect(personalAnalysis(window, 1)).toBe(a);
+  expect(personalAnalysis(window, 7)).toBeUndefined();
+  expect(a?.idle).toEqual(gcdIdle(a?.row.skills ?? [], [], window.downtime));
+  expect(a?.gauges).toEqual(playerGauges(window, 1));
+  expect(a?.gauges?.tracks).toHaveLength(1);
+  expect(a?.gauges).toBe(a?.gauges);
+  // Another window object (a new snapshot) gets its own analysis.
+  expect(personalAnalysis({ ...window }, 1)).not.toBe(a);
+});

@@ -12,11 +12,16 @@ import {
   type PlayerDeath,
   partyBuffs,
   type ReviveWindow,
-  recastReductions,
   summarizeLog,
   type UptimeWindow,
 } from "@review/source-act";
-import { DEFENSIVE_NAMES, DEFENSIVE_ROWS } from "./defensive-data";
+import {
+  byMitigationShare,
+  mitigationNames,
+  type PersonalStatus,
+  personalStatuses,
+  WHOLE_SHARE,
+} from "./statuses";
 
 export type EffectUptime = Readonly<{
   effectId: number;
@@ -27,6 +32,7 @@ export type EffectUptime = Readonly<{
   // When the player had it, as [from, to) ms from the window start.
   spans: readonly (readonly [number, number])[];
 }>;
+
 export type ReportRow = Readonly<{
   player: number;
   abbreviation: string;
@@ -50,6 +56,7 @@ export type ReportRow = Readonly<{
   // Per action (a pet's apart from the player's own), most damage first, then most casts.
   skills: readonly SkillRow[];
 }>;
+
 export type SkillRow = Readonly<{
   actionId: number;
   name: string;
@@ -76,11 +83,13 @@ export type SkillRow = Readonly<{
   // Whether recast and charges are level-cap values (xivanalysis) rather than XIVAPI base ones.
   levelCap: boolean;
 }>;
+
 // Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
 export type DeathSource =
   | Readonly<{ kind: "enemy"; name: string }>
   | Readonly<{ kind: "player"; player: number }>
   | Readonly<{ kind: "none" }>;
+
 // One line that hit or healed the player before a death; see RecapEntry in source-act.
 export type RecapReport = Readonly<{
   // From the death; negative.
@@ -95,6 +104,7 @@ export type RecapReport = Readonly<{
   hp: number | undefined;
   maxHp: number | undefined;
 }>;
+
 export type DeathReport = Readonly<{
   player: number;
   // From the window start; can pass durationMs when afterEnd.
@@ -104,6 +114,7 @@ export type DeathReport = Readonly<{
   // Oldest first.
   recap: readonly RecapReport[];
 }>;
+
 export type ReportSeries = Readonly<{
   bucketMs: number;
   // Team damage per bucket from the window start.
@@ -111,6 +122,7 @@ export type ReportSeries = Readonly<{
   // Sorted by player number.
   players: readonly Readonly<{ player: number; buckets: readonly number[] }>[];
 }>;
+
 // Casts of one source name and action that start within 500 ms of the group's first, as several hidden actors
 // casting one mechanic; count is how many merged. In start order.
 export function mergeCasts(casts: readonly EnemyCast[], withinMs = 500) {
@@ -129,9 +141,12 @@ export function mergeCasts(casts: readonly EnemyCast[], withinMs = 500) {
   }
   return groups.map((g) => Object.freeze(g));
 }
+
 export type BuffColumn = Readonly<{ effectId: number; name: string }>;
+
 // One column per cactbot entry: embolden's party (511) and caster (4D7) ids count as one buff.
 export type MergedColumn = Readonly<{ group: string; name: string }>;
+
 export type WindowReport = Readonly<{
   windowId: number;
   // The zone at the window's start; undefined before any 01.
@@ -174,10 +189,12 @@ export type WindowReport = Readonly<{
   // When none of the enemies players hit could be targeted (34 lines; downtimeSpans), from the window start.
   downtime: readonly (readonly [number, number])[];
 }>;
+
 export type BuffBand = Readonly<{
   name: string;
   spans: readonly (readonly [number, number])[];
 }>;
+
 export type ReviveReport = Readonly<{
   player: number;
   offsetMs: number;
@@ -185,12 +202,14 @@ export type ReviveReport = Readonly<{
   raiser: number | undefined;
   raiseOffsetMs: number | undefined;
 }>;
+
 export type EnemyCast = Readonly<{
   offsetMs: number;
   source: string;
   action: string;
   castMs: number | undefined;
 }>;
+
 export type WindowGroup<W> = Readonly<{
   visit: number;
   zone: EncounterOutcome["zone"];
@@ -249,6 +268,7 @@ export type Report = Readonly<{
   // Character name per player number, from the latest 03 line; shown only when the user asks.
   names: Readonly<Record<number, string>>;
 }>;
+
 // A window of one of several files: file is the file's position, index its 1-based place in that file.
 export type FileWindow = WindowReport &
   Readonly<{ file: number; index: number; key: string }>;
@@ -774,410 +794,6 @@ export function buildReport(
   return assemble(players);
 }
 
-// Base GCD lock; skill speed and haste make the real one shorter, so idle time is a lower bound.
-export const GCD_LOCK_MS = 2500;
-// As xivanalysis (speedStat.ts): log stamps come in batches of about 45 ms, so intervals are bucketed by 45 ms and
-// the GCD is the count-weighted mean of the buckets within 2 of the most common one, rounded to 10 ms.
-const BATCH_MS = 45;
-const BATCH_RADIUS = 2;
-export const MIN_GCD_INTERVALS = 10;
-const MIN_GCD_MS = 1500;
-
-// A player's GCD scaled to a 2.5 s base, from intervals between consecutive own GCDs that have no death between
-// them, each scaled by 2.5 s / the earlier action's gcdMs. Clamped to [1.5 s, 2.5 s]; undefined with too few intervals.
-export function estimateGcdMs(
-  skills: readonly SkillRow[],
-  deathOffsets: readonly number[],
-): number | undefined {
-  const casts = gcdCasts(skills);
-  const batches = new Map<number, number>();
-  let intervals = 0;
-  for (let i = 1; i < casts.length; i++) {
-    const [from, lock] = casts[i - 1] as readonly [number, number];
-    const to = (casts[i] as readonly [number, number])[0];
-    if (deathOffsets.some((d) => d > from && d <= to)) continue;
-    const batch = Math.floor(((to - from) * GCD_LOCK_MS) / lock / BATCH_MS);
-    batches.set(batch, (batches.get(batch) ?? 0) + 1);
-    intervals++;
-  }
-  if (intervals < MIN_GCD_INTERVALS) return undefined;
-  // The first batch to reach the top count wins, as xivanalysis's reduce does.
-  let mode = 0;
-  let top = -1;
-  for (const [batch, count] of batches)
-    if (count > top) {
-      mode = batch;
-      top = count;
-    }
-  let sum = 0;
-  let count = 0;
-  for (let b = mode - BATCH_RADIUS; b <= mode + BATCH_RADIUS; b++) {
-    const n = batches.get(b) ?? 0;
-    sum += ((b * BATCH_MS + (b + 1) * BATCH_MS - 1) / 2) * n;
-    count += n;
-  }
-  const estimate = Math.round(sum / count / 10) * 10;
-  return Math.min(GCD_LOCK_MS, Math.max(MIN_GCD_MS, estimate));
-}
-
-// Own GCD casts as [time, lock], in time order.
-function gcdCasts(skills: readonly SkillRow[]) {
-  return skills
-    .filter((k) => k.kind === "gcd")
-    .flatMap((k) =>
-      (k.starts ?? k.times).map((t) => [t, k.gcdMs || GCD_LOCK_MS] as const),
-    )
-    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-}
-export const GAP_LIST_MS = 2000;
-// Gaps this long may be a phase change or a mechanic that forbids casting; the log cannot tell.
-export const LONG_GAP_MS = 10000;
-export type GcdGap = Readonly<{
-  // When the idle part starts (previous GCD + its lock), from the window start.
-  offsetMs: number;
-  idleMs: number;
-  long: boolean;
-}>;
-export type GcdIdle = Readonly<{
-  gcds: number;
-  // Sum over consecutive own GCDs of the time past the earlier one's lock.
-  idleMs: number;
-  // From the first to the last GCD.
-  spanMs: number;
-  // Gaps of at least GAP_LIST_MS, in time order.
-  gaps: readonly GcdGap[];
-  // Pairs with a death of the player between them; not counted.
-  skipped: number;
-  // Idle time left out because it fell in downtime.
-  downtimeMs: number;
-  // The player's estimated GCD at a 2.5 s base (estimateGcdMs); undefined when 2.5 s was used.
-  estimateMs: number | undefined;
-}>;
-// Idle time between a player's own GCDs; undefined with fewer than two. deathOffsets: the player's deaths;
-// downtime: sorted spans (window.downtime) whose part of each gap is not idle.
-export function gcdIdle(
-  skills: readonly SkillRow[],
-  deathOffsets: readonly number[],
-  downtime: readonly (readonly [number, number])[] = [],
-): GcdIdle | undefined {
-  const estimateMs = estimateGcdMs(skills, deathOffsets);
-  // Each lock scaled by the estimate, so a 1.5 s action stays 60% of the player's GCD.
-  const casts = gcdCasts(skills).map(
-    ([t, lock]) =>
-      [
-        t,
-        Math.round((lock * (estimateMs ?? GCD_LOCK_MS)) / GCD_LOCK_MS),
-      ] as const,
-  );
-  if (casts.length < 2) return undefined;
-  let idleMs = 0;
-  let skipped = 0;
-  let downtimeMs = 0;
-  const gaps: GcdGap[] = [];
-  for (let i = 1; i < casts.length; i++) {
-    const [from, lock] = casts[i - 1] as readonly [number, number];
-    const to = (casts[i] as readonly [number, number])[0];
-    if (deathOffsets.some((d) => d > from && d <= to)) {
-      skipped++;
-      continue;
-    }
-    const raw = Math.max(0, to - from - lock);
-    const idle =
-      raw === 0
-        ? 0
-        : outside(from + lock, to, downtime).reduce(
-            (sum, [a, b]) => sum + b - a,
-            0,
-          );
-    downtimeMs += raw - idle;
-    idleMs += idle;
-    if (idle >= GAP_LIST_MS)
-      gaps.push(
-        Object.freeze({
-          offsetMs: from + lock,
-          idleMs: idle,
-          long: idle >= LONG_GAP_MS,
-        }),
-      );
-  }
-  return Object.freeze({
-    gcds: casts.length,
-    idleMs,
-    spanMs: (casts.at(-1)?.[0] ?? 0) - (casts[0]?.[0] ?? 0),
-    gaps: Object.freeze(gaps),
-    skipped,
-    downtimeMs,
-    estimateMs,
-  });
-}
-
-// Only cooldowns at least this long are checked; shorter ones are spent as they come.
-export const MIN_COOLDOWN_MS = 20000;
-// A charge due this soon after a use counts as back: log stamps jitter by tens of milliseconds.
-export const READY_TOLERANCE_MS = 500;
-export type CooldownUse = Readonly<{
-  // The first action of a shared group (lowest id); actionIds lists all, names joined with "／".
-  actionId: number;
-  actionIds: readonly number[];
-  name: string;
-  // Recast and charges are level-cap values (xivanalysis), not XIVAPI base ones.
-  levelCap: boolean;
-  recastMs: number;
-  charges: number;
-  uses: number;
-  // All charges at the window start, then one charge per recast: charges + floor(duration / recast).
-  possible: number;
-  // Time spent with every charge ready (the cooldown not running), outside the player's dead spans.
-  heldMs: number;
-  // Each held stretch outside dead spans, from the window start; the last one can run to the end.
-  held: readonly (readonly [number, number])[];
-  // Uses with no charge left in the model: a cooldown reduction or data the table does not know.
-  early: number;
-  dealsDamage: boolean;
-}>;
-
-// Parts of [from, to] outside the given spans (sorted, not overlapping).
-function outside(
-  from: number,
-  to: number,
-  spans: readonly (readonly [number, number])[],
-) {
-  const out: [number, number][] = [];
-  let at = from;
-  for (const [a, b] of spans) {
-    if (b <= at || a >= to) continue;
-    if (a > at) out.push([at, a]);
-    at = Math.max(at, b);
-  }
-  if (at < to) out.push([at, to]);
-  return out;
-}
-
-// Union of two lists of sorted spans, sorted and merged where they touch.
-export function mergeSpans(
-  a: readonly (readonly [number, number])[],
-  b: readonly (readonly [number, number])[],
-): readonly (readonly [number, number])[] {
-  const out: [number, number][] = [];
-  for (const [from, to] of [...a, ...b].sort((x, y) => x[0] - y[0])) {
-    const last = out.at(-1);
-    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
-    else out.push([from, to]);
-  }
-  return out;
-}
-
-// Spans from each death of the player to its next revive (or the window end), from the window start.
-export function deadSpans(
-  window: Pick<WindowReport, "deaths" | "revives" | "durationMs">,
-  player: number,
-): readonly (readonly [number, number])[] {
-  const end = window.durationMs ?? 0;
-  const spans: [number, number][] = [];
-  for (const d of window.deaths) {
-    if (d.player !== player || d.offsetMs >= end) continue;
-    const back = window.revives.find(
-      (r) => r.player === player && r.offsetMs >= d.offsetMs,
-    )?.offsetMs;
-    const last = spans.at(-1);
-    const to = Math.min(back ?? end, end);
-    if (last && d.offsetMs <= last[1]) last[1] = Math.max(last[1], to);
-    else spans.push([d.offsetMs, to]);
-  }
-  return spans;
-}
-
-// Charge model per own action, or per shared group, with a recast of at least MIN_COOLDOWN_MS: full at the start,
-// one charge back per recast while not full, each use spends one. Held time is the time at full charges.
-// An own cast listed by recastReductions brings the recovering charge closer by its ms; the excess carries over.
-export function cooldownUses(
-  skills: readonly SkillRow[],
-  durationMs: number,
-  dead: readonly (readonly [number, number])[],
-): readonly CooldownUse[] {
-  const out: CooldownUse[] = [];
-  const groups = new Map<string, SkillRow[]>();
-  for (const k of skills) {
-    if (k.kind === "other" || (k.recastMs ?? 0) < MIN_COOLDOWN_MS) continue;
-    const key = k.group ?? `#${k.actionId}`;
-    groups.set(key, [...(groups.get(key) ?? []), k]);
-  }
-  for (const members of groups.values()) {
-    members.sort((a, b) => a.actionId - b.actionId);
-    const k = members[0] as SkillRow;
-    const times = members.flatMap((m) => m.times).sort((a, b) => a - b);
-    // [time, ms] of own casts that shorten this cooldown, in time order.
-    const cuts = recastReductions(k.actionId)
-      .flatMap(({ actionIds, ms }) =>
-        skills
-          .filter((r) => !r.pet && actionIds.includes(r.actionId))
-          .flatMap((r) => r.times.map((t) => [t, ms] as const)),
-      )
-      .sort((a, b) => a[0] - b[0]);
-    const recast = k.recastMs ?? 0;
-    const max = Math.max(1, k.charges ?? 1);
-    let charges = max;
-    let next = Number.POSITIVE_INFINITY;
-    let fullSince: number | undefined = 0;
-    let early = 0;
-    const full: [number, number][] = [];
-    const advance = (to: number) => {
-      while (charges < max && next <= to) {
-        charges++;
-        if (charges === max) {
-          fullSince = next;
-          next = Number.POSITIVE_INFINITY;
-        } else next += recast;
-      }
-    };
-    let cut = 0;
-    // Applies the cuts up to time to; a charge they complete is back at the cut, not earlier.
-    const shorten = (to: number) => {
-      for (; cut < cuts.length && (cuts[cut]?.[0] ?? 0) <= to; cut++) {
-        const [at, ms] = cuts[cut] as readonly [number, number];
-        advance(at);
-        if (charges === max) continue;
-        next -= ms;
-        while (charges < max && next <= at) {
-          charges++;
-          if (charges === max) {
-            fullSince = at;
-            next = Number.POSITIVE_INFINITY;
-          } else next += recast;
-        }
-      }
-    };
-    for (const t of times) {
-      shorten(t);
-      advance(t + READY_TOLERANCE_MS);
-      if (charges === max) {
-        if (fullSince !== undefined && t > fullSince) full.push([fullSince, t]);
-        fullSince = undefined;
-        charges--;
-        next = t + recast;
-      } else if (charges > 0) charges--;
-      else {
-        early++;
-        next = t + recast;
-      }
-    }
-    shorten(durationMs);
-    advance(durationMs);
-    if (fullSince !== undefined && durationMs > fullSince)
-      full.push([fullSince, durationMs]);
-    const held = full.flatMap(([a, b]) => outside(a, b, dead));
-    out.push(
-      Object.freeze({
-        actionId: k.actionId,
-        actionIds: Object.freeze(members.map((m) => m.actionId)),
-        name: members.map((m) => m.name || "（無名稱）").join("／"),
-        levelCap: k.levelCap,
-        recastMs: recast,
-        charges: max,
-        uses: times.length,
-        possible: max + Math.floor(durationMs / recast),
-        heldMs: held.reduce((sum, [a, b]) => sum + b - a, 0),
-        held: Object.freeze(held.map((h) => Object.freeze(h))),
-        early,
-        dealsDamage: members.some((m) => m.damage > 0),
-      }),
-    );
-  }
-  return Object.freeze(
-    out.sort((a, b) => b.heldMs - a.heldMs || a.actionId - b.actionId),
-  );
-}
-
-// A cooldown held for at least this long is worth a look; shorter holds are usually alignment with buffs.
-export const ADVICE_HOLD_MS = 10000;
-export const MAX_ADVICE = 3;
-export type Advice = Readonly<{
-  kind: "death" | "idle" | "cooldown";
-  // The stretch to look at, from the window start.
-  fromMs: number;
-  toMs: number;
-  // Time affected: dead time, idle time or the held stretch; picks the item within its kind.
-  scoreMs: number;
-  // Same-kind items in the window: deaths, listed gaps, or cooldowns held past ADVICE_HOLD_MS.
-  count: number;
-  // Index into window.deaths for a death, the action for a cooldown.
-  deathIndex?: number;
-  cooldown?: CooldownUse;
-  // For a GCD gap: the bad weave (badWeaves) it follows, which explains it.
-  weave?: BadWeave;
-}>;
-
-// The few stretches most worth reviewing for one player: the longest death, the longest GCD gap that is not
-// possibly a mechanic, and the longest hold of a damage cooldown. Ordered by certainty, not length: a hold may be
-// deliberate (waiting for buffs), dead and idle time are lost for sure.
-export function playerAdvice(
-  window: WindowReport,
-  player: number,
-): readonly Advice[] {
-  const row = window.rows.find((r) => r.player === player);
-  const end = window.durationMs;
-  if (row === undefined || end === undefined) return [];
-  const out: Advice[] = [];
-  const dead = deadSpans(window, player);
-  const deaths = window.deaths.flatMap((d, i) =>
-    d.player === player && d.offsetMs < end ? [i] : [],
-  );
-  const worst = deaths
-    .map((i) => {
-      const from = (window.deaths[i] as DeathReport).offsetMs;
-      const span = dead.find(([a, b]) => a <= from && from <= b);
-      return { i, from, to: span?.[1] ?? end };
-    })
-    .sort((a, b) => b.to - b.from - (a.to - a.from))[0];
-  if (worst)
-    out.push({
-      kind: "death",
-      fromMs: worst.from,
-      toMs: worst.to,
-      scoreMs: worst.to - worst.from,
-      count: deaths.length,
-      deathIndex: worst.i,
-    });
-  const deathTimes = deaths.map(
-    (i) => (window.deaths[i] as DeathReport).offsetMs,
-  );
-  const idle = gcdIdle(row.skills, deathTimes, window.downtime);
-  const gaps = idle?.gaps.filter((g) => !g.long) ?? [];
-  const gap = [...gaps].sort((a, b) => b.idleMs - a.idleMs)[0];
-  const weave = gap
-    ? badWeaves(row.skills, deathTimes, window.downtime).find(
-        (w) => !w.long && w.fromMs <= gap.offsetMs && gap.offsetMs < w.toMs,
-      )
-    : undefined;
-  if (gap)
-    out.push({
-      kind: "idle",
-      fromMs: gap.offsetMs,
-      toMs: gap.offsetMs + gap.idleMs,
-      scoreMs: gap.idleMs,
-      count: gaps.length,
-      ...(weave ? { weave } : {}),
-    });
-  const holds = cooldownUses(row.skills, end, mergeSpans(dead, window.downtime))
-    .filter((u) => u.dealsDamage)
-    .flatMap((u) =>
-      u.held
-        .filter(([a, b]) => b - a >= ADVICE_HOLD_MS)
-        .map(([a, b]) => ({ u, a, b })),
-    );
-  const hold = [...holds].sort((x, y) => y.b - y.a - (x.b - x.a))[0];
-  if (hold)
-    out.push({
-      kind: "cooldown",
-      fromMs: hold.a,
-      toMs: hold.b,
-      scoreMs: hold.b - hold.a,
-      count: new Set(holds.map((h) => h.u)).size,
-      cooldown: hold.u,
-    });
-  return out.slice(0, MAX_ADVICE);
-}
-
 export type CursorInfo = Readonly<{
   // The series bucket under the cursor and its damage per second (team, or the player when one is given).
   bucket: number;
@@ -1233,81 +849,6 @@ export function cursorInfo(
       .map((b) => b.name),
     last,
   });
-}
-
-// As xivanalysis (AlwaysBeCasting/Weaving.tsx): abilities allowed after a GCD by its cast time (from 0, 1 s, 2.5 s),
-// one fewer when its recast is under 1.8 s.
-const WEAVE_LIMITS: readonly (readonly [number, number])[] = [
-  [2500, 0],
-  [1000, 1],
-  [0, 2],
-];
-const FAST_RECAST_MS = 1800;
-export type BadWeave = Readonly<{
-  // Start of the leading GCD and of the next one, from the window start.
-  fromMs: number;
-  toMs: number;
-  weaves: number;
-  allowed: number;
-  // How much later the next GCD began than the leading GCD's recast allows (downtime left out).
-  delayMs: number;
-  // A delay of LONG_GAP_MS or more is more likely a mechanic than the weaving.
-  long: boolean;
-}>;
-
-// Windows between consecutive own GCDs with more own abilities than allowed and a gap longer than the leading
-// GCD's recast (its gcdMs scaled by the player's estimated GCD). Pairs with a death between them are skipped,
-// and abilities and time inside downtime do not count.
-export function badWeaves(
-  skills: readonly SkillRow[],
-  deathOffsets: readonly number[],
-  downtime: readonly (readonly [number, number])[] = [],
-): readonly BadWeave[] {
-  const estimate = estimateGcdMs(skills, deathOffsets) ?? GCD_LOCK_MS;
-  const gcds = skills
-    .filter((k) => k.kind === "gcd")
-    .flatMap((k) =>
-      k.times.map((time, i) => ({
-        time,
-        start: k.starts?.[i] ?? time,
-        castMs: k.castMs?.[i] ?? 0,
-        recast: Math.round(((k.gcdMs || GCD_LOCK_MS) * estimate) / GCD_LOCK_MS),
-      })),
-    )
-    .sort((a, b) => a.start - b.start || a.time - b.time);
-  const abilities = skills
-    .filter((k) => k.kind === "ogcd")
-    .flatMap((k) => k.times)
-    .filter((t) => !downtime.some(([a, b]) => a <= t && t < b))
-    .sort((a, b) => a - b);
-  const out: BadWeave[] = [];
-  for (let i = 1; i < gcds.length; i++) {
-    const lead = gcds[i - 1] as (typeof gcds)[number];
-    const next = gcds[i] as (typeof gcds)[number];
-    if (deathOffsets.some((d) => d > lead.start && d <= next.start)) continue;
-    const weaves = abilities.filter(
-      (t) => t >= lead.time && t < next.time,
-    ).length;
-    const allowed =
-      (WEAVE_LIMITS.find(([from]) => lead.castMs >= from)?.[1] ?? 2) -
-      (lead.recast < FAST_RECAST_MS ? 1 : 0);
-    const down = downtime.reduce(
-      (sum, [a, b]) =>
-        sum + Math.max(0, Math.min(b, next.start) - Math.max(a, lead.start)),
-      0,
-    );
-    const diff = next.start - lead.start - down;
-    if (weaves > allowed && diff > lead.recast)
-      out.push({
-        fromMs: lead.start,
-        toMs: next.start,
-        weaves,
-        allowed,
-        delayMs: diff - lead.recast,
-        long: diff - lead.recast >= LONG_GAP_MS,
-      });
-  }
-  return out;
 }
 
 // Phases: the stretches between spans with no targetable enemy (window.downtime), numbered from 1.
@@ -1380,100 +921,12 @@ export function windowEvents(
   );
 }
 
-const defensiveJobs = new Map(
-  DEFENSIVE_ROWS.trim()
-    .split("\n")
-    .map((line) => {
-      const [job = "", ...ids] = line.split(" ");
-      return [job, ids.map(Number)] as const;
-    }),
-);
-const defensiveNames = new Map(
-  DEFENSIVE_NAMES.trim()
-    .split("\n")
-    .map((line) => {
-      const at = line.indexOf(" ");
-      return [Number(line.slice(0, at)), line.slice(at + 1)] as const;
-    }),
-);
-export type DefensiveUse = Readonly<{
-  actionId: number;
-  // The name as logged when the player used it, else xivanalysis's English name.
-  name: string;
-  uses: number;
-  // Charges + floor(duration / recast) at level cap; undefined without recast data.
-  possible: number | undefined;
-  recastMs: number | undefined;
-  // Offsets of each use from the window start.
-  times: readonly number[];
-}>;
-
-// The job's defensive actions as xivanalysis tracks them (defensive-data.ts), each with uses and possible uses.
-// Actions sharing a cooldown group are listed one by one, so their possible uses overlap.
-export function defensiveUses(
-  abbreviation: string,
-  skills: readonly SkillRow[],
-  durationMs: number,
-): readonly DefensiveUse[] {
-  return (defensiveJobs.get(abbreviation) ?? []).map((actionId) => {
-    const own = skills.find((k) => !k.pet && k.actionId === actionId);
-    const info = actionInfo(actionId);
-    const recastMs = info?.recastMs;
-    return Object.freeze({
-      actionId,
-      name: own?.name || defensiveNames.get(actionId) || String(actionId),
-      uses: own?.casts ?? 0,
-      possible:
-        recastMs && recastMs > 0
-          ? Math.max(1, info?.charges ?? 1) + Math.floor(durationMs / recastMs)
-          : undefined,
-      recastMs,
-      times: own?.times ?? [],
-    });
-  });
-}
-
 // The likely killing blow: the last hit at least the HP logged before it, else the last hit.
 export function killingBlow(death: Pick<DeathReport, "recap">) {
   const hits = death.recap.filter((e) => e.damage > 0);
   return (
     hits.findLast((e) => e.hp !== undefined && e.damage >= e.hp) ?? hits.at(-1)
   );
-}
-
-// Statuses held for at least this share of the window (food, stances) are left out of the personal views.
-export const WHOLE_SHARE = 0.95;
-export const MAX_STATUSES = 8;
-export type PersonalStatus = EffectUptime & Readonly<{ mitigation: boolean }>;
-// Logged names of the tracked defensives any of rows used; a status with one of these names counts as mitigation.
-export function mitigationNames(
-  rows: readonly Pick<ReportRow, "abbreviation" | "skills">[],
-): ReadonlySet<string> {
-  return new Set(
-    rows.flatMap((row) =>
-      defensiveUses(row.abbreviation, row.skills, 0)
-        .filter((d) => d.uses > 0)
-        .map((d) => d.name),
-    ),
-  );
-}
-const byMitigationShare = (a: PersonalStatus, b: PersonalStatus) =>
-  Number(b.mitigation) - Number(a.mitigation) ||
-  b.share - a.share ||
-  a.effectId - b.effectId;
-
-// The player's statuses for the personal track: no party buffs (the team rows show them) and no
-// whole-window ones; mitigation first, then by share; past max they are counted in hidden.
-export function personalStatuses(
-  row: Pick<ReportRow, "effects">,
-  names: ReadonlySet<string>,
-  max = MAX_STATUSES,
-) {
-  const list = row.effects
-    .filter((e) => !e.party && e.share < WHOLE_SHARE)
-    .map((e) => Object.freeze({ ...e, mitigation: names.has(e.name) }))
-    .sort(byMitigationShare);
-  return { list: list.slice(0, max), hidden: Math.max(0, list.length - max) };
 }
 
 // Statuses the player held just before atMs (from < atMs <= to), whole-window ones left out; mitigation first.

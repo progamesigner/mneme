@@ -2,18 +2,11 @@
 import { computed, ref, watch } from "vue";
 import GameIcon from "./GameIcon.vue";
 import { actionIcon } from "./icons";
-import { playerGauges } from "./job-gauges";
+import { personalAnalysis } from "./personal";
 import {
-  badWeaves,
   binSeries,
-  cooldownUses,
   cursorInfo,
-  deadSpans,
-  gcdIdle,
   mergeCasts,
-  mergeSpans,
-  mitigationNames,
-  personalStatuses,
   type ReviveReport,
   rangeStats,
   timelineGaps,
@@ -232,8 +225,9 @@ const KIND_ORDER = { gcd: 0, ogcd: 1, other: 2 } as const;
 const KIND_TEXT = { gcd: "GCD", ogcd: "能力技", other: "其他" } as const;
 const track = computed(() => {
   if (who.value === "team") return undefined;
-  const row = props.window.rows.find((r) => r.player === who.value);
-  if (row === undefined) return undefined;
+  const mine = personalAnalysis(props.window, who.value);
+  if (mine === undefined) return undefined;
+  const { row } = mine;
   const skills = [...row.skills].sort(
     (a, b) =>
       KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
@@ -242,32 +236,21 @@ const track = computed(() => {
   );
   const gcds = skills.filter((k) => k.kind === "gcd");
   const all = gcds.flatMap((k) => k.times);
-  const deaths = props.window.deaths
-    .filter((d) => d.player === who.value)
-    .map((d) => d.offsetMs);
   // Idle gaps of at least GAP_LIST_MS, drawn on the first GCD row.
-  const idle = (
-    gcdIdle(row.skills, deaths, props.window.downtime)?.gaps ?? []
-  ).map((g) => ({
+  const idle = (mine.idle?.gaps ?? []).map((g) => ({
     left: left(g.offsetMs),
     width: `${(g.idleMs / span.value) * 100}%`,
     title: `${clock(g.offsetMs)} 起空轉 ${(g.idleMs / 1000).toFixed(1)} 秒${g.long ? "（可能是轉場或機制）" : ""}`,
   }));
   // GCD windows with too many abilities, underlined on the first GCD row.
-  const weaves = badWeaves(row.skills, deaths, props.window.downtime).map(
-    (w) => ({
-      left: left(w.fromMs),
-      width: `${((w.toMs - w.fromMs) / span.value) * 100}%`,
-      title: `${clock(w.fromMs)} 插了 ${w.weaves} 個能力技（可插 ${w.allowed} 個），下一個 GCD 晚了 ${(w.delayMs / 1000).toFixed(1)} 秒${w.long ? "（可能是機制）" : ""}`,
-    }),
-  );
+  const weaves = mine.weaves.map((w) => ({
+    left: left(w.fromMs),
+    width: `${((w.toMs - w.fromMs) / span.value) * 100}%`,
+    title: `${clock(w.fromMs)} 插了 ${w.weaves} 個能力技（可插 ${w.allowed} 個），下一個 GCD 晚了 ${(w.delayMs / 1000).toFixed(1)} 秒${w.long ? "（可能是機制）" : ""}`,
+  }));
   // Stretches where a cooldown sat ready, drawn on that skill's row.
   const held = new Map(
-    cooldownUses(
-      row.skills.filter((k) => !k.pet),
-      props.window.durationMs ?? 0,
-      mergeSpans(deadSpans(props.window, who.value), props.window.downtime),
-    ).flatMap((u) => {
+    mine.cooldowns.flatMap((u) => {
       const spans = u.held.map(([a, b]) => ({
         left: left(a),
         width: `${((b - a) / span.value) * 100}%`,
@@ -307,7 +290,7 @@ const track = computed(() => {
     ],
     hidden: skills.length - MAX_SKILLS,
     idle,
-    statuses: personalStatuses(row, mitigationNames(props.window.rows)),
+    statuses: mine.statuses,
   };
 });
 // The chosen player's rebuilt job gauges: a step line per counter gauge (viewBox 1000 x 10), waste marks,
@@ -315,7 +298,7 @@ const track = computed(() => {
 const gaugeAmount = (n: number) => (Number.isInteger(n) ? n : n.toFixed(1));
 const gauges = computed(() => {
   if (who.value === "team" || span.value <= 0) return undefined;
-  const g = playerGauges(props.window, who.value);
+  const g = personalAnalysis(props.window, who.value)?.gauges;
   if (!g) return undefined;
   const x = (t: number) =>
     (Math.min(span.value, Math.max(0, t)) / span.value) * 1000;

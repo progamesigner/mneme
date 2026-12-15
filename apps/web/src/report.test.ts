@@ -1,23 +1,21 @@
 import { expect, test } from "vitest";
 import {
-  badWeaves,
-  binSeries,
-  buildReport,
   cooldownUses,
-  cursorInfo,
-  type DeathReport,
   deadSpans,
   defensiveUses,
-  estimateGcdMs,
-  gcdIdle,
+  mergeSpans,
+} from "./cooldowns";
+import { badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
+import { playerAdvice } from "./personal";
+import {
+  binSeries,
+  buildReport,
+  cursorInfo,
+  type DeathReport,
   groupFiles,
   groupWindows,
   killingBlow,
   mergeCasts,
-  mergeSpans,
-  mitigationNames,
-  personalStatuses,
-  playerAdvice,
   type RecapReport,
   type Report,
   type ReportRow,
@@ -29,6 +27,7 @@ import {
   windowEvents,
   windowPhases,
 } from "./report";
+import { mitigationNames, personalStatuses } from "./statuses";
 
 const encoder = new TextEncoder();
 const T = (s: number, ms = 0) =>

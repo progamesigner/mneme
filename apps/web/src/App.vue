@@ -13,25 +13,15 @@ import {
 } from "vue";
 import DamageTimeline from "./DamageTimeline.vue";
 import GameIcon from "./GameIcon.vue";
+import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "./gcd";
 import { actionIcon, jobIcon } from "./icons";
-import { playerGauges } from "./job-gauges";
+import { type Advice, personalAnalysis } from "./personal";
 import {
-  type Advice,
-  badWeaves,
-  cooldownUses,
   type DeathReport,
   type DeathSource,
-  deadSpans,
-  defensiveUses,
   type EffectUptime,
-  GCD_LOCK_MS,
-  gcdIdle,
   groupFiles,
   killingBlow,
-  MIN_GCD_INTERVALS,
-  mergeSpans,
-  mitigationNames,
-  playerAdvice,
   type RecapReport,
   type Report,
   type SkillRow,
@@ -40,6 +30,7 @@ import {
   windowEvents,
 } from "./report";
 import type { WorkerMessage, WorkerRequest } from "./report.worker";
+import { mitigationNames } from "./statuses";
 import { supportOf } from "./support";
 
 // One entry per chosen file, in reading order; replaced as a whole on every change.
@@ -219,9 +210,8 @@ const reviveText = (i: number) => {
 };
 // One player's rebuilt gauges as table rows (seconds for a timer gauge); undefined for a job without a table.
 const MAX_WASTE_TIMES = 6;
-const gaugeRows = (player: number) => {
-  const w = current.value;
-  const g = w && playerGauges(w, player);
+const gaugeView = computed(() => {
+  const g = analysis.value?.gauges;
   if (!g) return undefined;
   const n = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
   return {
@@ -250,17 +240,11 @@ const gaugeRows = (player: number) => {
       };
     }),
   };
-};
-// GCD idle of one player in the selected window, leaving out gaps around the player's deaths.
+});
+// GCD idle of the open member in the selected window, leaving out gaps around the player's deaths.
 const MAX_GAPS = 5;
-const idleText = (player: number) => {
-  const w = current.value;
-  const row = w?.rows.find((r) => r.player === player);
-  if (!w || !row) return undefined;
-  const deaths = w.deaths
-    .filter((d) => d.player === player)
-    .map((d) => d.offsetMs);
-  const idle = gcdIdle(row.skills, deaths, w.downtime);
+const idleView = computed(() => {
+  const idle = analysis.value?.idle;
   if (!idle) return undefined;
   const share = ((idle.idleMs / (idle.spanMs || 1)) * 100).toFixed(1);
   const skipped =
@@ -284,16 +268,11 @@ const idleText = (player: number) => {
           `${elapsed(g.offsetMs)} 起空了 ${seconds(g.idleMs)}${g.long ? "，可能是轉場或不能施放的機制，無法確定" : ""}`,
       ),
   };
-};
+});
 // Windows where too many abilities delayed the next GCD; the longest delays first.
-const weaveText = (player: number) => {
-  const w = current.value;
-  const row = w?.rows.find((r) => r.player === player);
-  if (!w || !row) return undefined;
-  const deaths = w.deaths
-    .filter((d) => d.player === player)
-    .map((d) => d.offsetMs);
-  const all = badWeaves(row.skills, deaths, w.downtime);
+const weaveView = computed(() => {
+  const all = analysis.value?.weaves;
+  if (!all) return undefined;
   const bad = all.filter((b) => !b.long);
   const long = all.length - bad.length;
   if (all.length === 0) return undefined;
@@ -312,18 +291,11 @@ const weaveText = (player: number) => {
           `${elapsed(b.fromMs)}：插了 ${b.weaves} 個（可插 ${b.allowed} 個），下一個 GCD 晚了 ${seconds(b.delayMs)}`,
       ),
   };
-};
-// Cooldowns of one player that sat ready, damage skills first; at most MAX_COOLDOWNS lines.
+});
+// Cooldowns of the open member that sat ready, damage skills first; at most MAX_COOLDOWNS lines.
 const MAX_COOLDOWNS = 8;
-const cooldownText = (player: number) => {
-  const w = current.value;
-  const row = w?.rows.find((r) => r.player === player);
-  if (!w || !row || w.durationMs === undefined) return [];
-  return cooldownUses(
-    row.skills,
-    w.durationMs,
-    mergeSpans(deadSpans(w, player), w.downtime),
-  )
+const cooldownView = computed(() =>
+  (analysis.value?.cooldowns ?? [])
     .filter((u) => u.heldMs > 0)
     .sort((a, b) => Number(b.dealsDamage) - Number(a.dealsDamage))
     .slice(0, MAX_COOLDOWNS)
@@ -346,14 +318,19 @@ const cooldownText = (player: number) => {
         key: u.actionId,
         text: `${u.name}（冷卻 ${u.recastMs / 1000} 秒${charges}）：用了 ${u.uses} 次，最多可用 ${u.possible} 次；轉好後放著共 ${seconds(u.heldMs)}，最長一次從 ${elapsed(longest[0])} 起 ${seconds(longest[1] - longest[0])}。${early}${base}${role}`,
       };
-    });
-};
+    }),
+);
 // The timeline, for jumping to an advised stretch.
 const timeline = ref<InstanceType<typeof DamageTimeline>>();
 const personRow = computed(() =>
   person.value === undefined
     ? undefined
     : current.value?.rows.find((r) => r.player === person.value),
+);
+const analysis = computed(() =>
+  current.value && person.value !== undefined
+    ? personalAnalysis(current.value, person.value)
+    : undefined,
 );
 // Opening a member keeps the window, timeline range and cursor; the timeline switches to that member's track.
 const openPerson = async (player: number) => {
@@ -832,14 +809,11 @@ onBeforeUnmount(() => {
             </p>
             <div class="detail">
               <h3>先回看這幾段</h3>
-              <p v-if="playerAdvice(current, personRow.player).length === 0">
+              <p v-if="analysis?.advice ?? [].length === 0">
                 這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。
               </p>
               <ol v-else class="advice">
-                <li
-                  v-for="a in playerAdvice(current, personRow.player)"
-                  :key="a.kind"
-                >
+                <li v-for="a in analysis?.advice ?? []" :key="a.kind">
                   <p>
                     <strong>{{ adviceText(a).what }}</strong>
                     <template v-if="adviceText(a).uncertain">
@@ -863,14 +837,14 @@ onBeforeUnmount(() => {
                 </li>
               </ol>
               <h3>GCD 空轉</h3>
-              <p v-if="!idleText(personRow.player)">
+              <p v-if="!idleView">
                 這場這位玩家的 GCD
                 不到兩次，或施放的技能不在技能資料表中，無法估算。
               </p>
               <template v-else>
-                <p>{{ idleText(personRow.player)?.summary }}</p>
-                <ul v-if="idleText(personRow.player)?.gaps.length">
-                  <li v-for="g in idleText(personRow.player)?.gaps" :key="g">
+                <p>{{ idleView?.summary }}</p>
+                <ul v-if="idleView?.gaps.length">
+                  <li v-for="g in idleView?.gaps" :key="g">
                     {{ g }}
                   </li>
                 </ul>
@@ -885,13 +859,13 @@ onBeforeUnmount(() => {
                 <p>下次可試：移動時改用瞬發技能，或提前走位，讓 GCD 不中斷。</p>
               </template>
               <h3>插入能力技</h3>
-              <p v-if="!weaveText(personRow.player)">
+              <p v-if="!weaveView">
                 沒有發現插入太多能力技、拖慢下一個 GCD 的地方。
               </p>
               <template v-else>
-                <p>{{ weaveText(personRow.player)?.summary }}</p>
+                <p>{{ weaveView?.summary }}</p>
                 <ul>
-                  <li v-for="g in weaveText(personRow.player)?.list" :key="g">
+                  <li v-for="g in weaveView?.list" :key="g">
                     {{ g }}
                   </li>
                 </ul>
@@ -906,12 +880,12 @@ onBeforeUnmount(() => {
                 </p>
               </template>
               <h3>冷卻延遲</h3>
-              <p v-if="cooldownText(personRow.player).length === 0">
+              <p v-if="cooldownView.length === 0">
                 這場沒有冷卻 20 秒以上、轉好後沒馬上用的技能。
               </p>
               <template v-else>
                 <ul>
-                  <li v-for="c in cooldownText(personRow.player)" :key="c.key">
+                  <li v-for="c in cooldownView" :key="c.key">
                     {{ c.text }}
                   </li>
                 </ul>
@@ -928,11 +902,8 @@ onBeforeUnmount(() => {
                 </p>
               </template>
               <h3>職業量譜</h3>
-              <template v-if="gaugeRows(personRow.player)">
-                <div
-                  v-if="gaugeRows(personRow.player)?.rows.length"
-                  class="scroll"
-                >
+              <template v-if="gaugeView">
+                <div v-if="gaugeView?.rows.length" class="scroll">
                   <table class="skills">
                     <thead>
                       <tr>
@@ -945,10 +916,7 @@ onBeforeUnmount(() => {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr
-                        v-for="g in gaugeRows(personRow.player)?.rows"
-                        :key="g.key"
-                      >
+                      <tr v-for="g in gaugeView?.rows" :key="g.key">
                         <td>{{ g.name }}</td>
                         <td>{{ g.generated }}</td>
                         <td>{{ g.spent }}</td>
@@ -959,8 +927,8 @@ onBeforeUnmount(() => {
                     </tbody>
                   </table>
                 </div>
-                <p v-if="gaugeRows(personRow.player)?.missing">
-                  {{ gaugeRows(personRow.player)?.missing }}
+                <p v-if="gaugeView?.missing">
+                  {{ gaugeView?.missing }}
                 </p>
                 <p>
                   依據：紀錄裡沒有量譜數值，這裡用施放推算。規則取自 xivanalysis
@@ -977,15 +945,7 @@ onBeforeUnmount(() => {
                 這個職業沒有收錄量譜規則（職業不明，或是轉職前的基本職業）。
               </p>
               <h3>減傷與防禦技能</h3>
-              <p
-                v-if="
-                  defensiveUses(
-                    personRow.abbreviation,
-                    personRow.skills,
-                    current.durationMs ?? 0,
-                  ).length === 0
-                "
-              >
+              <p v-if="(analysis?.defensives ?? []).length === 0">
                 這個職業沒有在清單中的防禦技能。
               </p>
               <template v-else>
@@ -1000,14 +960,7 @@ onBeforeUnmount(() => {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr
-                        v-for="d in defensiveUses(
-                          personRow.abbreviation,
-                          personRow.skills,
-                          current.durationMs ?? 0,
-                        )"
-                        :key="d.actionId"
-                      >
+                      <tr v-for="d in analysis?.defensives" :key="d.actionId">
                         <td>
                           <GameIcon :src="actionIcon(d.actionId)" />{{ d.name }}
                         </td>
