@@ -232,7 +232,8 @@
     "unknownZone": "Unknown zone",
     "best": "Best {hp}",
     "clear": "Clear",
-    "wipeAt": "Wipe {hp}"
+    "wipeAt": "Wipe {hp}",
+    "wipe": "Wipe"
   },
   "trend": {
     "title": "Pulls of this fight",
@@ -292,23 +293,35 @@
   "members": {
     "splitIds": "Split party buff columns by raw ID (self and party separate)",
     "member": "Member",
-    "job": "Job",
-    "share": "Damage share",
     "taken": "Damage taken",
     "healing": "Healing",
-    "overheal": "Overheal (est.)",
     "deaths": "Deaths",
     "buffNote": "The columns on the right are party buff uptimes. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses.",
-    "noBuffNote": "No party buffs in this window. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses.",
-    "rdpsNote": "aDPS leaves out only single-target buffs others gave you (the Balance, the Spear, and a dance partner's Standard Finish and Devilment); nDPS leaves out damage added by all others' buffs and by debuffs on enemies; rDPS adds back the damage your buffs added to teammates, so the party total still equals total damage. Percentage buffs (Divination, Embolden, Arcane Circle, Dokumori and so on) are split by their values; critical and direct hit buffs (Battle Litany, Battle Voice, Chain Stratagem, Devilment) get a share only of critical or direct hits, in proportion to the rate they added. Each player's own critical and direct hit rates are estimated from their hits in this window (leaving out guaranteed critical and direct hits), with a critical multiplier of 1.35 + the critical rate. Values come from the 7.3 action tooltips; cards count 6% or 3% by the target's role, and Technical Finish, Standard Finish and Radiant Finale are taken at full steps and full coda.",
-    "givenOutside": "Another {dps} DPS came from party buffs given by actors not in this list."
+    "givenOutside": "Another {dps} DPS came from party buffs given by actors not in this list.",
+    "adpsTip": "DPS without single-target buffs from others (such as cards or a dance partner).",
+    "ndpsTip": "DPS without any buffs from teammates or debuffs on enemies: what you dealt on your own.",
+    "rdpsTip": "nDPS plus the damage your buffs added to teammates: your contribution to the team.",
+    "tipOf": "What is {name}?",
+    "gcd": "GCD uptime",
+    "history": "DPS by pull",
+    "historyRank": "DPS by pull; this pull ranks {rank} of {n}",
+    "historyNone": "No other pulls for this member",
+    "shareOf": "{p}% of total",
+    "overhealOf": "{p} overheal",
+    "buffs": "Party buff uptime",
+    "player": "Member",
+    "sorted": "Sorted by {column}, {direction}",
+    "ascending": "ascending",
+    "descending": "descending"
   },
   "events": {
     "title": "Main events",
     "none": "No deaths, revivals or untargetable stretches in this window; there is only one phase.",
     "jump": "View {at} on the timeline",
     "recap": "Death recap",
-    "phases": "Phases are split at stretches where no enemy can be targeted (ACT line 34, nameplate hidden); a fight without transitions has only one phase."
+    "phases": "Phases are split at stretches where no enemy can be targeted (ACT line 34, nameplate hidden); a fight without transitions has only one phase.",
+    "phasesLead": "P1, P2 on the timeline are phases.",
+    "phasesTip": "How phases are split"
   },
   "raidwide": {
     "title": "Raidwides",
@@ -321,7 +334,9 @@
     "cover": "Mitigation and barriers",
     "bare": "Unmitigated",
     "count": "{name} {n}/{hit}",
-    "note": "Lists enemy actions that hit at least three quarters of the members (21/22 lines with the same source, action and sequence). Mitigation and barriers are the statuses members had at the hit whose game description says they reduce damage taken or put up a barrier, plus statuses players put on the enemy to reduce its damage (such as Reprisal, Feint and Addle), each with how many members had it. A hit is marked unmitigated when none of them covered at least half the members hit. Lowest HP left is the HP before the hit minus its damage."
+    "note": "Lists enemy actions that hit at least three quarters of the members (21/22 lines with the same source, action and sequence). Mitigation and barriers are the statuses members had at the hit whose game description says they reduce damage taken or put up a barrier, plus statuses players put on the enemy to reduce its damage (such as Reprisal, Feint and Addle), each with how many members had it. A hit is marked unmitigated when none of them covered at least half the members hit. Lowest HP left is the HP before the hit minus its damage.",
+    "lead": "Enemy attacks that hit at least three quarters of the party.",
+    "tip": "How raidwides are found"
   },
   "timelineTitle": "Timeline",
   "hot": "Healing over time (HoT) in all: {amount}. ACT merges all HoTs on a player into one figure that cannot be split among healers, so it is not in the healing column.",
@@ -342,7 +357,7 @@
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
     "draft": " (translation awaiting review)",
-    "method": "After one visit this page works offline. DPS uses the combat start and end times ACT records as the denominator; damage recorded within 500 ms after the end still counts for the window. Job abbreviations and the party buff list come from cactbot. Windows are grouped by visit to a zone; clears and wipes come from the duty victory and fade-out/fade-in signals ACT records (cactbot LogGuide line 33), and windows without a signal (such as open-world or trash fights) are not marked. The main target is the enemy with the highest max HP that was hit in the window; its remaining HP is the value ACT recorded the last time it was hit (before that hit applied). Uptime is a status's share of the window time; a status counts at most until its duration ends. Damage taken is damage from enemy skills and DoTs; healing is the direct healing of skills (overheal included, pets credited to their owners). Overheal is an estimate: the part of each heal above the target's missing HP at that moment (max HP minus current HP as ACT recorded on that line), not counting damage or shields at the same moment. A revival is the Transcendent status the game gives when a player gets up (line 26, 1A2); the raiser is the source of the last Raise status (94) after the death; revivals with none recorded (such as a limit break) show only the time. Death time is ACT's death record, usually 2–4 s after the killing blow; deaths within 5 s after a window ends still count for it and are marked \"After end\". The death recap lists the damage and healing on the player in the 15 s before death (at most 30 entries); HP is the value ACT recorded on that line, before the effect applied.",
+    "method": "After one visit this page works offline. DPS uses the combat start and end times ACT records as the denominator; damage recorded within 500 ms after the end still counts for the window. Job abbreviations and the party buff list come from cactbot. Windows are grouped by visit to a zone; clears and wipes come from the duty victory and fade-out/fade-in signals ACT records (cactbot LogGuide line 33), and windows without a signal (such as open-world or trash fights) are not marked. The main target is the enemy with the highest max HP that was hit in the window; its remaining HP is the value ACT recorded the last time it was hit (before that hit applied). Uptime is a status's share of the window time; a status counts at most until its duration ends. Damage taken is damage from enemy skills and DoTs; healing is the direct healing of skills (overheal included, pets credited to their owners). Overheal is an estimate: the part of each heal above the target's missing HP at that moment (max HP minus current HP as ACT recorded on that line), not counting damage or shields at the same moment. A revival is the Transcendent status the game gives when a player gets up (line 26, 1A2); the raiser is the source of the last Raise status (94) after the death; revivals with none recorded (such as a limit break) show only the time. Death time is ACT's death record, usually 2–4 s after the killing blow; deaths within 5 s after a window ends still count for it and are marked \"After end\". The death recap lists the damage and healing on the player in the 15 s before death (at most 30 entries); HP is the value ACT recorded on that line, before the effect applied. aDPS leaves out only single-target buffs others gave you (the Balance, the Spear, and a dance partner's Standard Finish and Devilment); nDPS leaves out damage added by all others' buffs and by debuffs on enemies; rDPS adds back the damage your buffs added to teammates, so the party total still equals total damage. Percentage buffs (Divination, Embolden, Arcane Circle, Dokumori and so on) are split by their values; critical and direct hit buffs (Battle Litany, Battle Voice, Chain Stratagem, Devilment) get a share only of critical or direct hits, in proportion to the rate they added. Each player's own critical and direct hit rates are estimated from their hits in this window (leaving out guaranteed critical and direct hits), with a critical multiplier of 1.35 + the critical rate. Values come from the 7.3 action tooltips; cards count 6% or 3% by the target's role, and Technical Finish, Standard Finish and Radiant Finale are taken at full steps and full coda.",
     "icons": "Job and action icons load directly from XIVAPI (only the icon path is sent, never log contents) and stay in the browser cache once viewed; offline, icons not viewed before show as text only.",
     "names": "Skill names come from game data (Traditional and Simplified Chinese from each region's game data, English and Japanese from XIVAPI).",
     "about": "Data and method"
@@ -446,5 +461,30 @@
     "firstDeath": "{at} {player} died",
     "others": "Other fights",
     "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed."
+  },
+  "pull": {
+    "rail": "Pulls of this fight",
+    "bossHp": "Boss HP left",
+    "best": "Best of the fight",
+    "teamDps": "Team DPS {dps}",
+    "details": "Details",
+    "tab": {
+      "members": "Members",
+      "raid": "Raidwides",
+      "events": "Events"
+    }
+  },
+  "finding": {
+    "title": "Highlights",
+    "none": "Nothing stands out in this pull.",
+    "death": "{at} {player} died",
+    "blow": "{action} {damage}",
+    "raidwide": "{n} raidwide with no mitigation | {n} raidwides with no mitigation",
+    "firstAt": "First at {at}",
+    "burst": "{player} missed {n} party burst window | {player} missed {n} party burst windows",
+    "openPerson": "Open the personal view",
+    "gcd": "{player}'s GCD sat idle for {s}",
+    "uptime": "GCD uptime {p}",
+    "noBlow": "No damage recorded in the 15 s before death"
   }
 }

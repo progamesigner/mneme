@@ -7,7 +7,10 @@ import DamageTimeline from "./DamageTimeline.vue";
 import { useFormat } from "./format";
 import GameIcon from "./GameIcon.vue";
 import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "./gcd";
-import { actionIcon, jobIcon } from "./icons";
+import InfoTip from "./InfoTip.vue";
+import { actionIcon } from "./icons";
+import JobIcon from "./JobIcon.vue";
+import ProgressRing from "./ProgressRing.vue";
 import { type Advice, personalAnalysis } from "./personal";
 import type {
   DeathReport,
@@ -16,12 +19,24 @@ import type {
   FileWindow,
   RecapReport,
 } from "./report";
+import ScrollRegion from "./ScrollRegion.vue";
 import { mitigationNames } from "./statuses";
+import {
+  type Finding,
+  GCD_UPTIME_WARN,
+  gcdUptime,
+  missedBursts,
+  pullDps,
+  type SortKey,
+  sortMembers,
+  teamFindings,
+} from "./team";
 import {
   killingBlow,
   statusesAt,
   type WindowEvent,
   windowEvents,
+  windowPhases,
 } from "./timeline";
 import type { FightTrend } from "./trends";
 
@@ -36,7 +51,6 @@ const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
 const {
   number,
-  clock,
   list,
   skillName,
   percent,
@@ -60,25 +74,6 @@ const pullResult = (p: Trend["pulls"][number]) =>
     : t(p.window.outcome === "wipe" ? "groups.wipeAt" : "trend.left", {
         hp: remaining(p.remaining),
       });
-const trendSummary = (trend: Trend) =>
-  [
-    t("trend.count", {
-      zone: trend.zone?.name || t("groups.unknownZone"),
-      target: trend.target,
-      n: trend.pulls.length,
-    }),
-    trend.bestWipe === undefined
-      ? undefined
-      : t("trend.best", { hp: remaining(trend.bestWipe) }),
-    trend.firstClear === undefined
-      ? t("trend.noClear")
-      : t("trend.firstClear", { n: trend.firstClear }),
-  ]
-    .filter((x) => x !== undefined)
-    .join(t("partSep"));
-const trend = computed(() =>
-  (props.fight?.pulls.length ?? 0) > 1 ? props.fight : undefined,
-);
 const deathCount = (player: number) =>
   current.value?.deaths.filter((d) => d.player === player).length ?? 0;
 const jobOf = (player: number) => {
@@ -501,743 +496,984 @@ const buffColumns = computed(() =>
     ? (current.value?.partyBuffs ?? []).map((c) => c.name)
     : (current.value?.mergedBuffs ?? []).map((c) => c.name),
 );
+// This pull among the fight's pulls, and its result for the header.
+const pull = computed(() =>
+  props.fight?.pulls.find((p) => p.window.key === current.value.key),
+);
+const left = computed(() =>
+  current.value.progress
+    ? current.value.progress.hp / current.value.progress.maxHp
+    : undefined,
+);
+const phases = computed(() => windowPhases(current.value).length);
+const best = computed(
+  () =>
+    current.value.outcome === "wipe" &&
+    (props.fight?.pulls.length ?? 0) > 1 &&
+    props.fight?.bestWipe === left.value,
+);
+// Per member: GCD uptime and missed party burst windows, from the memoized personal analysis.
+const checks = computed(() =>
+  current.value.rows.map((row) => {
+    const a = personalAnalysis(current.value, row.player);
+    return {
+      player: row.player,
+      uptime: gcdUptime(a?.idle),
+      idleMs: a?.idle?.idleMs ?? 0,
+      missed: missedBursts(a?.burst),
+    };
+  }),
+);
+const findings = computed(() => teamFindings(current.value, checks.value));
+const jobLabel = (player: number) => `${label(player)}（${jobOf(player)}）`;
+const findingText = (f: Finding) => {
+  if (f.kind === "death") {
+    const b = killingBlow(f.death);
+    return {
+      title: t("finding.death", {
+        at: elapsed(f.death.offsetMs),
+        player: jobLabel(f.death.player),
+      }),
+      detail: b
+        ? t("finding.blow", { action: recapName(b), damage: number(b.damage) })
+        : t("finding.noBlow"),
+    };
+  }
+  if (f.kind === "raidwide")
+    return {
+      title: t("finding.raidwide", { n: f.count }, f.count),
+      detail: t("finding.firstAt", { at: elapsed(f.offsetMs) }),
+    };
+  if (f.kind === "burst")
+    return {
+      title: t(
+        "finding.burst",
+        { player: label(f.player), n: f.missed },
+        f.missed,
+      ),
+      detail: t("finding.openPerson"),
+    };
+  return {
+    title: t("finding.gcd", {
+      player: label(f.player),
+      s: seconds(f.idleMs),
+    }),
+    detail: t("finding.uptime", { p: percent(f.uptime) }),
+  };
+};
+const openFinding = (f: Finding) => {
+  if (f.kind === "death") {
+    tab.value = "events";
+    void showDeath(f.deathIndex);
+  } else if (f.kind === "raidwide") tab.value = "raid";
+  else void openPerson(f.player);
+};
+// The tabs below the timeline; arrow keys move between them (roving tabindex).
+const TABS = ["members", "raid", "events"] as const;
+const tab = ref<(typeof TABS)[number]>("members");
+const tabKey = async (event: KeyboardEvent) => {
+  const step =
+    event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+  if (!step) return;
+  const next =
+    TABS[(TABS.indexOf(tab.value) + step + TABS.length) % TABS.length];
+  if (!next) return;
+  tab.value = next;
+  await nextTick();
+  document.getElementById(`tab-${next}`)?.focus();
+};
+// Party buff uptime columns are extra detail, shown on request.
+const showBuffs = ref(false);
+const sortKey = ref<SortKey>("dps");
+const sortDir = ref<"ascending" | "descending">("descending");
+const COLUMNS: readonly { key: SortKey; label: string; tip?: string }[] = [
+  { key: "dps", label: "DPS" },
+  { key: "adps", label: "aDPS", tip: "members.adpsTip" },
+  { key: "ndps", label: "nDPS", tip: "members.ndpsTip" },
+  { key: "rdps", label: "rDPS", tip: "members.rdpsTip" },
+];
+const MORE_COLUMNS = ["gcd", "deaths", "taken", "healing"] as const;
+const uptimeOf = (player: number) =>
+  checks.value.find((c) => c.player === player)?.uptime;
+const columnValue =
+  (key: SortKey) => (row: (typeof current.value.rows)[number]) => {
+    switch (key) {
+      case "player":
+        return row.player;
+      case "dps":
+        return row.dps;
+      case "adps":
+        return perSecond(row.damage - row.single);
+      case "ndps":
+        return perSecond(row.damage - row.external);
+      case "rdps":
+        return perSecond(row.damage - row.external + row.given);
+      case "gcd":
+        return uptimeOf(row.player);
+      case "deaths":
+        return deathCount(row.player);
+      case "taken":
+        return row.taken;
+      case "healing":
+        return row.healing;
+    }
+  };
+const rows = computed(() =>
+  sortMembers(current.value.rows, columnValue(sortKey.value), sortDir.value),
+);
+const sortBy = (key: SortKey) => {
+  sortDir.value =
+    sortKey.value !== key
+      ? key === "player"
+        ? "ascending"
+        : "descending"
+      : sortDir.value === "ascending"
+        ? "descending"
+        : "ascending";
+  sortKey.value = key;
+};
+const sortStatus = computed(() =>
+  t("members.sorted", {
+    column:
+      COLUMNS.find((c) => c.key === sortKey.value)?.label ??
+      t(`members.${sortKey.value}`),
+    direction: t(`members.${sortDir.value}`),
+  }),
+);
+// Each pull's DPS for one member as bar heights; the shown pull stands out.
+const history = (player: number) => {
+  const values = pullDps(props.fight, player);
+  const top = Math.max(...values.map((v) => v ?? 0), 1);
+  const shown = pull.value?.number;
+  const own = values[(shown ?? 1) - 1];
+  const rank =
+    own === undefined
+      ? undefined
+      : values.filter((v) => (v ?? 0) > own).length + 1;
+  return {
+    bars: values.map((v, i) => ({
+      key: i,
+      height: v === undefined ? 0 : Math.max(2, (v / top) * 100),
+      now: i + 1 === shown,
+    })),
+    label:
+      rank === undefined
+        ? t("members.historyNone")
+        : t("members.historyRank", { n: values.length, rank }),
+  };
+};
 </script>
 
 <template>
-  <div class="pull">
-    <p aria-live="polite">
-      <strong>{{ number(current.dps) }}</strong>
-      {{ t("summary.dps", { damage: number(current.damage) }) }}
-      <template v-if="current.progress">
-        <br>{{
-          t("summary.target", {
-            name: current.progress.name,
-            hp: remaining(current.progress.hp / current.progress.maxHp),
-          })
-        }}
-      </template>
-    </p>
-    <section v-if="personRow" class="person" aria-labelledby="person">
-      <h2 id="person" tabindex="-1">
-        {{
-          t("person.heading", {
-            player: label(personRow.player),
-            job:
-              personRow.abbreviation === "unknown"
-                ? t("unknownJob")
-                : personRow.abbreviation,
-            synced:
-              personRow.level !== undefined && personRow.level < 100
-                ? t("person.synced", { level: personRow.level })
-                : "",
-          })
-        }}
-      </h2>
-      <p>
-        <button type="button" @click="closePerson">
-          {{ t("person.back") }}
-        </button>
-      </p>
-      <p>
-        {{
-          t(
-            "person.stats",
-            {
-              dps: number(personRow.dps),
-              share: (personRow.share * 100).toFixed(1),
-              deaths: deathCount(personRow.player),
-              taken: number(personRow.taken),
-            },
-            deathCount(personRow.player),
-          )
-        }}
-        <template v-if="personRow.healing">
+  <div class="pull" :class="{ railed: (fight?.pulls.length ?? 0) > 1 }">
+    <nav
+      v-if="fight && fight.pulls.length > 1"
+      class="rail"
+      :aria-label="t('pull.rail')"
+    >
+      <button
+        v-for="p in fight.pulls"
+        :key="p.window.key"
+        type="button"
+        :aria-current="p.window.key === current.key ? 'page' : undefined"
+        @click="emit('select', p.window.key)"
+      >
+        <span class="rail-n">{{ p.number }}</span>
+        <span class="rail-hp" aria-hidden="true">
+          <span
+            :class="p.window.outcome"
+            :style="{
+              width: `${p.window.outcome === 'clear' ? 100 : (1 - p.remaining) * 100}%`,
+            }"
+          ></span>
+        </span>
+        <span class="visually-hidden">{{ pullResult(p) }}</span>
+      </button>
+    </nav>
+    <div class="main">
+      <header class="pull-head">
+        <ProgressRing
+          v-if="current.outcome === 'clear'"
+          :value="1"
+          :label="t('groups.clear')"
+          :size="76"
+          :thickness="7"
+          tone="good"
+          >✓</ProgressRing
+        >
+        <ProgressRing
+          v-else-if="left !== undefined"
+          :value="left"
+          :label="t('pull.bossHp')"
+          :value-text="remaining(left)"
+          :size="76"
+          :thickness="7"
+          tone="bad"
+          >{{
+            remaining(left)
+          }}</ProgressRing
+        >
+        <div>
+          <h1>
+            {{
+              pull && (fight?.pulls.length ?? 0) > 1
+                ? t("session.pull", { n: pull.number })
+                : current.zone?.name || t("groups.unknownZone")
+            }}
+          </h1>
+          <p class="chips">
+            <span v-if="current.outcome === 'clear'" class="chip good">{{
+              t("groups.clear")
+            }}</span>
+            <span v-else-if="current.outcome === 'wipe'" class="chip bad"
+              >{{ t("groups.wipe")
+              }}<template v-if="phases > 1"
+                >・{{ t("session.phase", { n: phases }) }}</template
+              ></span
+            >
+            <span v-if="best" class="chip gold">{{ t("pull.best") }}</span>
+          </p>
+          <p class="sub">
+            <template v-if="current.progress"
+              >{{ current.progress.name }} ·
+            </template>
+            {{ duration(current.durationMs) }} ·
+            {{ t("pull.teamDps", { dps: number(current.dps) }) }}
+          </p>
+        </div>
+      </header>
+      <section v-if="personRow" class="person" aria-labelledby="person">
+        <h2 id="person" tabindex="-1">
           {{
-            t("person.healing", {
-              healing: number(personRow.healing),
-              overheal: percent(personRow.overheal / personRow.healing),
+            t("person.heading", {
+              player: label(personRow.player),
+              job:
+                personRow.abbreviation === "unknown"
+                  ? t("unknownJob")
+                  : personRow.abbreviation,
+              synced:
+                personRow.level !== undefined && personRow.level < 100
+                  ? t("person.synced", { level: personRow.level })
+                  : "",
             })
           }}
-        </template>
-      </p>
-      <div class="detail">
-        <h3>{{ t("advice.title") }}</h3>
-        <p v-if="!analysis?.advice.length">{{ t("advice.none") }}</p>
-        <ol v-else class="advice">
-          <li v-for="a in analysis?.advice ?? []" :key="a.kind">
-            <p>
-              <strong>{{ adviceText(a).what }}</strong>
-              <template v-if="adviceText(a).uncertain">
-                {{ t("advice.uncertain") }}
-              </template>
-            </p>
-            <p>{{ t("advice.basis", { text: adviceText(a).basis }) }}</p>
-            <p>{{ t("advice.next", { text: adviceText(a).next }) }}</p>
-            <p class="actions">
-              <button type="button" @click="review(personRow.player, a)">
-                {{
-                  t("advice.review", {
-                    from: elapsed(a.fromMs),
-                    to: elapsed(a.toMs),
-                  })
-                }}
-              </button>
-              <button
-                v-if="a.deathIndex !== undefined"
-                type="button"
-                @click="showDeath(a.deathIndex)"
-              >
-                {{ t("advice.recap") }}
-              </button>
-            </p>
-          </li>
-        </ol>
-        <h3>{{ t("idle.title") }}</h3>
-        <p v-if="!idleView">{{ t("idle.none") }}</p>
-        <template v-else>
-          <p>{{ idleView?.summary }}</p>
-          <ul v-if="idleView?.gaps.length">
-            <li v-for="g in idleView?.gaps" :key="g">
-              {{ g }}
-            </li>
-          </ul>
-          <p>{{ t("idle.basis") }}</p>
-          <p>{{ t("advice.next", { text: t("idle.next") }) }}</p>
-        </template>
-        <h3>{{ t("weave.title") }}</h3>
-        <p v-if="!weaveView">{{ t("weave.none") }}</p>
-        <template v-else>
-          <p>{{ weaveView?.summary }}</p>
-          <ul>
-            <li v-for="g in weaveView?.list" :key="g">
-              {{ g }}
-            </li>
-          </ul>
-          <p>{{ t("weave.basis") }}</p>
-          <p>{{ t("weave.next") }}</p>
-        </template>
-        <h3>{{ t("cooldown.title") }}</h3>
-        <p v-if="cooldownView.length === 0">{{ t("cooldown.none") }}</p>
-        <template v-else>
-          <ul>
-            <li v-for="c in cooldownView" :key="c.key">
-              {{ c.text }}
-            </li>
-          </ul>
-          <p>{{ t("cooldown.basis") }}</p>
-          <p>{{ t("cooldown.data") }}</p>
-          <p>{{ t("cooldown.next") }}</p>
-        </template>
-        <h3>{{ t("burst.title") }}</h3>
-        <p v-if="!analysis?.burst">
-          {{ t("burst.synced", { level: personRow.level ?? 0 }) }}
+        </h2>
+        <p>
+          <button type="button" @click="closePerson">
+            {{ t("person.back") }}
+          </button>
         </p>
-        <p
-          v-else-if="
-            !analysis.burst.statuses.length && !analysis.burst.potions.length
-          "
-        >
-          {{ t("burst.none") }}
-        </p>
-        <template v-else>
-          <ul class="burst">
-            <li v-for="b in analysis.burst.statuses" :key="b.effectId">
-              {{ burstText(b) }}
-              <template v-if="b.fromCasts">
-                {{ t("burst.fromCasts") }}
-              </template>
-              <template v-if="b.missed.length">
-                {{ t("burst.missed") }}
-                <span v-for="m in b.missed" :key="m.fromMs">
-                  <button
-                    type="button"
-                    class="time"
-                    @click="review(personRow.player, m)"
-                  >
-                    {{ elapsed(m.fromMs) }}
-                  </button>
-                  {{ t("burst.buffs", { names: list(m.names) }) }}
-                </span>
-              </template>
-            </li>
-            <li v-for="p in analysis.burst.potions" :key="p.fromMs">
-              {{ potionText(p) }}
-            </li>
-          </ul>
-          <p>{{ t("burst.basis") }}</p>
-          <p v-if="analysis.burst.skipped">
+        <p>
+          {{
+            t(
+              "person.stats",
+              {
+                dps: number(personRow.dps),
+                share: (personRow.share * 100).toFixed(1),
+                deaths: deathCount(personRow.player),
+                taken: number(personRow.taken),
+              },
+              deathCount(personRow.player),
+            )
+          }}
+          <template v-if="personRow.healing">
             {{
-              t(
-                "burst.skipped",
-                { n: analysis.burst.skipped },
-                analysis.burst.skipped,
-              )
+              t("person.healing", {
+                healing: number(personRow.healing),
+                overheal: percent(personRow.overheal / personRow.healing),
+              })
             }}
-          </p>
-        </template>
-        <h3>{{ t("person.gaugeTitle") }}</h3>
-        <template v-if="gaugeView">
-          <div v-if="gaugeView?.rows.length" class="scroll">
-            <table class="skills">
-              <thead>
-                <tr>
-                  <th>{{ t("person.gauge") }}</th>
-                  <th>{{ t("person.generated") }}</th>
-                  <th>{{ t("person.spent") }}</th>
-                  <th>{{ t("person.wasted") }}</th>
-                  <th>{{ t("person.wasteTimes") }}</th>
-                  <th>{{ t("person.note") }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="g in gaugeView?.rows" :key="g.key">
-                  <td>{{ g.name }}</td>
-                  <td>{{ g.generated }}</td>
-                  <td>{{ g.spent }}</td>
-                  <td>{{ g.wasted }}</td>
-                  <td>{{ g.when }}</td>
-                  <td>{{ g.note }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p v-if="gaugeView?.missing">
-            {{ gaugeView?.missing }}
-          </p>
-          <p>{{ t("person.gaugeBasis") }}</p>
-          <p>{{ t("person.gaugeNext") }}</p>
-        </template>
-        <p v-else>{{ t("person.noGauge") }}</p>
-        <h3>{{ t("person.defensiveTitle") }}</h3>
-        <p v-if="(analysis?.defensives ?? []).length === 0">
-          {{ t("person.noDefensive") }}
+          </template>
         </p>
-        <template v-else>
-          <div class="scroll">
+        <div class="detail">
+          <h3>{{ t("advice.title") }}</h3>
+          <p v-if="!analysis?.advice.length">{{ t("advice.none") }}</p>
+          <ol v-else class="advice">
+            <li v-for="a in analysis?.advice ?? []" :key="a.kind">
+              <p>
+                <strong>{{ adviceText(a).what }}</strong>
+                <template v-if="adviceText(a).uncertain">
+                  {{ t("advice.uncertain") }}
+                </template>
+              </p>
+              <p>{{ t("advice.basis", { text: adviceText(a).basis }) }}</p>
+              <p>{{ t("advice.next", { text: adviceText(a).next }) }}</p>
+              <p class="actions">
+                <button type="button" @click="review(personRow.player, a)">
+                  {{
+                    t("advice.review", {
+                      from: elapsed(a.fromMs),
+                      to: elapsed(a.toMs),
+                    })
+                  }}
+                </button>
+                <button
+                  v-if="a.deathIndex !== undefined"
+                  type="button"
+                  @click="showDeath(a.deathIndex)"
+                >
+                  {{ t("advice.recap") }}
+                </button>
+              </p>
+            </li>
+          </ol>
+          <h3>{{ t("idle.title") }}</h3>
+          <p v-if="!idleView">{{ t("idle.none") }}</p>
+          <template v-else>
+            <p>{{ idleView?.summary }}</p>
+            <ul v-if="idleView?.gaps.length">
+              <li v-for="g in idleView?.gaps" :key="g">
+                {{ g }}
+              </li>
+            </ul>
+            <p>{{ t("idle.basis") }}</p>
+            <p>{{ t("advice.next", { text: t("idle.next") }) }}</p>
+          </template>
+          <h3>{{ t("weave.title") }}</h3>
+          <p v-if="!weaveView">{{ t("weave.none") }}</p>
+          <template v-else>
+            <p>{{ weaveView?.summary }}</p>
+            <ul>
+              <li v-for="g in weaveView?.list" :key="g">
+                {{ g }}
+              </li>
+            </ul>
+            <p>{{ t("weave.basis") }}</p>
+            <p>{{ t("weave.next") }}</p>
+          </template>
+          <h3>{{ t("cooldown.title") }}</h3>
+          <p v-if="cooldownView.length === 0">{{ t("cooldown.none") }}</p>
+          <template v-else>
+            <ul>
+              <li v-for="c in cooldownView" :key="c.key">
+                {{ c.text }}
+              </li>
+            </ul>
+            <p>{{ t("cooldown.basis") }}</p>
+            <p>{{ t("cooldown.data") }}</p>
+            <p>{{ t("cooldown.next") }}</p>
+          </template>
+          <h3>{{ t("burst.title") }}</h3>
+          <p v-if="!analysis?.burst">
+            {{ t("burst.synced", { level: personRow.level ?? 0 }) }}
+          </p>
+          <p
+            v-else-if="
+              !analysis.burst.statuses.length && !analysis.burst.potions.length
+            "
+          >
+            {{ t("burst.none") }}
+          </p>
+          <template v-else>
+            <ul class="burst">
+              <li v-for="b in analysis.burst.statuses" :key="b.effectId">
+                {{ burstText(b) }}
+                <template v-if="b.fromCasts">
+                  {{ t("burst.fromCasts") }}
+                </template>
+                <template v-if="b.missed.length">
+                  {{ t("burst.missed") }}
+                  <span v-for="m in b.missed" :key="m.fromMs">
+                    <button
+                      type="button"
+                      class="time"
+                      @click="review(personRow.player, m)"
+                    >
+                      {{ elapsed(m.fromMs) }}
+                    </button>
+                    {{ t("burst.buffs", { names: list(m.names) }) }}
+                  </span>
+                </template>
+              </li>
+              <li v-for="p in analysis.burst.potions" :key="p.fromMs">
+                {{ potionText(p) }}
+              </li>
+            </ul>
+            <p>{{ t("burst.basis") }}</p>
+            <p v-if="analysis.burst.skipped">
+              {{
+                t(
+                  "burst.skipped",
+                  { n: analysis.burst.skipped },
+                  analysis.burst.skipped,
+                )
+              }}
+            </p>
+          </template>
+          <h3>{{ t("person.gaugeTitle") }}</h3>
+          <template v-if="gaugeView">
+            <div v-if="gaugeView?.rows.length" class="scroll">
+              <table class="skills">
+                <thead>
+                  <tr>
+                    <th>{{ t("person.gauge") }}</th>
+                    <th>{{ t("person.generated") }}</th>
+                    <th>{{ t("person.spent") }}</th>
+                    <th>{{ t("person.wasted") }}</th>
+                    <th>{{ t("person.wasteTimes") }}</th>
+                    <th>{{ t("person.note") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="g in gaugeView?.rows" :key="g.key">
+                    <td>{{ g.name }}</td>
+                    <td>{{ g.generated }}</td>
+                    <td>{{ g.spent }}</td>
+                    <td>{{ g.wasted }}</td>
+                    <td>{{ g.when }}</td>
+                    <td>{{ g.note }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-if="gaugeView?.missing">
+              {{ gaugeView?.missing }}
+            </p>
+            <p>{{ t("person.gaugeBasis") }}</p>
+            <p>{{ t("person.gaugeNext") }}</p>
+          </template>
+          <p v-else>{{ t("person.noGauge") }}</p>
+          <h3>{{ t("person.defensiveTitle") }}</h3>
+          <p v-if="(analysis?.defensives ?? []).length === 0">
+            {{ t("person.noDefensive") }}
+          </p>
+          <template v-else>
+            <div class="scroll">
+              <table class="skills">
+                <thead>
+                  <tr>
+                    <th>{{ t("person.skill") }}</th>
+                    <th>{{ t("person.used") }}</th>
+                    <th>{{ t("person.possible") }}</th>
+                    <th>{{ t("person.useTimes") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="d in analysis?.defensives" :key="d.actionId">
+                    <td>
+                      <GameIcon :src="actionIcon(d.actionId)" />{{
+                        skillName(d.actionId, d.name)
+                      }}
+                    </td>
+                    <td>{{ d.uses }}</td>
+                    <td>{{ d.possible ?? "—" }}</td>
+                    <td>
+                      {{ list(d.times.map((at) => elapsed(at))) || "—" }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>{{ t("person.defensiveBasis") }}</p>
+            <p>{{ t("person.defensiveNext") }}</p>
+          </template>
+          <h3>{{ t("person.skillsTitle") }}</h3>
+          <p v-if="personRow.skills.length === 0">
+            {{ t("person.noSkills") }}
+          </p>
+          <div v-else class="scroll">
             <table class="skills">
               <thead>
                 <tr>
                   <th>{{ t("person.skill") }}</th>
-                  <th>{{ t("person.used") }}</th>
-                  <th>{{ t("person.possible") }}</th>
-                  <th>{{ t("person.useTimes") }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="d in analysis?.defensives" :key="d.actionId">
-                  <td>
-                    <GameIcon :src="actionIcon(d.actionId)" />{{
-                      skillName(d.actionId, d.name)
-                    }}
-                  </td>
-                  <td>{{ d.uses }}</td>
-                  <td>{{ d.possible ?? "—" }}</td>
-                  <td>
-                    {{ list(d.times.map((at) => elapsed(at))) || "—" }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p>{{ t("person.defensiveBasis") }}</p>
-          <p>{{ t("person.defensiveNext") }}</p>
-        </template>
-        <h3>{{ t("person.skillsTitle") }}</h3>
-        <p v-if="personRow.skills.length === 0">
-          {{ t("person.noSkills") }}
-        </p>
-        <div v-else class="scroll">
-          <table class="skills">
-            <thead>
-              <tr>
-                <th>{{ t("person.skill") }}</th>
-                <th>{{ t("person.type") }}</th>
-                <th>{{ t("person.baseRecast") }}</th>
-                <th>{{ t("person.casts") }}</th>
-                <th>{{ t("person.damage") }}</th>
-                <th>{{ t("person.share") }}</th>
-                <th>{{ t("person.heal") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="k in personRow.skills" :key="`${k.pet}:${k.actionId}`">
-                <td>
-                  <GameIcon
-                    :src="k.pet ? undefined : actionIcon(k.actionId)"
-                  />{{ skillName(k.actionId, k.name)
-                  }}<template v-if="k.pet">{{ t("pet") }}</template>
-                </td>
-                <td>{{ kindText(k.kind) }}</td>
-                <td>{{ recastText(k) }}</td>
-                <td>{{ k.casts }}</td>
-                <td>
-                  {{ k.damage ? number(k.damage) : "—" }}
-                </td>
-                <td>
-                  {{
-                    k.damage && personRow.damage
-                      ? `${((k.damage / personRow.damage) * 100).toFixed(1)}%`
-                      : "—"
-                  }}
-                </td>
-                <td>
-                  {{ k.heal ? number(k.heal) : "—" }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <h3>{{ t("person.statusTitle") }}</h3>
-        <p v-if="personRow.effects.length === 0">
-          {{ t("person.noStatus") }}
-        </p>
-        <ul v-else>
-          <li
-            v-for="e in personRow.effects"
-            :key="e.effectId"
-            :class="{ party: e.party }"
-          >
-            <span>{{ effectName(e) }}</span>
-            <span>{{ percent(e.share) }}</span>
-          </li>
-        </ul>
-      </div>
-    </section>
-    <template v-else>
-      <label
-        v-if="current.partyBuffs.length !== current.mergedBuffs.length"
-        class="toggle"
-      >
-        <input v-model="splitIds" type="checkbox">
-        {{ t("members.splitIds") }}
-      </label>
-      <div class="scroll">
-        <table class="members">
-          <thead>
-            <tr>
-              <th>{{ t("members.member") }}</th>
-              <th>{{ t("members.job") }}</th>
-              <th>{{ t("members.share") }}</th>
-              <th>DPS</th>
-              <th>aDPS</th>
-              <th>nDPS</th>
-              <th>rDPS</th>
-              <th>{{ t("members.taken") }}</th>
-              <th>{{ t("members.healing") }}</th>
-              <th>{{ t("members.overheal") }}</th>
-              <th>{{ t("members.deaths") }}</th>
-              <th v-for="(name, i) in buffColumns" :key="i" class="buff">
-                {{ name }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="row in current.rows" :key="row.player">
-              <tr>
-                <th scope="row">
-                  <button
-                    :id="`member-${row.player}`"
-                    type="button"
-                    class="player"
-                    @click="openPerson(row.player)"
-                  >
-                    {{ label(row.player) }}
-                  </button>
-                </th>
-                <td class="job">
-                  <GameIcon :src="jobIcon(row.abbreviation)" />{{
-                    row.abbreviation === "unknown"
-                      ? t("unknownJob")
-                      : row.abbreviation
-                  }}
-                </td>
-                <td>
-                  <div class="bar">
-                    <span :style="{ width: `${row.share * 100}%` }"></span>
-                  </div>
-                  <span class="share">{{ (row.share * 100).toFixed(1) }}%</span>
-                </td>
-                <td>{{ number(row.dps) }}</td>
-                <td>
-                  {{ number(perSecond(row.damage - row.single)) }}
-                </td>
-                <td>
-                  {{ number(perSecond(row.damage - row.external)) }}
-                </td>
-                <td>
-                  {{ number(perSecond(row.damage - row.external + row.given)) }}
-                </td>
-                <td>{{ row.taken ? number(row.taken) : "—" }}</td>
-                <td>
-                  {{ row.healing ? number(row.healing) : "—" }}
-                </td>
-                <td>
-                  {{ row.healing ? percent(row.overheal / row.healing) : "—" }}
-                </td>
-                <td>{{ deathCount(row.player) || "—" }}</td>
-                <td
-                  v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
-                  :key="i"
-                  class="buff"
-                >
-                  {{ b > 0 ? percent(b) : "—" }}
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-      <p>{{ t("members.rdpsNote") }}</p>
-      <p v-if="current.givenOutside > 0">
-        {{
-          t("members.givenOutside", {
-            dps: number(perSecond(current.givenOutside)),
-          })
-        }}
-      </p>
-      <p v-if="current.partyBuffs.length > 0">
-        {{ t("members.buffNote") }}
-      </p>
-      <p v-else>{{ t("members.noBuffNote") }}</p>
-      <h2>{{ t("events.title") }}</h2>
-      <p v-if="windowEvents(current).length === 0">
-        {{ t("events.none") }}
-      </p>
-      <ol v-else class="events">
-        <li v-for="(e, i) in windowEvents(current)" :key="i">
-          <button
-            type="button"
-            class="time"
-            :aria-label="t('events.jump', { at: elapsed(e.offsetMs) })"
-            @click="review('team', eventSpan(e))"
-          >
-            {{ elapsed(e.offsetMs) }}
-          </button>
-          <span>{{ eventText(e) }}</span>
-          <button
-            v-if="e.kind === 'death'"
-            type="button"
-            class="time"
-            @click="showDeath(e.deathIndex)"
-          >
-            {{ t("events.recap") }}
-          </button>
-        </li>
-      </ol>
-      <p v-if="windowEvents(current).some((e) => e.kind === 'phase')">
-        {{ t("events.phases") }}
-      </p>
-      <h2>{{ t("raidwide.title") }}</h2>
-      <p v-if="current.raidwides.length === 0">
-        {{ t("raidwide.none") }}
-      </p>
-      <div v-else class="scroll">
-        <table class="raidwides">
-          <thead>
-            <tr>
-              <th scope="col">{{ t("raidwide.time") }}</th>
-              <th scope="col">{{ t("raidwide.action") }}</th>
-              <th scope="col">{{ t("raidwide.hit") }}</th>
-              <th scope="col">{{ t("raidwide.average") }}</th>
-              <th scope="col">{{ t("raidwide.lowest") }}</th>
-              <th scope="col">{{ t("raidwide.cover") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(r, i) in current.raidwides" :key="i">
-              <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(r.offsetMs) })"
-                  @click="
-                    review('team', {
-                      fromMs: r.offsetMs - 5000,
-                      toMs: r.offsetMs + 5000,
-                    })
-                  "
-                >
-                  {{ elapsed(r.offsetMs) }}
-                </button>
-              </th>
-              <td>{{ skillName(r.actionId, r.action) }}</td>
-              <td>{{ r.hit }}</td>
-              <td>{{ number(r.damage / r.hit) }}</td>
-              <td>
-                {{ r.lowest === undefined ? "—" : percent(r.lowest) }}
-              </td>
-              <td>
-                <span v-if="r.unmitigated" class="tag">{{
-                  t("raidwide.bare")
-                }}</span>
-                {{
-                  r.coverage
-                    .map((c) =>
-                      t("raidwide.count", {
-                        name: c.name,
-                        n: c.count,
-                        hit: r.hit,
-                      }),
-                    )
-                    .join(t("nameSep"))
-                }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-if="current.raidwides.length > 0">{{ t("raidwide.note") }}</p>
-      <template v-if="trend">
-        <h2>{{ t("trend.title") }}</h2>
-        <p>{{ trendSummary(trend) }}</p>
-        <div class="scroll">
-          <table class="trend">
-            <thead>
-              <tr>
-                <th scope="col">{{ t("trend.pull") }}</th>
-                <th scope="col">{{ t("trend.start") }}</th>
-                <th scope="col">{{ t("trend.duration") }}</th>
-                <th scope="col">{{ t("trend.result") }}</th>
-                <th scope="col">{{ t("trend.dps") }}</th>
-                <th scope="col">{{ t("trend.deaths") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="p in trend.pulls"
-                :key="p.window.key"
-                :class="{ now: p.window.key === current.key }"
-              >
-                <th scope="row">
-                  <button
-                    type="button"
-                    :aria-pressed="p.window.key === current.key"
-                    :aria-label="t('trend.open', { n: p.number })"
-                    @click="emit('select', p.window.key)"
-                  >
-                    {{ p.number }}
-                  </button>
-                </th>
-                <td>{{ clock(p.window.startMs) }}</td>
-                <td>{{ duration(p.window.durationMs) }}</td>
-                <td>
-                  {{ pullResult(p) }}
-                  <div class="bar hp">
-                    <span :style="{ width: `${p.remaining * 100}%` }"></span>
-                  </div>
-                </td>
-                <td>{{ number(p.window.dps) }}</td>
-                <td>{{ p.window.deaths.length }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p>{{ t("trend.note") }}</p>
-      </template>
-    </template>
-    <h2 id="timeline" tabindex="-1">{{ t("timelineTitle") }}</h2>
-    <DamageTimeline
-      ref="timeline"
-      :window="current"
-      :label="label"
-      @death="showDeath"
-    />
-    <p v-if="current.hot > 0">
-      {{ t("hot", { amount: number(current.hot) }) }}
-    </p>
-    <h2>{{ t("deaths.title") }}</h2>
-    <p v-if="current.deaths.length === 0">{{ t("deaths.none") }}</p>
-    <ol v-else class="deaths">
-      <li v-for="(d, i) in current.deaths" :id="`death-${i}`" :key="i">
-        <div class="death">
-          <span class="time">{{ elapsed(d.offsetMs) }}</span>
-          <span>{{ label(d.player) }}（{{ jobOf(d.player) }}）</span>
-          <span class="source">{{
-            t("deaths.source", { source: sourceText(d.source) })
-          }}</span>
-          <span v-if="d.afterEnd" class="tag">{{ t("deaths.afterEnd") }}</span>
-          <span v-if="reviveText(i)" class="revived">{{ reviveText(i) }}</span>
-          <button
-            type="button"
-            class="player"
-            :aria-expanded="openDeath === deathKey(i)"
-            @click="toggleDeath(i)"
-          >
-            {{ t("deaths.recap") }}
-          </button>
-        </div>
-        <template v-if="openDeath === deathKey(i)">
-          <p v-if="deathStatusText(d)">{{ deathStatusText(d) }}</p>
-          <p v-if="d.recap.length === 0">{{ t("deaths.noRecap") }}</p>
-          <div v-else class="scroll">
-            <table class="recap">
-              <thead>
-                <tr>
-                  <th>{{ t("deaths.offset") }}</th>
-                  <th>{{ t("deaths.skill") }}</th>
-                  <th>{{ t("deaths.from") }}</th>
-                  <th>{{ t("deaths.value") }}</th>
-                  <th>{{ t("deaths.hp") }}</th>
+                  <th>{{ t("person.type") }}</th>
+                  <th>{{ t("person.baseRecast") }}</th>
+                  <th>{{ t("person.casts") }}</th>
+                  <th>{{ t("person.damage") }}</th>
+                  <th>{{ t("person.share") }}</th>
+                  <th>{{ t("person.heal") }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="(e, j) in d.recap"
-                  :key="j"
-                  :class="{ lethal: lethal(e) }"
+                  v-for="k in personRow.skills"
+                  :key="`${k.pet}:${k.actionId}`"
                 >
-                  <td>{{ seconds(e.offsetMs) }}</td>
-                  <td>{{ recapName(e) }}</td>
-                  <td>{{ sourceText(e.source) }}</td>
                   <td>
-                    <span v-if="e.damage > 0" class="damage"
-                      >−{{ number(e.damage) }}</span
-                    >
-                    <span v-if="e.heal > 0" class="heal"
-                      >+{{ number(e.heal) }}</span
-                    >
-                    <span v-if="lethal(e)" class="tag">≥ HP</span>
+                    <GameIcon
+                      :src="k.pet ? undefined : actionIcon(k.actionId)"
+                    />{{ skillName(k.actionId, k.name)
+                    }}<template v-if="k.pet">{{ t("pet") }}</template>
                   </td>
-                  <td>{{ hpText(e) }}</td>
+                  <td>{{ kindText(k.kind) }}</td>
+                  <td>{{ recastText(k) }}</td>
+                  <td>{{ k.casts }}</td>
+                  <td>
+                    {{ k.damage ? number(k.damage) : "—" }}
+                  </td>
+                  <td>
+                    {{
+                      k.damage && personRow.damage
+                        ? `${((k.damage / personRow.damage) * 100).toFixed(1)}%`
+                        : "—"
+                    }}
+                  </td>
+                  <td>
+                    {{ k.heal ? number(k.heal) : "—" }}
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </template>
-      </li>
-    </ol>
+          <h3>{{ t("person.statusTitle") }}</h3>
+          <p v-if="personRow.effects.length === 0">
+            {{ t("person.noStatus") }}
+          </p>
+          <ul v-else>
+            <li
+              v-for="e in personRow.effects"
+              :key="e.effectId"
+              :class="{ party: e.party }"
+            >
+              <span>{{ effectName(e) }}</span>
+              <span>{{ percent(e.share) }}</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+      <section
+        v-if="!personRow"
+        class="findings"
+        :aria-label="t('finding.title')"
+      >
+        <p v-if="findings.length === 0" class="note">{{ t("finding.none") }}</p>
+        <button
+          v-for="(f, i) in findings"
+          :key="i"
+          type="button"
+          class="finding"
+          :class="f.kind"
+          @click="openFinding(f)"
+        >
+          <strong>{{ findingText(f).title }}</strong>
+          <span>{{ findingText(f).detail }}</span>
+        </button>
+      </section>
+      <h2 id="timeline" tabindex="-1">{{ t("timelineTitle") }}</h2>
+      <DamageTimeline
+        ref="timeline"
+        :window="current"
+        :label="label"
+        @death="showDeath"
+      />
+      <p v-if="current.hot > 0" class="note">
+        {{ t("hot", { amount: number(current.hot) }) }}
+      </p>
+      <template v-if="!personRow">
+        <div class="tabs" role="tablist" :aria-label="t('pull.details')">
+          <button
+            v-for="k in TABS"
+            :id="`tab-${k}`"
+            :key="k"
+            type="button"
+            role="tab"
+            :aria-selected="tab === k"
+            :aria-controls="`panel-${k}`"
+            :tabindex="tab === k ? 0 : -1"
+            @click="tab = k"
+            @keydown="tabKey"
+          >
+            {{ t(`pull.tab.${k}`) }}
+          </button>
+        </div>
+        <div
+          v-if="tab === 'members'"
+          id="panel-members"
+          role="tabpanel"
+          aria-labelledby="tab-members"
+        >
+          <div class="table-tools">
+            <label v-if="buffColumns.length" class="switch">
+              <input
+                v-model="showBuffs"
+                type="checkbox"
+                switch
+                role="switch"
+                :aria-checked="showBuffs"
+              >
+              {{ t("members.buffs") }}
+              <InfoTip :label="t('members.buffs')">
+                {{ t("members.buffNote") }}
+              </InfoTip>
+            </label>
+            <label
+              v-if="
+                showBuffs &&
+                current.partyBuffs.length !== current.mergedBuffs.length
+              "
+              class="switch"
+            >
+              <input
+                v-model="splitIds"
+                type="checkbox"
+                switch
+                role="switch"
+                :aria-checked="splitIds"
+              >
+              {{ t("members.splitIds") }}
+            </label>
+          </div>
+          <p class="visually-hidden" role="status">{{ sortStatus }}</p>
+          <ScrollRegion :label="t('pull.tab.members')">
+            <table class="members">
+              <thead>
+                <tr>
+                  <th
+                    scope="col"
+                    :aria-sort="sortKey === 'player' ? sortDir : undefined"
+                  >
+                    <button
+                      type="button"
+                      class="sort"
+                      @click="sortBy('player')"
+                    >
+                      {{ t("members.member") }}
+                    </button>
+                  </th>
+                  <th
+                    v-for="c in COLUMNS"
+                    :key="c.key"
+                    scope="col"
+                    class="num"
+                    :aria-sort="sortKey === c.key ? sortDir : undefined"
+                  >
+                    <span class="head">
+                      <button type="button" class="sort" @click="sortBy(c.key)">
+                        {{ c.label }}
+                      </button>
+                      <InfoTip
+                        v-if="c.tip"
+                        :label="t('members.tipOf', { name: c.label })"
+                      >
+                        {{ t(c.tip) }}
+                      </InfoTip>
+                    </span>
+                  </th>
+                  <th
+                    v-for="k in MORE_COLUMNS"
+                    :key="k"
+                    scope="col"
+                    :class="{ num: k !== 'gcd' }"
+                    :aria-sort="sortKey === k ? sortDir : undefined"
+                  >
+                    <button type="button" class="sort" @click="sortBy(k)">
+                      {{ t(`members.${k}`) }}
+                    </button>
+                  </th>
+                  <th scope="col">{{ t("members.history") }}</th>
+                  <template v-if="showBuffs">
+                    <th
+                      v-for="(name, i) in buffColumns"
+                      :key="i"
+                      scope="col"
+                      class="num"
+                    >
+                      {{ name }}
+                    </th>
+                  </template>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in rows" :key="row.player">
+                  <th scope="row">
+                    <button
+                      :id="`member-${row.player}`"
+                      type="button"
+                      class="member"
+                      @click="openPerson(row.player)"
+                    >
+                      <JobIcon :abbreviation="row.abbreviation" />
+                      <span>{{ label(row.player) }}</span>
+                      <span class="visually-hidden"
+                        >（{{ jobOf(row.player) }}）</span
+                      >
+                    </button>
+                  </th>
+                  <td class="num">
+                    <b>{{ number(row.dps) }}</b>
+                    <small>{{
+                      t("members.shareOf", { p: (row.share * 100).toFixed(1) })
+                    }}</small>
+                  </td>
+                  <td class="num muted">
+                    {{ number(perSecond(row.damage - row.single)) }}
+                  </td>
+                  <td class="num muted">
+                    {{ number(perSecond(row.damage - row.external)) }}
+                  </td>
+                  <td class="num muted">
+                    {{
+                      number(perSecond(row.damage - row.external + row.given))
+                    }}
+                  </td>
+                  <td>
+                    <span v-if="uptimeOf(row.player) !== undefined" class="gcd">
+                      <ProgressRing
+                        :value="uptimeOf(row.player) ?? 0"
+                        :label="t('members.gcd')"
+                        :value-text="percent(uptimeOf(row.player) ?? 0)"
+                        :size="22"
+                        :thickness="4"
+                        :tone="
+                          (uptimeOf(row.player) ?? 1) < GCD_UPTIME_WARN
+                            ? 'warn'
+                            : 'accent'
+                        "
+                      />
+                      {{ ((uptimeOf(row.player) ?? 0) * 100).toFixed(1) }}%
+                    </span>
+                    <template v-else>—</template>
+                  </td>
+                  <td class="num">{{ deathCount(row.player) || "—" }}</td>
+                  <td class="num">{{ row.taken ? number(row.taken) : "—" }}</td>
+                  <td class="num">
+                    <template v-if="row.healing">
+                      {{ number(row.healing) }}
+                      <small>{{
+                        t("members.overhealOf", {
+                          p: percent(row.overheal / row.healing),
+                        })
+                      }}</small>
+                    </template>
+                    <template v-else>—</template>
+                  </td>
+                  <td>
+                    <span
+                      class="history"
+                      role="img"
+                      :aria-label="history(row.player).label"
+                    >
+                      <span
+                        v-for="b in history(row.player).bars"
+                        :key="b.key"
+                        :class="{ now: b.now }"
+                        :style="{ height: `${b.height}%` }"
+                      ></span>
+                    </span>
+                  </td>
+                  <template v-if="showBuffs">
+                    <td
+                      v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
+                      :key="i"
+                      class="num"
+                    >
+                      {{ b > 0 ? percent(b) : "—" }}
+                    </td>
+                  </template>
+                </tr>
+              </tbody>
+            </table>
+          </ScrollRegion>
+          <p v-if="current.givenOutside > 0" class="note">
+            {{
+              t("members.givenOutside", {
+                dps: number(perSecond(current.givenOutside)),
+              })
+            }}
+          </p>
+        </div>
+        <div
+          v-else-if="tab === 'raid'"
+          id="panel-raid"
+          role="tabpanel"
+          aria-labelledby="tab-raid"
+        >
+          <p class="note">
+            {{ t("raidwide.lead") }}
+            <InfoTip :label="t('raidwide.tip')">{{
+              t("raidwide.note")
+            }}</InfoTip>
+          </p>
+          <p v-if="current.raidwides.length === 0" class="note">
+            {{ t("raidwide.none") }}
+          </p>
+          <ScrollRegion v-else :label="t('raidwide.title')">
+            <table class="raidwides">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t("raidwide.time") }}</th>
+                  <th scope="col">{{ t("raidwide.action") }}</th>
+                  <th scope="col" class="num">{{ t("raidwide.hit") }}</th>
+                  <th scope="col" class="num">{{ t("raidwide.average") }}</th>
+                  <th scope="col">{{ t("raidwide.lowest") }}</th>
+                  <th scope="col">{{ t("raidwide.cover") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(r, i) in current.raidwides" :key="i">
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="time"
+                      :aria-label="
+                        t('events.jump', { at: elapsed(r.offsetMs) })
+                      "
+                      @click="
+                        review('team', {
+                          fromMs: r.offsetMs - 5000,
+                          toMs: r.offsetMs + 5000,
+                        })
+                      "
+                    >
+                      {{ elapsed(r.offsetMs) }}
+                    </button>
+                  </th>
+                  <td>{{ skillName(r.actionId, r.action) }}</td>
+                  <td class="num">{{ r.hit }}</td>
+                  <td class="num">{{ number(r.damage / r.hit) }}</td>
+                  <td>
+                    <span v-if="r.lowest !== undefined" class="lowest">
+                      <span class="hpbar" aria-hidden="true">
+                        <span
+                          :class="{ low: r.lowest < 0.3 }"
+                          :style="{ width: `${Math.max(0, r.lowest) * 100}%` }"
+                        ></span>
+                      </span>
+                      {{ percent(r.lowest) }}
+                    </span>
+                    <template v-else>—</template>
+                  </td>
+                  <td>
+                    <span v-if="r.unmitigated" class="chip bad">{{
+                      t("raidwide.bare")
+                    }}</span>
+                    {{
+                      r.coverage
+                        .map((c) =>
+                          t("raidwide.count", {
+                            name: c.name,
+                            n: c.count,
+                            hit: r.hit,
+                          }),
+                        )
+                        .join(t("nameSep"))
+                    }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </div>
+        <div
+          v-else
+          id="panel-events"
+          role="tabpanel"
+          aria-labelledby="tab-events"
+        >
+          <p v-if="windowEvents(current).length === 0" class="note">
+            {{ t("events.none") }}
+          </p>
+          <ol v-else class="events">
+            <li v-for="(e, i) in windowEvents(current)" :key="i">
+              <button
+                type="button"
+                class="time"
+                :aria-label="t('events.jump', { at: elapsed(e.offsetMs) })"
+                @click="review('team', eventSpan(e))"
+              >
+                {{ elapsed(e.offsetMs) }}
+              </button>
+              <span>{{ eventText(e) }}</span>
+              <button
+                v-if="e.kind === 'death'"
+                type="button"
+                class="time"
+                @click="showDeath(e.deathIndex)"
+              >
+                {{ t("events.recap") }}
+              </button>
+            </li>
+          </ol>
+          <p
+            v-if="windowEvents(current).some((e) => e.kind === 'phase')"
+            class="note"
+          >
+            {{ t("events.phasesLead") }}
+            <InfoTip :label="t('events.phasesTip')">{{
+              t("events.phases")
+            }}</InfoTip>
+          </p>
+        </div>
+      </template>
+      <template v-if="personRow || tab === 'events'">
+        <h2>{{ t("deaths.title") }}</h2>
+        <p v-if="current.deaths.length === 0">{{ t("deaths.none") }}</p>
+        <ol v-else class="deaths">
+          <li v-for="(d, i) in current.deaths" :id="`death-${i}`" :key="i">
+            <div class="death">
+              <span class="time">{{ elapsed(d.offsetMs) }}</span>
+              <span>{{ label(d.player) }}（{{ jobOf(d.player) }}）</span>
+              <span class="source">{{
+                t("deaths.source", { source: sourceText(d.source) })
+              }}</span>
+              <span v-if="d.afterEnd" class="tag">{{
+                t("deaths.afterEnd")
+              }}</span>
+              <span v-if="reviveText(i)" class="revived">{{
+                reviveText(i)
+              }}</span>
+              <button
+                type="button"
+                class="player"
+                :aria-expanded="openDeath === deathKey(i)"
+                @click="toggleDeath(i)"
+              >
+                {{ t("deaths.recap") }}
+              </button>
+            </div>
+            <template v-if="openDeath === deathKey(i)">
+              <p v-if="deathStatusText(d)">{{ deathStatusText(d) }}</p>
+              <p v-if="d.recap.length === 0">{{ t("deaths.noRecap") }}</p>
+              <div v-else class="scroll">
+                <table class="recap">
+                  <thead>
+                    <tr>
+                      <th>{{ t("deaths.offset") }}</th>
+                      <th>{{ t("deaths.skill") }}</th>
+                      <th>{{ t("deaths.from") }}</th>
+                      <th>{{ t("deaths.value") }}</th>
+                      <th>{{ t("deaths.hp") }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(e, j) in d.recap"
+                      :key="j"
+                      :class="{ lethal: lethal(e) }"
+                    >
+                      <td>{{ seconds(e.offsetMs) }}</td>
+                      <td>{{ recapName(e) }}</td>
+                      <td>{{ sourceText(e.source) }}</td>
+                      <td>
+                        <span v-if="e.damage > 0" class="damage"
+                          >−{{ number(e.damage) }}</span
+                        >
+                        <span v-if="e.heal > 0" class="heal"
+                          >+{{ number(e.heal) }}</span
+                        >
+                        <span v-if="lethal(e)" class="tag">≥ HP</span>
+                      </td>
+                      <td>{{ hpText(e) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+          </li>
+        </ol>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
-main {
-  max-width: 780px;
-  margin: auto;
-  padding: 0 4vw 5vh;
-}
-header,
-.top,
-.windows {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-header {
-  color: var(--accent);
-  font-weight: 700;
-  white-space: nowrap;
-}
-small {
-  margin-left: auto;
-  color: var(--muted);
-  white-space: normal;
-  text-align: right;
-}
-section {
-  margin: 6vh 0 20px;
-  padding: clamp(12px, 4vw, 40px);
-  background: var(--panel);
-  border: var(--bw) solid var(--hair);
-  border-radius: var(--r);
-}
-.top {
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-h1 {
-  font-size: 22px;
-  margin: 0;
-}
 h1,
 h2 {
   font-family: var(--display);
 }
-button,
-.button {
-  display: inline-flex;
-  align-items: center;
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0 12px;
-  min-height: 44px;
-  cursor: pointer;
-  font: inherit;
-}
-select,
-input:not([type]) {
-  min-height: 36px;
-  background: var(--bg);
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font: inherit;
-}
-.button:focus-within {
-  outline: 2px solid var(--accent);
-}
-input[type="file"] {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-}
-.windows {
-  flex-wrap: wrap;
-  margin: 20px 0;
-  padding: 0;
-  border: 0;
-}
-legend {
-  color: var(--muted);
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-button.empty {
-  border-style: dashed;
-  opacity: 0.6;
-}
-.tag {
-  margin-left: 6px;
-  font-size: 12px;
-}
 .revived {
   color: var(--good);
   font-size: 14px;
-}
-.tag.clear {
-  color: var(--accent);
-}
-.tag.wipe {
-  color: var(--bad);
-}
-button[aria-pressed="true"] .tag {
-  color: inherit;
-}
-.windows + .windows {
-  margin-top: 0;
-}
-button.idle {
-  margin-bottom: 20px;
-  font-size: 14px;
-}
-.share {
-  display: inline-block;
-  min-width: 6ch;
-}
-button[aria-pressed="true"] {
-  color: var(--on-accent);
-  background: var(--accent);
-}
-p,
-footer,
-thead {
-  color: var(--muted);
-  font-size: 14px;
-}
-strong {
-  color: var(--strong);
-  font-size: clamp(28px, 5vw, 42px);
 }
 table {
   width: 100%;
@@ -1257,100 +1493,8 @@ th + th {
 th:first-child {
   text-align: left;
 }
-.update {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  font-size: 14px;
-}
-.files {
-  margin-top: 16px;
-  font-size: 14px;
-}
-.files th,
-.files td {
-  text-align: left;
-  vertical-align: top;
-  white-space: normal;
-}
-.files th[scope="row"] {
-  min-width: 11em;
-  overflow-wrap: anywhere;
-}
-.files small {
-  margin: 0;
-  text-align: left;
-}
-.bar {
-  display: inline-block;
-  vertical-align: middle;
-  width: clamp(34px, 18vw, 200px);
-  margin-right: 8px;
-  background: var(--line);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.bar span {
-  display: block;
-  height: 7px;
-  background: var(--accent);
-}
-.scroll {
-  overflow-x: auto;
-  container-type: inline-size;
-}
 .detail table {
   white-space: nowrap;
-}
-.members tbody th[scope="row"] {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
-  background: var(--panel);
-}
-@container (width < 480px) {
-  .files,
-  .files tbody,
-  .files tr,
-  .files th,
-  .files td {
-    display: block;
-  }
-  .files thead {
-    display: none;
-  }
-  .files tr {
-    padding: 8px 0;
-    border-top: 1px solid var(--line);
-  }
-  .files th,
-  .files td {
-    padding: 2px 0;
-    border: 0;
-  }
-  .files td + td {
-    padding-left: 0;
-  }
-  .files td::before {
-    content: attr(data-label) "：";
-    color: var(--muted);
-  }
-}
-.toggle {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 32px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.toggle input {
-  accent-color: var(--accent);
 }
 button.player {
   min-height: 32px;
@@ -1521,26 +1665,6 @@ h2 {
 .skills th:nth-child(2) {
   text-align: left;
 }
-@media (max-width: 480px) {
-  table {
-    font-size: 14px;
-  }
-  .bar {
-    width: 12vw;
-  }
-}
-.bar.hp {
-  margin: 0 0 0 8px;
-}
-.bar.hp span {
-  background: var(--bad);
-}
-.trend tr.now > * {
-  background: var(--select);
-}
-.trend th button {
-  min-width: 3em;
-}
 .raidwides button.time {
   min-height: 28px;
   padding: 0 8px;
@@ -1552,5 +1676,313 @@ h2 {
   margin: 2px 4px 2px 0;
   padding: 0 8px;
   color: inherit;
+}
+.person {
+  display: grid;
+  gap: 8px;
+  padding: clamp(12px, 3vw, 24px);
+  background: var(--panel);
+  border: var(--bw) solid var(--hair);
+  border-radius: var(--r);
+}
+.person p,
+.deaths,
+.events {
+  color: var(--muted);
+  font-size: 14px;
+}
+.advice strong {
+  color: var(--text);
+}
+</style>
+
+<style scoped>
+.pull {
+  display: grid;
+  gap: 24px;
+}
+.pull.railed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.rail {
+  position: sticky;
+  top: 72px;
+  align-self: start;
+  display: grid;
+  gap: 4px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+}
+.rail button {
+  display: grid;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rail button[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.rail-hp {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.rail-hp span {
+  display: block;
+  height: 100%;
+  background: var(--bad);
+}
+.rail-hp span.clear {
+  background: var(--good);
+}
+.rail-hp span.unknown {
+  background: var(--muted);
+}
+.pull-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.pull-head h1 {
+  margin: 0;
+  font: 700 clamp(24px, 4vw, 32px) / 1.2 var(--display);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.chip {
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raise);
+  color: var(--muted);
+  font-size: 12px;
+}
+.chip.good {
+  border-color: var(--good);
+  color: var(--good);
+}
+.chip.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.chip.gold {
+  border-color: var(--gold);
+  color: var(--text);
+}
+.sub,
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.finding {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: var(--bw) solid var(--hair);
+  border-inline-start: 4px solid var(--warn);
+  border-radius: var(--r);
+  background: var(--panel);
+  text-align: start;
+}
+.finding.death {
+  border-inline-start-color: var(--bad);
+}
+.finding strong {
+  font-size: 15px;
+}
+.finding span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  min-height: 40px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+.tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+[role="tabpanel"] {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.members,
+.raidwides {
+  min-width: 980px;
+  font-size: 14px;
+}
+.members th,
+.members td,
+.raidwides th,
+.raidwides td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--hair);
+  text-align: start;
+  font-weight: 400;
+  vertical-align: middle;
+}
+.members thead th,
+.raidwides thead th {
+  border-top: 0;
+  background: var(--raise);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.members .num,
+.raidwides .num {
+  text-align: end;
+}
+.members td.muted {
+  color: var(--muted);
+}
+.members small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.sort {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+.sort:hover {
+  background: none;
+  color: var(--text);
+}
+th[aria-sort] .sort {
+  color: var(--text);
+  font-weight: 600;
+}
+th[aria-sort="descending"] .sort::after {
+  content: " ▾";
+}
+th[aria-sort="ascending"] .sort::after {
+  content: " ▴";
+}
+.members tbody th[scope="row"] {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+.member {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 6px 0 0;
+  border: 0;
+  color: var(--text);
+}
+.gcd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.history {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 24px;
+}
+.history span {
+  width: 6px;
+  border-radius: 1px;
+  background: var(--muted);
+  opacity: 0.45;
+}
+.history span.now {
+  background: var(--accent);
+  opacity: 1;
+}
+.lowest {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hpbar {
+  display: inline-block;
+  width: 80px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.hpbar span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.hpbar span.low {
+  background: var(--bad);
+}
+@media (width < 720px) {
+  .pull.railed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    position: static;
+    display: flex;
+    max-height: none;
+    overflow-x: auto;
+  }
+  .rail button {
+    flex: 0 0 48px;
+  }
 }
 </style>

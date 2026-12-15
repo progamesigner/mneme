@@ -105,7 +105,7 @@ progress {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: calc(var(--size) / 4.2);
+  font-size: calc(var(--size) / 5.2);
   font-weight: 600;
   line-height: 1.1;
   text-align: center;

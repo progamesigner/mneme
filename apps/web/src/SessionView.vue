@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import InfoTip from "./InfoTip.vue";
 import type { FileWindow } from "./report";
+import ScrollRegion from "./ScrollRegion.vue";
 import { windowPhases } from "./timeline";
 import type { FightTrend } from "./trends";
 
@@ -180,8 +181,7 @@ const firstIssue = (p: Pull) => {
           </div>
         </div>
       </div>
-      <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: lets keyboard users scroll a wide table (Safari does not focus scrollers) -->
-      <section class="scroll" tabindex="0" :aria-label="fightName(f)">
+      <ScrollRegion :label="fightName(f)">
         <table>
           <thead>
             <tr>
@@ -214,7 +214,7 @@ const firstIssue = (p: Pull) => {
             </tr>
           </tbody>
         </table>
-      </section>
+      </ScrollRegion>
     </article>
 
     <article v-if="others.length" class="card" aria-labelledby="others-title">
@@ -386,9 +386,6 @@ h3 {
   color: var(--muted);
   font-size: 11px;
   text-align: center;
-}
-.scroll {
-  overflow-x: auto;
 }
 table {
   width: 100%;

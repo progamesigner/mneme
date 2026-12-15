@@ -6,6 +6,7 @@ import { REGIONS } from "./entry";
 import { useFormat } from "./format";
 import InfoTip from "./InfoTip.vue";
 import ProgressRing from "./ProgressRing.vue";
+import ScrollRegion from "./ScrollRegion.vue";
 import { supportOf } from "./support";
 
 defineProps<{
@@ -91,8 +92,7 @@ const pick = (event: Event) => {
       {{ t("files.duplicates", { n: duplicates }, duplicates) }}
     </p>
     <template v-if="entries.length > 0">
-      <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: lets keyboard users scroll a wide table (Safari does not focus scrollers) -->
-      <section class="scroll" tabindex="0" aria-labelledby="files-title">
+      <ScrollRegion :label="t('files.heading')">
         <table class="files">
           <thead>
             <tr>
@@ -177,7 +177,7 @@ const pick = (event: Event) => {
             </tr>
           </tbody>
         </table>
-      </section>
+      </ScrollRegion>
       <div class="actions">
         <button v-if="busy" type="button" @click="emit('cancel')">
           {{ t("files.stop") }}
