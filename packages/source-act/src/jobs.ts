@@ -15,26 +15,37 @@ export type JobTable = {
   // Records a player's job; ids that are not players (10 prefix) or have job 0 are ignored.
   observe(event: AddCombatant): void;
   get(id: string): number | undefined;
+  // The level from the same 03 line as the job; undefined when that line had none.
+  level(id: string): number | undefined;
 };
 
 // Latest job per player id. It holds at most one entry per player id seen in a 03 line.
 export function createJobTable(): JobTable {
   const jobs = new Map<string, number>();
+  const levels = new Map<string, number | undefined>();
   return {
     get size() {
       return jobs.size;
     },
     observe(event) {
       const id = normalize(event.id);
-      if (id.startsWith("10") && event.jobId !== 0) jobs.set(id, event.jobId);
+      if (!id.startsWith("10") || event.jobId === 0) return;
+      jobs.set(id, event.jobId);
+      levels.set(id, event.level);
     },
     get: (id) => jobs.get(normalize(id)),
+    level: (id) => levels.get(normalize(id)),
   };
 }
 
 // abbreviation is the cactbot abbreviation of job, or "unknown" when there is no 03 or no mapping.
+// level is from the same 03 line as job (the synced level in level-synced duties); undefined without one.
 export type JobRow = Row &
-  Readonly<{ job: number | "unknown"; abbreviation: string }>;
+  Readonly<{
+    job: number | "unknown";
+    abbreviation: string;
+    level: number | undefined;
+  }>;
 export type JobSummary = Readonly<{
   damage: number;
   dps: number;
@@ -116,6 +127,7 @@ export function* summarizeJobInputs(
         ...row,
         job,
         abbreviation: abbreviation ?? ("unknown" as const),
+        level: table.level(row.actor.toString(16)),
       });
     });
     for (const jobId of unmapped)

@@ -804,6 +804,10 @@ onBeforeUnmount(() => {
                 personRow.abbreviation === "unknown"
                   ? "未知"
                   : personRow.abbreviation
+              }}{{
+                personRow.level !== undefined && personRow.level < 100
+                  ? `，同步 ${personRow.level} 級`
+                  : ""
               }}）
             </h2>
             <p>

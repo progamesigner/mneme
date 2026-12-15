@@ -26,7 +26,11 @@ test("all 21 jobs have a table, and a job without gauges says why", () => {
     if (g.gauges.length === 0) expect(g.missing).toBeTruthy();
 });
 
-const window = (abbreviation: string, durationMs: number | undefined) =>
+const window = (
+  abbreviation: string,
+  durationMs: number | undefined,
+  level: number | undefined = 100,
+) =>
   ({
     durationMs,
     deaths: [{ player: 1, offsetMs: 3000 }],
@@ -34,6 +38,7 @@ const window = (abbreviation: string, durationMs: number | undefined) =>
       {
         player: 1,
         abbreviation,
+        level,
         effects: [],
         skills: [
           {
@@ -61,4 +66,15 @@ test("playerGauges replays a row with its deaths; other jobs and open windows gi
   expect(playerGauges(window("WAR", undefined), 1)).toBeUndefined();
   expect(playerGauges(window("unknown", 10000), 1)).toBeUndefined();
   expect(playerGauges(window("BRD", 10000), 1)?.missing).toBeTruthy();
+});
+
+test("a player below level 100 gets no gauges, only the reason; an unknown level is treated as 100", () => {
+  expect(playerGauges(window("WAR", 10000, 50), 1)).toEqual({
+    tracks: [],
+    missing:
+      "這場同步到 50 級；量譜規則是 100 級的（低等級的技能與增量不同），因此不推算。",
+  });
+  expect(playerGauges(window("WAR", 10000, undefined), 1)?.tracks).toHaveLength(
+    1,
+  );
 });

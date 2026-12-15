@@ -25,6 +25,7 @@ const combatant = (
   jobId: number,
   line = 1,
   ownerId?: string,
+  level: number | "none" = 100,
 ): AttributedItem => ({
   type: "combatant",
   event: {
@@ -35,6 +36,7 @@ const combatant = (
     id,
     name: "n",
     jobId,
+    level: level === "none" ? undefined : level,
     ownerId,
     checksum: "c",
   } satisfies AddCombatant,
@@ -138,6 +140,34 @@ test("the latest 03 before the window's end wins; one after it does not apply", 
       combatant("10000001", 0x1a, 100),
     ]),
   ).toEqual([["10000001", 0x19]]);
+});
+
+test("rows carry the level of the latest 03 before the window's end (synced duties log the synced level)", () => {
+  const levels = (items: AttributedItem[]) => {
+    const [out] = [...summarizeWithJobs(items)];
+    if (out?.type !== "result" || out.result.skills.status !== "summary")
+      throw Error();
+    return out.result.skills.summary.rows.map((r) => [
+      r.actor.toString(16),
+      r.level,
+    ]);
+  };
+  expect(
+    levels([
+      combatant("10000001", 0x18, 1, undefined, 100),
+      combatant("10000002", 0x18, 2, undefined, "none"),
+      combatant("10000001", 0x18, 3, undefined, 50),
+      hit(4, 2, "10000001", 5),
+      hit(5, 3, "10000002", 4),
+      hit(6, 4, "10000003", 3),
+      closed(),
+      combatant("10000001", 0x18, 100, undefined, 100),
+    ]),
+  ).toEqual([
+    ["10000001", 50],
+    ["10000002", undefined],
+    ["10000003", undefined],
+  ]);
 });
 
 test("a player 03 with job 0 does not become a job", () => {

@@ -525,6 +525,8 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
   },
 };
 
+const MAX_LEVEL = 100;
+
 // One player's rebuilt gauges in a window; undefined for a job without a table or a window without a length.
 export function playerGauges(
   window: WindowReport,
@@ -535,6 +537,12 @@ export function playerGauges(
   const row = window.rows.find((r) => r.player === player);
   const job = row && JOB_GAUGES[row.abbreviation];
   if (!row || !job || window.durationMs === undefined) return undefined;
+  // The rules are xivanalysis's level-100 ones; synced duties use other skills and amounts (1207 has WAR at 50).
+  if (row.level !== undefined && row.level < MAX_LEVEL)
+    return {
+      tracks: [],
+      missing: `這場同步到 ${row.level} 級；量譜規則是 100 級的（低等級的技能與增量不同），因此不推算。`,
+    };
   const deaths = window.deaths
     .filter((d) => d.player === player)
     .map((d) => d.offsetMs);

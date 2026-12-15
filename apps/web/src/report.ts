@@ -31,6 +31,8 @@ export type EffectUptime = Readonly<{
 export type ReportRow = Readonly<{
   player: number;
   abbreviation: string;
+  // Level from the player's 03 line (the synced level in level-synced duties); undefined without one.
+  level: number | undefined;
   damage: number;
   dps: number;
   share: number;
@@ -715,6 +717,7 @@ export function buildReport(
       return Object.freeze({
         player: players.get(row.actor) ?? 0,
         abbreviation: row.abbreviation,
+        level: row.level,
         damage: row.damage,
         dps: row.dps,
         share: row.damage / (summary?.damage || 1),

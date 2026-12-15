@@ -35,7 +35,7 @@ const decode = (...lines: string[]) => [
   ...decodeActEvents([encoder.encode(lines.join(""))]),
 ];
 
-test("a 03 line yields id, name, job and owner, and is not an unknown kind", () => {
+test("a 03 line yields id, name, job, level and owner, and is not an unknown kind", () => {
   const items = decode(line());
   expect(items).toEqual([
     {
@@ -48,11 +48,26 @@ test("a 03 line yields id, name, job and owner, and is not an unknown kind", () 
         id: "10FF0001",
         name: "Synthetic",
         jobId: 0x18,
+        level: 100,
         ownerId: undefined,
         checksum: "checksum",
       },
     },
   ]);
+});
+
+test("a level that is not one or two hex digits is undefined; the line stays typed", () => {
+  for (const level of ["", "100", "G1"]) {
+    const [item] = decode(line({ 3: level }));
+    if (item?.type !== "event" || item.event.type !== "add-combatant") {
+      throw Error(level);
+    }
+    expect(item.event.level).toBeUndefined();
+  }
+  const [synced] = decode(line({ 3: "32" }));
+  expect(synced?.type === "event" && synced.event).toMatchObject({
+    level: 50,
+  });
 });
 
 test("an owner other than zeros is kept as the owner id", () => {

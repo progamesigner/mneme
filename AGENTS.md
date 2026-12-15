@@ -171,7 +171,11 @@ Do not upload logs, publish, deploy, or push without a request.
   The personal track draws a step line per gauge with waste dots; the personal view lists generated, spent, wasted and shortfall.
   Cross-check (private/gauge-3e-check.py, gauge-3e-model.mjs): effect 3E carries the nominal gain; on the level-cap log 1211 every gain trigger of
   WAR, MCH, RDM, RPR, BLM, SGE, WHM matches 3E except 1 cast, and 3 of 1966 RDM gains were halved by the model only. 1207 is level-synced, where
-  the level-100 rules do not hold. Gaps: no player level in the report, so synced content is not flagged per window.
+  the level-100 rules do not hold.
+- Synced level: decodeActEvents types the 03 level (field 4, synced level in synced duties); JobRow/ReportRow.level = latest before the window end.
+  Below 100 playerGauges returns no tracks and says why; the personal header shows 同步 N 級. jobs-expect.py level column: 0 mismatches at 64 KiB
+  and 4097 B (1207: 192 of 200 rows synced at 50/60; 1210/1211 all 100). private/fast-check.mjs now compares only result/diagnostic items
+  (later slices added item kinds, which made it report length mismatches); 0 mismatches on all three logs at both sizes.
 - Empty sections: every v-if/v-else branch in App.vue and DamageTimeline.vue names the missing data; timelineGaps (report.ts) lists
   timeline rows left out and why (HP line, enemy casts, untargetable spans, party buffs; for a player casts, statuses, gauges);
   repeat picks of the same file say how many were skipped. Checked in the remote Chrome with the synthetic log.
@@ -247,7 +251,7 @@ Do not upload logs, publish, deploy, or push without a request.
 Done in order (user's plan): advice with timeline links, shared cursor and weaving, 320 px and keyboard; then icons, main events and phases,
 support matrix, defensives. Then the personal status track, cooldown reductions and data fixes, and the personal analysis view. Boss invulnerability needs no
 extra rule for now (see docs/architecture.md, 無法選取的時段). Job gauges and the empty-section audit are done, so the 1.0 feature list in docs/product.md is covered.
-Next testable step: flag level-synced windows (03 level field) so gauge rules for level 100 are not shown as exact there. Deployment (Cloudflare) and the icon license decision
+Synced windows are flagged. Next testable step: deployment to Cloudflare (static, offline after first load), only when the user asks. Deployment (Cloudflare) and the icon license decision
 come only on the user's request.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (now 10.0.6.184,
 hc terminal mneme-preview; check with ip -4 addr outside the sandbox). The funnel publishes apps/web/dist, so put only synthetic logs there and remove them after the run.

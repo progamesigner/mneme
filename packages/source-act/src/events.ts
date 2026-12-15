@@ -79,6 +79,8 @@ export type AddCombatant = Source &
     name: string;
     // Job byte as a number; 0 for anything that is not a player job (NPCs, pets).
     jobId: number;
+    // Level from the line (the synced level inside level-synced duties); undefined unless one or two hex digits.
+    level: number | undefined;
     // Owner id; undefined when the field is empty or all zeros.
     ownerId: string | undefined;
     checksum: string;
@@ -343,11 +345,11 @@ function interpretPeriodic(record: ActRecord): ActEvent | undefined {
   });
 }
 
-// Field layout: LogGuide line 03 minus type and timestamp (20 fields); only id, name, job, owner are read.
+// Field layout: LogGuide line 03 minus type and timestamp (20 fields); only id, name, job, level, owner are read.
 function interpretCombatant(record: ActRecord): ActEvent | undefined {
   const { lineNumber, byteOffset, timestamp, fields } = record;
   if (fields.length !== 20) return undefined;
-  const [id, name, job, , owner] = fields as [
+  const [id, name, job, level, owner] = fields as [
     string,
     string,
     string,
@@ -364,6 +366,9 @@ function interpretCombatant(record: ActRecord): ActEvent | undefined {
     id,
     name,
     jobId: Number.parseInt(job, 16),
+    level: /^[0-9A-Fa-f]{1,2}$/.test(level)
+      ? Number.parseInt(level, 16)
+      : undefined,
     ownerId: /^0*$/.test(owner) ? undefined : owner,
     checksum: fields[19] as string,
   });
