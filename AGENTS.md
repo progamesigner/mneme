@@ -291,12 +291,20 @@ Do not upload logs, publish, deploy, or push without a request.
   players by source+action+sequence (3+ targets) with each target's damage, HP before and active statuses, plus d statuses on the enemy;
   web raidwides.ts keeps hits on >= 75% of members and tags those with nothing covering half. Team overview section 全團傷害.
   private/raidwides-expect.py + raidwides-check.mjs: 0 mismatches. Synthetic feeder: private/browser/gen-raidwide.py.
+- Interface 1.3 (branch ui-1.3, 8 commits on ef33b34, not pushed): views files / session / pull with a top bar (fight, pull, member selects; name switch
+  on by default, stored only when off; language; palettes light, dark, retro, parch via data-theme). Pull page: pull rail, boss HP ring, findings
+  (team.ts teamFindings), tabs members / raidwides / events, sortable member table with one i tip each for aDPS, nDPS, rDPS and DPS by pull last.
+  Personal view: header tiles and rings, advice cards, rotation, burst, gauge, cooldown and damage-source panels. Death recap in SideSheet (dialog
+  closedby=any) with hpSteps chart. Components: InfoTip (popover), ProgressRing, ScrollRegion, SideSheet, JobIcon. Analysis code untouched since 1.2,
+  so report hashes are unchanged. Translations reviewed by Codex in 2 rounds (last: Another round: no). Checked in the remote Chrome with synthetic
+  feeders at 1440 and 320 px (no side scroll), four palettes, keyboard tabs, sorting, popovers, Escape and focus return on the sheet.
+  Before (deployed v1.2.0) and after screenshots: private/ui-1.3. Death feeder with a lethal hit: the raidwide feeder plus one 21 and one 25 line.
 
 ## Next task
 
-1.0 and 1.1 are deployed (v1.0.0, v1.1.0 tagged and pushed). The 1.2 plan is done in the user's order: trends, burst alignment, nDPS/aDPS/rDPS
-(steps 1-3), raidwide mitigation; the user tested all of it through the funnel. Local main is ahead of origin/main by these 6 commits, not pushed.
-Next testable step: push main (deploys mneme.0x148.com) and tag v1.2.0, only when the user asks. User moved the roadmap: 1.3 is now interface work (user chose all four: information layout, visual design, navigation, wording; see docs/product.md), per-job rotation checks are 1.4, mobile 1.5, motion 1.6.
+1.0, 1.1 and 1.2 are deployed (v1.0.0, v1.1.0, v1.2.0 tagged and pushed). 1.3 is done on branch ui-1.3 and waits for the user's test and review.
+Next testable step: open the funnel for the user on the ui-1.3 build; merge to main, push and tag v1.3.0 only when the user asks.
+Later versions: per-job rotation checks 1.4, mobile 1.5, motion 1.6 (docs/product.md).
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr
 outside the sandbox). Funnel for the user: vite preview on 127.0.0.1:4175 with __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS set to the tailnet host,
