@@ -1,5 +1,5 @@
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEvent, ActEventItem } from "./events";
+import type { Encounter } from "./encounters";
+import type { ActEvent } from "./events";
 import { timestampMs } from "./time";
 
 export type Outcome = "clear" | "wipe" | "unknown";
@@ -19,7 +19,7 @@ const WIPE = new Set([0x40000005, 0x4000000f]);
 // Signals came 245 ms to 3.7 s after the end 260 in the 3.0.3.7 logs; 10 s is a margin, not a fitted bound.
 export const OUTCOME_GRACE_MS = 10000;
 
-// Shared by encounterOutcomes and summarizeLog. Signals logged while a window is open are its own: the end 260 is
+// For summarizeLog. Signals logged while a window is open are its own: the end 260 is
 // back-dated, so victory and fade out come a few lines before it. Any victory makes a clear, else any fade a wipe.
 // A window ended by 260 without a signal waits for the first one stamped <= end + OUTCOME_GRACE_MS; the next
 // window, a 01, a later signal or the end of input stops the wait as unknown. Windows cut by a 01 or left open
@@ -90,24 +90,4 @@ export function outcomeTracker() {
     },
     finish: (out: EncounterOutcome[]) => flush(out),
   };
-}
-
-// One outcome per window, in the order the waits end (window order). Rules: docs/architecture.md.
-export function* encounterOutcomes(
-  items: Iterable<ActEventItem>,
-): Generator<EncounterOutcome, void, undefined> {
-  const tracker = outcomeTracker();
-  const out: EncounterOutcome[] = [];
-  for (const item of scanEncounters(
-    items,
-    (e) => e.type === "director" || e.type === "change-zone",
-  )) {
-    if (item.type === "pass") {
-      tracker.event(item.event, item.window?.lineNumber, out);
-    } else if (item.type === "encounter") tracker.close(item.encounter, out);
-    yield* out;
-    out.length = 0;
-  }
-  tracker.finish(out);
-  yield* out;
 }

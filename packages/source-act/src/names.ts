@@ -1,5 +1,5 @@
 import { normalizeId } from "./actors";
-import type { ActEventItem, AddCombatant } from "./events";
+import type { AddCombatant } from "./events";
 
 export type PlayerName = Readonly<{
   // Player id as 8 uppercase hex digits.
@@ -8,7 +8,7 @@ export type PlayerName = Readonly<{
   lineNumber: number;
 }>;
 
-// Shared by playerNames and summarizeLog: a 03 line on a player id (10 prefix) with a nonempty name gives a row
+// For summarizeLog: a 03 line on a player id (10 prefix) with a nonempty name gives a row
 // when the name differs from the last one seen for that id.
 export function nameTracker() {
   const names = new Map<string, string>();
@@ -23,16 +23,4 @@ export function nameTracker() {
       lineNumber: event.lineNumber,
     });
   };
-}
-
-// Player names as 03 lines give them, in line order, one row per change. The report shows them only on request.
-export function* playerNames(
-  items: Iterable<ActEventItem>,
-): Generator<PlayerName, void, undefined> {
-  const observe = nameTracker();
-  for (const item of items) {
-    if (item.type !== "event" || item.event.type !== "add-combatant") continue;
-    const named = observe(item.event);
-    if (named) yield named;
-  }
 }

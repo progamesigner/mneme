@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { decodeActEvents } from "./events";
-import { encounterOutcomes } from "./outcomes";
+import { streamOf } from "./test-log";
 
 const encoder = new TextEncoder();
 const at = (ms: number) =>
@@ -13,7 +13,7 @@ const director = (ms: number, command: string) =>
   `33|${at(ms)}|80030516|${command}|00|00|00|00|c`;
 const decode = (...lines: string[]) =>
   decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]);
-const run = (...lines: string[]) => [...encounterOutcomes(decode(...lines))];
+const run = (...lines: string[]) => streamOf("outcome", lines);
 
 test("33 lines decode as director events; other layouts stay raw with invalid-fields", () => {
   const items = [

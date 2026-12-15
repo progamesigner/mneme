@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
-import { playerCasts, sequenceOf } from "./casts";
-import { decodeActEvents } from "./events";
+import { sequenceOf } from "./casts";
+import { windowsOf } from "./test-log";
 
-const encoder = new TextEncoder();
 const at = (ms: number) =>
   `2026-12-13T12:00:${String(Math.floor(ms / 1000)).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}0000+08:00`;
 const start = (ms: number) => `260|${at(ms)}|1|1|1|1|c`;
@@ -23,11 +22,7 @@ const line = (
   const all = [...pairs, ...Array<string>(16 - pairs.length).fill("0")];
   return `${count > 1 ? 22 : 21}|${at(ms)}|${source}|S|${action}|A${action}|${target}|T|${[...all, ...tail].join("|")}|c`;
 };
-const run = (...lines: string[]) => [
-  ...playerCasts(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const run = (...lines: string[]) => windowsOf("casts", lines);
 
 test("an AoE's lines form one cast; damage counts on enemies, heals on anyone", () => {
   const aoe = { seq: "A1", count: 3, action: "1F" };

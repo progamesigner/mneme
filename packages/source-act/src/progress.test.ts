@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import { decodeActEvents } from "./events";
-import { bossProgress } from "./progress";
+import { windowsOf } from "./test-log";
 
-const encoder = new TextEncoder();
 const at = (ms: number) =>
   `2026-12-13T12:00:${String(Math.floor(ms / 1000)).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}0000+08:00`;
 const start = (ms: number) => `260|${at(ms)}|1|1|1|1|c`;
@@ -25,11 +23,7 @@ const hit = (
   const pairs = ["3", "10000", ...Array<string>(14).fill("0")];
   return `21|${at(ms)}|${source}|S|7|A|${target}|${name}|${[...pairs, ...tail].join("|")}|c`;
 };
-const run = (...lines: string[]) => [
-  ...bossProgress(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const run = (...lines: string[]) => windowsOf("progress", lines);
 
 test("the enemy with the largest max HP is the main target; its last logged HP is the progress", () => {
   const [p] = run(

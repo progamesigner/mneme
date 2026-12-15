@@ -1,6 +1,6 @@
 import { creditOf, hex8, prefix } from "./actors";
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEventItem, ActionEffect } from "./events";
+import type { Encounter } from "./encounters";
+import type { ActionEffect } from "./events";
 import { timestampMs } from "./time";
 import { closedRange, inWindow } from "./windowed";
 
@@ -34,7 +34,7 @@ type Seen = {
   samples: number[];
 };
 
-// Shared by bossProgress and summarizeLog. Per open window, the last HP of every enemy (40 prefix) that a
+// For summarizeLog. Per open window, the last HP of every enemy (40 prefix) that a
 // player (10 prefix) or a pet with a player owner hit on a 21/22 line with known HP and nonzero max HP.
 export function progressTracker() {
   let window = 0;
@@ -138,20 +138,4 @@ function curveOf(seen: Seen, encounter: Encounter) {
       return hp;
     }),
   );
-}
-
-// Per closed window with a hit enemy: its main target and that target's last logged HP. Rules: docs/architecture.md.
-export function* bossProgress(
-  items: Iterable<ActEventItem>,
-): Generator<BossProgress, void, undefined> {
-  const tracker = progressTracker();
-  for (const item of scanEncounters(items, (e) => e.type === "action-effect")) {
-    if (item.type === "pass") {
-      if (item.event.type === "action-effect")
-        tracker.action(item.event, item.window?.lineNumber);
-    } else if (item.type === "encounter") {
-      const progress = tracker.close(item.encounter);
-      if (progress) yield progress;
-    }
-  }
 }

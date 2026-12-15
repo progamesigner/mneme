@@ -1,7 +1,5 @@
 import { hex8, isPlayer } from "./actors";
-import { type Encounter, type Mark, scanEncounters } from "./encounters";
-import type { ActEventItem, StatusChange } from "./events";
-import { timestampMs } from "./time";
+import type { Encounter, Mark } from "./encounters";
 import { closedRange } from "./windowed";
 
 export type UptimeRow = Readonly<{
@@ -70,7 +68,7 @@ function unionSpans(list: [number, number][]) {
   return spans;
 }
 
-// The uptime state machine shared by statusUptime and summarizeLog. Ids are numbers (hex of 1-8 digits).
+// The uptime state machine used by summarizeLog. Ids are numbers (hex of 1-8 digits).
 // window is the start of the window open at the line, as scanEncounters reports it.
 // groups maps effect ids to a group name; each group also gets one merged row per player.
 export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
@@ -250,44 +248,4 @@ export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
       });
     },
   };
-}
-
-// Status uptime of players per closed window. Segments are kept per (source, player, effect): a 26 opens one and sets
-// its expiry to the time plus the rounded duration in ms (none when duration is undefined); a later 26 moves the
-// expiry, or ends the segment at a passed expiry and opens a new one; a 30 ends it at min(time, expiry).
-// A window counts segments that end on a line inside it or are open at its end line (those end at their expiry),
-// clipped to [startMs, endMs] and merged per (player, effect) across sources. Windows that are unterminated or
-// whose end is not after their start are skipped. A group's row merges its effects' clipped parts per player
-// across sources and effect ids. Rules and sources are in docs/architecture.md.
-export function* statusUptime(
-  items: Iterable<ActEventItem>,
-  groups: ReadonlyMap<number, string> = new Map(),
-): Generator<UptimeWindow, void, undefined> {
-  const tracker = uptimeTracker(groups);
-  for (const item of scanEncounters(
-    items,
-    (e) => e.type === "status-add" || e.type === "status-remove",
-  )) {
-    if (item.type === "pass") {
-      const event = item.event as StatusChange;
-      const time = timestampMs(event.timestamp);
-      if (time === undefined) continue;
-      const source = Number.parseInt(event.sourceId, 16);
-      const target = Number.parseInt(event.targetId, 16);
-      if (event.type === "status-add")
-        tracker.add(
-          time,
-          source,
-          target,
-          event.effectId,
-          event.duration,
-          event.effectName,
-          item.window,
-        );
-      else tracker.remove(time, source, target, event.effectId, item.window);
-    } else if (item.type === "encounter") {
-      const window = tracker.close(item.encounter);
-      if (window) yield window;
-    }
-  }
 }

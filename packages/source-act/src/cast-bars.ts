@@ -1,5 +1,5 @@
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEventItem, CastStart } from "./events";
+import type { Encounter } from "./encounters";
+import type { CastStart } from "./events";
 import { timestampMs } from "./time";
 import { windowLists } from "./windowed";
 
@@ -24,7 +24,7 @@ export type CastBarWindow = Readonly<{
 
 const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
 
-// Shared by castBars and summarizeLog: 20 lines per window, kept when stamped in [startMs, endMs + END_GRACE_MS].
+// For summarizeLog: 20 lines per window, kept when stamped in [startMs, endMs + END_GRACE_MS].
 export function castBarTracker() {
   const lists = windowLists<CastBar>();
   return {
@@ -58,21 +58,4 @@ export function castBarTracker() {
       });
     },
   };
-}
-
-// Per closed window: every 20 (cast bar start) line inside it by line and stamped in [startMs, endMs + END_GRACE_MS],
-// from any source. Windows that are unterminated or whose end is not after their start are skipped.
-export function* castBars(
-  items: Iterable<ActEventItem>,
-): Generator<CastBarWindow, void, undefined> {
-  const tracker = castBarTracker();
-  for (const item of scanEncounters(items, (e) => e.type === "cast-start")) {
-    if (item.type === "pass") {
-      if (item.event.type === "cast-start")
-        tracker.start(item.event, item.window?.lineNumber);
-    } else if (item.type === "encounter") {
-      const window = tracker.close(item.encounter);
-      if (window) yield window;
-    }
-  }
 }

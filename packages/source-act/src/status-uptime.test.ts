@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import { decodeActEvents } from "./events";
-import { statusUptime } from "./status-uptime";
+import { windowsOf } from "./test-log";
 
-const encoder = new TextEncoder();
 // Seconds after 12:00:00 UTC; ms resolution.
 const T = (s: number) => {
   const whole = Math.floor(s);
@@ -23,11 +21,7 @@ const lose = (s: number, src: string, tgt: string, eff: string) =>
   `30|${T(s)}|${eff}|Buff ${eff}|0.00|${src}|S|${tgt}|P|00|1|1|c`;
 const combat = (s: number, on: boolean) =>
   `260|${T(s)}|${on ? 1 : 0}|${on ? 1 : 0}|1|1|c`;
-const uptime = (...lines: string[]) => [
-  ...statusUptime(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const uptime = (...lines: string[]) => windowsOf("uptime", lines);
 const rows = (...lines: string[]) =>
   uptime(...lines).map((w) =>
     w.rows.map((r) => [r.target, r.effectId, r.uptimeMs]),
@@ -95,12 +89,7 @@ test("a group row is the union of its effects across ids and sources, per player
     [0x511, "embolden"],
     [0x4d7, "embolden"],
   ]);
-  const [w] = [
-    ...statusUptime(
-      decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-      groups,
-    ),
-  ];
+  const [w] = windowsOf("uptime", lines, groups);
   expect(w?.groups).toEqual([
     { target: "10000002", group: "embolden", uptimeMs: 35000, share: 0.35 },
     { target: "10000003", group: "embolden", uptimeMs: 20000, share: 0.2 },

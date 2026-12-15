@@ -1,6 +1,6 @@
 import { isPlayerId } from "./actors";
-import { type Encounter, type Mark, scanEncounters } from "./encounters";
-import type { ActEventItem, ActionEffect, Death, Periodic } from "./events";
+import type { Encounter, Mark } from "./encounters";
+import type { ActionEffect, Death, Periodic } from "./events";
 import { timestampMs } from "./time";
 
 // One line that hit or healed the player: a 21/22 action, or a 24 DoT/HoT tick.
@@ -47,7 +47,7 @@ export const RECAP_LIMIT = 30;
 
 // LogGuide "Object ID": player ids start with byte 10.
 
-// The death state machine shared by playerDeaths and summarizeLog; window is the start of the window open at the
+// The death state machine used by summarizeLog; window is the start of the window open at the
 // line, as scanEncounters reports it.
 export function deathTracker() {
   let last: { windowId: number; endMs: number } | undefined;
@@ -151,29 +151,4 @@ export function deathTracker() {
           : { windowId: encounter.start.lineNumber, endMs };
     },
   };
-}
-
-// One row per 25 line on a player, in input order. A death belongs to the window open at its line; with none open,
-// to the window that closed last if the death is stamped at most DEATH_GRACE_MS after that window's end line.
-// Each row carries the recap of 21/22/24 lines on the player.
-// Rules and sources are in docs/architecture.md.
-export function* playerDeaths(
-  items: Iterable<ActEventItem>,
-): Generator<PlayerDeath, void, undefined> {
-  const tracker = deathTracker();
-  for (const item of scanEncounters(
-    items,
-    (e) =>
-      e.type === "death" || e.type === "action-effect" || e.type === "periodic",
-  )) {
-    if (item.type === "pass") {
-      const { event } = item;
-      if (event.type === "action-effect") tracker.hit(event);
-      else if (event.type === "periodic") tracker.tick(event);
-      else {
-        const row = tracker.observe(event as Death, item.window);
-        if (row) yield row;
-      }
-    } else if (item.type === "encounter") tracker.close(item.encounter);
-  }
 }

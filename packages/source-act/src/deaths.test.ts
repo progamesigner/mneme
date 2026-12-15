@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import { DEATH_GRACE_MS, playerDeaths, RECAP_LIMIT, RECAP_MS } from "./deaths";
+import { DEATH_GRACE_MS, RECAP_LIMIT, RECAP_MS } from "./deaths";
 import { decodeActEvents } from "./events";
+import { streamOf } from "./test-log";
 
 const encoder = new TextEncoder();
 const bytes = (...lines: string[]) =>
@@ -12,9 +13,7 @@ const start = (ms: number) => `260|${at(ms)}|1|1|1|1|c`;
 const end = (ms: number) => `260|${at(ms)}|0|0|1|1|c`;
 const death = (ms: number, target = "10000001", source = "40000001") =>
   `25|${at(ms)}|${target}|Tini|${source}|Boss|c`;
-const deaths = (...lines: string[]) => [
-  ...playerDeaths(decodeActEvents([bytes(...lines)])),
-];
+const deaths = (...lines: string[]) => streamOf("death", lines);
 
 test("a 25 line becomes a death event with the documented fields", () => {
   const items = decode(death(1000));

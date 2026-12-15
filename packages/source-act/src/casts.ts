@@ -1,6 +1,6 @@
 import { creditOf, hex8, isPlayer } from "./actors";
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEventItem, ActionEffect } from "./events";
+import type { Encounter } from "./encounters";
+import type { ActionEffect } from "./events";
 import { timestampMs } from "./time";
 import { closedRange, inWindow } from "./windowed";
 
@@ -48,7 +48,7 @@ type Open = {
   lines: number[];
 };
 
-// Shared by playerCasts and summarizeLog. A line with target index 0 starts a cast; a later line of the same
+// For summarizeLog. A line with target index 0 starts a cast; a later line of the same
 // source with index > 0 and the same sequence joins the source's last cast (in the 3.0.3.7 logs every run of a
 // source's lines with one sequence starts at index 0). Lines keep their stamps so close can apply the window's
 // [startMs, endMs + END_GRACE_MS] range per line, as summarizeWindows does for damage.
@@ -185,23 +185,4 @@ export function castTracker() {
       });
     },
   };
-}
-
-// Per closed window: every 21/22 cast by a player or a pet with a player owner (credited to the owner), on any
-// target. A line counts for the window open at it when stamped in [startMs, endMs + END_GRACE_MS]; a cast whose
-// lines all fall outside is left out, and its time is its first counted line's. Windows that are unterminated or
-// whose end is not after their start are skipped. Rules: docs/architecture.md.
-export function* playerCasts(
-  items: Iterable<ActEventItem>,
-): Generator<CastWindow, void, undefined> {
-  const tracker = castTracker();
-  for (const item of scanEncounters(items, (e) => e.type === "action-effect")) {
-    if (item.type === "pass") {
-      if (item.event.type === "action-effect")
-        tracker.action(item.event, item.window?.lineNumber);
-    } else if (item.type === "encounter") {
-      const window = tracker.close(item.encounter);
-      if (window) yield window;
-    }
-  }
 }

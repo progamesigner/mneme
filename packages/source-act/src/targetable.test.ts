@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { decodeActEvents } from "./events";
-import { downtimeSpans, type TargetToggle, targetability } from "./targetable";
+import { downtimeSpans, type TargetToggle } from "./targetable";
+import { windowsOf } from "./test-log";
 
 const encoder = new TextEncoder();
 const at = (ms: number) =>
@@ -8,11 +9,7 @@ const at = (ms: number) =>
 const combat = (ms: number, on: boolean) => `260|${at(ms)}|${+on}|${+on}|1|1|c`;
 const toggle = (ms: number, id: string, flag: string) =>
   `34|${at(ms)}|${id}|N|${id}|Boss|${flag}|c`;
-const run = (...lines: string[]) => [
-  ...targetability(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const run = (...lines: string[]) => windowsOf("targetable", lines);
 const T = (targetId: string, timeMs: number, targetable: boolean) =>
   ({ targetId, timeMs, targetable }) as TargetToggle;
 

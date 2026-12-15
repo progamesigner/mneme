@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { castBars } from "./cast-bars";
 import { decodeActEvents } from "./events";
+import { windowsOf } from "./test-log";
 
 const encoder = new TextEncoder();
 const at = (ms: number) =>
@@ -49,21 +49,17 @@ test("20 lines decode as cast-start; other layouts stay raw with invalid-fields"
 });
 
 test("cast bars are listed per window, inside it by line and stamped up to end + 500 ms", () => {
-  const windows = [
-    ...castBars(
-      decode(
-        bar(500, "40000001"),
-        start(1000),
-        bar(900, "40000001"),
-        bar(2000, "40000001", "0.000"),
-        bar(2100, "10000001", "2.500", "1D"),
-        bar(5500, "40000001"),
-        bar(5501, "40000001"),
-        end(5000),
-        bar(5200, "40000001"),
-      ),
-    ),
-  ];
+  const windows = windowsOf("bars", [
+    bar(500, "40000001"),
+    start(1000),
+    bar(900, "40000001"),
+    bar(2000, "40000001", "0.000"),
+    bar(2100, "10000001", "2.500", "1D"),
+    bar(5500, "40000001"),
+    bar(5501, "40000001"),
+    end(5000),
+    bar(5200, "40000001"),
+  ]);
   expect(windows).toHaveLength(1);
   expect(
     windows[0]?.bars.map((b) => [

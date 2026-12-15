@@ -1,21 +1,8 @@
-import { seriesWindows, type WindowInput } from "@review/combat";
 import { expect, test } from "vitest";
-import { attributeActionEffects } from "./attribution";
-import { castBars } from "./cast-bars";
-import { playerCasts } from "./casts";
-import { combatInput } from "./combat-input";
-import { playerDeaths } from "./deaths";
-import { decodeActEvents } from "./events";
-import { reportKinds, summarizeLog, type WindowParts } from "./fast-summary";
-import { takenAndHealing } from "./healing";
-import { summarizeWithJobs, summaryKinds } from "./jobs";
+import { type LogItem, summarizeLog, type WindowParts } from "./fast-summary";
+import type { JobWindowResult } from "./jobs";
 import { validUtf8 } from "./lines";
-import { playerNames } from "./names";
-import { encounterOutcomes } from "./outcomes";
-import { bossProgress } from "./progress";
-import { playerRevives } from "./revives";
-import { statusUptime } from "./status-uptime";
-import { targetability } from "./targetable";
+import { logItems } from "./test-log";
 
 const encoder = new TextEncoder();
 
@@ -62,47 +49,31 @@ const groups = new Map([
   [0x312, "litany"],
 ]);
 
-// The reference: the general pipelines, each over its own decode.
-const general = (bytes: Uint8Array) => ({
-  summary: [
-    ...summarizeWithJobs(
-      attributeActionEffects(decodeActEvents([bytes], summaryKinds)),
-    ),
-  ],
-  uptime: [...statusUptime(decodeActEvents([bytes], reportKinds), groups)],
-  deaths: [...playerDeaths(decodeActEvents([bytes], reportKinds))],
-  healing: [...takenAndHealing(decodeActEvents([bytes], reportKinds))],
-  outcomes: [...encounterOutcomes(decodeActEvents([bytes], reportKinds))],
-  progress: [...bossProgress(decodeActEvents([bytes], reportKinds))],
-  casts: [...playerCasts(decodeActEvents([bytes], reportKinds))],
-  bars: [...castBars(decodeActEvents([bytes], reportKinds))],
-  targetable: [...targetability(decodeActEvents([bytes], reportKinds))],
-  names: [...playerNames(decodeActEvents([bytes], reportKinds))],
-  revives: [...playerRevives(decodeActEvents([bytes], reportKinds))],
-  series: [
-    ...seriesWindows(
-      [
-        ...combatInput(
-          attributeActionEffects(decodeActEvents([bytes], summaryKinds)),
-        ),
-      ].filter((i): i is WindowInput => i.type !== "diagnostic"),
-    ),
-  ],
-});
-const fast = (chunks: Iterable<Uint8Array>) => {
-  const items = [...summarizeLog(chunks, groups)];
+// The reference: every line through the decoder, then the same trackers.
+const general = (bytes: Uint8Array) =>
+  unpack([...summarizeLog([bytes], groups, true)]);
+const fast = (chunks: Iterable<Uint8Array>) =>
+  unpack([...summarizeLog(chunks, groups)]);
+// Per kind, in order, as the general pipelines once gave them; kept so the golden digests stay comparable.
+function unpack(items: LogItem[]) {
   const windows = items.flatMap((i) => (i.type === "window" ? [i] : []));
   const parts = <K extends keyof WindowParts>(key: K) =>
     windows.flatMap((w) =>
       w[key] ? [w[key] as NonNullable<WindowParts[K]>] : [],
     );
   return {
-    summary: items.flatMap((i): unknown[] =>
-      i.type === "window"
-        ? [{ type: "result", result: i.result }]
-        : i.type === "diagnostic"
-          ? [i]
-          : [],
+    summary: items.flatMap(
+      (
+        i,
+      ): (
+        | { type: "result"; result: JobWindowResult }
+        | Extract<LogItem, { type: "diagnostic" }>
+      )[] =>
+        i.type === "window"
+          ? [{ type: "result", result: i.result }]
+          : i.type === "diagnostic"
+            ? [i]
+            : [],
     ),
     uptime: parts("uptime"),
     deaths: items.flatMap((i) => (i.type === "death" ? [i.death] : [])),
@@ -116,7 +87,7 @@ const fast = (chunks: Iterable<Uint8Array>) => {
     names: items.flatMap((i) => (i.type === "name" ? [i.name] : [])),
     revives: parts("revives"),
   };
-};
+}
 
 function split(bytes: Uint8Array, r: Random): Uint8Array[] {
   const chunks: Uint8Array[] = [];
@@ -545,4 +516,34 @@ test("summarizeLog keeps a recap like the decoder for odd 24 and heal lines befo
     "action",
   ]);
   expect(fast([bytes])).toEqual(expected);
+});
+
+test("lines just after midnight count like any other, through the decoder or straight from bytes", () => {
+  const at = (day: number, time: string) => `2026-12-${day}T${time}+08:00`;
+  // One damage effect on an enemy; target count 1 (tail field 22).
+  const hit = (stamp: string, amount: number) => {
+    const pairs = ["3", (amount << 16).toString(16), ...Array(14).fill("0")];
+    const tail = Array<string>(30).fill("0");
+    tail[22] = "1";
+    return `21|${stamp}|10000001|A|7|B|40000001|C|${[...pairs, ...tail].join("|")}|c`;
+  };
+  const tick = (stamp: string) =>
+    `24|${stamp}|10000001|T|DoT|0|64|1|2|0|0|||1|2|3|4|40000001|S|0|1|1|1|1|||1|2|3|4|c`;
+  const gain = (stamp: string) =>
+    `26|${stamp}|31|Buff|30.00|10000002|S|10000001|P|00|1|1|c`;
+  const items = logItems([
+    `260|${at(13, "23:59:58.000")}|1|1|1|1|c`,
+    hit(at(13, "23:59:59.000"), 100),
+    hit(at(14, "00:00:01.000"), 20),
+    tick(at(14, "00:00:01.500")),
+    gain(at(14, "00:00:02.000")),
+    hit(at(14, "00:00:03.000"), 3),
+    `260|${at(14, "00:00:05.000")}|0|0|1|1|c`,
+  ]);
+  const window = items.find((i) => i.type === "window");
+  if (window?.type !== "window" || window.result.skills.status !== "summary")
+    throw Error("no summary");
+  expect(window.result.skills.summary.damage).toBe(123);
+  expect(window.healing?.rows[0]?.taken).toBe(0x64);
+  expect(window.uptime?.rows.map((r) => r.uptimeMs)).toEqual([3000]);
 });

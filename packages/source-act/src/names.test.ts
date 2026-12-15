@@ -1,15 +1,9 @@
 import { expect, test } from "vitest";
-import { decodeActEvents } from "./events";
-import { playerNames } from "./names";
+import { streamOf } from "./test-log";
 
-const encoder = new TextEncoder();
 const combatant = (id: string, name: string, job = "18") =>
   `03|2026-12-13T12:00:00.0000000+08:00|${id}|${name}|${job}|64|0000|FBF|World|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
-const run = (...lines: string[]) => [
-  ...playerNames(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const run = (...lines: string[]) => streamOf("name", lines);
 
 test("player names come from 03 lines, once per change; others are skipped", () => {
   expect(

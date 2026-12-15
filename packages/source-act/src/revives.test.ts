@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import { decodeActEvents } from "./events";
-import { playerRevives } from "./revives";
+import { windowsOf } from "./test-log";
 
-const encoder = new TextEncoder();
 const at = (ms: number) =>
   `2026-12-13T12:00:${String(Math.floor(ms / 1000)).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}0000+08:00`;
 const start = (ms: number) => `260|${at(ms)}|1|1|1|1|c`;
@@ -11,11 +9,7 @@ const death = (ms: number, target: string) =>
   `25|${at(ms)}|${target}|P|40000001|Boss|c`;
 const status = (ms: number, effect: string, source: string, target: string) =>
   `26|${at(ms)}|${effect}|E|5.00|${source}|S|${target}|P|00|1|1|c`;
-const run = (...lines: string[]) => [
-  ...playerRevives(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const run = (...lines: string[]) => windowsOf("revives", lines);
 
 test("a Transcendent on a player is a revive credited to the last Raise since its death", () => {
   const out = run(

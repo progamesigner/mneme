@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import { decodeActEvents } from "./events";
-import { takenAndHealing } from "./healing";
+import { windowsOf } from "./test-log";
 
-const encoder = new TextEncoder();
 const at = (ms: number) =>
   `2026-12-13T12:00:${String(Math.floor(ms / 1000)).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}0000+08:00`;
 const start = (ms: number) => `260|${at(ms)}|1|1|1|1|c`;
@@ -27,11 +25,7 @@ const hit = (
 };
 const tick = (ms: number, which: string, target: string, amount: number) =>
   `24|${at(ms)}|${target}|T|${which}|0|${amount.toString(16)}|1|2|0|0|||1|2|3|4|10000002|S|0|1|1|1|1|||1|2|3|4|c`;
-const run = (...lines: string[]) => [
-  ...takenAndHealing(
-    decodeActEvents([encoder.encode(lines.map((l) => `${l}\n`).join(""))]),
-  ),
-];
+const run = (...lines: string[]) => windowsOf("healing", lines);
 
 test("damage taken from enemies, direct heals by casters and HoT ticks per window", () => {
   const [w] = run(

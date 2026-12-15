@@ -1,5 +1,5 @@
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEventItem, Targetable } from "./events";
+import type { Encounter } from "./encounters";
+import type { Targetable } from "./events";
 import { timestampMs } from "./time";
 import { windowLists } from "./windowed";
 
@@ -21,7 +21,7 @@ export type TargetableWindow = Readonly<{
 
 const normalize = (id: string) => id.toUpperCase().padStart(8, "0");
 
-// Shared by targetability and summarizeLog: 34 lines on a 40-prefix target per window, kept when stamped in
+// For summarizeLog: 34 lines on a 40-prefix target per window, kept when stamped in
 // [startMs, endMs + END_GRACE_MS].
 export function targetableTracker() {
   const lists = windowLists<TargetToggle>();
@@ -55,23 +55,6 @@ export function targetableTracker() {
       });
     },
   };
-}
-
-// Per closed window: every 34 line on a 40-prefix target inside it by line and stamped in
-// [startMs, endMs + END_GRACE_MS]. Windows that are unterminated or whose end is not after their start are skipped.
-export function* targetability(
-  items: Iterable<ActEventItem>,
-): Generator<TargetableWindow, void, undefined> {
-  const tracker = targetableTracker();
-  for (const item of scanEncounters(items, (e) => e.type === "targetable")) {
-    if (item.type === "pass") {
-      if (item.event.type === "targetable")
-        tracker.toggle(item.event, item.window?.lineNumber);
-    } else if (item.type === "encounter") {
-      const window = tracker.close(item.encounter);
-      if (window) yield window;
-    }
-  }
 }
 
 // Spans of [startMs, endMs] in which none of the enemies can be targeted. An enemy counts as targetable unless a 34 line

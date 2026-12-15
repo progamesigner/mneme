@@ -1,7 +1,5 @@
 import { isPlayer } from "./actors";
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEventItem } from "./events";
-import { timestampMs } from "./time";
+import type { Encounter } from "./encounters";
 import { windowLists } from "./windowed";
 
 // Status ids as logged on 26 lines (cactbot's effect ids agree): Raise is put on a dead player by the raiser,
@@ -25,7 +23,7 @@ export type ReviveWindow = Readonly<{
 
 const hex = (id: number) => id.toString(16).toUpperCase().padStart(8, "0");
 
-// Shared by playerRevives and summarizeLog. Ids are numbers; a revive counts for the window open at its line
+// For summarizeLog. Ids are numbers; a revive counts for the window open at its line
 // when stamped in [start, end + END_GRACE_MS].
 export function reviveTracker() {
   const raised = new Map<number, { source: number; timeMs: number }>();
@@ -69,36 +67,4 @@ export function reviveTracker() {
       });
     },
   };
-}
-
-// Per closed window with a revive: every Transcendent (26, 1A2) put on a player inside it, with the last Raise
-// (26, 94) on that player since its last death (25). Rules: docs/architecture.md.
-export function* playerRevives(
-  items: Iterable<ActEventItem>,
-): Generator<ReviveWindow, void, undefined> {
-  const tracker = reviveTracker();
-  for (const item of scanEncounters(
-    items,
-    (e) => e.type === "status-add" || e.type === "death",
-  )) {
-    if (item.type === "pass") {
-      const { event } = item;
-      if (event.type === "death")
-        tracker.death(Number.parseInt(event.targetId, 16));
-      else if (event.type === "status-add") {
-        const timeMs = timestampMs(event.timestamp);
-        if (timeMs === undefined) continue;
-        tracker.add(
-          timeMs,
-          Number.parseInt(event.sourceId, 16),
-          Number.parseInt(event.targetId, 16),
-          event.effectId,
-          item.window?.lineNumber,
-        );
-      }
-    } else if (item.type === "encounter") {
-      const window = tracker.close(item.encounter);
-      if (window) yield window;
-    }
-  }
 }

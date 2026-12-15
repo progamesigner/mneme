@@ -1,6 +1,6 @@
 import { creditOf, hex8, isPlayer } from "./actors";
-import { type Encounter, scanEncounters } from "./encounters";
-import type { ActEventItem, ActionEffect, Periodic } from "./events";
+import type { Encounter } from "./encounters";
+import type { ActionEffect, Periodic } from "./events";
 import { timestampMs } from "./time";
 import { closedRange, inWindow } from "./windowed";
 
@@ -40,7 +40,7 @@ const TAKEN = 0;
 const HEAL = 1;
 const HOT = 2;
 
-// Shared by takenAndHealing and summarizeLog. Figures are kept per window id (start line) with their time, so
+// For summarizeLog. Figures are kept per window id (start line) with their time, so
 // close can apply the window's [startMs, endMs + END_GRACE_MS] range as summarizeWindows does for damage.
 export function healingTracker() {
   // window id -> flat [kind, player, timeMs, amount, overheal] tuples.
@@ -155,29 +155,4 @@ export function healingTracker() {
       });
     },
   };
-}
-
-// Per closed window: damage taken and direct healing per player, and the window's HoT ticks on players.
-// Taken: damage figures of 21/22 lines on a player whose source is not a player or a player's pet, plus DoT ticks
-// on a player. Healing: heal figures of 21/22 lines cast by a player or a pet with a player owner (credited to the
-// owner), on any target. A line counts for the window open at it when stamped in [startMs, endMs + END_GRACE_MS].
-// Windows that are unterminated or whose end is not after their start are skipped. Rules: docs/architecture.md.
-export function* takenAndHealing(
-  items: Iterable<ActEventItem>,
-): Generator<HealingWindow, void, undefined> {
-  const tracker = healingTracker();
-  for (const item of scanEncounters(
-    items,
-    (e) => e.type === "action-effect" || e.type === "periodic",
-  )) {
-    if (item.type === "pass") {
-      const { event } = item;
-      const windowId = item.window?.lineNumber;
-      if (event.type === "action-effect") tracker.action(event, windowId);
-      else if (event.type === "periodic") tracker.periodic(event, windowId);
-    } else if (item.type === "encounter") {
-      const window = tracker.close(item.encounter);
-      if (window) yield window;
-    }
-  }
 }

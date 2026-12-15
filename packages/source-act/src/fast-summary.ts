@@ -75,25 +75,17 @@ export type LogItem =
   | StreamItem
   | Exclude<JobSummaryItem, { type: "result" }>;
 
-// Three streams in one pass. The JobSummaryItems are the items of
-// summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds))), in order; the UptimeItems are
-// those of statusUptime(decodeActEvents(chunks, reportKinds), groups), in order; the DeathItems hold the rows of
-// playerDeaths(decodeActEvents(chunks, reportKinds)), in order; the HealingItems hold the windows of
-// takenAndHealing(decodeActEvents(chunks, reportKinds)), in order; the SeriesItems hold the windows of
-// seriesWindows over the window inputs of combatInput(attributeActionEffects(decodeActEvents(chunks, summaryKinds)));
-// the OutcomeItems hold encounterOutcomes(decodeActEvents(chunks, reportKinds)), in order; the ProgressItems hold
-// bossProgress(decodeActEvents(chunks, reportKinds)), in order; the CastsItems hold playerCasts(decodeActEvents(chunks,
-// reportKinds)), in order; the BarsItems hold castBars(decodeActEvents(chunks, reportKinds)), in order; the
-// TargetableItems hold targetability(decodeActEvents(chunks, reportKinds)), in order; the NameItems
-// hold playerNames(decodeActEvents(chunks, reportKinds)), in order; the RevivesItems hold playerRevives(decodeActEvents(chunks,
-// reportKinds)), in order. 21/22 lines outside every window are read too, since a
-// recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22 line inside a window and a 26/30
-// line are read straight from their bytes when every check the decoder makes passes; any other wanted line, or one
-// that fails a check, goes through the decoder. A 21/22 line outside every window and a 26/30 line on a non-player
-// target cannot change the result, so they are not read further.
+// One pass over the log: decoded events feed every analysis's tracker; each window yields one item at its close,
+// deaths, outcomes and names stream as they are read. 21/22 lines outside every window are read too, since a
+// recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22, 24 or 26/30 line is
+// read straight from its bytes when every check the decoder makes passes; any other wanted line, or one that fails a
+// check, goes through the decoder, so both give the same items (decodeOnly; tests compare them). A 21/22 line outside
+// every window and a 24 or 26/30 line on a non-player target cannot change the result, so they are not read further.
+// decodeOnly sends every line through the decoder; tests compare it with the byte paths.
 export function* summarizeLog(
   chunks: Iterable<Uint8Array>,
   groups: ReadonlyMap<number, string> = new Map(),
+  decodeOnly = false,
 ): Generator<LogItem, void, undefined> {
   const stream: StreamItem[] = [];
   const parts = new Map<number, WindowParts>();
@@ -109,7 +101,7 @@ export function* summarizeLog(
     }
   }
   for (const item of summarizeJobInputs(
-    tee(inputs(chunks, stream, parts, groups)),
+    tee(inputs(chunks, stream, parts, groups, decodeOnly)),
   )) {
     yield* stream.splice(0);
     if (item.type !== "result") {
@@ -141,6 +133,7 @@ function* inputs(
   stream: StreamItem[],
   parts: Map<number, WindowParts>,
   groups: ReadonlyMap<number, string>,
+  decodeOnly: boolean,
 ): Generator<JobInput, void, undefined> {
   const out: JobInput[] = [];
   const records: ActItem[] = [];
@@ -317,7 +310,7 @@ function* inputs(
         outcomes.event(event, scanner.window?.lineNumber, decided);
         pushOutcomes();
       } else {
-        // As encounterOutcomes: a 01 reaches the tracker before the scanner closes a window at it.
+        // A 01 reaches the tracker before the scanner closes a window at it.
         if (event.type === "change-zone") {
           outcomes.event(event, scanner.window?.lineNumber, decided);
           pushOutcomes();
@@ -819,6 +812,8 @@ function* inputs(
     chunks,
     reportKinds,
     (bytes, from, to, terminated, lineNumber, byteOffset) => {
+      if (decodeOnly)
+        return decode(bytes, from, to, terminated, lineNumber, byteOffset);
       const window = scanner.window;
       const b0 = bytes[from];
       const b1 = bytes[from + 1];
