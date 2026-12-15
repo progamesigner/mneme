@@ -296,7 +296,7 @@ Do not upload logs, publish, deploy, or push without a request.
 
 1.0 and 1.1 are deployed (v1.0.0, v1.1.0 tagged and pushed). The 1.2 plan is done in the user's order: trends, burst alignment, nDPS/aDPS/rDPS
 (steps 1-3), raidwide mitigation; the user tested all of it through the funnel. Local main is ahead of origin/main by these 6 commits, not pushed.
-Next testable step: push main (deploys mneme.0x148.com) and tag v1.2.0, only when the user asks. 1.3 (per-job rotation checks) is not started.
+Next testable step: push main (deploys mneme.0x148.com) and tag v1.2.0, only when the user asks. User moved the roadmap: 1.3 is now interface work (user chose all four: information layout, visual design, navigation, wording; see docs/product.md), per-job rotation checks are 1.4, mobile 1.5, motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr
 outside the sandbox). Funnel for the user: vite preview on 127.0.0.1:4175 with __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS set to the tailnet host,
