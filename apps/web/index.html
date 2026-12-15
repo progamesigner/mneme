@@ -5,10 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <script>
-    // Applies a stored light/dark override before the first paint (theme.ts keeps it).
+    // Applies a stored scheme before the first paint (theme.ts keeps it and the same base table).
     try {
-      document.querySelector('meta[name="color-scheme"]').content =
-        localStorage.getItem("color-scheme") ?? "light dark";
+      const scheme = localStorage.getItem("color-scheme");
+      const base = {
+        light: "light",
+        dark: "dark",
+        retro: "dark",
+        parch: "light",
+      }[scheme];
+      if (base)
+        document.querySelector('meta[name="color-scheme"]').content = base;
+      if (scheme === "retro" || scheme === "parch")
+        document.documentElement.dataset.theme = scheme;
     } catch {}
     </script>
     <title>Mneme · 戰鬥復盤</title>

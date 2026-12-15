@@ -1,4 +1,9 @@
-/* Color tokens for light and dark. The color-scheme meta (set by theme.ts) pins one; "light dark" follows the OS. */
+/* Color tokens. The color-scheme meta (set by theme.ts) pins light or dark; "light dark" follows the OS.
+   data-theme on the root swaps in the retro window or parchment palette on that base. */
+@import "@fontsource/cinzel/latin-700.css";
+@import "@fontsource/dotgothic16/latin-400.css";
+@import "@fontsource/dotgothic16/japanese-400.css";
+
 :root {
   color-scheme: light dark;
 
@@ -9,20 +14,32 @@
     color-scheme: light;
   }
 
-  /* Text and fill pairs are checked for 4.5:1 (text) and 3:1 (fills) on both --bg and --panel. */
-  --bg: light-dark(#f4f6f8, #101419);
-  --panel: light-dark(#ffffff, #191f26);
-  --text: light-dark(#12181d, #eef4f6);
+  /* Text and fill pairs are checked for 4.5:1 (text) and 3:1 (fills) on --bg, --panel and --raise. */
+  --bg: light-dark(#f3f1ea, #0c111a);
+  --panel: light-dark(#ffffff, #131a26);
+  /* Table heads, chips and popovers: one step above the panel. */
+  --raise: light-dark(#f8f6f0, #1a2332);
+  --text: light-dark(#19202d, #e7ebf2);
   --strong: light-dark(#000000, #ffffff);
-  --muted: light-dark(#4f5b66, #afbac4);
-  --line: light-dark(#c5ced6, #303b44);
-  --accent: light-dark(#00766a, #77e3ca);
-  --on-accent: light-dark(#ffffff, #101419);
-  --good: light-dark(#1a7a44, #7ee0a8);
-  --bad: light-dark(#b8322a, #ff9b8f);
+  --muted: light-dark(#545f72, #a2adbf);
+  --line: light-dark(#cfc8b8, #34415a);
+  /* Row dividers and empty ring tracks. */
+  --hair: light-dark(#e9e4d8, #212b3a);
+  --accent: light-dark(#0d6b7d, #6cd0e3);
+  --on-accent: light-dark(#ffffff, #04222a);
+  --soft: light-dark(#e2eff1, #163440);
+  --gold: light-dark(#9a7630, #cbaa62);
+  --good: light-dark(#1f7445, #5cc98b);
+  --bad: light-dark(#b0362c, #f27d70);
+  --badsoft: light-dark(#f8e4e1, #3a1e22);
+  --warn: light-dark(#875800, #e8b75c);
+  /* Role colors on job icon frames. */
+  --tank: light-dark(#2d5cb0, #7fa6f0);
+  --healer: light-dark(#26763f, #6ccb88);
+  --dps: light-dark(#b23838, #ee7f7f);
   /* Timeline marks: cursor, HP line, focus rings and range edges. */
-  --mark: light-dark(#12181d, #ffffff);
-  --overlay: light-dark(rgb(255 255 255 / 0.85), rgb(25 31 38 / 0.8));
+  --mark: light-dark(#19202d, #ffffff);
+  --overlay: light-dark(rgb(255 255 255 / 0.88), rgb(19 26 38 / 0.85));
   --select: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.12));
   --buff: light-dark(#7d4fd0, #c9a0ff);
   --guard: light-dark(#13845a, #5fd3a0);
@@ -31,5 +48,84 @@
   --alert: light-dark(#d0312d, #ff6b6b);
   --hold: light-dark(#a86200, #f0b35a);
   --weave: light-dark(#8a6d00, #ffd84d);
+  --font: system-ui, sans-serif;
+  /* Headings and the logo; the palettes below swap them. */
+  --display: var(--font);
+  --logo: "Cinzel", var(--font);
+  /* Panel frame width and corner radius. */
+  --bw: 1px;
+  --r: 12px;
   accent-color: var(--accent);
+}
+
+/* The blue window of the early series: royal blue panels in white frames, pixel headings. */
+:root[data-theme="retro"] {
+  --bg: #070b33;
+  --panel: #1a2989;
+  --raise: #22329a;
+  --text: #ffffff;
+  --strong: #ffffff;
+  --muted: #cdd4ff;
+  --line: #dde3ff;
+  --hair: #3d4ebc;
+  --accent: #ffe16b;
+  --on-accent: #14163a;
+  --soft: #2d3fb0;
+  --gold: #ffe16b;
+  --good: #86f2a8;
+  --bad: #ff9a9a;
+  --badsoft: #4a2468;
+  --warn: #ffd36b;
+  --tank: #a9c1ff;
+  --healer: #93f0ae;
+  --dps: #ffa3a3;
+  --mark: #ffffff;
+  --overlay: rgb(26 41 137 / 0.92);
+  --select: rgb(255 255 255 / 0.16);
+  --buff: #e0b8ff;
+  --guard: #86f2a8;
+  --self: #a9c1ff;
+  --gauge: #9fd1ff;
+  --alert: #ff8a8a;
+  --hold: #ffc46b;
+  --weave: #fff09a;
+  --display: "DotGothic16", var(--font);
+  --logo: "DotGothic16", var(--font);
+  --bw: 2px;
+  --r: 6px;
+}
+
+/* Parchment: sepia paper, oxblood ink, engraved serif headings. */
+:root[data-theme="parch"] {
+  --bg: #e6dbc1;
+  --panel: #f3ead5;
+  --raise: #ede2c8;
+  --text: #2a1e10;
+  --strong: #000000;
+  --muted: #5c4930;
+  --line: #c2ae86;
+  --hair: #d8c8a4;
+  --accent: #7a2c1c;
+  --on-accent: #fff5e3;
+  --soft: #e9d7bf;
+  --gold: #7c5c1f;
+  --good: #2d6936;
+  --bad: #8c281b;
+  --badsoft: #ebcfc2;
+  --warn: #6e4a00;
+  --tank: #2d5192;
+  --healer: #2d6936;
+  --dps: #8c281b;
+  --mark: #2a1e10;
+  --overlay: rgb(243 234 213 / 0.9);
+  --select: rgb(0 0 0 / 0.08);
+  --buff: #6b3fa8;
+  --guard: #2d6936;
+  --self: #2d5192;
+  --gauge: #2d5192;
+  --alert: #a3241a;
+  --hold: #7a4e00;
+  --weave: #6a5600;
+  --display: "Cinzel", ui-serif, serif;
+  --r: 4px;
 }

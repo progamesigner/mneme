@@ -827,7 +827,7 @@ watch(scheme, (value) => {
   const meta = document.querySelector<HTMLMetaElement>(
     'meta[name="color-scheme"]',
   );
-  if (meta) applyScheme(value, meta, localStore);
+  if (meta) applyScheme(value, meta, document.documentElement, localStore);
 });
 onMounted(() => {
   addEventListener("dragover", allow);
@@ -1680,6 +1680,8 @@ onBeforeUnmount(() => {
             </option>
             <option value="light">{{ t("footer.light") }}</option>
             <option value="dark">{{ t("footer.dark") }}</option>
+            <option value="retro">{{ t("footer.retro") }}</option>
+            <option value="parch">{{ t("footer.parch") }}</option>
           </select></label
         >
         <label
@@ -1716,9 +1718,7 @@ onBeforeUnmount(() => {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font:
-    16px / 1.6 system-ui,
-    sans-serif;
+  font: 16px / 1.6 var(--font);
   font-variant-numeric: tabular-nums;
 }
 main {
@@ -1748,7 +1748,8 @@ section {
   margin: 6vh 0 20px;
   padding: clamp(12px, 4vw, 40px);
   background: var(--panel);
-  border-radius: 16px;
+  border: var(--bw) solid var(--hair);
+  border-radius: var(--r);
 }
 .top {
   justify-content: space-between;
@@ -1757,6 +1758,10 @@ section {
 h1 {
   font-size: 22px;
   margin: 0;
+}
+h1,
+h2 {
+  font-family: var(--display);
 }
 button,
 .button {
