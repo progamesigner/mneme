@@ -790,18 +790,7 @@ function* inputs(
     if (field !== STATUS_FIELDS - 1) return false;
     const window = scanner.window;
     if (b[from] === 50) {
-      // Names repeat per effect, so decode only when the bytes differ from the last ones seen.
-      let known = named.get(effectId);
-      const bytes = b.subarray(nameFrom, nameTo);
-      if (
-        known === undefined ||
-        known.bytes.length !== bytes.length ||
-        !known.bytes.every((v, i) => v === bytes[i])
-      ) {
-        known = { bytes: bytes.slice(), name: names.decode(bytes) };
-        named.set(effectId, known);
-      }
-      const name = known.name;
+      const name = nameOf(named, effectId, b.subarray(nameFrom, nameTo));
       revives.add(time, source, target, effectId, window?.lineNumber);
       tracker.add(time, source, target, effectId, duration, name, window);
     } else tracker.remove(time, source, target, effectId, window);
