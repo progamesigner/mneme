@@ -21,17 +21,19 @@ import {
   type DeathSource,
   type EffectUptime,
   groupFiles,
-  killingBlow,
   type RecapReport,
   type Report,
   type SkillRow,
-  statusesAt,
-  type WindowEvent,
-  windowEvents,
 } from "./report";
 import type { WorkerMessage, WorkerRequest } from "./report.worker";
 import { mitigationNames } from "./statuses";
 import { supportOf } from "./support";
+import {
+  killingBlow,
+  statusesAt,
+  type WindowEvent,
+  windowEvents,
+} from "./timeline";
 
 // One entry per chosen file, in reading order; replaced as a whole on every change.
 type Entry = Readonly<{

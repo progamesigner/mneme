@@ -1,8 +1,13 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
 import { personalAnalysis } from "./personal";
 import { buildReport } from "./report";
+
+vi.mock("./job-gauges", async (load) => {
+  const real = await load<typeof import("./job-gauges")>();
+  return { ...real, playerGauges: vi.fn(real.playerGauges) };
+});
 
 const T = (s: number) =>
   `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
@@ -38,4 +43,22 @@ test("a player's analysis is computed once per window object and matches the sin
   expect(a?.gauges).toBe(a?.gauges);
   // Another window object (a new snapshot) gets its own analysis.
   expect(personalAnalysis({ ...window }, 1)).not.toBe(a);
+});
+
+test("gauges are simulated only when read, and once", () => {
+  if (!window) throw Error("no window");
+  const copy = { ...window };
+  vi.mocked(playerGauges).mockClear();
+  const a = personalAnalysis(copy, 1);
+  void [
+    a?.advice,
+    a?.idle,
+    a?.weaves,
+    a?.cooldowns,
+    a?.defensives,
+    a?.statuses,
+  ];
+  expect(playerGauges).not.toHaveBeenCalled();
+  void [a?.gauges, a?.gauges];
+  expect(playerGauges).toHaveBeenCalledTimes(1);
 });

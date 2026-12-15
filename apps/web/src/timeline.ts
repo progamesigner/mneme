@@ -1,0 +1,266 @@
+import type {
+  DeathReport,
+  EnemyCast,
+  RecapReport,
+  ReportRow,
+  ReportSeries,
+  WindowReport,
+} from "./report";
+import {
+  byMitigationShare,
+  mitigationNames,
+  type PersonalStatus,
+  personalStatuses,
+  WHOLE_SHARE,
+} from "./statuses";
+
+// Casts of one source name and action that start within 500 ms of the group's first, as several hidden actors
+// casting one mechanic; count is how many merged. In start order.
+export function mergeCasts(casts: readonly EnemyCast[], withinMs = 500) {
+  const groups: (EnemyCast & { count: number })[] = [];
+  const open = new Map<string, EnemyCast & { count: number }>();
+  for (const cast of casts) {
+    const key = `${cast.source}\u0000${cast.action}`;
+    const group = open.get(key);
+    if (group && cast.offsetMs - group.offsetMs <= withinMs) {
+      group.count++;
+      continue;
+    }
+    const next = { ...cast, count: 1 };
+    groups.push(next);
+    open.set(key, next);
+  }
+  return groups.map((g) => Object.freeze(g));
+}
+
+// Damage per player between two bucket edges [from, to), with DPS over the range's own length; the last bucket
+// may be cut short by the window end, so the length is capped at durationMs. Most damage first, then player number.
+export function rangeStats(
+  series: ReportSeries,
+  durationMs: number,
+  fromMs: number,
+  toMs: number,
+) {
+  const first = Math.max(0, Math.floor(fromMs / series.bucketMs));
+  const last = Math.min(series.total.length, Math.ceil(toMs / series.bucketMs));
+  const startMs = first * series.bucketMs;
+  const endMs = Math.min(durationMs, last * series.bucketMs);
+  const seconds = Math.max(0, endMs - startMs) / 1000;
+  const sum = (b: readonly number[]) => {
+    let total = 0;
+    for (let i = first; i < last; i++) total += b[i] as number;
+    return total;
+  };
+  const damage = sum(series.total);
+  const rows = series.players
+    .map((p) => {
+      const d = sum(p.buckets);
+      return {
+        player: p.player,
+        damage: d,
+        dps: seconds > 0 ? d / seconds : 0,
+        share: damage > 0 ? d / damage : 0,
+      };
+    })
+    .sort((a, b) => b.damage - a.damage || a.player - b.player);
+  return {
+    startMs,
+    endMs,
+    damage,
+    dps: seconds > 0 ? damage / seconds : 0,
+    rows,
+  };
+}
+
+// Merges buckets into at most maxBars bars; each bar is damage per second over its own span, so a last bar cut
+// short by the window end is not understated.
+export function binSeries(
+  buckets: readonly number[],
+  bucketMs: number,
+  durationMs: number,
+  maxBars: number,
+) {
+  const per = Math.max(1, Math.ceil(buckets.length / maxBars));
+  const binMs = per * bucketMs;
+  const dps: number[] = [];
+  for (let i = 0; i < buckets.length; i += per) {
+    let sum = 0;
+    for (let j = i; j < i + per && j < buckets.length; j++)
+      sum += buckets[j] as number;
+    const span = Math.min(binMs, durationMs - (i / per) * binMs);
+    dps.push(span > 0 ? sum / (span / 1000) : 0);
+  }
+  return { binMs, dps };
+}
+
+export type CursorInfo = Readonly<{
+  // The series bucket under the cursor and its damage per second (team, or the player when one is given).
+  bucket: number;
+  dps: number;
+  // Main target HP share at the end of that bucket (BossProgress.curve); undefined without a curve.
+  hpShare: number | undefined;
+  // Enemy casts whose bar covers the moment, as "source：action", once each.
+  casting: readonly string[];
+  // Party buff columns with any player under them at the moment.
+  buffs: readonly string[];
+  // The player's latest own cast at or before the moment; undefined for the team or before the first cast.
+  last: Readonly<{ name: string; offsetMs: number }> | undefined;
+}>;
+
+// What every lane of the timeline shows at one moment (ms from the window start), for the shared cursor.
+export function cursorInfo(
+  window: Pick<
+    WindowReport,
+    "series" | "progress" | "enemyCasts" | "buffBands" | "rows"
+  >,
+  who: number | "team",
+  atMs: number,
+): CursorInfo {
+  const step = window.series?.bucketMs ?? 1000;
+  const bucket = Math.max(0, Math.floor(atMs / step));
+  const buckets =
+    who === "team"
+      ? window.series?.total
+      : window.series?.players.find((p) => p.player === who)?.buckets;
+  const p = window.progress;
+  const hp = p?.curve?.[Math.min(bucket, p.curve.length - 1)];
+  const casting = new Set<string>();
+  for (const c of window.enemyCasts)
+    if (
+      c.castMs !== undefined &&
+      c.offsetMs <= atMs &&
+      atMs <= c.offsetMs + c.castMs
+    )
+      casting.add(`${c.source}：${c.action || "（無名稱）"}`);
+  let last: { name: string; offsetMs: number } | undefined;
+  if (who !== "team")
+    for (const k of window.rows.find((r) => r.player === who)?.skills ?? [])
+      for (const t of k.times)
+        if (t <= atMs && (last === undefined || t > last.offsetMs))
+          last = { name: k.name, offsetMs: t };
+  return Object.freeze({
+    bucket,
+    dps: ((buckets?.[bucket] ?? 0) * 1000) / step,
+    hpShare: hp === undefined || !p?.maxHp ? undefined : hp / p.maxHp,
+    casting: [...casting],
+    buffs: window.buffBands
+      .filter((b) => b.spans.some(([a, z]) => a <= atMs && atMs < z))
+      .map((b) => b.name),
+    last,
+  });
+}
+
+// Phases: the stretches between spans with no targetable enemy (window.downtime), numbered from 1.
+// One phase covering the window when there is no downtime.
+export function windowPhases(
+  window: Pick<WindowReport, "downtime" | "durationMs">,
+): readonly (readonly [number, number])[] {
+  const end = window.durationMs ?? 0;
+  const out: [number, number][] = [];
+  let at = 0;
+  for (const [a, b] of window.downtime) {
+    if (a > at) out.push([at, Math.min(a, end)]);
+    at = Math.max(at, b);
+  }
+  if (at < end) out.push([at, end]);
+  return out;
+}
+
+export type WindowEvent = Readonly<
+  | { kind: "phase"; offsetMs: number; phase: number }
+  | { kind: "downtime"; offsetMs: number; toMs: number }
+  | {
+      kind: "death";
+      offsetMs: number;
+      player: number;
+      deathIndex: number;
+      // The hit at or above the player's HP closest before the death, else the last damage; undefined without one.
+      blow: RecapReport | undefined;
+    }
+  | {
+      kind: "revive";
+      offsetMs: number;
+      player: number;
+      raiser: number | undefined;
+    }
+>;
+
+// The window's main events in time order: phase starts (only with more than one phase), downtime, deaths with
+// their likely killing blow, and revives.
+export function windowEvents(
+  window: Pick<WindowReport, "downtime" | "durationMs" | "deaths" | "revives">,
+): readonly WindowEvent[] {
+  const phases = windowPhases(window);
+  const out: WindowEvent[] = [];
+  if (phases.length > 1)
+    for (const [i, [from]] of phases.entries())
+      out.push({ kind: "phase", offsetMs: from, phase: i + 1 });
+  for (const [a, b] of window.downtime)
+    out.push({ kind: "downtime", offsetMs: a, toMs: b });
+  window.deaths.forEach((d, deathIndex) => {
+    const blow = killingBlow(d);
+    out.push({
+      kind: "death",
+      offsetMs: d.offsetMs,
+      player: d.player,
+      deathIndex,
+      blow,
+    });
+  });
+  for (const r of window.revives)
+    out.push({
+      kind: "revive",
+      offsetMs: r.offsetMs,
+      player: r.player,
+      raiser: r.raiser,
+    });
+  const order = { phase: 0, downtime: 1, death: 2, revive: 3 } as const;
+  return out.sort(
+    (a, b) => a.offsetMs - b.offsetMs || order[a.kind] - order[b.kind],
+  );
+}
+
+// The likely killing blow: the last hit at least the HP logged before it, else the last hit.
+export function killingBlow(death: Pick<DeathReport, "recap">) {
+  const hits = death.recap.filter((e) => e.damage > 0);
+  return (
+    hits.findLast((e) => e.hp !== undefined && e.damage >= e.hp) ?? hits.at(-1)
+  );
+}
+
+// Statuses the player held just before atMs (from < atMs <= to), whole-window ones left out; mitigation first.
+export function statusesAt(
+  row: Pick<ReportRow, "effects">,
+  atMs: number,
+  names: ReadonlySet<string>,
+): readonly PersonalStatus[] {
+  return row.effects
+    .filter(
+      (e) =>
+        e.share < WHOLE_SHARE &&
+        e.spans.some(([from, to]) => from < atMs && atMs <= to),
+    )
+    .map((e) => Object.freeze({ ...e, mitigation: names.has(e.name) }))
+    .sort(byMitigationShare);
+}
+
+// Timeline rows that are not drawn for a window (and, for a player, on the personal track), each with the
+// reason; the page lists them so an empty part of the timeline never goes unexplained.
+export function timelineGaps(w: WindowReport, player?: number): string[] {
+  const gaps: string[] = [];
+  if (!w.progress) gaps.push("敵人 HP 線：沒有被玩家打到的敵人");
+  else if (!w.progress.curve) gaps.push("敵人 HP 線：主要目標沒有逐秒 HP 紀錄");
+  if (w.enemyCasts.length === 0)
+    gaps.push("敵方詠唱：紀錄裡沒有敵人的詠唱（20 行）");
+  if (w.downtime.length === 0)
+    gaps.push("無法選取時段：這場敵人沒有全部無法選取的時候");
+  if (w.buffBands.length === 0) gaps.push("團隊增益：沒有隊員身上有團隊增益");
+  const row =
+    player === undefined ? undefined : w.rows.find((r) => r.player === player);
+  if (!row) return gaps;
+  if (row.skills.length === 0)
+    gaps.push("施放：這場沒有這位玩家的施放紀錄（可能在隊伍名單中但沒有出手）");
+  if (personalStatuses(row, mitigationNames(w.rows)).list.length === 0)
+    gaps.push("狀態：沒有可畫的狀態（團隊增益與幾乎整場都在的狀態不列）");
+  return gaps;
+}

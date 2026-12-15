@@ -3,16 +3,15 @@ import { computed, ref, watch } from "vue";
 import GameIcon from "./GameIcon.vue";
 import { actionIcon } from "./icons";
 import { personalAnalysis } from "./personal";
+import type { ReviveReport, WindowReport } from "./report";
 import {
   binSeries,
   cursorInfo,
   mergeCasts,
-  type ReviveReport,
   rangeStats,
   timelineGaps,
-  type WindowReport,
   windowPhases,
-} from "./report";
+} from "./timeline";
 
 // label names a player by number: "玩家 n", or the character name when the page shows names.
 const props = defineProps<{

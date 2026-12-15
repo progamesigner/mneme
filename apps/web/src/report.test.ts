@@ -8,26 +8,28 @@ import {
 import { badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
 import { playerAdvice } from "./personal";
 import {
-  binSeries,
   buildReport,
-  cursorInfo,
   type DeathReport,
   groupFiles,
   groupWindows,
-  killingBlow,
-  mergeCasts,
   type RecapReport,
   type Report,
   type ReportRow,
-  rangeStats,
   type SkillRow,
-  statusesAt,
-  timelineGaps,
   type WindowReport,
-  windowEvents,
-  windowPhases,
 } from "./report";
 import { mitigationNames, personalStatuses } from "./statuses";
+import {
+  binSeries,
+  cursorInfo,
+  killingBlow,
+  mergeCasts,
+  rangeStats,
+  statusesAt,
+  timelineGaps,
+  windowEvents,
+  windowPhases,
+} from "./timeline";
 
 const encoder = new TextEncoder();
 const T = (s: number, ms = 0) =>
