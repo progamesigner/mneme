@@ -1,0 +1,10 @@
+# Vite file names under /assets/ are content-hashed.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+# The page and service worker are rechecked on every load, so a new deploy reaches the update prompt.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache

@@ -2,7 +2,7 @@
 
 讓 FFXIV 玩家在自己的瀏覽器打開 ACT 紀錄，從團隊表現找到值得回看的時間點，再查看個人操作建議。
 
-目前是可執行的開發範例。使用合成的四人傷害資料，點「首秒」可看到排名改變，重新整理會保留時間範圍偏好。尚未提供 ACT 匯入、離線快取或正式部署。
+紀錄只在瀏覽器內讀取，不會上傳。第一次開啟後可離線使用。目前只驗證過繁中伺服器 7.3、ACT 外掛 3.0.3.7 的紀錄（見 [docs/support.md](docs/support.md)）。
 
 ## 本機開發
 
@@ -14,6 +14,17 @@ npm run dev
 ```
 
 執行 `npm run check` 會依序檢查 Biome、TypeScript、各工作區測試和正式建置。執行 `npm run format` 可套用格式。網站輸出在 `apps/web/dist`。
+
+## 部署
+
+網站跑在 Cloudflare Workers 上，只提供靜態檔案，沒有 Worker 程式。`wrangler.jsonc` 上傳 `apps/web/dist`；`apps/web/public/_headers` 讓 `/assets/*` 快取一年，頁面和 `sw.js` 每次重新確認，新版部署後頁面才會出現更新提示。
+
+```sh
+npm run build
+npm run deploy         # 上傳 apps/web/dist（需要先 npx wrangler login）
+```
+
+GitHub Actions 用 `.github/workflows/deploy.yaml` 部署：每次 push 都會跑 `npm run check`，push 到 `main` 部署正式版，其他分支上傳以分支命名的預覽版本，網址寫在該次執行的摘要裡。workflow 需要 repository secrets `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`；網站本身不需要任何執行期變數或 secret。自訂網域 `mneme.0x148.com` 由 `wrangler.jsonc` 的 routes 設定；正式版的 `workers.dev` 網址關閉，預覽網址保留。
 
 - [接手入口與下一項工作](AGENTS.md)
 - [使用流程、版本與驗收](docs/product.md)

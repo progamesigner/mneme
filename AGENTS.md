@@ -264,7 +264,9 @@ Do not upload logs, publish, deploy, or push without a request.
 Done in order (user's plan): advice with timeline links, shared cursor and weaving, 320 px and keyboard; then icons, main events and phases,
 support matrix, defensives. Then the personal status track, cooldown reductions and data fixes, and the personal analysis view. Boss invulnerability needs no
 extra rule for now (see docs/architecture.md, 無法選取的時段). Job gauges and the empty-section audit are done, so the 1.0 feature list in docs/product.md is covered.
-Synced windows are flagged. Next testable step: deployment to Cloudflare (static, offline after first load), only when the user asks. Deployment (Cloudflare) and the icon license decision
+Synced windows are flagged. v1.0.0 is tagged (local). Deployment config follows pokewall: wrangler.jsonc (assets only, mneme.0x148.com), apps/web/public/_headers,
+.github/workflows/deploy.yaml (main deploys, branches upload previews; needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets).
+wrangler deploy --dry-run passes. Next testable step: the first real deploy, only when the user asks. Deployment (Cloudflare) and the icon license decision
 come only on the user's request.
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (now 10.0.6.184,
 hc terminal mneme-preview; check with ip -4 addr outside the sandbox). The funnel publishes apps/web/dist, so put only synthetic logs there and remove them after the run.
