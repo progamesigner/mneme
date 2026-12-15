@@ -299,12 +299,3 @@ export function simulateGauges(
     ),
   );
 }
-
-export const simulateGauge = (
-  spec: GaugeSpec,
-  skills: readonly SkillRow[],
-  effects: readonly EffectUptime[],
-  deaths: readonly number[],
-  durationMs: number,
-): GaugeTrack =>
-  simulateGauges([spec], skills, effects, deaths, durationMs)[0] as GaugeTrack;

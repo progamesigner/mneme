@@ -809,7 +809,7 @@ onBeforeUnmount(() => {
             </p>
             <div class="detail">
               <h3>先回看這幾段</h3>
-              <p v-if="analysis?.advice ?? [].length === 0">
+              <p v-if="!analysis?.advice.length">
                 這場沒有找到值得回看的死亡、GCD 空轉或冷卻延遲。
               </p>
               <ol v-else class="advice">

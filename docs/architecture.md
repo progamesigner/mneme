@@ -17,6 +17,22 @@
 | 應用     | 排程、進度、取消和查詢使用注入的讀取器與儲存介面。測試時用記憶體替身模擬慢回應、亂序、重試及局部失敗。                                                                                                                                     |
 | 呈現     | 時間座標與可見範圍為純函式。分別驗證縮放往返、命中測試、Vue 區塊更新及整頁互動。                                                                                                                                                           |
 
+## 現行模組結構（1.0）
+
+- `packages/source-act`：`lines.ts`／`envelope.ts`（切行與紀錄）→ `events.ts`（型別化事件）→ `encounters.ts`（場次狀態機）→ 各分析的追蹤器
+  （`castTracker`、`healingTracker`、`deathTracker`、`progressTracker`、`castBarTracker`、`targetableTracker`、`nameTracker`、`reviveTracker`、
+  `outcomeTracker`、`uptimeTracker`，加上 `summarizeJobInputs` 與 combat 的 `seriesTracker`）。`fast-summary.ts` 的 `summarizeLog` 是唯一的分析入口：
+  一趟讀完，事件交給每個追蹤器。共用小工具：`actors.ts`（ID 前綴、玩家判斷、寵物算給主人）、`windowed.ts`（關閉場次的時間範圍、[start, end+500] 判斷、每場清單）。
+- `summarizeLog` 每個場次在關閉時輸出一個 `{ type: "window", result, uptime?, healing?, series?, progress?, casts?, bars?, targetable?, revives? }`；
+  死亡、通關判定、角色名稱與診斷照讀到的順序串流輸出（死亡可能在場次結束後才到，判定最多等 10 秒）。`decodeOnly` 讓每一行都走一般解碼器，
+  測試（`test-log.ts`）每次都比對兩種方式的輸出相同；`fast-summary.test.ts` 另把 300 份隨機紀錄的輸出固定成 vitest snapshot 摘要。
+- 以下各節沿用切片當時的函式名稱（例如 `playerCasts`、`statusUptime`）描述規則；1.0 起這些只給測試用的 generator 已移除，規則由同名檔案的追蹤器實作，
+  「等於 X(decodeActEvents(...))」的比對改為 `summarizeLog` 與 `decodeOnly` 的比對，private 檢查的「一般模式」也改用 `decodeOnly`。
+  `summarizeWithJobs` 與 `attributeActionEffects` 仍保留，職業與隊伍測試從型別化事件餵入。
+- `apps/web`：`report.ts`（報表型別、`buildReport`、時間軸與分組的純函式）、`gcd.ts`（GCD 長度、空轉、插入能力技）、`cooldowns.ts`（區段運算、
+  倒地區段、冷卻與防禦技能）、`statuses.ts`（個人狀態與減傷名稱）、`personal.ts`（建議，以及 `personalAnalysis(場次, 玩家)`：
+  以 `WeakMap` 依不可變的場次物件快取，個人頁與時間軸共用同一份結果，量譜只在被讀取時才模擬）。
+
 ## 第一個 ACT 輸入切片
 
 `packages/source-act` 的 `decodeActStream(chunks: Iterable<Uint8Array>)` 是同步 generator，
@@ -32,19 +48,19 @@
 `summaryKinds`（`01`、`03`、`21`、`22`、`260`）是 `summarizeWithJobs` 會讀的類型；合成測試確認篩選前後的彙總相同，
 三份真實紀錄在 64 KiB 與 4097 B 下也比對過 `buildReport` 與未篩選管線的結果，0 筆不一致。
 
-`summarizeLog(chunks)`（fast-summary.ts）輸出的項目和 `summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds)))` 完全相同，網頁報表用的是它。
-它跨過來源與標準事件的分層：場次內的 `21`／`22` 行直接從位元組讀出傷害列，不建立欄位陣列和事件物件。
+`summarizeLog(chunks)`（fast-summary.ts）是網頁報表唯一的分析入口，它的職業彙總與 `summarizeWithJobs(attributeActionEffects(decodeActEvents(chunks, summaryKinds)))` 相同。
+它跨過來源與標準事件的分層：`21`／`22`、`24`、`26`／`30` 行直接從位元組讀出需要的欄位，不建立欄位陣列和事件物件。
 解碼器會做的檢查它都做：53 個欄位、十六進位與計數欄位、目標序號規則、整行 UTF-8（和 fatal 模式的 TextDecoder 一致）、時間戳。
 時間戳的日期必須等於先前由解碼器驗證過的日期；時間部分用和 zod 等價的規則檢查。任何一項不符就交給一般解碼器處理，
-`01`、`03`、`260` 也一律走一般解碼器，兩邊共用同一個場次狀態機（`encounterScanner`）與職業標記（`summarizeJobInputs`）。
-場次外的 `21`／`22` 行不影響結果，所以完全不讀。合成測試用 300 份隨機紀錄（含錯誤欄位、無效 UTF-8、跨日、各種時區與分隔錯誤）和隨機切塊比對兩條路徑；
+其他類型（`01`、`03`、`11`、`20`、`25`、`33`、`34`、`260`）一律走一般解碼器，兩邊共用同一個場次狀態機（`encounterScanner`）與各追蹤器。
+跨日後的第一行因為日期還沒驗證過，也走一般解碼器。場次外的 `21`／`22` 行只在目標是玩家時讀（死前回放）；目標不是玩家的 `24`、`26`／`30` 行讀到目標欄就停。合成測試用 300 份隨機紀錄（含錯誤欄位、無效 UTF-8、跨日、各種時區與分隔錯誤）和隨機切塊比對兩條路徑；
 刻意改壞擁有者、結果類型或時間分隔檢查，測試都會失敗。三份真實紀錄在 64 KiB 與 4097 B 下逐項深度比對，0 筆不一致；
 一般管線另外與獨立的 Python 預期檔比對（串流、職業、彙總），也都是 0 筆不一致。
 
 格式依據為 [cactbot 的 ACT network log 說明](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#network-log-lines)：
 以 `|` 分隔，首欄是十進位類型，第 2 欄是含時區的時間戳。這個切片只驗證共通欄位，
 不驗證各類型的欄位數量、內容或尾端 checksum，也不接受以冒號分隔的 parsed log。
-目前辨識 `00`（LogLine）、`01`（ChangeZone）、`03`（AddCombatant）、`21`（NetworkAbility）、`22`（NetworkAOEAbility）與 `260`（InCombat）的類型標記，其餘欄位在這一層皆原樣保留。
+這一層辨識的類型見 `lines.ts` 的 `knownKinds`（AGENTS.md 有清單），欄位在這一層皆原樣保留。
 其他十進位類型也保留，但附上 `unknown-record-type`，表示 adapter 尚未辨識該類型。
 這不代表已能解讀戰鬥事件或支援任何地區、遊戲版本。
 
@@ -64,7 +80,7 @@
 
 ### 型別化解碼
 
-`decodeActEvents` 接在 `decodeActStream` 之後，只解 `01` 與 `260`，其他類型以 `{ type: "raw", record }` 原樣輸出。
+`decodeActEvents` 接在 `decodeActStream` 之後，型別化 `01`、`03`、`11`、`20`、`21`／`22`、`24`、`25`、`26`／`30`、`33`、`34` 與 `260`（各類型見後面各節），其他類型以 `{ type: "raw", record }` 原樣輸出。本節是最早的 `01`／`260`。
 欄位依 cactbot LogGuide 的 [Line 01](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line01) 與
 [Line 260](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line260)：
 `01` 為 `id`（十六進位）、`name`；`260` 為 `inACTCombat`、`inGameCombat`、`isACTChanged`、`isGameChanged`，皆為 `0` 或 `1`。
@@ -428,7 +444,7 @@
 
 ### GCD 空轉
 
-- `gcdIdle(skills, deathOffsets)`（apps/web/src/report.ts）取一位玩家自己（不含寵物）所有 GCD 技能的施放時間排序，
+- `gcdIdle(skills, deathOffsets)`（apps/web/src/gcd.ts）取一位玩家自己（不含寵物）所有 GCD 技能的施放時間排序，
   相鄰兩次的間隔扣掉前一次的鎖定時間（`gcdMs`：xivanalysis 的 gcdRecast，例如赤魔的魔連攻 1.5 秒；沒有就用 min(XIVAPI recast, 2.5 秒)）就是空轉，
   負的算 0。兩次之間有這位玩家的死亡（`deaths` 的 offsetMs）就整段不算（`skipped`）。至少兩個 GCD 才有結果。
 - 空轉 >= 2 秒的段落列出（`gaps`，起點是前一次 GCD 加鎖定時間），>= 10 秒標 `long`：可能是轉場、Boss 無法選取或不能施放的機制，紀錄分不出來，畫面寫「無法確定」。
@@ -443,7 +459,7 @@
 
 ### 個人頁的回看建議
 
-- `playerAdvice(window, player)`（report.ts）最多給三項，每類一項：倒地最久的一次死亡（到復活或場次結束）、
+- `playerAdvice(window, player)`（personal.ts）最多給三項，每類一項：倒地最久的一次死亡（到復活或場次結束）、
   最長的 GCD 空轉（`gcdIdle` 列出的段落，排除 10 秒以上、可能是機制的空檔）、造成傷害的冷卻技能中最長的一段「轉好後放著」（至少 10 秒，`ADVICE_HOLD_MS`）。
 - 排序依確定程度，不依長度：死亡、空轉一定是損失；冷卻放著可能是在等團隊增益。三份紀錄若依長度排，冷卻會在 96 列中的 79 列、72 列中的 63 列排第一。
 - 每項寫出時間、依據與下次可試的做法，按鈕把時間軸切到這位玩家並選取該段前後各 5 秒（`FOCUS_PAD_MS`），死亡另可開啟死前經過。
@@ -586,7 +602,7 @@
 
 ### 冷卻延遲
 
-- `cooldownUses(skills, durationMs, dead)`（report.ts）對每個自己的技能（或共用充能的一組）、冷卻 >= 20 秒的，模擬充能：開場全滿，
+- `cooldownUses(skills, durationMs, dead)`（cooldowns.ts）對每個自己的技能（或共用充能的一組）、冷卻 >= 20 秒的，模擬充能：開場全滿，
   不滿時每過一次冷卻回一層，每次使用扣一層。充能全滿卻沒用的時間是「放著」（`held`、`heldMs`），扣掉 `deadSpans`（死亡到下一次復活，沒有就到場次結束）。
   最多可用次數是充能數加上場次長度除以冷卻（取整）；延遲和少用次數分開列。
 - 使用時若 500 毫秒內（`READY_TOLERANCE_MS`）就會回一層，算已轉好；仍沒有充能就記為 `early`：資料與 7.3 不同，或還沒收錄的縮短效果。畫面把這些技能標成不確定。

@@ -1,6 +1,16 @@
 import { expect, test } from "vitest";
-import { type GaugeSpec, simulateGauge, simulateGauges } from "./gauges";
+import { type GaugeSpec, type GaugeTrack, simulateGauges } from "./gauges";
 import type { EffectUptime, SkillRow } from "./report";
+
+// One gauge alone.
+const simulateGauge = (
+  spec: GaugeSpec,
+  skills: readonly SkillRow[],
+  effects: readonly EffectUptime[],
+  deaths: readonly number[],
+  durationMs: number,
+): GaugeTrack =>
+  simulateGauges([spec], skills, effects, deaths, durationMs)[0] as GaugeTrack;
 
 const skill = (
   actionId: number,
