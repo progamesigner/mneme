@@ -292,18 +292,15 @@ Do not upload logs, publish, deploy, or push without a request.
   web raidwides.ts keeps hits on >= 75% of members and tags those with nothing covering half. Team overview section 全團傷害.
   private/raidwides-expect.py + raidwides-check.mjs: 0 mismatches. Synthetic feeder: private/browser/gen-raidwide.py.
 
-## Next task for 1.0
+## Next task
 
-Done in order (user's plan): advice with timeline links, shared cursor and weaving, 320 px and keyboard; then icons, main events and phases,
-support matrix, defensives. Then the personal status track, cooldown reductions and data fixes, and the personal analysis view. Boss invulnerability needs no
-extra rule for now (see docs/architecture.md, 無法選取的時段). Job gauges and the empty-section audit are done, so the 1.0 feature list in docs/product.md is covered.
-Synced windows are flagged. v1.0.0 is tagged (local). Deployment config follows pokewall: wrangler.jsonc (assets only, mneme.0x148.com), apps/web/public/_headers,
-.github/workflows/deploy.yaml (main deploys, branches upload previews; needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets).
-wrangler deploy --dry-run passes. Next testable step: the first real deploy, only when the user asks. Deployment (Cloudflare) and the icon license decision
-come only on the user's request.
-Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (now 10.0.6.184,
-hc terminal mneme-preview; check with ip -4 addr outside the sandbox). The funnel publishes apps/web/dist, so put only synthetic logs there and remove them after the run.
-Synthetic log and feeder: private/browser (gen-status.py, feed.js).
+1.0 and 1.1 are deployed (v1.0.0, v1.1.0 tagged and pushed). The 1.2 plan is done in the user's order: trends, burst alignment, nDPS/aDPS/rDPS
+(steps 1-3), raidwide mitigation; the user tested all of it through the funnel. Local main is ahead of origin/main by these 6 commits, not pushed.
+Next testable step: push main (deploys mneme.0x148.com) and tag v1.2.0, only when the user asks. 1.3 (per-job rotation checks) is not started.
+Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
+Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr
+outside the sandbox). Funnel for the user: vite preview on 127.0.0.1:4175 with __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS set to the tailnet host,
+then tailscale funnel --bg --https=8443; it publishes apps/web/dist, so put only synthetic logs there. Synthetic feeders: private/browser.
 
 ## Working agreement
 
