@@ -615,6 +615,9 @@ const deathStatusText = (d: DeathReport) => {
     ? t("recap.statuses", { when, list: list(held) })
     : t("recap.noStatuses", { when });
 };
+// Damage per second of the shown window, on the same denominator as its DPS.
+const perSecond = (damage: number) =>
+  current.value?.durationMs ? damage / (current.value.durationMs / 1000) : 0;
 const seconds = (ms: number) => t("seconds", { s: (ms / 1000).toFixed(1) });
 // Burst statuses by their action's name in the shown language when one matches.
 const burstName = (s: BurstStatus) =>
@@ -1347,6 +1350,8 @@ onBeforeUnmount(() => {
                     <th>{{ t("members.job") }}</th>
                     <th>{{ t("members.share") }}</th>
                     <th>DPS</th>
+                    <th>nDPS</th>
+                    <th>rDPS</th>
                     <th>{{ t("members.taken") }}</th>
                     <th>{{ t("members.healing") }}</th>
                     <th>{{ t("members.overheal") }}</th>
@@ -1387,6 +1392,18 @@ onBeforeUnmount(() => {
                         >
                       </td>
                       <td>{{ number.format(row.dps) }}</td>
+                      <td>
+                        {{
+                          number.format(perSecond(row.damage - row.external))
+                        }}
+                      </td>
+                      <td>
+                        {{
+                          number.format(
+                            perSecond(row.damage - row.external + row.given),
+                          )
+                        }}
+                      </td>
                       <td>{{ row.taken ? number.format(row.taken) : "—" }}</td>
                       <td>
                         {{ row.healing ? number.format(row.healing) : "—" }}
@@ -1411,6 +1428,14 @@ onBeforeUnmount(() => {
                 </tbody>
               </table>
             </div>
+            <p>{{ t("members.rdpsNote") }}</p>
+            <p v-if="current.givenOutside > 0">
+              {{
+                t("members.givenOutside", {
+                  dps: number.format(perSecond(current.givenOutside)),
+                })
+              }}
+            </p>
             <p v-if="current.partyBuffs.length > 0">
               {{ t("members.buffNote") }}
             </p>

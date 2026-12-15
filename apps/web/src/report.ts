@@ -3,6 +3,7 @@ import {
   type ActionKind,
   actionInfo,
   type BossProgress,
+  type BuffShareWindow,
   type CastBar,
   type CastWindow,
   downtimeSpans,
@@ -46,6 +47,10 @@ export type ReportRow = Readonly<{
   healing: number;
   // Estimated part of healing above the target's missing HP (overhealOf).
   overheal: number;
+  // Damage that other actors' percentage party buffs added to this player's hits, and that this player's buffs
+  // added to other players' hits (damage-buffs.ts in source-act). nDPS leaves out external; rDPS adds given.
+  external: number;
+  given: number;
   // Per action (a pet's apart from the player's own), most damage first, then most casts.
   skills: readonly SkillRow[];
 }>;
@@ -156,6 +161,8 @@ export type WindowReport = Readonly<{
   revives: readonly ReviveReport[];
   // HoT ticks on players in the window; a tick sums every HoT on its target, so it has no single healer.
   hot: number;
+  // Damage that buffs of actors outside rows (not credited with damage here) added to members' hits.
+  givenOutside: number;
   // Damage per second bucket, for windows with a summary.
   series: ReportSeries | undefined;
   // Cast bars of enemies (40 ids) in line order, from the window start.
@@ -481,6 +488,11 @@ function skillsOf(
   );
 }
 
+function sharesOf(window: BuffShareWindow | undefined, actor: number) {
+  const row = window?.rows.find((r) => Number.parseInt(r.actor, 16) === actor);
+  return { external: row?.external ?? 0, given: row?.given ?? 0 };
+}
+
 function figuresOf(window: HealingWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
   return {
@@ -616,7 +628,15 @@ export function buildReport(
       diagnostics++;
       continue;
     }
-    const { uptime, healing: healed, series, casts, bars, targetable } = item;
+    const {
+      uptime,
+      healing: healed,
+      series,
+      casts,
+      bars,
+      targetable,
+      buffShares,
+    } = item;
     const { windowId, startMs, endMs, skills } = item.result;
     if (item.progress) progress.set(windowId, item.progress);
     if (item.revives) revives.set(windowId, item.revives);
@@ -654,6 +674,7 @@ export function buildReport(
         ),
         effects: Object.freeze(own),
         ...figuresOf(healed, row.actor),
+        ...sharesOf(buffShares, row.actor),
         skills: skillsOf(casts, row.actor, bars?.bars),
       });
     });
@@ -683,6 +704,14 @@ export function buildReport(
       partyBuffs: Object.freeze(partyBuffs),
       mergedBuffs: Object.freeze(mergedBuffs),
       hot: healed?.hot ?? 0,
+      givenOutside: (buffShares?.rows ?? [])
+        .filter(
+          (r) =>
+            !summary?.rows.some(
+              (m) => m.actor === Number.parseInt(r.actor, 16),
+            ),
+        )
+        .reduce((sum, r) => sum + r.given, 0),
       series:
         skills.status === "summary" ? seriesOf(series, players) : undefined,
       buffBands: Object.freeze(buffBands),

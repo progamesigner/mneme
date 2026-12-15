@@ -3,6 +3,11 @@ import { creditOf, isPlayer } from "./actors";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
 import { type CastWindow, castTracker, isComboFlag } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
+import {
+  type BuffShareWindow,
+  buffShareTracker,
+  isMagicFlag,
+} from "./damage-buffs";
 import { deathTracker, type PlayerDeath } from "./deaths";
 import { type EncounterItem, encounterScanner } from "./encounters";
 import type { ActItem } from "./envelope";
@@ -63,6 +68,7 @@ export type WindowParts = {
   bars?: CastBarWindow | undefined;
   targetable?: TargetableWindow | undefined;
   revives?: ReviveWindow | undefined;
+  buffShares?: BuffShareWindow | undefined;
 };
 // One item per window, at its close: the job summary result and the other analyses of the same window.
 export type WindowItem = Readonly<
@@ -151,6 +157,7 @@ function* inputs(
   const targets = targetableTracker();
   const playerName = nameTracker();
   const revives = reviveTracker();
+  const shares = buffShareTracker();
   const decided: EncounterOutcome[] = [];
   const pushOutcomes = () => {
     for (const outcome of decided)
@@ -207,6 +214,7 @@ function* inputs(
       found.casts = casts.close(item.encounter);
       found.healing = healing.close(item.encounter);
       found.uptime = tracker.close(item.encounter);
+      found.buffShares = shares.close(item.encounter);
     }
     for (const input of combatInput(encounters, party)) out.push(input);
     encounters.length = 0;
@@ -271,10 +279,26 @@ function* inputs(
         progress.action(event, scanner.window?.lineNumber);
         casts.action(event, scanner.window?.lineNumber);
         const window = scanner.window;
+        // combatInput yields one damage input per damage effect with a figure, in order (playerDamage).
+        const magic = event.effects.flatMap((e) =>
+          e.kind === "damage" && e.damage !== undefined
+            ? [isMagicFlag(Number.parseInt(e.flags, 16))]
+            : [],
+        );
+        let nth = 0;
         for (const input of combatInput([
           { type: "action-effect", event, window },
-        ]))
+        ])) {
+          if (input.type === "damage")
+            shares.damage(
+              input.windowId,
+              input.actor,
+              input.timeMs,
+              input.amount,
+              magic[nth++] ?? false,
+            );
           out.push(input);
+        }
       } else if (
         event.type === "status-add" ||
         event.type === "status-remove"
@@ -300,8 +324,11 @@ function* inputs(
             event.effectName,
             scanner.window,
           );
-        } else
+          shares.add(time, source, target, event.effectId, event.duration);
+        } else {
           tracker.remove(time, source, target, event.effectId, scanner.window);
+          shares.remove(time, source, target, event.effectId);
+        }
       } else if (event.type === "cast-start") {
         bars.start(event, scanner.window?.lineNumber);
       } else if (event.type === "targetable") {
@@ -611,6 +638,7 @@ function* inputs(
       const amount = amountOf(v);
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
+      shares.damage(windowId, actor, timeMs, amount, isMagicFlag(f));
       dealt += amount;
     }
     casts.line(
@@ -793,7 +821,11 @@ function* inputs(
       const name = nameOf(named, effectId, b.subarray(nameFrom, nameTo));
       revives.add(time, source, target, effectId, window?.lineNumber);
       tracker.add(time, source, target, effectId, duration, name, window);
-    } else tracker.remove(time, source, target, effectId, window);
+      shares.add(time, source, target, effectId, duration);
+    } else {
+      tracker.remove(time, source, target, effectId, window);
+      shares.remove(time, source, target, effectId);
+    }
     return true;
   };
 

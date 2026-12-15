@@ -294,7 +294,9 @@
     "overheal": "Overheal (est.)",
     "deaths": "Deaths",
     "buffNote": "The columns on the right are party buff uptimes. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses.",
-    "noBuffNote": "No party buffs in this window. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses."
+    "noBuffNote": "No party buffs in this window. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses.",
+    "rdpsNote": "nDPS leaves out damage that others' party buffs added; rDPS adds back the damage your party buffs added to teammates, so the party total still equals total damage. Only percentage damage-up party buffs count so far (Divination, Embolden, Arcane Circle and so on; values from the game's action tooltips); critical and direct hit buffs and debuffs on enemies are not counted yet. Technical Finish and Radiant Finale are taken at full steps and full coda. aDPS would leave out single-target buffs, which are not covered yet, so it equals DPS and is not listed.",
+    "givenOutside": "Another {dps} DPS came from party buffs given by actors not in this list."
   },
   "events": {
     "title": "Main events",

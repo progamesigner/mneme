@@ -4,6 +4,7 @@ export * from "./attribution";
 export * from "./cast-bars";
 export * from "./casts";
 export * from "./combat-input";
+export * from "./damage-buffs";
 export * from "./deaths";
 export * from "./encounters";
 export * from "./envelope";

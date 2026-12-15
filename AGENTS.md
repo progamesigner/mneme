@@ -35,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 263 tests (168 source-act, 17 combat, 78 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 266 tests (171 source-act, 17 combat, 78 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -275,6 +275,10 @@ Do not upload logs, publish, deploy, or push without a request.
 - Burst alignment (1.2, user chose xivanalysis): scripts/gen-burst-data.mjs (xivanalysis BuffWindow modules + Medicated, same-name action
   ids) writes burst-data.ts; burstCheck (burst.ts) per party buff window (union of the player's party buffs, own group excluded; dead or
   last-10 s windows skipped) lists uses and missed windows; potions per use. Skipped below level 100. Personal view section 爆發對齊.
+- nDPS/rDPS step 1 (percentage damage buffs, values from game action tooltips since xivanalysis has none): buffShareTracker
+  (source-act damage-buffs.ts) splits each summary damage row by ln(1+b) among its buffs' sources; report rows carry external/given,
+  windows givenOutside; the members table shows nDPS and rDPS. private/buffshare-expect.py + buffshare-check.mjs: 0 mismatches.
+  Next: crit and direct hit buffs (Battle Litany, Battle Voice), then enemy debuffs and single-target buffs (aDPS).
 
 ## Next task for 1.0
 
