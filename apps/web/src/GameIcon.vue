@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 
 // A decorative game icon beside its text; hidden when missing or not loaded (offline and never cached).
+// CORS mode keeps cached responses readable (not opaque); no referrer, so XIVAPI sees only the icon path.
 const props = defineProps<{ src: string | undefined; size?: number }>();
 const failed = ref(false);
 watch(
@@ -19,6 +20,8 @@ watch(
     alt=""
     :width="size ?? 20"
     :height="size ?? 20"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
     loading="lazy"
     decoding="async"
     @error="failed = true"

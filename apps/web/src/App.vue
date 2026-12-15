@@ -1302,6 +1302,10 @@ onBeforeUnmount(() => {
       的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5
       秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30
       筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。
+      <p>
+        職業與技能圖示直接從 XIVAPI
+        載入（只送出圖示路徑，不送出紀錄內容），看過的會留在瀏覽器快取；離線時沒看過的圖示只顯示文字。
+      </p>
       <p lang="en">
         Job and action icons and action data via XIVAPI. FINAL FANTASY is a
         registered trademark of Square Enix Holdings Co., Ltd. © SQUARE ENIX

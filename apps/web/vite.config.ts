@@ -5,7 +5,7 @@ import { VitePWA } from "vite-plugin-pwa";
 // The service worker precaches every built file (page, styles, scripts and the report worker) so the page opens and
 // reads logs offline after one visit. A new version waits until the user reloads from the page's prompt, so an open
 // page never loses the worker file it was built with. No manifest: offline use does not need installing.
-// Job icons are precached; action icons are cached on first use.
+// Game icons are linked from XIVAPI (icons.ts) and cached on first use.
 export default defineConfig({
   plugins: [
     vue(),
@@ -14,14 +14,17 @@ export default defineConfig({
       injectRegister: false,
       manifest: false,
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,woff2}", "icons/621??.webp"],
-        // Action icons (about 3 MB in all) are cached when first shown; text stays when one is missing offline.
+        globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        // Icons are cached when first shown; text stays when one is missing offline.
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.includes("/icons/"),
+            urlPattern: ({ url }) =>
+              url.origin === "https://v2.xivapi.com" &&
+              url.pathname === "/api/asset",
             handler: "CacheFirst",
             options: {
-              cacheName: "icons",
+              cacheName: "xivapi-icons",
+              cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 2000 },
             },
           },

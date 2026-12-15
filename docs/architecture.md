@@ -528,11 +528,14 @@
 ### 遊戲圖示
 
 - 職業欄、技能表與個人軌道在文字旁顯示遊戲圖示（`GameIcon.vue`，`alt=""`，載入失敗就隱藏，文字照常）。
-- `scripts/gen-icons.mjs` 依 action-data.ts 的 1713 個技能向 XIVAPI v2 取 Icon 編號（固定 game version），下載 1262 個 40 px WebP（共 3.1 MB）到
-  `apps/web/public/icons/`，並寫出 `icon-data.ts`。職業圖示是 62100 + 職業代碼（062101–062143）。
-- 離線：43 個職業圖示預先快取（precache 48 筆、373 KiB）；技能圖示第一次顯示時以 CacheFirst 快取，沒快取過的在離線時只顯示文字。
-- 授權：圖示是 Square Enix 的遊戲美術，沒有開放授權的來源（見 third-party/xivapi/README.md）；頁尾附 Square Enix 版權標示。
-  公開部署前仍要確認各區的素材使用規範是否涵蓋離線散布。
+- `scripts/gen-icons.mjs` 依 action-data.ts 的 1713 個技能向 XIVAPI v2 取 Icon 編號（固定 game version），只寫出 `icon-data.ts`
+  （`ICON_VERSION` 與每個技能的圖示編號）。職業圖示是 62100 + 職業代碼（062101–062143）。
+- 圖示不打包，改連結 XIVAPI 的 asset 端點（使用者授權的決定，理由見 third-party/xivapi/README.md）：
+  `https://v2.xivapi.com/api/asset?path=ui/icon/<千位資料夾>/<編號>.tex&format=webp&version=<ICON_VERSION>`。固定版本讓圖示不隨改版變動，
+  XIVAPI 回應帶 `Access-Control-Allow-Origin: *` 與 7 天 immutable 快取。`<img>` 用 `crossorigin="anonymous"`（快取存的是可讀回應，
+  不是佔大量配額的 opaque 回應）與 `referrerpolicy="no-referrer"`（XIVAPI 只看到圖示路徑）。
+- 離線：service worker 以 CacheFirst 快取看過的圖示（`xivapi-icons`），沒看過的在離線時只顯示文字；分析與頁面本身仍完全離線可用。
+  頁尾說明圖示從 XIVAPI 載入，不送出紀錄內容。拿掉 1262 個打包圖示（5.0 MB）後，precache 只剩頁面檔案。
 
 ### 窄螢幕與鍵盤
 

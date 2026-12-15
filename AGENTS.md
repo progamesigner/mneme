@@ -231,8 +231,8 @@ Do not upload logs, publish, deploy, or push without a request.
   version (the log has no game version) and the file table shows 已驗證 or what is missing. Other regions and versions are designed, not sampled.
 - Main events and phases: windowPhases splits at downtime; windowEvents lists phase starts, downtime, deaths (likely killing blow) and revives;
   the team overview lists them above the timeline with jump buttons; the plot labels P1, P2.
-- Icons: scripts/gen-icons.mjs (XIVAPI v2, pinned version) wrote icon-data.ts and 1262 WebP icons in apps/web/public/icons (3.1 MB); job icons
-  are precached, action icons cached on use, text stays when missing. Square Enix art: release needs the user's license check (third-party/xivapi).
+- Icons (user delegated the license call): not bundled. icons.ts links XIVAPI's asset endpoint at ICON_VERSION (WebP, crossorigin, no referrer);
+  the service worker caches viewed icons (xivapi-icons), text stays when missing. Reason and the Square Enix policy reading: third-party/xivapi/README.md.
 - Narrow and keyboard: at 320 px no page-level side scroll; file table stacks as cards under a 480 px container; member column and
   personal view outside the table. Tab order and focus rings checked in the remote Chrome with a synthetic log.
 - Shared cursor: one line across chart and tracks (pointer, arrows, [ and ] set range ends); cursorInfo gives DPS, HP, enemy casts, buffs, last cast.

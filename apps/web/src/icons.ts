@@ -1,7 +1,8 @@
 import { jobAbbreviations } from "@review/source-act";
-import { ICON_ROWS } from "./icon-data";
+import { ICON_ROWS, ICON_VERSION } from "./icon-data";
 
-// Game icons under public/icons (scripts/gen-icons.mjs): one file per icon id, cached by the service worker on use.
+// Game icons are linked from XIVAPI's asset endpoint at the game version icon-data.ts was made from, not bundled
+// (Square Enix art; see third-party/xivapi/README.md). The service worker caches each one on first use.
 const actionIcons = new Map(
   ICON_ROWS.trim()
     .split("\n")
@@ -14,7 +15,10 @@ const jobIcons = new Map(
     62100 + Number(code),
   ]),
 );
-const url = (icon: number) => `${import.meta.env.BASE_URL}icons/${icon}.webp`;
+const url = (icon: number) => {
+  const dir = String(Math.floor(icon / 1000) * 1000).padStart(6, "0");
+  return `https://v2.xivapi.com/api/asset?path=ui/icon/${dir}/${String(icon).padStart(6, "0")}.tex&format=webp&version=${ICON_VERSION}`;
+};
 
 export const actionIcon = (actionId: number) => {
   const icon = actionIcons.get(actionId);
