@@ -1,0 +1,125 @@
+import { type LogHeader, readHeader } from "@review/source-act";
+import { buildReport } from "./report";
+
+// Files are read in order; players carries actor id to number pairs so numbers stay the same across files.
+// File in the worker; the tests pass plain sizes with their own read.
+export type BatchFile = Readonly<{ size: number }>;
+export type WorkerRequest<F extends BatchFile = File> = Readonly<{
+  files: readonly F[];
+  players: readonly (readonly [number, number])[];
+}>;
+export type WorkerMessage =
+  | { type: "progress"; file: number; bytes: number }
+  // The windows read so far, while the file is still being read; done replaces it. players numbers this report.
+  | {
+      type: "partial";
+      file: number;
+      header: LogHeader;
+      report: ReturnType<typeof buildReport>;
+      players: [number, number][];
+    }
+  // report is undefined when the header does not look like an ACT log; the rest of that file is not read.
+  | {
+      type: "done";
+      file: number;
+      header: LogHeader;
+      report: ReturnType<typeof buildReport> | undefined;
+      players: [number, number][];
+    }
+  // players numbers the partial report kept on the page (or the batch's numbers before this file when none was sent).
+  | {
+      type: "error";
+      file: number;
+      message: string;
+      players: [number, number][];
+    };
+
+// 4 MiB slices read about 30% faster than 1 MiB in the remote browser.
+const CHUNK = 4 << 20;
+const HEAD = 64 << 10;
+// Each progress message repaints the page, which slows parsing in a CPU-starved browser (200 ms: 2x; 500 ms is less).
+const PROGRESS_MS = 500;
+// A snapshot is rebuilt and copied to the page as a whole, so it is sent at most once a second.
+const PARTIAL_MS = 1000;
+type Read<F> = (file: F, start: number, end: number) => Uint8Array;
+type Post = (message: WorkerMessage) => void;
+
+// Reads the file lazily, one slice per step, so memory does not grow with the file.
+function* slices<F extends BatchFile>(
+  file: F,
+  index: number,
+  read: Read<F>,
+  post: Post,
+  chunk: number,
+) {
+  let reported = performance.now();
+  for (let offset = 0; offset < file.size; offset += chunk) {
+    yield read(file, offset, Math.min(offset + chunk, file.size));
+    const now = performance.now();
+    if (now - reported < PROGRESS_MS) continue;
+    reported = now;
+    post({
+      type: "progress",
+      file: index,
+      bytes: Math.min(offset + chunk, file.size),
+    });
+  }
+}
+
+// Reads the files in order with one shared player map and posts progress, partial reports and results.
+export function readBatch<F extends BatchFile>(
+  request: WorkerRequest<F>,
+  read: Read<F>,
+  post: Post,
+  chunk = CHUNK,
+) {
+  const players = new Map(request.players);
+  request.files.forEach((file, index) => {
+    let kept = [...players];
+    try {
+      const head = read(file, 0, Math.min(HEAD, file.size));
+      const header = readHeader(head, file.size <= HEAD);
+      // A few broken lines can occur in a real log; a file of mostly non-ACT lines is not read further.
+      // The first finished window is shown at once, later ones at most every PARTIAL_MS.
+      let shown = Number.NEGATIVE_INFINITY;
+      const report =
+        header.records > header.invalid
+          ? buildReport(
+              slices(file, index, read, post, chunk),
+              players,
+              (snapshot) => {
+                const now = performance.now();
+                if (now - shown < PARTIAL_MS) return;
+                shown = now;
+                const { report, players } = snapshot();
+                kept = [...players];
+                post({
+                  type: "partial",
+                  file: index,
+                  header,
+                  report,
+                  players: kept,
+                });
+              },
+            )
+          : undefined;
+      post({
+        type: "done",
+        file: index,
+        header,
+        report,
+        players: [...players],
+      });
+    } catch (error) {
+      // The page keeps the last partial report, so later files go on from its numbers.
+      players.clear();
+      for (const [actor, n] of kept) players.set(actor, n);
+      post({
+        type: "error",
+        file: index,
+        message: String(error),
+        players: kept,
+      });
+    }
+  });
+}

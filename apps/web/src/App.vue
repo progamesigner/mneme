@@ -16,6 +16,7 @@ import GameIcon from "./GameIcon.vue";
 import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "./gcd";
 import { actionIcon, jobIcon } from "./icons";
 import { type Advice, personalAnalysis } from "./personal";
+import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import {
   type DeathReport,
   type DeathSource,
@@ -25,7 +26,6 @@ import {
   type Report,
   type SkillRow,
 } from "./report";
-import type { WorkerMessage, WorkerRequest } from "./report.worker";
 import { mitigationNames } from "./statuses";
 import { supportOf } from "./support";
 import {
@@ -500,9 +500,10 @@ function pump() {
       patch(index, { header: data.header, report: data.report, partial: true });
       return selectFirst();
     }
-    if (data.type === "error")
+    if (data.type === "error") {
+      players = data.players;
       patch(index, { state: "error", failure: data.message });
-    else {
+    } else {
       players = data.players;
       patch(index, {
         state: "done",

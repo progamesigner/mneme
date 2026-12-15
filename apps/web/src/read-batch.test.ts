@@ -1,0 +1,65 @@
+import { expect, test } from "vitest";
+import { type BatchFile, readBatch, type WorkerMessage } from "./read-batch";
+
+const T = (s: number) =>
+  `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
+const combatant = (id: string) =>
+  `03|${T(0)}|${id}|Name|15|64|0000|FBF|World|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c\n`;
+const combat = (s: number, on: boolean) => `260|${T(s)}|${+on}|${+on}|1|1|c\n`;
+const hit = (s: number, id: string) => {
+  const tail = Array<string>(30).fill("0");
+  tail[22] = "1";
+  const pairs = ["3", "100000", ...Array(14).fill("0")];
+  return `21|${T(s)}|${id}|A|1F|Heavy Swing|40000001|B|${[...pairs, ...tail].join("|")}|c\n`;
+};
+const death = (s: number, id: string) =>
+  `25|${T(s)}|${id}|Name|40000001|Boss|c\n`;
+const fight = (from: number, id: string, extra = "") =>
+  combat(from, true) + hit(from + 1, id) + extra + combat(from + 3, false);
+
+// Log text per file; reading A fails at the slice that starts at failAt.
+function run(texts: string[], failAt: number) {
+  const bytes = texts.map((t) => new TextEncoder().encode(t));
+  const files: BatchFile[] = bytes.map((b) => ({ size: b.length }));
+  const messages: WorkerMessage[] = [];
+  readBatch(
+    { files, players: [] },
+    (file, start, end) => {
+      const i = files.indexOf(file);
+      if (i === 0 && start >= failAt && end - start < 64) throw Error("gone");
+      return (bytes[i] as Uint8Array).slice(start, end);
+    },
+    (m) => messages.push(m),
+    32,
+  );
+  return messages;
+}
+
+test("after a read error, later files number players on from the partial report kept on the page", () => {
+  // A: 10000001 fights and 10000003 only dies; a second fight never arrives. B: only 10000002.
+  const firstFight =
+    combatant("10000001") + fight(1, "10000001", death(2, "10000003"));
+  const a = firstFight + fight(10, "10000004") + fight(20, "10000004");
+  const b = combatant("10000002") + fight(30, "10000002");
+  const messages = run([a, b], firstFight.length + 64);
+  const partial = messages.find((m) => m.type === "partial");
+  const error = messages.find((m) => m.type === "error");
+  const done = messages.find((m) => m.type === "done");
+  expect(partial?.players).toEqual([
+    [0x10000001, 1],
+    [0x10000003, 2],
+  ]);
+  expect(error?.type === "error" && error.players).toEqual(partial?.players);
+  expect(done?.report?.windows[0]?.rows.map((r) => r.player)).toEqual([3]);
+});
+
+test("a read error before any partial report keeps the numbers the file started with", () => {
+  const a = combatant("10000001") + fight(1, "10000001");
+  const b = combatant("10000002") + fight(30, "10000002");
+  const messages = run([a, b], 0);
+  expect(messages.find((m) => m.type === "error")).toMatchObject({
+    players: [],
+  });
+  const done = messages.find((m) => m.type === "done");
+  expect(done?.report?.windows[0]?.rows.map((r) => r.player)).toEqual([1]);
+});
