@@ -34,7 +34,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 238 tests (165 source-act, 17 combat, 56 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 245 tests (168 source-act, 17 combat, 60 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -245,6 +245,17 @@ Do not upload logs, publish, deploy, or push without a request.
 - GCD length: SkillRow.starts gives each own cast's GCD start (its own 20 cast bar within castMs + 1 s, else the cast); estimateGcdMs follows
   xivanalysis (scaled intervals, 45 ms batches, mode +-2 weighted, 10 ms, [1.5, 2.5] s, >= 10 intervals); gcdIdle scales locks by it.
   Verified with private/gcd-idle-expect.py (own bar matching and estimate): 0 mismatches at 64 KiB and 4097 B. Medians: MNK 2.05, NIN 1.95, SAM 2.16 s.
+
+- 1.0 structure review (branch simplify; reviewed by separate Claude and Codex sessions): summarizeLog is the only analysis entry and yields one
+  window item per closed window (result plus uptime, healing, series, progress, casts, bars, targetable, revives); deaths, outcomes, names and
+  diagnostics still stream. The per-analysis generators (playerCasts, statusUptime, ...) are gone; their names in older notes above mean the
+  tracker of the same file. summarizeLog(chunks, groups, true) (decodeOnly) sends every line through the decoder; test-log.ts checks both modes
+  agree in every analyzer test, and fast-summary.test.ts freezes the 300 random logs as snapshot digests. Shared helpers: actors.ts (ids, credit),
+  windowed.ts (closed range, grace check, per-window lists). Web: report.ts (types, buildReport, grouping), timeline.ts, gcd.ts, cooldowns.ts,
+  statuses.ts, personal.ts (personalAnalysis memoized per window object; gauges simulated only when read). Partial snapshots now carry their
+  player map, so stopping keeps the numbers the shown report used (was a bug). Report JSON hashes (final, partial, chained files) equal the
+  pre-review baseline; private checks run with decodeOnly as the general mode (private/review/run-checks.sh, run-web-checks.sh).
+  actions-check gives 38 charge mismatches on main and here: actions-expect.py predates the XIVAPI_WINS data fixes.
 
 ## Next task for 1.0
 

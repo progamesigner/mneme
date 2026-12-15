@@ -29,7 +29,7 @@
 - 以下各節沿用切片當時的函式名稱（例如 `playerCasts`、`statusUptime`）描述規則；1.0 起這些只給測試用的 generator 已移除，規則由同名檔案的追蹤器實作，
   「等於 X(decodeActEvents(...))」的比對改為 `summarizeLog` 與 `decodeOnly` 的比對，private 檢查的「一般模式」也改用 `decodeOnly`。
   `summarizeWithJobs` 與 `attributeActionEffects` 仍保留，職業與隊伍測試從型別化事件餵入。
-- `apps/web`：`report.ts`（報表型別、`buildReport`、時間軸與分組的純函式）、`gcd.ts`（GCD 長度、空轉、插入能力技）、`cooldowns.ts`（區段運算、
+- `apps/web`：`report.ts`（報表型別、`buildReport` 與依檔案、依副本分組；只依賴兩個套件）、`timeline.ts`（時間軸、區間統計、游標、階段與主要事件）、`gcd.ts`（GCD 長度、空轉、插入能力技）、`cooldowns.ts`（區段運算、
   倒地區段、冷卻與防禦技能）、`statuses.ts`（個人狀態與減傷名稱）、`personal.ts`（建議，以及 `personalAnalysis(場次, 玩家)`：
   以 `WeakMap` 依不可變的場次物件快取，個人頁與時間軸共用同一份結果，量譜只在被讀取時才模擬）。
 
