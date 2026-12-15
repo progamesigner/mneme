@@ -644,6 +644,10 @@ test("groupFiles groups each file's windows apart and orders groups by start tim
     ],
     [["2:9", 2, 2, 9, 900]],
   ]);
+  // The same report gives the same window objects, so per-window memos survive progress updates.
+  const again = groupFiles([later, undefined, earlier]);
+  expect(again[1]?.windows[0]).toBe(groups[1]?.windows[0]);
+  expect(groupFiles([earlier])[0]?.windows[0]).not.toBe(groups[0]?.windows[0]);
 });
 
 test("rows list damage and casts per skill, summing to the row's damage", () => {

@@ -13,7 +13,8 @@ Do not upload logs, publish, deploy, or push without a request.
 - Speed: buildReport uses summarizeLog (fast-summary.ts), which yields exactly the items of summarizeWithJobs over decodeActEvents(summaryKinds)
   but reads well-formed in-window 21/22 lines straight from bytes; anything else falls back to the general decoder. Remote browser medians
   0.60, 0.67, 1.28 s for 86, 75, 356 MB (was 5.4, 4.8, 8.4 s); Node about 0.3 s per 100 MB. Checks: 300 random logs x random splits in tests;
-  private/fast-check.mjs deep-equals both paths on the three logs (0 mismatches at 64 KiB and 4097 B); the browser report JSON hash equals Node's.
+  private/fast-check.mjs deep-equals every summarizeLog item with decodeOnly, and job results with summarizeWithJobs, on the three logs
+  (0 mismatches at 64 KiB and 4097 B); the browser report JSON hash equals Node's.
 - packages/source-act (envelope.ts, events.ts) decodes UTF-8 ACT network log lines into immutable records and diagnostics.
   decodeActStream yields records and diagnostics one at a time; decodeAct collects them and decodeActEvents adds typed events.
   Envelope: physical line numbers, byte offsets, timestamp strings including offsets, kinds and input order are preserved.
@@ -34,7 +35,7 @@ Do not upload logs, publish, deploy, or push without a request.
   Player = id prefix 10 (LogGuide Object ID; every 10 actor in 03 has a job). A non-player source with a 10 owner (21/22 field 45,
   ActionEffect.ownerId) is credited to the owner (viaOwner). Targets with a 10 prefix are friendly fire and dropped. Other targets count as enemies.
   Rules, sources and diagnostics are in docs/architecture.md.
-- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 245 tests (168 source-act, 17 combat, 60 web) and the Vite build.
+- npm run check passes inside the Bash sandbox: Biome, all three workspace typechecks, 247 tests (168 source-act, 17 combat, 62 web) and the Vite build.
   biome.json skips sandbox placeholder files (.claude, .idea, .mcp.json, .vscode). Signing and pushing still need to run outside it.
   For isolated input tests use npm test -w @review/source-act.
 - User-provided facts (not inferred from the logs): the three logs in ignored private/ are from the Traditional Chinese
@@ -174,8 +175,7 @@ Do not upload logs, publish, deploy, or push without a request.
   the level-100 rules do not hold.
 - Synced level: decodeActEvents types the 03 level (field 4, synced level in synced duties); JobRow/ReportRow.level = latest before the window end.
   Below 100 playerGauges returns no tracks and says why; the personal header shows 同步 N 級. jobs-expect.py level column: 0 mismatches at 64 KiB
-  and 4097 B (1207: 192 of 200 rows synced at 50/60; 1210/1211 all 100). private/fast-check.mjs now compares only result/diagnostic items
-  (later slices added item kinds, which made it report length mismatches); 0 mismatches on all three logs at both sizes.
+  and 4097 B (1207: 192 of 200 rows synced at 50/60; 1210/1211 all 100).
 - Empty sections: every v-if/v-else branch in App.vue and DamageTimeline.vue names the missing data; timelineGaps (report.ts) lists
   timeline rows left out and why (HP line, enemy casts, untargetable spans, party buffs; for a player casts, statuses, gauges);
   repeat picks of the same file say how many were skipped. Checked in the remote Chrome with the synthetic log.
@@ -255,6 +255,8 @@ Do not upload logs, publish, deploy, or push without a request.
   statuses.ts, personal.ts (personalAnalysis memoized per window object; gauges simulated only when read). Partial snapshots now carry their
   player map, so stopping keeps the numbers the shown report used (was a bug). Report JSON hashes (final, partial, chained files) equal the
   pre-review baseline; private checks run with decodeOnly as the general mode (private/review/run-checks.sh, run-web-checks.sh).
+  The worker loop is read-batch.ts (readBatch with an injected read, tested): after a read error the batch and the page go on from the
+  player map of the last partial report shown. groupFiles reuses one wrapper per window object, so personalAnalysis stays cached while reading.
   actions-check gives 38 charge mismatches on main and here: actions-expect.py predates the XIVAPI_WINS data fixes.
 
 ## Next task for 1.0

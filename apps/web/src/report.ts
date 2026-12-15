@@ -247,21 +247,30 @@ export type Report = Readonly<{
 export type FileWindow = WindowReport &
   Readonly<{ file: number; index: number; key: string }>;
 
+// One wrapper per window object and file, so memos keyed by window survive progress updates.
+const wrapped = new WeakMap<WindowReport, Map<string, FileWindow>>();
+
 // Groups never span two files; groups of all files come in start time order (ties keep file order).
 export function groupFiles(
   reports: readonly (Report | undefined)[],
 ): readonly WindowGroup<FileWindow>[] {
+  const wrap = (w: WindowReport, file: number, index: number) => {
+    const known = wrapped.get(w) ?? new Map<string, FileWindow>();
+    wrapped.set(w, known);
+    const at = `${file}:${index}`;
+    const found = known.get(at);
+    if (found) return found;
+    const made = Object.freeze({
+      ...w,
+      file,
+      index,
+      key: `${file}:${w.windowId}`,
+    });
+    known.set(at, made);
+    return made;
+  };
   const groups = reports.flatMap((report, file) =>
-    groupWindows(
-      (report?.windows ?? []).map((w, i) =>
-        Object.freeze({
-          ...w,
-          file,
-          index: i + 1,
-          key: `${file}:${w.windowId}`,
-        }),
-      ),
-    ),
+    groupWindows((report?.windows ?? []).map((w, i) => wrap(w, file, i + 1))),
   );
   return Object.freeze(groups.sort((a, b) => a.startMs - b.startMs));
 }

@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
-import { personalAnalysis } from "./personal";
+import { personalAnalysis, playerAdvice } from "./personal";
 import { buildReport } from "./report";
 
 vi.mock("./job-gauges", async (load) => {
@@ -38,6 +38,7 @@ test("a player's analysis is computed once per window object and matches the sin
   expect(personalAnalysis(window, 1)).toBe(a);
   expect(personalAnalysis(window, 7)).toBeUndefined();
   expect(a?.idle).toEqual(gcdIdle(a?.row.skills ?? [], [], window.downtime));
+  expect(a?.advice).toEqual(playerAdvice(window, 1));
   expect(a?.gauges).toEqual(playerGauges(window, 1));
   expect(a?.gauges?.tracks).toHaveLength(1);
   expect(a?.gauges).toBe(a?.gauges);

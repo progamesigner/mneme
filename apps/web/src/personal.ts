@@ -34,9 +34,11 @@ export type Advice = Readonly<{
 // The few stretches most worth reviewing for one player: the longest death, the longest GCD gap that is not
 // possibly a mechanic, and the longest hold of a damage cooldown. Ordered by certainty, not length: a hold may be
 // deliberate (waiting for buffs), dead and idle time are lost for sure.
+// cooldowns: the player's cooldownUses for this window when already computed.
 export function playerAdvice(
   window: WindowReport,
   player: number,
+  cooldowns?: readonly CooldownUse[],
 ): readonly Advice[] {
   const row = window.rows.find((r) => r.player === player);
   const end = window.durationMs;
@@ -82,7 +84,10 @@ export function playerAdvice(
       count: gaps.length,
       ...(weave ? { weave } : {}),
     });
-  const holds = cooldownUses(row.skills, end, mergeSpans(dead, window.downtime))
+  const holds = (
+    cooldowns ??
+    cooldownUses(row.skills, end, mergeSpans(dead, window.downtime))
+  )
     .filter((u) => u.dealsDamage)
     .flatMap((u) =>
       u.held
@@ -132,20 +137,21 @@ function analyze(window: WindowReport, player: number) {
     .filter((d) => d.player === player)
     .map((d) => d.offsetMs);
   let gauges: { value: ReturnType<typeof playerGauges> } | undefined;
+  // Pets' skills are "other" and have no cooldown rows.
+  const cooldowns =
+    window.durationMs === undefined
+      ? []
+      : cooldownUses(
+          row.skills,
+          window.durationMs,
+          mergeSpans(deadSpans(window, player), window.downtime),
+        );
   return {
     row,
     idle: gcdIdle(row.skills, deaths, window.downtime),
     weaves: badWeaves(row.skills, deaths, window.downtime),
-    // Pets' skills are "other" and have no cooldown rows.
-    cooldowns:
-      window.durationMs === undefined
-        ? []
-        : cooldownUses(
-            row.skills,
-            window.durationMs,
-            mergeSpans(deadSpans(window, player), window.downtime),
-          ),
-    advice: playerAdvice(window, player),
+    cooldowns,
+    advice: playerAdvice(window, player, cooldowns),
     defensives: defensiveUses(
       row.abbreviation,
       row.skills,
