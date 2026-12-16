@@ -23,8 +23,9 @@ type Random = ReturnType<typeof random>;
 
 // cyrb53 of the JSON (undefined kept apart from a missing key): a short, stable digest for the golden outputs.
 function digest(value: unknown): string {
-  const text = JSON.stringify(value, (_, v) =>
-    v === undefined ? "\u0000u" : v,
+  // Keep the old golden outputs; full fast/general comparisons also cover the added direct heals.
+  const text = JSON.stringify(value, (key, v) =>
+    key === "heals" ? undefined : v === undefined ? "\u0000u" : v,
   );
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -420,6 +421,11 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
       for (const a of w.actors)
         buckets += a.buckets.filter((v) => v > 0).length;
     for (const w of expected.healing) {
+      for (const row of w.rows) {
+        const heals = w.heals.filter((h) => h.player === row.player);
+        expect(heals.reduce((s, h) => s + h.amount, 0)).toBe(row.healing);
+        expect(heals.reduce((s, h) => s + h.overheal, 0)).toBe(row.overheal);
+      }
       hot += w.hot > 0 ? 1 : 0;
       for (const row of w.rows) {
         if (row.taken > 0) taken++;

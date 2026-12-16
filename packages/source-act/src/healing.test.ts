@@ -42,7 +42,7 @@ test("damage taken from enemies, direct heals by casters and HoT ticks per windo
     tick(3200, "HoT", "40000001", 0x500), // not on a player
     end(9000),
   );
-  expect(w).toEqual({
+  expect(w).toMatchObject({
     windowId: 1,
     startMs: Date.parse(at(0)),
     endMs: Date.parse(at(9000)),
@@ -107,4 +107,16 @@ test("overheal is the part of each heal above the target's missing HP before the
       overheal: 2145 + 7145 + 0 + 4290 + 4145 + 0 + 7145,
     },
   ]);
+  expect(w?.heals[0]).toEqual({
+    player: "10000002",
+    target: "10000001",
+    actionId: 7,
+    timeMs: Date.parse(at(1000)),
+    pet: false,
+    amount: 7145,
+    overheal: 2145,
+    hpKnown: true,
+  });
+  expect(w?.heals[5]?.hpKnown).toBe(false);
+  expect(Object.isFrozen(w?.heals[0])).toBe(true);
 });

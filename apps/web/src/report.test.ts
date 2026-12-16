@@ -93,6 +93,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       taken: 0,
       healing: 0,
       overheal: 0,
+      heals: [],
       external: 0,
       given: 0,
       single: 0,
@@ -135,6 +136,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       taken: 0,
       healing: 0,
       overheal: 0,
+      heals: [],
       external: 0,
       given: 0,
       single: 0,
@@ -462,6 +464,18 @@ test("rows carry damage taken and direct healing; the window carries HoT ticks",
     [1, 0, 7145, 2145],
     [2, 50000 + 0x30, 0, 0],
   ]);
+  expect(w?.rows[0]?.heals).toEqual([
+    {
+      offsetMs: 2000,
+      actionId: 7,
+      target: 2,
+      pet: false,
+      amount: 7145,
+      overheal: 2145,
+      hpKnown: true,
+    },
+  ]);
+  expect(Object.isFrozen(w?.rows[0]?.heals[0])).toBe(true);
   expect(w?.hot).toBe(0x500);
 });
 

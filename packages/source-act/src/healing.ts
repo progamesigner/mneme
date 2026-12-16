@@ -14,6 +14,16 @@ export type HealingRow = Readonly<{
   // Estimated part of healing above the target's missing HP before each line (overhealOf).
   overheal: number;
 }>;
+export type DirectHeal = Readonly<{
+  player: string;
+  target: string;
+  actionId: number;
+  timeMs: number;
+  pet: boolean;
+  amount: number;
+  overheal: number;
+  hpKnown: boolean;
+}>;
 export type HealingWindow = Readonly<{
   windowId: number;
   startMs: number;
@@ -22,6 +32,7 @@ export type HealingWindow = Readonly<{
   rows: readonly HealingRow[];
   // HoT ticks on players: a 24 line adds up every HoT on its target, so they are not credited to anyone.
   hot: number;
+  heals: readonly DirectHeal[];
 }>;
 
 // LogGuide "Object ID": player ids start with byte 10.
@@ -45,6 +56,7 @@ const HOT = 2;
 export function healingTracker() {
   // window id -> flat [kind, player, timeMs, amount, overheal] tuples.
   const pending = new Map<number, number[]>();
+  const direct = new Map<number, DirectHeal[]>();
   const add = (
     windowId: number | undefined,
     kind: number,
@@ -61,16 +73,41 @@ export function healingTracker() {
     }
     list.push(kind, player, timeMs, amount, over);
   };
+  const heal = (
+    w: number | undefined,
+    player: number,
+    t: number,
+    amount: number,
+    over: number,
+    actionId: number,
+    target: number,
+    pet: boolean,
+    hpKnown: boolean,
+  ) => {
+    add(w, HEAL, player, t, amount, over);
+    if (w === undefined || amount === 0) return;
+    let list = direct.get(w);
+    if (list === undefined) {
+      list = [];
+      direct.set(w, list);
+    }
+    list.push(
+      Object.freeze({
+        player: hex8(player),
+        target: hex8(target),
+        actionId,
+        timeMs: t,
+        pet,
+        amount,
+        overheal: over,
+        hpKnown,
+      }),
+    );
+  };
   return {
     taken: (w: number | undefined, player: number, t: number, a: number) =>
       add(w, TAKEN, player, t, a),
-    heal: (
-      w: number | undefined,
-      player: number,
-      t: number,
-      a: number,
-      over: number,
-    ) => add(w, HEAL, player, t, a, over),
+    heal,
     hot: (w: number | undefined, t: number, a: number) => add(w, HOT, 0, t, a),
     action(event: ActionEffect, windowId: number | undefined) {
       if (windowId === undefined) return;
@@ -82,21 +119,26 @@ export function healingTracker() {
       const caster = creditOf(source, owner);
       const target = Number.parseInt(event.targetId, 16);
       let damage = 0;
-      let heal = 0;
+      let healAmount = 0;
       for (const e of event.effects) {
         if (e.kind === "damage") damage += e.damage ?? 0;
-        else if (e.kind === "heal") heal += e.amount;
+        else if (e.kind === "heal") healAmount += e.amount;
       }
       if (caster === 0 && isPlayer(target))
         add(windowId, TAKEN, target, t, damage);
       if (caster !== 0)
-        add(
+        heal(
           windowId,
-          HEAL,
           caster,
           t,
-          heal,
-          overhealOf(heal, event.targetHp, event.targetMaxHp),
+          healAmount,
+          overhealOf(healAmount, event.targetHp, event.targetMaxHp),
+          event.actionId,
+          target,
+          caster !== source,
+          event.targetHp !== undefined &&
+            event.targetMaxHp !== undefined &&
+            event.targetMaxHp > 0,
         );
     },
     periodic(event: Periodic, windowId: number | undefined) {
@@ -111,6 +153,8 @@ export function healingTracker() {
       const windowId = encounter.start.lineNumber;
       const list = pending.get(windowId) ?? [];
       pending.delete(windowId);
+      const heals = direct.get(windowId) ?? [];
+      direct.delete(windowId);
       const range = closedRange(encounter);
       if (range === undefined) return undefined;
       const { startMs, endMs } = range;
@@ -152,6 +196,7 @@ export function healingTracker() {
             ),
         ),
         hot,
+        heals: Object.freeze(heals.filter((h) => inWindow(h.timeMs, range))),
       });
     },
   };

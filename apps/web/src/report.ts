@@ -50,6 +50,7 @@ export type ReportRow = Readonly<{
   healing: number;
   // Estimated part of healing above the target's missing HP (overhealOf).
   overheal: number;
+  heals: readonly HealReport[];
   // Damage that other actors' percentage party buffs added to this player's hits, and that this player's buffs
   // added to other players' hits (damage-buffs.ts in source-act). nDPS leaves out external; rDPS adds given.
   external: number;
@@ -82,6 +83,17 @@ export type OwnStatus = Readonly<{
   at: number;
   durationMs: number | undefined;
   count: number;
+}>;
+
+export type HealReport = Readonly<{
+  offsetMs: number;
+  actionId: number;
+  // Player number, or 0 when the target has no number.
+  target: number;
+  pet: boolean;
+  amount: number;
+  overheal: number;
+  hpKnown: boolean;
 }>;
 
 export type SkillRow = Readonly<{
@@ -591,12 +603,31 @@ function sharesOf(window: BuffShareWindow | undefined, actor: number) {
   };
 }
 
-function figuresOf(window: HealingWindow | undefined, actor: number) {
+function figuresOf(
+  window: HealingWindow | undefined,
+  actor: number,
+  players: ReadonlyMap<number, number>,
+) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
   return {
     taken: row?.taken ?? 0,
     healing: row?.healing ?? 0,
     overheal: row?.overheal ?? 0,
+    heals: Object.freeze(
+      (window?.heals ?? [])
+        .filter((h) => Number.parseInt(h.player, 16) === actor)
+        .map((h) =>
+          Object.freeze({
+            offsetMs: h.timeMs - (window?.startMs ?? 0),
+            actionId: h.actionId,
+            target: players.get(Number.parseInt(h.target, 16)) ?? 0,
+            pet: h.pet,
+            amount: h.amount,
+            overheal: h.overheal,
+            hpKnown: h.hpKnown,
+          }),
+        ),
+    ),
   };
 }
 
@@ -758,8 +789,9 @@ export function buildReport(
     const partyBuffs = columnsOf(effects);
     const mergedBuffs = mergedOf(effects);
     const groups = uptime?.groups ?? [];
-    const rows = (summary?.rows ?? []).map((row, i) => {
+    for (const row of summary?.rows ?? [])
       if (!players.has(row.actor)) players.set(row.actor, players.size + 1);
+    const rows = (summary?.rows ?? []).map((row, i) => {
       const own = effects[i] ?? [];
       return Object.freeze({
         player: players.get(row.actor) ?? 0,
@@ -784,7 +816,7 @@ export function buildReport(
           ),
         ),
         effects: Object.freeze(own),
-        ...figuresOf(healed, row.actor),
+        ...figuresOf(healed, row.actor, players),
         ...sharesOf(buffShares, row.actor),
         skills: skillsOf(casts, row.actor, bars?.bars, row.level),
         statusEvents: ownStatuses(statusEvents, row.actor),

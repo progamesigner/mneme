@@ -655,6 +655,10 @@ function* inputs(
           timeMs,
           heal,
           overhealOf(heal, hp, maxHp),
+          actionId,
+          target,
+          caster !== source,
+          hp !== undefined && maxHp !== undefined && maxHp > 0,
         );
       // As castTracker.action: damage on a player is not a cast's damage.
       casts.line(
@@ -731,6 +735,11 @@ function* inputs(
         decimal(b, at[12] as number, at[13] as number),
         decimal(b, at[14] as number, at[15] as number),
       ),
+      actionId,
+      target,
+      caster !== source,
+      decimal(b, at[12] as number, at[13] as number) !== undefined &&
+        (decimal(b, at[14] as number, at[15] as number) ?? 0) > 0,
     );
     let dealt = 0;
     for (let i = 0; i < 16; i += 2) {
