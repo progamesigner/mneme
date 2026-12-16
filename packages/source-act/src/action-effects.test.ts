@@ -85,6 +85,7 @@ test("a single damaging hit becomes a typed action effect", () => {
           damage: 0x462,
           critical: false,
           directHit: false,
+          bonusPercent: 0,
         },
         { kind: "other", flags: "1B", value: "F678000" },
       ],
@@ -273,3 +274,35 @@ test("effect type 04 is a heal with the damage encoding; target HP is read as lo
     expect([odd.targetHp, odd.targetMaxHp]).toEqual([undefined, undefined]);
   }
 });
+
+test.each(["21", "22"] as const)(
+  "%s reads the high flags byte as the normal damage bonus",
+  (kind) => {
+    for (const bonus of [0, 7, 9, 10, 22, 23, 53, 56, 58, 61, 99]) {
+      const flags = (bonus * 0x1000000 + 0x716003).toString(16);
+      const event = effectsOf(
+        decode(line({ kind, pairs: [flags, "423F400F"] }))[0] as ReturnType<
+          typeof decode
+        >[number],
+      );
+      expect(event.effects[0]).toMatchObject({
+        damage: 999999,
+        critical: true,
+        directHit: true,
+        bonusPercent: bonus,
+      });
+    }
+    for (const [flags, value] of [
+      ["EC710005", "640000"],
+      ["F6710006", "640000"],
+      ["3A710003", "100"],
+    ] as const) {
+      const event = effectsOf(
+        decode(line({ kind, pairs: [flags, value] }))[0] as ReturnType<
+          typeof decode
+        >[number],
+      );
+      expect(event.effects[0]).toMatchObject({ bonusPercent: undefined });
+    }
+  },
+);

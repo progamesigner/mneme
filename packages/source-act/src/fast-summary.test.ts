@@ -23,9 +23,13 @@ type Random = ReturnType<typeof random>;
 
 // cyrb53 of the JSON (undefined kept apart from a missing key): a short, stable digest for the golden outputs.
 function digest(value: unknown): string {
-  // Keep the old golden outputs; full fast/general comparisons also cover the added direct heals.
+  // Keep the old golden outputs; full fast/general comparisons also cover direct heals and the bonus byte.
   const text = JSON.stringify(value, (key, v) =>
-    key === "heals" ? undefined : v === undefined ? "\u0000u" : v,
+    key === "heals" || key === "bonusPercent"
+      ? undefined
+      : v === undefined
+        ? "\u0000u"
+        : v,
   );
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;

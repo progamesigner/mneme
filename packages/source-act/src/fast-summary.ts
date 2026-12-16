@@ -742,6 +742,7 @@ function* inputs(
         (decimal(b, at[14] as number, at[15] as number) ?? 0) > 0,
     );
     let dealt = 0;
+    let bonusPercent: number | undefined;
     for (let i = 0; i < 16; i += 2) {
       const f = pairs[i] as number;
       const v = pairs[i + 1] as number;
@@ -749,6 +750,7 @@ function* inputs(
       if (outcome !== 3 && outcome !== 5 && outcome !== 6) continue;
       // LogGuide "Ability Damage", as damageOf in events.ts.
       if (v & 0x100) continue;
+      if (outcome === 3) bonusPercent ??= f >>> 24;
       const amount = amountOf(v);
       const actor = player as ActorId;
       out.push({ type: "damage", windowId, actor, timeMs, amount });
@@ -775,6 +777,7 @@ function* inputs(
       heal,
       comboIn(pairs),
       decimal(b, at[16] as number, at[17] as number),
+      bonusPercent,
     );
     return true;
   };

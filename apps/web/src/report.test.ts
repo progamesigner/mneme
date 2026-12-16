@@ -112,6 +112,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           castMs: [0, 0],
           combo: [false, false],
           hit: [true, true],
+          bonusPercent: [0, 0],
           mp: [0, 0],
           enemies: [["40001299"], ["40001299"]],
           kind: "other",
@@ -155,6 +156,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           castMs: [0],
           combo: [false],
           hit: [true],
+          bonusPercent: [0],
           mp: [0],
           enemies: [["40001299"]],
           kind: "other",
@@ -696,6 +698,7 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
       castMs: [0, 0],
       combo: [false, false],
       hit: [true, true],
+      bonusPercent: [0, 0],
       mp: [0, 0],
       enemies: [["40001299"], ["40001299"]],
       kind: "other",
@@ -1688,4 +1691,16 @@ test("skill rows take recast and charges at the player's level", () => {
   expect([lightspeed(100)?.recastMs, lightspeed(100)?.charges]).toEqual([
     60000, 2,
   ]);
+});
+
+test("skill bonus bytes stay aligned with casts, including a zero bonus", () => {
+  const text =
+    combatant("10000001", 39) +
+    combat(0, true) +
+    hit(1, "10000001", 100).replace("|3|", "|7710003|") +
+    hit(2, "10000001", 100) +
+    combat(3, false);
+  expect(
+    buildReport(chunks(text)).windows[0]?.rows[0]?.skills[0]?.bonusPercent,
+  ).toEqual([7, 0]);
 });

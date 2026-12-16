@@ -49,6 +49,7 @@ test("an AoE's lines form one cast; damage counts on enemies, heals on anyone", 
       damage: 3,
       heal: 0,
       combo: false,
+      bonusPercent: 0,
       mp: 0,
     },
     expect.objectContaining({ lineNumber: 5, damage: 0, heal: 100 }),
@@ -181,4 +182,25 @@ test("a player's cast carries the caster's MP (field 34) from its first line; a 
     end(9000),
   );
   expect(w?.casts.map((c) => c.mp)).toEqual([8000, undefined, undefined]);
+});
+
+test("casts keep the first normal damage bonus byte, including zero, apart from blocked damage", () => {
+  const [w] = run(
+    start(0),
+    line(1000, "10000001", "40000001", ["3A716003", "640000"], { seq: "1" }),
+    line(2000, "10000001", "40000001", ["710003", "640000"], { seq: "2" }),
+    line(3000, "10000001", "40000001", ["EC710005", "640000"], { seq: "3" }),
+    line(4000, "10000001", "40000001", ["70003", "100"], { seq: "4" }),
+    line(5000, "10000001", "10000002", ["7710003", "640000"], { seq: "5" }),
+    line(6000, "10000001", "40000001", ["710004", "640000"], { seq: "6" }),
+    end(9000),
+  );
+  expect(w?.casts.map((c) => c.bonusPercent)).toEqual([
+    58,
+    0,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
 });

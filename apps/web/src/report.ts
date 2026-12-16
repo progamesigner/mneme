@@ -112,6 +112,8 @@ export type SkillRow = Readonly<{
   // Per cast, same order as times: a landed combo step (PlayerCast.combo), and damage on an enemy.
   combo: readonly boolean[];
   hit: readonly boolean[];
+  // First normal enemy damage bonus per cast; undefined when no readable normal damage landed.
+  bonusPercent?: readonly (number | undefined)[];
   // The player's MP on each cast's line, before the cast's cost (PlayerCast.mp); same order as times.
   mp: readonly (number | undefined)[];
   // Distinct non-player targets of each cast (PlayerCast.enemies); same order as times.
@@ -512,6 +514,7 @@ function skillsOf(
       castMs: number[];
       combo: boolean[];
       hit: boolean[];
+      bonusPercent: (number | undefined)[];
       mp: (number | undefined)[];
       enemies: (readonly string[])[];
       kind: ActionKind;
@@ -550,6 +553,7 @@ function skillsOf(
         castMs: [],
         combo: [],
         hit: [],
+        bonusPercent: [],
         mp: [],
         enemies: [],
         kind: info?.kind ?? "other",
@@ -570,6 +574,7 @@ function skillsOf(
     row.castMs.push(castMs);
     row.combo.push(cast.combo);
     row.hit.push(cast.damage > 0);
+    row.bonusPercent.push(cast.bonusPercent);
     row.mp.push(cast.mp);
     row.enemies.push(cast.enemies);
   }
@@ -587,6 +592,7 @@ function skillsOf(
           castMs: Object.freeze(row.castMs),
           combo: Object.freeze(row.combo),
           hit: Object.freeze(row.hit),
+          bonusPercent: Object.freeze(row.bonusPercent),
           mp: Object.freeze(row.mp),
           enemies: Object.freeze(row.enemies),
         }),

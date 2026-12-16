@@ -39,6 +39,8 @@ export type Effect =
       damage: number | undefined;
       critical: boolean;
       directHit: boolean;
+      // Flags high byte: normal damage bonus share; blocks/parries encode reduction.
+      bonusPercent?: number | undefined;
     }>
   // Effect type 04; the amount uses the damage encoding (the LogGuide decodes heals the same way).
   | Readonly<{
@@ -255,7 +257,7 @@ const outcomes: Readonly<Record<number, "damage" | "blocked" | "parried">> = {
 };
 
 // LogGuide "Ability Damage": left-pad to 8 digits; the first 4 are the damage, or with the
-// 0x4000 mask the bytes ABCD give D A B. The percentage byte is not decoded.
+// 0x4000 mask the bytes ABCD give D A B.
 function damageOf(value: number): number | undefined {
   if (value & 0x100) return undefined;
   return amountOf(value);
@@ -296,6 +298,7 @@ function effectOf(flags: string, value: string): Effect | undefined {
     damage: damageOf(v),
     critical: (f & 0x2000) !== 0,
     directHit: (f & 0x4000) !== 0,
+    bonusPercent: (f & 0xff) === 3 && !(v & 0x100) ? f >>> 24 : undefined,
   });
 }
 

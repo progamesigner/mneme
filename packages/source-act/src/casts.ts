@@ -22,6 +22,8 @@ export type PlayerCast = Readonly<{
   heal: number;
   // A counted line has effect type 1B (combo) with bit 0x100: the combo step landed; starters and broken combos lack it.
   combo: boolean;
+  // First normal damage effect on a non-player target; zero is a known lack of bonus.
+  bonusPercent?: number;
   // The caster's MP on the cast's first line (field 34); undefined for a pet's cast or an unreadable field.
   mp: number | undefined;
 }>;
@@ -49,7 +51,7 @@ type Open = {
   name: string;
   lineNumber: number;
   mp: number | undefined;
-  // Flat [timeMs, targeted (0/1), damage, heal, combo (0/1)] per line.
+  // Flat [timeMs, target, damage, heal, combo (0/1), bonus (-1 when unknown)] per line.
   lines: number[];
 };
 
@@ -77,6 +79,7 @@ export function castTracker() {
       heal: number,
       combo = false,
       mp?: number,
+      bonusPercent?: number,
     ) {
       if (windowId === undefined || caster === 0) return;
       let list = pending.get(windowId);
@@ -102,7 +105,14 @@ export function castTracker() {
         list.push(cast);
         last.set(source, [sequence, cast]);
       }
-      cast.lines.push(timeMs, target, damage, heal, combo ? 1 : 0);
+      cast.lines.push(
+        timeMs,
+        target,
+        damage,
+        heal,
+        combo ? 1 : 0,
+        bonusPercent ?? -1,
+      );
     },
     action(event: ActionEffect, windowId: number | undefined) {
       if (windowId === undefined) return;
@@ -116,9 +126,12 @@ export function castTracker() {
       let damage = 0;
       let heal = 0;
       let combo = false;
+      let bonusPercent: number | undefined;
       for (const e of event.effects) {
-        if (e.kind === "damage" && !isPlayer(target)) damage += e.damage ?? 0;
-        else if (e.kind === "heal") heal += e.amount;
+        if (e.kind === "damage" && !isPlayer(target)) {
+          damage += e.damage ?? 0;
+          bonusPercent ??= e.bonusPercent;
+        } else if (e.kind === "heal") heal += e.amount;
         else if (isComboFlag(Number.parseInt(e.flags, 16))) combo = true;
       }
       this.line(
@@ -136,6 +149,7 @@ export function castTracker() {
         heal,
         combo,
         event.sourceMp,
+        bonusPercent,
       );
     },
     close(encounter: Encounter): CastWindow | undefined {
@@ -154,8 +168,9 @@ export function castTracker() {
         let damage = 0;
         let heal = 0;
         let combo = false;
+        let bonusPercent: number | undefined;
         const { lines } = cast;
-        for (let i = 0; i < lines.length; i += 5) {
+        for (let i = 0; i < lines.length; i += 6) {
           const t = lines[i] as number;
           if (!inWindow(t, range)) continue;
           timeMs ??= t;
@@ -168,6 +183,7 @@ export function castTracker() {
           damage += lines[i + 2] as number;
           heal += lines[i + 3] as number;
           if (lines[i + 4]) combo = true;
+          if ((lines[i + 5] as number) >= 0) bonusPercent ??= lines[i + 5];
         }
         if (timeMs === undefined) continue;
         casts.push(
@@ -184,6 +200,7 @@ export function castTracker() {
             heal,
             combo,
             mp: cast.mp,
+            ...(bonusPercent === undefined ? {} : { bonusPercent }),
           }),
         );
       }
