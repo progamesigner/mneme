@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
-import { JOB_RULES, jobResult } from "./jobs";
+import { jobResult, verifiedKeys } from "./jobs";
 import { personalAnalysis, playerAdvice } from "./personal";
 import { buildReport } from "./report";
 
@@ -49,7 +49,7 @@ test("a player's analysis is computed once per window object and matches the sin
   // Job goals and findings (jobs/), with the job's list of rules checked on real logs.
   expect(a?.job).toEqual(jobResult(window, a?.row ?? never()));
   expect(a?.job?.goals.map((g) => g.key)).toContain("job.WAR.surgingTempest");
-  expect(a?.jobVerified).toBe(JOB_RULES["WAR"]?.verified);
+  expect(a?.jobVerified).toEqual(verifiedKeys("WAR"));
   // Another window object (a new snapshot) gets its own analysis.
   expect(personalAnalysis({ ...window }, 1)).not.toBe(a);
 });

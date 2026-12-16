@@ -1,0 +1,7 @@
+{
+  "usage": {
+    "title": "範圍技能的目標不足",
+    "text": "{actionId} 命中 {targets} 個敵人，低於建議的 {minTargets} 個。",
+    "next": "敵人不足時，改用共用資源或冷卻的單體技能。"
+  }
+}

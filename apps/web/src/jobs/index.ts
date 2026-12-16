@@ -2,6 +2,7 @@ import type { ReportRow, WindowReport } from "../report";
 import { AST } from "./ast";
 import { BLM } from "./blm";
 import { BRD } from "./brd";
+import { COMMON_RULES } from "./common";
 import { DNC } from "./dnc";
 import { DRG } from "./drg";
 import { DRK } from "./drk";
@@ -56,5 +57,14 @@ export function jobResult(
   const rules = JOB_RULES[row.abbreviation];
   if (rules === undefined || (row.level ?? 0) < 100) return undefined;
   const input = jobInput(window, row);
-  return input && runJob(rules.modules, input);
+  return (
+    input &&
+    runJob([...rules.modules, ...COMMON_RULES.flatMap((r) => r.modules)], input)
+  );
 }
+
+// Keys matched against real logs for a job: its own and the shared rules'.
+export const verifiedKeys = (abbreviation: string): readonly string[] => [
+  ...(JOB_RULES[abbreviation]?.verified ?? []),
+  ...COMMON_RULES.flatMap((r) => r.verified),
+];

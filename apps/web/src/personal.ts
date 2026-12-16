@@ -8,7 +8,7 @@ import {
 } from "./cooldowns";
 import { type BadWeave, badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
-import { JOB_RULES, jobResult } from "./jobs";
+import { jobResult, verifiedKeys } from "./jobs";
 import type { DeathReport, WindowReport } from "./report";
 import { astDraw, divinationExtras } from "./rotation/ast";
 import { blmCycles, blmTriplecast } from "./rotation/blm";
@@ -283,7 +283,7 @@ function analyze(window: WindowReport, player: number) {
     // Job goals and findings (jobs/); undefined without rules for the job or below level 100.
     job: jobResult(window, row),
     // Keys of the job's rules matched against real logs; the others are checked on synthetic cases only.
-    jobVerified: JOB_RULES[row.abbreviation]?.verified ?? [],
+    jobVerified: verifiedKeys(row.abbreviation),
     // The gauge replay is the costliest part, so it runs only when a view reads it.
     get gauges() {
       gauges ??= { value: playerGauges(window, player) };
