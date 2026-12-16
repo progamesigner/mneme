@@ -37,6 +37,7 @@ import {
 import { type FightTrend, listFights } from "./trends";
 import BrandMark from "./ui/BrandMark.vue";
 import ProgressRing from "./ui/ProgressRing.vue";
+import { APP_VERSION } from "./version";
 
 const { t, locale } = useI18n();
 const { remaining } = useFormat();
@@ -462,6 +463,7 @@ onBeforeUnmount(() => {
         ></span
       >
       <span v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</span>
+      <span lang="en" class="version">{{ APP_VERSION }}</span>
     </p>
     <p lang="en" class="legal">
       FINAL FANTASY is a registered trademark of Square Enix Holdings Co., Ltd.
