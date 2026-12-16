@@ -90,9 +90,7 @@ export type WindowItem = Readonly<
 // Items that stream as their lines are read, before the next window item.
 type StreamItem = DeathItem | OutcomeItem | NameItem;
 export type LogItem =
-  | WindowItem
-  | StreamItem
-  | Exclude<JobSummaryItem, { type: "result" }>;
+  WindowItem | StreamItem | Exclude<JobSummaryItem, { type: "result" }>;
 
 // One pass over the log: decoded events feed every analysis's tracker; each window yields one item at its close,
 // deaths, outcomes and names stream as they are read. 21/22 lines outside every window are read too, since a

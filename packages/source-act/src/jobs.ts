@@ -90,8 +90,7 @@ export function* summarizeWithJobs(
 
 // Stat-layer input plus the 03 lines, in input order.
 export type JobInput =
-  | CombatInputItem
-  | Readonly<{ type: "combatant"; event: AddCombatant }>;
+  CombatInputItem | Readonly<{ type: "combatant"; event: AddCombatant }>;
 
 function* jobInputs(items: Iterable<AttributedItem>): Generator<JobInput> {
   const party = partyTracker();
