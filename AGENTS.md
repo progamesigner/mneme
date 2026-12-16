@@ -370,8 +370,12 @@ and Dark Arts lines, GNB Sonic Break and NIN Doton ticks, SGE pre-pull Kardia ta
 Shared rules done (apps/web/src/jobs/common/, keys `common.<rule>.*`, checks common:<rule>; audit in docs/architecture.md):
 aoe, swiftcast, utilities (with DisengageGcds), interrupts (23 cancels, ReportRow.cancels), positionals (21/22 flags high byte =
 bonus percent, PlayerCast/SkillRow bonusPercent), overheal (per direct heal rows). checks.py all: 367 runs, 0 bad; npm run check passes.
-Next step: the user tests the shared findings on a synthetic or real log; then merge common-1.4 to main, push, and tag v1.4.0 on request.
-Later versions: mobile 1.5, motion 1.6.
+1.4 shipped: v1.4.0 tagged and pushed, main deployed.
+1.5 mobile in progress on branch mobile-1.5 (worktree .worktrees/mobile, not pushed): bottom action bar (user decision), settings
+popover, touch sizes, stacked table cards, timeline pinch/pan, rotation anchor, worker crash recovery; decisions in
+docs/architecture.md 手機與平板（1.5）. Checks: npm run check, checks.py report (73 runs, 0 bad), private/browser/cdp-audit.mjs.
+Next step: the user tests on a phone (funnel); then merge to main and push on request.
+Later versions: motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr
 outside the sandbox). Funnel for the user: vite preview on 127.0.0.1:4175 with __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS set to the tailnet host,
