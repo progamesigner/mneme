@@ -2,6 +2,7 @@
 import { registerSW } from "virtual:pwa-register";
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -22,6 +23,7 @@ import {
 } from "./i18n";
 import { keepAnchorOnResize } from "./keep-anchor";
 import { memberNumbers } from "./members";
+import { createNav, type Place, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import { groupFiles } from "./report";
@@ -56,6 +58,8 @@ const view = ref<"files" | "session" | "pull">("files");
 const selected = ref<string>();
 // The member whose personal analysis is open; undefined shows the team overview.
 const person = ref<number>();
+// The death whose recap sheet is open on the pull page.
+const death = ref<number>();
 // Character names instead of player numbers; on unless turned off, and the choice is kept.
 const showNames = ref(readNames(localStore));
 watch(showNames, (show) => storeNames(show, localStore));
@@ -157,6 +161,7 @@ const showReport = (file?: number) => {
 const home = () => {
   view.value = "files";
   person.value = undefined;
+  death.value = undefined;
   scrollTo({ top: 0 });
 };
 
@@ -302,6 +307,7 @@ function clear() {
   partialPlayers = [];
   selected.value = undefined;
   person.value = undefined;
+  death.value = undefined;
   fileFilter.value = undefined;
   view.value = "files";
 }
@@ -342,9 +348,52 @@ watch(scheme, (value) => {
   );
   if (meta) applyScheme(value, meta, document.documentElement, localStore);
 });
+// Back and Forward move between the places of this page (see nav.ts).
+const place = computed<Place>(() =>
+  view.value === "pull"
+    ? {
+        view: "pull",
+        selected: selected.value,
+        person: person.value,
+        death: death.value,
+      }
+    : view.value === "session"
+      ? { view: "session", file: fileFilter.value }
+      : { view: "files" },
+);
+const nav = createNav(history, () => place.value);
+// Scroll and focus are read before the change renders (pre flush), so they belong to the place left.
+watch(place, () =>
+  nav.record(Math.round(scrollY), document.activeElement?.id || undefined),
+);
+const exists = (key: string | undefined) =>
+  key !== undefined &&
+  groups.value.some((g) => g.windows.some((w) => w.key === key));
+const onPop = async (event: PopStateEvent) => {
+  const entry = nav.restore(event.state);
+  if (!entry) return;
+  const p = entry.place;
+  // A window from before Clear or a reload is gone; the file list stands in for it.
+  const shown =
+    p.view === "pull" && !exists(p.selected) ? { view: "files" as const } : p;
+  view.value = shown.view;
+  if (shown.view === "pull") selected.value = shown.selected;
+  if (shown.view === "session") fileFilter.value = shown.file;
+  person.value = shown.person;
+  death.value = shown.death;
+  await nextTick();
+  if (!samePlace(place.value, p)) nav.sync();
+  await nextTick();
+  scrollTo({ top: entry.scroll });
+  const target =
+    (entry.focus && document.getElementById(entry.focus)) ||
+    document.querySelector<HTMLElement>("main");
+  target?.focus({ preventScroll: true });
+};
 let releaseAnchor = () => {};
 onMounted(() => {
   releaseAnchor = keepAnchorOnResize();
+  addEventListener("popstate", onPop);
   addEventListener("dragover", allow);
   addEventListener("drop", drop);
   addEventListener("storage", onStorage);
@@ -354,6 +403,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stop();
   releaseAnchor();
+  removeEventListener("popstate", onPop);
   removeEventListener("dragover", allow);
   removeEventListener("drop", drop);
   removeEventListener("storage", onStorage);
@@ -439,7 +489,7 @@ onBeforeUnmount(() => {
       {{ t("update.later") }}
     </button>
   </div>
-  <main :class="view">
+  <main :class="view" tabindex="-1">
     <HomeView
       v-if="view === 'files' || fights.length === 0"
       :entries="entries"
@@ -465,6 +515,7 @@ onBeforeUnmount(() => {
       <PullView
         v-if="current.status === 'summary'"
         v-model:person="person"
+        v-model:death="death"
         :window="current"
         :fight="fight"
         :fights="fights"
@@ -508,6 +559,10 @@ main {
   max-width: 1200px;
   margin: auto;
   padding: 24px clamp(12px, 3vw, 24px) 48px;
+  /* Focus lands on main after Back when the control used before is gone; it is a start point, not a control. */
+  &:focus {
+    outline: none;
+  }
 }
 main.pull {
   max-width: 1440px;

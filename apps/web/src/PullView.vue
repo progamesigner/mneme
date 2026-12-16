@@ -63,6 +63,8 @@ const closePerson = async () => {
   await nextTick();
   document.getElementById(`member-${player}`)?.focus();
 };
+// Back and Forward set the member from outside: the timeline follows.
+watch(person, (p) => timeline.value?.choose(p ?? "team"));
 // Another window keeps the member open when they are in it; the timeline resets its view, so choose again.
 watch(
   () => current.value.key,
@@ -81,8 +83,8 @@ const review = async (player: number | "team", span: Span) => {
   card?.scrollIntoView({ block: "start" });
   card?.focus({ preventScroll: true });
 };
-// The death whose recap sheet is open.
-const openDeath = ref<number>();
+// The death whose recap sheet is open; App keeps it so Back closes the sheet.
+const openDeath = defineModel<number | undefined>("death");
 const showDeath = (i: number) => {
   openDeath.value = i;
 };
