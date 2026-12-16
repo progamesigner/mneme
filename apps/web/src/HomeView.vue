@@ -107,11 +107,7 @@ const change = (i: number, key: "region" | "version", event: Event) =>
 
 <template>
   <div class="home">
-    <section
-      class="first"
-      :class="{ filled: entries.length > 0 }"
-      aria-labelledby="home-title"
-    >
+    <section class="first" aria-labelledby="home-title">
       <h1 id="home-title" class="visually-hidden">Mneme</h1>
       <div class="brand"><BrandMark hero /></div>
       <div class="drop">
@@ -345,15 +341,16 @@ const change = (i: number, key: "region" | "version", event: Event) =>
   gap: 56px;
 }
 /* The first screen: everything needed to start, centered between the bar and the fold. */
+/* A fixed top offset, not vertical centering: the file table then grows below the drop zone
+   instead of pushing the brand and the drop zone up when the first file arrives. */
 .first {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 20px;
   min-width: 0;
   min-height: calc(100dvh - 56px);
-  padding-block: 32px;
+  padding-block: clamp(32px, 18dvh, 200px) 32px;
 }
 /* Let the file table scroll inside its region instead of widening the column. */
 .first > * {
@@ -374,9 +371,6 @@ const change = (i: number, key: "region" | "version", event: Event) =>
   border-radius: calc(var(--r) + 4px);
   background: var(--panel);
   text-align: center;
-}
-.filled .drop {
-  padding-block: 24px;
 }
 .drop svg,
 .lock svg {
