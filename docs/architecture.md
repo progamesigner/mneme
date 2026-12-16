@@ -687,7 +687,7 @@
   - BRD 三團輔重疊時，伶牙俐齒的應有次數 = 視窗內玩家自己的施放打到的不同敵人數（至少 1；xivanalysis adjustExpectedBarrageIronJawsCount）。
     為此 `PlayerCast.enemies` 記下一次施放各行打到的非玩家目標（去重、依首次出現），`SkillRow.enemies` 依施放順序放；快速路徑與解碼路徑共用
     castTracker，兩者一致（隨機紀錄快照已更新）。三份紀錄沒有 100 級 BRD，只有合成測試。
-  - 沒有移植的評估：MNK 的位置技與 RiddleOfFire 內的必殺技評估、
+  - 沒有移植的模組與評估見下方「xivanalysis 模組盤點」；
     SCH 沒有視窗規則；BLM 的火階段循環與三連詠唱另外移植，見下。
   - 時間軸範圍輸入框顯示起點向下取整、終點向上取整的秒數，和範圍統計用的整秒區間一致。
   - 07 紀錄裡 DRK、MNK、PCT 各一場 100 級，也放進 Python 比對（34 個視窗，0 筆不一致），但只有一場，仍標未驗證。
@@ -769,6 +769,97 @@
   - 驗證：blm-expect.py 的 T、O 列（自己解析黑魔資料檔的 onGcd 與 castTime，自己讀 26/30）與 blm-check.mjs：1211 共 47 個視窗（40 個 3 發、5 個 2 發、
     1 個 1 發、1 個被覆蓋而延長成 5 發），大暴雪有增益 2、沒有增益 5，覆蓋 1；64 KiB 與 4097 B 都 0 筆不一致。改壞一列報 1 筆；
     狀態排在施放前、不略過即刻詠唱、不略過火苗的突變報 53、1、10 筆。
+
+### xivanalysis 模組盤點（7.3，1.4）
+
+逐一列出 xivanalysis 每個職業的 modules（不含 index、DISPLAY_ORDER、ActionTimeline、常數與資料檔），標出本專案的對應。BLU、BST 不在支援範圍。
+已移植 = 照該模組的規則重算並有測試；近似 = 用本專案的通用模型涵蓋同一件事，規則不同；略過 = 刻意不做（附原因）；未移植 = 還沒做；
+支援 = 只調整其他模組的輸入或只畫時間軸，本身沒有評估。
+
+共通類別（每個職業都依此判定，下面各職業不再重複）：
+
+- 已移植：Combos（combos.ts）、Procs 類（procs.ts，所有繼承 core Procs 的模組，含 RDM 五個、VPR 三個、WAR Infuriate、WHM 兩個、GNB Continuation、RPR Harpe）、
+  DoTs 類（dots.ts：AST Combust、BLM、BRD、DRG Debuffs、SAM Higanbana、SCH、SGE、WHM）、Gauge 類（gauges.ts 的量譜重播，例外見下）、
+  Defensives（含 BRD／MCH Mitigation、SMN RadiantAegis；defensiveUses）、Weaving（badWeaves）、AlwaysBeCasting（gcdIdle）、
+  Tincture：AST、BRD、DRK、GNB、MCH、PLD、RPR、SGE、VPR、WAR、WHM。
+- 近似：CooldownDowntime、OGCDDowntime、GeneralCDDowntime、oGCDs、oGCDCharges、Cooldowns → 通用冷卻延遲 cooldownUses（每個 20 秒以上的技能都看，
+  不照各模組的追蹤清單、首次使用時間與允許停機）。
+- 支援：CastTime、Fuka、Swiftscaled、GreasedLightning、IncreaseAttackSpeed（GCD 長度由 estimateGcdMs 從紀錄推算）、BLM Elements、
+  PetTimeline（MCH QueenTimeline、SCH Pets）、AST ArcanaTracking、MNK MasterfulBlitzStatistics、RiddleOfWind 模組本身、PCT Inspiration、
+  RDM Embolden、SAM Hagakure、VPR Snaps、AST Lightspeed（這幾個沒有建議或評估輸出）。
+- 未移植：AoEUsages、AoE、AoEChecker、MultiHitSkills（要每次施放的目標數；`PlayerCast.enemies` 已有資料）、Swiftcast、Utilities、Interrupts、
+  Positionals（要傷害行的加成百分比位元組，尚未解碼）、Overheal（治療已算估計溢補，但沒有照模組的建議門檻）、DisengageGcds（GNB LightningShot、WAR Tomahawk）。
+
+各職業（只列共通類別以外的模組）：
+
+- AST：已移植 Divination（視窗、出卡、光速）、Draw；未移植 DroppedDefensives、EarthlyStar、Helios（Horoscope）、Macrocosmos、Synastry。
+- BLM：已移植 RotationWatchdog、Triplecast（含 InstantCastUsageEvaluator）；未移植 Thunder（模組自己的建議；DoT 覆蓋率已由 dots.ts 涵蓋）、Leylines、HotBlizzard3Info。
+- BRD：已移植 BuffWindows（三團輔重疊、軍神的讚美歌、三個團輔、爆發藥）；略過 Coda、Repertoire、SoulVoice（量譜靠隨機觸發，無法由紀錄重建）；未移植 DriftingEa。
+- DNC：已移植 Technicalities 視窗（GCD 與技能數）、DirtyDancing 的舞步評估；略過 Gauge（隨機觸發）；
+  未移植 Technicalities 的 PooledFeathers、TimelyDevilment、LateStandard 評估，以及 DirtyDancing 的標準舞步與舞伴覆蓋率（95%）。
+- DRG：已移植 BattleLitany、LanceCharge、BloodOfTheDragon；未移植 Buffs（Power Surge 覆蓋率）、Tincture。
+- DRK：已移植 BloodWeapon、Delirium、EsteemWindow（100 級）；未移植 DarkArtsLost、Darkside、MPUsage、SaltAndDarkness。
+- GNB：已移植 NoMercy（NotesEvaluator 的規則併入視窗）；未移植 GnashingFang、Lionheart、SonicBreak。
+- MCH：已移植 Tincture（含 Reassemble 消耗）；未移植 Drift、Hypercharge、Reassemble（模組本身）、Wildfire、YassQueen。
+- MNK：已移植 RiddleOfFire 與 Brotherhood 的 GCD 數、Forms、PerfectBalance（含 Nadi）、Bookending、Revolution；略過 Chakra（量譜靠爆擊）；
+  未移植 RiddleOfFire 的 BlitzEvaluator 與 RiddleOfWindEvaluator、Brotherhood 的 Drift 與 Missed 評估。
+- NIN：已移植 KunaisBaneWindow；未移植 KunaisBaneUsage、Kassatsu、Ninjutsu、Raiju。
+- PCT：已移植 StarryMuse；未移植 Tincture。
+- PLD：已移植 FightOrFlight、Requiescat；未移植 Confiteor、RoyalAuthority。
+- RDM：已移植 Manafication（7.3 以前）；未移植 Dualcast、MeleeCombos。
+- RPR：已移植 ArcaneCircle、Enshroud；未移植 DeathsDesign、Drift（Gluttony）、Executioner、HarvestMoon、Reaver。
+- SAM：已移植 Meikyo；未移植 Buffs（Fugetsu、Fuka 覆蓋率）、Sen、Tincture。
+- SCH：沒有視窗模組；未移植 Aetherflow（模組自己的建議；量譜重播用自己的規則）、Tincture。
+- SGE：已移植 Zoe；未移植 Kardia。
+- SMN：已移植 SearingLight；未移植 Summons、Aetherflow、Physick、Slipstream。
+- VPR：已移植 Reawaken、SerpentsIre；未移植 Buffs、SerpentsTail、Vices。
+- WAR：未移植 SurgingTempest（覆蓋率）。
+- WHM：未移植 Thinair。
+
+### 1.4 範圍與分析架構（計畫）
+
+使用者在 2026-12-16 擴大 1.4 的範圍，盤點只是起點。1.4 要完成三件事：統計正確、共用的職業分析架構，以及全部 21 個戰鬥職業的 xivanalysis 模組與檢查規則。
+出發點是兩個問題：玩家想知道哪裡可以改善，以及 ACT 紀錄能證明什麼。比對的目標不是湊出 xivanalysis 或 FFLogs 的數字，因為兩者的來源、版本與定義可能不同。
+有差異時要寫明原因，並說明哪一邊有紀錄可以佐證。
+
+回歸案例：1211 紀錄第 9 場青龍（視窗起點第 354836 行，649.5 秒，基準 2fd4bbc）。使用者的截圖與查核數字如下，每項都要判斷實際機會，不能直接照抄：
+
+- 停機：目前只偵測到 1:06–1:33。2:38–3:13 八個人的 GCD 長空檔重疊。紀錄中，159.4 秒 青龍 4000ABD8 的 261 BNpcNameID 改變，接著詠唱雲蒸龍變（159.7–183.7 秒）；
+  青之大蛇在 159.5 秒變成 ModelStatus 0；4000ABBA 到 186.3 秒才由 34 變回可選取；186.2 秒大蛇被 04 移除，191.6 秒出現新的大蛇。
+  現在的停機只讀 34，沒有解碼 261、04、23，所以抓不到這段。全隊停手只能當線索，不能當證據。
+- 分母：BLM 運轉率 87%、空轉 84.235 秒，xivanalysis 是 91.12%、15.31 秒，另有取消 6.24 秒。PLD 87%、86.271 秒，xivanalysis 是 91.63%、34.14 秒，另有插入過多 2.81 秒。
+  冷卻可用次數目前按全長計算。PLD 償贖劍與厄運流轉各 18/22（對照 18/19），絕對統治 10/11（10/10），聖光幕簾 4/8（4/6），壁壘 1/8（1/7）。
+- PLD：王權劍後續的贖罪劍 20/20、祈告劍 18/20、葬送劍 18/20，合計 93.33%；Divine Might 19/26（聖靈 16、聖環 3），兩個目標 94%。
+  戰逃反應少 4 個 GCD；三下組、能力技、核心組各缺 11/17/1。若把 10:37 被截尾的那一輪算進去，是 14/20/1，與對照相同。
+  安魂祈禱 10 輪正確、忠義溢出 865、插入過多 1 次都吻合。戰逃 18/20 裡有幾次晚了 9–15 秒，要分開「有用」與「準時對齊」。
+- BLM：悖論覆蓋 3 次（2:12、2:28、5:41）；ACT 23 取消 4 次（5:38 大暴雪、7:18 大暴雪、7:19 超暴雪、9:10 耀星），不推定取消原因。
+  少絕望 1、靈極魂 3（uptimeSouls 已算但沒有顯示，先核對停機）、AoE 誤用 2；最嚴重的錯誤不能蓋掉其他問題。
+  DoT 74.7%（對照 100%），要核對每個目標的存活時間、無敵、浪費的時間與小怪。火循環 2:28、5:03、6:50 三輪吻合。
+
+使用者決定（2026-12-16）：照下面的架構改；主要分母用可行動時間，另附全長算法的數字與差異原因；解碼 23、04 與 261（261 只讀敵人的 ModelStatus、BNpcNameID，並回報速度變化）。
+
+架構（由第一性原理推導，尚未實作）：
+
+1. 事實層（source-act）：照紀錄順序提供施放（21/22）、取消（23，待解碼）、狀態（26/30）、敵人生命週期（03/04，以及 261 的 ModelStatus、BNpcNameID，待解碼）、
+   可選取（34）、詠唱（20）、死亡、MP 與 HP。同一毫秒的先後照行號，各規則不自行另訂順序。
+2. 共用計算層（web，與職業無關）：
+   - 時間範圍：每場 [開始, 結束]；結束時還沒跑完的週期標成截尾，同時列出「含截尾」與「不含截尾」兩種數字。
+   - 不可行動區段：玩家倒地；沒有可打的敵人（生命週期、可選取、無敵狀態、轉場）。每段附原因與信心（有紀錄佐證或只是推測）。
+     所有分母都用同一個函式取得「可行動時間」：運轉率、空轉、插入過多、取消、冷卻可用次數、DoT 與增益覆蓋率。另外保留全長的數字，方便和 xivanalysis 對照。
+   - 冷卻機會：每個技能（或共用組）從第一次可用開始（開場偏移），依等級、特性、充能、減 CD 建模；在可行動時間內累計可用次數；
+     「有用到」和「準時」分開算（延遲幾秒）；保留技能與防禦技能另有使用機會的定義。
+   - 資源帳：量譜、觸發、層數與狀態一律用「產生／消耗／過期／覆蓋」事件記錄，每一筆都帶時間，可以跳回時間軸。
+3. 職業規則層：每條規則宣告式地寫成資料加小函式，輸出 Finding，不直接產生畫面。
+4. Finding 契約：職業、規則 key、嚴重度（重大／中等／輕微）、時間或區段、依據（事件參照）、影響（少幾個 GCD 或估計的威力）、
+   下次怎麼做（訊息 key）、信心（已驗證／估計／缺資料）、達成數與機會數、對應的 xivanalysis 模組。缺資料時不給建議，只列出缺什麼。
+5. 呈現層：個人頁列出職業的目標清單與達成率，按嚴重度與影響排序的具體建議，次要問題可以切換顯示；每條建議都附時間、依據、影響、下次怎麼做，
+   並能跳回時間軸。時間軸要補完整技能順序、GCD 延遲明細、23 取消、資源與狀態軌道、技能圖示與局部放大。現有 playerAdvice（死亡、空轉、傷害冷卻）併入 Finding。
+
+工作順序：(1) 統計正確（停機模型、23 取消、共用分母、冷卻機會），以回歸案例為驗收；(2) Finding 契約、建議排序與介面；
+(3) PLD、BLM 照上面的案例完成；(4) 其他有 100 級實際紀錄的職業（MCH、SGE、RPR、WHM、SAM、DRG、WAR、RDM），
+再做只有合成資料的職業（GNB、DRK、MNK、NIN、PCT、SMN、VPR、AST、DNC、BRD、SCH）。
+每個職業、每條規則都在「xivanalysis 模組盤點」追蹤五項：實作、顯示、測試（正例／反例／不該警告／邊界）、實際紀錄交叉核對、有意的差異；缺資料的列出限制。
+盤點補上原本漏列的 Tincture：BLM、DNC、RDM、SMN 也直接用 core Tincture（只有表格，沒有評估）。
 
 ### 介面語言與技能名稱（1.1）
 

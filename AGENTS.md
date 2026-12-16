@@ -340,8 +340,18 @@ MNK forms, Perfect Balance, nadi, bookending (rotation/mnk.ts; private/review/ru
 DNC dances (rotation/dnc.ts, DirtyDancing): synthetic tests only.
 DRK Esteem (rotation/drk.ts; private/review/run-drk.sh): 0 mismatches on the one 07 pull (5 windows).
 BRD Iron Jaws per enemy hit (PlayerCast.enemies, SkillRow.enemies): synthetic only.
-Unported evaluators: MNK positionals and the Riddle of Fire blitz evaluator.
-Next step: ask the user whether 1.4 is complete; if so, do a remote browser pass over the job checks panel and tag v1.4.0 on request.
+Full xivanalysis module audit (per job: ported, approximated, skipped with reason, unported, support): docs/architecture.md
+"xivanalysis 模組盤點". Home page tagline removed (BrandMark has no tagline prop now).
+Synthetic five-job feeder: private/browser/gen-jobs.py <out.js> [out.log] (AST, MNK, DNC, DRK + pet, BRD with mistakes).
+Funnel for the user may still be up: preview terminal "funnel-preview" serving a copy of dist from the old session's scratchpad,
+tailscale funnel --https=8443; close with `tailscale funnel --https=8443 off` and stop that terminal when the user is done.
+Scope widened (user, 2026-12-16): statistics correctness, a shared job-analysis layer (Finding contract) and every xivanalysis module
+for all 21 jobs; plan, regression case (1211 pull at line 354836, 649.5 s) and work order in docs/architecture.md "1.4 範圍與分析架構".
+The user picked these ports: missing Tinctures (DRG/PCT/SAM/SCH, plus BLM/DNC/RDM/SMN, which the audit missed), DRG/SAM/VPR Buffs
+(DRG also counts bad Life Surge consumers), WAR SurgingTempest. Not started: they wait for the Finding contract.
+User confirmed the architecture, the active-time denominator (full-length figure shown beside it) and decoding 23/04/261.
+Next step: decode 23, 04 and 261 (ModelStatus, BNpcNameID) and add a failing test for the
+downtime that 青龍's 雲蒸龍變 phase (159.4-186.3 s in that pull) should give. v1.4.0 waits until the plan is done.
 Later versions: mobile 1.5, motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr
