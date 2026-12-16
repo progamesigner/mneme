@@ -31,3 +31,14 @@ GitHub Actions 用 `.github/workflows/deploy.yaml` 部署：每次 push 都會�
 - [接手入口與下一項工作](AGENTS.md)
 - [使用流程、版本與驗收](docs/product.md)
 - [資料流、技術選型與測試](docs/architecture.md)
+
+## 授權
+
+本專案的 [MIT 授權](LICENSE) 只適用於 Mneme 的原創程式碼。第三方內容沿用各自的授權。
+
+- cactbot 採用 [Apache-2.0](third-party/cactbot/LICENSE)。[職業縮寫表](packages/source-act/src/job-abbreviations.ts)和[團隊增益表](packages/source-act/src/party-buffs.ts)的檔頭保留了著作權聲明，並列出來源和 Mneme 做的修改。
+- xivanalysis 採用 [MIT 授權](third-party/xivanalysis/LICENSE)。
+
+《FINAL FANTASY XIV》的遊戲資料與素材（包括技能名稱、圖示、冷卻時間和充能次數）不在本專案的 MIT 授權範圍內。詳見[資料來源與素材使用規範](third-party/xivapi/README.md)。
+
+© SQUARE ENIX
