@@ -124,13 +124,13 @@ const level = computed(() => props.analysis.row.level ?? 100);
         </li>
       </ol>
       <h3 class="sub">{{ t("jobResult.goals") }}</h3>
-      <ScrollRegion :label="t('jobResult.goals')">
+      <ScrollRegion cards :label="t('jobResult.goals')">
         <table class="data">
           <tbody>
             <tr v-for="x in goals" :key="x.id">
               <th scope="row">{{ x.title }}</th>
-              <td class="num">{{ x.value }}</td>
-              <td>
+              <td :data-label="t('table.value')" class="num">{{ x.value }}</td>
+              <td :data-label="t('table.result')">
                 <span
                   v-if="x.state !== 'observed'"
                   class="tag"

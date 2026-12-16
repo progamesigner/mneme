@@ -183,7 +183,7 @@ const toTimeline = () => {
             <span>{{ t("deaths.chartEnd") }}</span>
           </figcaption>
         </figure>
-        <ScrollRegion :label="t('deaths.window')">
+        <ScrollRegion cards :label="t('deaths.window')">
           <table class="data recap">
             <thead>
               <tr>
@@ -199,12 +199,18 @@ const toTimeline = () => {
                 :key="j"
                 :class="{ bad: lethal(e) }"
               >
-                <td class="num muted">{{ (e.offsetMs / 1000).toFixed(1) }}</td>
-                <td>
+                <th
+                  scope="row"
+                  :data-label="t('deaths.offset')"
+                  class="num muted"
+                >
+                  {{ (e.offsetMs / 1000).toFixed(1) }}
+                </th>
+                <td :data-label="t('deaths.skill')">
                   {{ recapName(e) }}
                   <small>{{ sourceText(e.source) }}</small>
                 </td>
-                <td class="num">
+                <td :data-label="t('deaths.value')" class="num">
                   <span v-if="e.damage > 0" class="damage"
                     >−{{ number(e.damage) }}</span
                   >
@@ -215,7 +221,7 @@ const toTimeline = () => {
                     t("deaths.lethal")
                   }}</span>
                 </td>
-                <td>
+                <td :data-label="t('deaths.hp')">
                   <ShareMeter
                     v-if="e.hp !== undefined && e.maxHp"
                     :value="e.hp / e.maxHp"

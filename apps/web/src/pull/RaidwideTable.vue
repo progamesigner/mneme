@@ -23,7 +23,7 @@ const coverText = (r: RaidwideReport) =>
   <p v-if="window.raidwides.length === 0" class="note empty">
     {{ t("raidwide.none") }}
   </p>
-  <ScrollRegion v-else :label="t('raidwide.title')">
+  <ScrollRegion cards v-else :label="t('raidwide.title')">
     <table class="data">
       <thead>
         <tr>
@@ -51,12 +51,14 @@ const coverText = (r: RaidwideReport) =>
               {{ elapsed(r.offsetMs) }}
             </button>
           </th>
-          <td>
+          <td :data-label="t('raidwide.action')">
             {{ skillName(r.actionId, r.action) }}
             <small>{{ t("raidwide.hitCount", { n: r.hit }) }}</small>
           </td>
-          <td class="num">{{ number(r.damage / r.hit) }}</td>
-          <td>
+          <td :data-label="t('raidwide.average')" class="num">
+            {{ number(r.damage / r.hit) }}
+          </td>
+          <td :data-label="t('raidwide.lowest')">
             <ShareMeter
               v-if="r.lowest !== undefined"
               :value="Math.max(0, r.lowest)"
@@ -68,7 +70,7 @@ const coverText = (r: RaidwideReport) =>
             >
             <span v-else class="muted">—</span>
           </td>
-          <td>
+          <td :data-label="t('raidwide.cover')">
             <span class="visually-hidden">{{ coverText(r) }}</span>
             <span class="cover" aria-hidden="true">
               <span v-if="r.unmitigated" class="tag bad">{{

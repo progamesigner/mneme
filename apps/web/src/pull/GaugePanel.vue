@@ -61,7 +61,11 @@ const view = computed(() => {
     </template>
     <p v-if="!view" class="note">{{ t("person.noGauge") }}</p>
     <template v-else>
-      <ScrollRegion v-if="view.rows.length" :label="t('person.gaugeTitle')">
+      <ScrollRegion
+        cards
+        v-if="view.rows.length"
+        :label="t('person.gaugeTitle')"
+      >
         <table class="data">
           <thead>
             <tr>
@@ -78,10 +82,18 @@ const view = computed(() => {
                 {{ g.name }}
                 <small v-if="g.note">{{ g.note }}</small>
               </th>
-              <td class="num">{{ g.generated }}</td>
-              <td class="num">{{ g.spent }}</td>
-              <td class="num" :class="{ over: g.over }">{{ g.wasted }}</td>
-              <td>
+              <td :data-label="t('person.generated')" class="num">
+                {{ g.generated }}
+              </td>
+              <td :data-label="t('person.spent')" class="num">{{ g.spent }}</td>
+              <td
+                :data-label="t('person.wasted')"
+                class="num"
+                :class="{ over: g.over }"
+              >
+                {{ g.wasted }}
+              </td>
+              <td :data-label="t('person.wasteTimes')">
                 <span v-if="g.times.length" class="times">
                   <button
                     v-for="at in g.times"

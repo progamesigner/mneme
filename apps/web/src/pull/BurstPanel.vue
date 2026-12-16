@@ -46,7 +46,7 @@ const cell = (c: BurstCell) => {
       {{ t("burst.none") }}
     </p>
     <template v-else>
-      <ScrollRegion :label="t('burst.title')">
+      <ScrollRegion cards :label="t('burst.title')">
         <table class="data">
           <thead>
             <tr>
@@ -69,10 +69,25 @@ const cell = (c: BurstCell) => {
                   {{ elapsed(r.fromMs) }}
                 </button>
               </th>
-              <td v-for="(c, i) in r.cells" :key="i" :class="cell(c).tone">
+              <td
+                :data-label="
+                  table.statuses[i]?.actionId
+                    ? skillName(
+                        table.statuses[i].actionId,
+                        table.statuses[i].name,
+                      )
+                    : table.statuses[i]?.name
+                "
+                v-for="(c, i) in r.cells"
+                :key="i"
+                :class="cell(c).tone"
+              >
                 {{ cell(c).text }}
               </td>
-              <td :class="r.potion.kind === 'hit' ? 'good' : 'muted'">
+              <td
+                :data-label="t('burst.potionColumn')"
+                :class="r.potion.kind === 'hit' ? 'good' : 'muted'"
+              >
                 {{
                   r.potion.kind === "hit" ? `✓ ${elapsed(r.potion.atMs)}` : "—"
                 }}

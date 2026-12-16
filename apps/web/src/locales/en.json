@@ -1,4 +1,10 @@
 {
+  "table": {
+    "value": "Value",
+    "result": "Result",
+    "sort": "Sort by",
+    "direction": "Sort direction"
+  },
   "title": "Mneme · Combat Review",
   "settings": {
     "scheme": "Appearance",

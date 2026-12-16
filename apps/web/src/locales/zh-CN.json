@@ -1,4 +1,10 @@
 {
+  "table": {
+    "value": "数值",
+    "result": "结果",
+    "sort": "排序字段",
+    "direction": "排序方向"
+  },
   "title": "Mneme · 战斗复盘",
   "settings": {
     "scheme": "外观",

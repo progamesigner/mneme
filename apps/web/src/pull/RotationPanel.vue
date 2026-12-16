@@ -117,7 +117,11 @@ const jump = (fromMs: number, toMs: number) =>
         />
       </div>
       <div class="pair">
-        <ScrollRegion v-if="idle.gaps.length" :label="t('person.longestGaps')">
+        <ScrollRegion
+          cards
+          v-if="idle.gaps.length"
+          :label="t('person.longestGaps')"
+        >
           <table class="data">
             <thead>
               <tr>
@@ -128,7 +132,7 @@ const jump = (fromMs: number, toMs: number) =>
             </thead>
             <tbody>
               <tr v-for="g in idle.gaps" :key="g.offsetMs">
-                <td>
+                <th scope="row" :data-label="t('person.longestGaps')">
                   <button
                     type="button"
                     class="time"
@@ -137,9 +141,11 @@ const jump = (fromMs: number, toMs: number) =>
                   >
                     {{ elapsed(g.offsetMs) }}
                   </button>
+                </th>
+                <td :data-label="t('person.length')" class="num">
+                  {{ seconds(g.idleMs) }}
                 </td>
-                <td class="num">{{ seconds(g.idleMs) }}</td>
-                <td class="muted wrap">
+                <td :data-label="t('person.during')" class="muted wrap">
                   {{
                     during(g.offsetMs, g.idleMs) ||
                     (g.long ? t("person.maybeMechanic") : "—")
@@ -149,7 +155,7 @@ const jump = (fromMs: number, toMs: number) =>
             </tbody>
           </table>
         </ScrollRegion>
-        <ScrollRegion v-if="weaves.bad.length" :label="t('weave.title')">
+        <ScrollRegion cards v-if="weaves.bad.length" :label="t('weave.title')">
           <table class="data">
             <thead>
               <tr>
@@ -160,7 +166,7 @@ const jump = (fromMs: number, toMs: number) =>
             </thead>
             <tbody>
               <tr v-for="b in weaves.bad" :key="b.fromMs">
-                <td>
+                <th scope="row" :data-label="t('person.weaveAt')">
                   <button
                     type="button"
                     class="time"
@@ -169,9 +175,13 @@ const jump = (fromMs: number, toMs: number) =>
                   >
                     {{ elapsed(b.fromMs) }}
                   </button>
+                </th>
+                <td :data-label="t('person.weaves')" class="num">
+                  {{ b.weaves }} / {{ b.allowed }}
                 </td>
-                <td class="num">{{ b.weaves }} / {{ b.allowed }}</td>
-                <td class="num">{{ seconds(b.delayMs) }}</td>
+                <td :data-label="t('person.delay')" class="num">
+                  {{ seconds(b.delayMs) }}
+                </td>
               </tr>
             </tbody>
           </table>

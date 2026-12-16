@@ -73,7 +73,7 @@ const cooldowns = computed(() =>
         <p v-if="cooldowns.length === 0" class="note">
           {{ t("cooldown.none") }}
         </p>
-        <ScrollRegion v-else :label="t('cooldown.title')">
+        <ScrollRegion cards v-else :label="t('cooldown.title')">
           <table class="data">
             <thead>
               <tr>
@@ -98,7 +98,7 @@ const cooldowns = computed(() =>
                     </span>
                   </span>
                 </th>
-                <td class="num">
+                <td :data-label="t('person.usedOf')" class="num">
                   {{ c.uses }} / {{ c.possible }}
                   <InfoTip
                     v-if="c.uncertain"
@@ -110,7 +110,7 @@ const cooldowns = computed(() =>
                     {{ t("cooldown.base") }}
                   </InfoTip>
                 </td>
-                <td>
+                <td :data-label="t('person.held')">
                   <ShareMeter
                     :value="c.share"
                     :tone="tone(c.share)"
@@ -151,7 +151,7 @@ const cooldowns = computed(() =>
         <p v-if="analysis.defensives.length === 0" class="note">
           {{ t("person.noDefensive") }}
         </p>
-        <ScrollRegion v-else :label="t('person.defensiveTitle')">
+        <ScrollRegion cards v-else :label="t('person.defensiveTitle')">
           <table class="data">
             <thead>
               <tr>
@@ -168,10 +168,14 @@ const cooldowns = computed(() =>
                     {{ skillName(d.actionId, d.name) }}
                   </span>
                 </th>
-                <td class="num" :class="{ muted: d.uses === 0 }">
+                <td
+                  :data-label="t('person.usedOf')"
+                  class="num"
+                  :class="{ muted: d.uses === 0 }"
+                >
                   {{ d.uses }} / {{ d.possible ?? "—" }}
                 </td>
-                <td class="muted wrap">
+                <td :data-label="t('person.useTimes')" class="muted wrap">
                   {{ list(d.times.map((at) => elapsed(at))) || "—" }}
                 </td>
               </tr>

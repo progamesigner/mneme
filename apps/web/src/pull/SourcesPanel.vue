@@ -111,7 +111,7 @@ const effects = computed(() =>
       <summary>
         {{ t("person.allSkills", { n: row.skills.length }, row.skills.length) }}
       </summary>
-      <ScrollRegion :label="t('person.skillsTitle')">
+      <ScrollRegion cards :label="t('person.skillsTitle')">
         <table class="data">
           <thead>
             <tr>
@@ -135,15 +135,19 @@ const effects = computed(() =>
                   {{ name(k) }}
                 </span>
               </th>
-              <td>
+              <td :data-label="t('person.type')">
                 <span class="tag" :class="{ accent: k.kind === 'gcd' }">{{
                   kindText(k.kind)
                 }}</span>
               </td>
-              <td class="muted">{{ recastText(k) }}</td>
-              <td class="num">{{ k.casts }}</td>
-              <td class="num">{{ k.damage ? number(k.damage) : "—" }}</td>
-              <td>
+              <td :data-label="t('person.baseRecast')" class="muted">
+                {{ recastText(k) }}
+              </td>
+              <td :data-label="t('person.casts')" class="num">{{ k.casts }}</td>
+              <td :data-label="t('person.damage')" class="num">
+                {{ k.damage ? number(k.damage) : "—" }}
+              </td>
+              <td :data-label="t('person.share')">
                 <ShareMeter
                   v-if="k.damage"
                   :value="share(k.damage)"
@@ -155,7 +159,9 @@ const effects = computed(() =>
                 >
                 <span v-else class="muted">—</span>
               </td>
-              <td class="num">{{ k.heal ? number(k.heal) : "—" }}</td>
+              <td :data-label="t('person.heal')" class="num">
+                {{ k.heal ? number(k.heal) : "—" }}
+              </td>
             </tr>
           </tbody>
         </table>

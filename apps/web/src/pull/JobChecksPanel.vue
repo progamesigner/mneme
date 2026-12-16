@@ -167,7 +167,7 @@ const titleOf = (r: RuleResult) =>
         <p v-if="r.windows.length === 0" class="note">
           {{ t("rotation.noWindow", { name: titleOf(r) }) }}
         </p>
-        <ScrollRegion v-else :label="titleOf(r)">
+        <ScrollRegion cards v-else :label="titleOf(r)">
           <table class="data">
             <thead>
               <tr>
@@ -205,6 +205,7 @@ const titleOf = (r: RuleResult) =>
                   }}</span>
                 </th>
                 <td
+                  :data-label="'GCD'"
                   v-if="w.gcds"
                   class="num"
                   :class="tone(w.gcds, w.state === 'counted')"
@@ -212,6 +213,7 @@ const titleOf = (r: RuleResult) =>
                   {{ w.gcds.actual }} / {{ w.gcds.expected }}
                 </td>
                 <td
+                  :data-label="t('rotation.wrong')"
                   v-if="w.wrong !== undefined"
                   class="num"
                   :class="
@@ -221,6 +223,9 @@ const titleOf = (r: RuleResult) =>
                   {{ w.wrong }}
                 </td>
                 <td
+                  :data-label="
+                    r.rule.expect?.[i] ? groupName(r.rule.expect[i]) : ''
+                  "
                   v-for="(g, i) in w.groups"
                   :key="i"
                   class="num"
@@ -246,7 +251,7 @@ const titleOf = (r: RuleResult) =>
       <p v-if="combos.length === 0" class="note">
         {{ t("rotation.combo.clean") }}
       </p>
-      <ScrollRegion v-else :label="t('rotation.combo.title')">
+      <ScrollRegion cards v-else :label="t('rotation.combo.title')">
         <table class="data">
           <thead>
             <tr>
@@ -273,9 +278,15 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(c.at) }}
                 </button>
               </th>
-              <td>{{ t(`rotation.combo.type.${c.type}`) }}</td>
-              <td>{{ skillName(c.actionId, "") }}</td>
-              <td class="muted">{{ c.chain.length ? names(c.chain) : "—" }}</td>
+              <td :data-label="t('rotation.combo.issue')">
+                {{ t(`rotation.combo.type.${c.type}`) }}
+              </td>
+              <td :data-label="t('rotation.combo.action')">
+                {{ skillName(c.actionId, "") }}
+              </td>
+              <td :data-label="t('rotation.combo.chain')" class="muted">
+                {{ c.chain.length ? names(c.chain) : "—" }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -294,7 +305,7 @@ const titleOf = (r: RuleResult) =>
       <p v-if="procs.rows.length === 0" class="note">
         {{ t("rotation.proc.none") }}
       </p>
-      <ScrollRegion v-else :label="t('rotation.proc.title')">
+      <ScrollRegion cards v-else :label="t('rotation.proc.title')">
         <table class="data">
           <thead>
             <tr>
@@ -312,19 +323,35 @@ const titleOf = (r: RuleResult) =>
           <tbody>
             <tr v-for="r in procs.rows" :key="r.statusId">
               <th scope="row">{{ procName(r.statusId) }}</th>
-              <td class="num">{{ r.gained }}</td>
-              <td class="num">{{ r.used }}</td>
-              <td class="num" :class="r.dropped > 0 ? 'warn' : 'muted'">
+              <td :data-label="t('rotation.proc.gained')" class="num">
+                {{ r.gained }}
+              </td>
+              <td :data-label="t('rotation.proc.used')" class="num">
+                {{ r.used }}
+              </td>
+              <td
+                :data-label="t('rotation.proc.type.dropped')"
+                class="num"
+                :class="r.dropped > 0 ? 'warn' : 'muted'"
+              >
                 {{ r.dropped }}
               </td>
-              <td class="num" :class="r.overwritten > 0 ? 'warn' : 'muted'">
+              <td
+                :data-label="t('rotation.proc.type.overwritten')"
+                class="num"
+                :class="r.overwritten > 0 ? 'warn' : 'muted'"
+              >
                 {{ r.overwritten }}
               </td>
             </tr>
           </tbody>
         </table>
       </ScrollRegion>
-      <ScrollRegion v-if="procs.issues.length" :label="t('rotation.proc.list')">
+      <ScrollRegion
+        cards
+        v-if="procs.issues.length"
+        :label="t('rotation.proc.list')"
+      >
         <table class="data">
           <thead>
             <tr>
@@ -351,9 +378,15 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(p.at) }}
                 </button>
               </th>
-              <td>{{ procName(p.statusId) }}</td>
-              <td>{{ t(`rotation.proc.type.${p.type}`) }}</td>
-              <td class="num">{{ p.lost }}</td>
+              <td :data-label="t('rotation.proc.name')">
+                {{ procName(p.statusId) }}
+              </td>
+              <td :data-label="t('rotation.combo.issue')">
+                {{ t(`rotation.proc.type.${p.type}`) }}
+              </td>
+              <td :data-label="t('rotation.proc.lost')" class="num">
+                {{ p.lost }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -369,7 +402,7 @@ const titleOf = (r: RuleResult) =>
           })
         }}</small>
       </h3>
-      <ScrollRegion :label="t('rotation.dot.title')">
+      <ScrollRegion cards :label="t('rotation.dot.title')">
         <table class="data">
           <thead>
             <tr>
@@ -383,12 +416,22 @@ const titleOf = (r: RuleResult) =>
           <tbody>
             <tr v-for="r in dots.rows" :key="r.statusId">
               <th scope="row">{{ skillName(r.actionId, "") }}</th>
-              <td class="num">{{ pct(r.uptime) }}</td>
-              <td class="num" :class="r.clipPerMinute > 0 ? 'warn' : 'muted'">
+              <td :data-label="t('rotation.dot.uptime')" class="num">
+                {{ pct(r.uptime) }}
+              </td>
+              <td
+                :data-label="t('rotation.dot.clip')"
+                class="num"
+                :class="r.clipPerMinute > 0 ? 'warn' : 'muted'"
+              >
                 {{ (r.clipPerMinute / 1000).toFixed(1) }}
               </td>
-              <td class="num">{{ r.applications }}</td>
-              <td class="num">{{ r.targets }}</td>
+              <td :data-label="t('rotation.dot.applied')" class="num">
+                {{ r.applications }}
+              </td>
+              <td :data-label="t('rotation.dot.targets')" class="num">
+                {{ r.targets }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -411,7 +454,7 @@ const titleOf = (r: RuleResult) =>
       <p v-if="flagged.length === 0" class="note">
         {{ t("rotation.blm.none") }}
       </p>
-      <ScrollRegion v-else :label="t('rotation.blm.title')">
+      <ScrollRegion cards v-else :label="t('rotation.blm.title')">
         <table class="data">
           <thead>
             <tr>
@@ -439,19 +482,31 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(c.start) }}
                 </button>
               </th>
-              <td>
+              <td :data-label="t('rotation.blm.reason')">
                 {{ blmReason(c.error) }}
                 <span v-if="c.start === lastStart" class="tag">{{
                   t("rotation.blm.last")
                 }}</span>
               </td>
-              <td class="num" :class="blmTone(c.fire4)">
+              <td
+                :data-label="skillName(3577, '')"
+                class="num"
+                :class="blmTone(c.fire4)"
+              >
                 {{ blmCount(c.fire4) }}
               </td>
-              <td class="num" :class="blmTone(c.despair)">
+              <td
+                :data-label="skillName(16505, '')"
+                class="num"
+                :class="blmTone(c.despair)"
+              >
                 {{ blmCount(c.despair) }}
               </td>
-              <td class="num" :class="blmTone(c.flareStar)">
+              <td
+                :data-label="skillName(36989, '')"
+                class="num"
+                :class="blmTone(c.flareStar)"
+              >
                 {{ blmCount(c.flareStar) }}
               </td>
             </tr>
@@ -474,6 +529,7 @@ const titleOf = (r: RuleResult) =>
         }}</small>
       </h3>
       <ScrollRegion
+        cards
         v-if="triplecast.windows.length"
         :label="skillName(7421, '')"
       >
@@ -504,8 +560,15 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(w.start) }}
                 </button>
               </th>
-              <td>{{ names(w.actions) }}</td>
-              <td :class="w.blizzard3 ? tone3[w.blizzard3] : 'muted'">
+              <td :data-label="t('rotation.triplecast.spells')">
+                {{ names(w.actions) }}
+              </td>
+              <td
+                :data-label="
+                  t('rotation.triplecast.b3', { b3: skillName(154, '') })
+                "
+                :class="w.blizzard3 ? tone3[w.blizzard3] : 'muted'"
+              >
                 {{
                   w.blizzard3
                     ? t(`rotation.triplecast.verdict.${w.blizzard3}`)
@@ -529,21 +592,25 @@ const titleOf = (r: RuleResult) =>
           })
         }}</small>
       </h3>
-      <ScrollRegion :label="t('rotation.mnk.title')">
+      <ScrollRegion cards :label="t('rotation.mnk.title')">
         <table class="data">
           <tbody>
             <tr v-for="i in mnkItems" :key="i.key">
               <th scope="row">
                 {{ t(`rotation.mnk.item.${i.key}`, mnkNames) }}
               </th>
-              <td class="num" :class="i.bad ? 'warn' : 'muted'">
+              <td
+                :data-label="t('table.value')"
+                class="num"
+                :class="i.bad ? 'warn' : 'muted'"
+              >
                 {{ i.text }}
               </td>
             </tr>
           </tbody>
         </table>
       </ScrollRegion>
-      <ScrollRegion v-if="mnk.balances.length" :label="mnkNames.pb">
+      <ScrollRegion cards v-if="mnk.balances.length" :label="mnkNames.pb">
         <table class="data">
           <thead>
             <tr>
@@ -571,10 +638,18 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(b.at) }}
                 </button>
               </th>
-              <td class="num" :class="b.used < b.stacks ? 'warn' : 'good'">
+              <td
+                :data-label="t('rotation.mnk.used')"
+                class="num"
+                :class="b.used < b.stacks ? 'warn' : 'good'"
+              >
                 {{ b.used }} / {{ b.stacks }}
               </td>
-              <td class="num" :class="b.bads ? 'warn' : 'muted'">
+              <td
+                :data-label="mnkNames.shift"
+                class="num"
+                :class="b.bads ? 'warn' : 'muted'"
+              >
                 {{ b.bads }}
               </td>
             </tr>
@@ -595,7 +670,11 @@ const titleOf = (r: RuleResult) =>
           })
         }}</small>
       </h3>
-      <ScrollRegion v-if="esteem.length" :label="t('rotation.esteem.title')">
+      <ScrollRegion
+        cards
+        v-if="esteem.length"
+        :label="t('rotation.esteem.title')"
+      >
         <table class="data">
           <thead>
             <tr>
@@ -631,6 +710,7 @@ const titleOf = (r: RuleResult) =>
                 }}</span>
               </th>
               <td
+                :data-label="skillName(Number(k), '')"
                 v-for="(n, k) in w.uses"
                 :key="k"
                 class="num"
@@ -660,6 +740,7 @@ const titleOf = (r: RuleResult) =>
         >
       </h3>
       <ScrollRegion
+        cards
         v-if="dances.some((d) => danceIssues(d).length)"
         :label="t('rotation.dance.title')"
       >
@@ -691,12 +772,12 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(d.at) }}
                 </button>
               </th>
-              <td>
+              <td :data-label="t('rotation.dance.dance')">
                 {{ skillName(d.step, "") }} →
                 {{ d.finish ? skillName(d.finish, "") : "—" }}
                 ({{ t("rotation.dance.moves", { n: d.moves }, d.moves) }})
               </td>
-              <td class="warn">
+              <td :data-label="t('rotation.blm.reason')" class="warn">
                 {{
                   danceIssues(d)
                     .map((k) => t(`rotation.dance.issue.${k}`))
@@ -728,6 +809,7 @@ const titleOf = (r: RuleResult) =>
         >
       </h3>
       <ScrollRegion
+        cards
         v-if="ast.divination.length"
         :label="t('rotation.ast.title')"
       >
@@ -758,10 +840,17 @@ const titleOf = (r: RuleResult) =>
                   {{ elapsed(w.fromMs) }}
                 </button>
               </th>
-              <td class="num" :class="w.cards < 2 ? 'warn' : 'good'">
+              <td
+                :data-label="t('rotation.ast.cards')"
+                class="num"
+                :class="w.cards < 2 ? 'warn' : 'good'"
+              >
                 {{ w.cards }} / 2
               </td>
-              <td :class="w.lightspeed ? 'good' : 'warn'">
+              <td
+                :data-label="skillName(3606, '')"
+                :class="w.lightspeed ? 'good' : 'warn'"
+              >
                 {{
                   t(w.lightspeed ? "rotation.ast.used" : "rotation.ast.unused")
                 }}

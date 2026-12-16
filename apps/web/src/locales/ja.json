@@ -1,4 +1,10 @@
 {
+  "table": {
+    "value": "値",
+    "result": "結果",
+    "sort": "並べ替え項目",
+    "direction": "並べ替え順"
+  },
   "title": "Mneme · 戦闘振り返り",
   "settings": {
     "scheme": "外観",

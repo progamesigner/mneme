@@ -125,9 +125,30 @@ const history = (player: number) => {
 </script>
 
 <template>
-  <div>
+  <div class="members-region">
     <p class="visually-hidden" role="status">{{ sortStatus }}</p>
-    <ScrollRegion :label="t('pull.tab.members')">
+    <div class="mobile-sort">
+      <label>
+        {{ t("table.sort") }}
+        <select v-model="sortKey">
+          <option value="player">{{ t("members.member") }}</option>
+          <option v-for="c in COLUMNS" :key="c.key" :value="c.key">
+            {{ c.label }}
+          </option>
+          <option v-for="k in MORE" :key="k" :value="k">
+            {{ t(`members.${k}`) }}
+          </option>
+        </select>
+      </label>
+      <label>
+        {{ t("table.direction") }}
+        <select v-model="sortDir">
+          <option value="descending">{{ t("members.descending") }}</option>
+          <option value="ascending">{{ t("members.ascending") }}</option>
+        </select>
+      </label>
+    </div>
+    <ScrollRegion cards :label="t('pull.tab.members')">
       <table class="data members">
         <thead>
           <tr>
@@ -206,22 +227,22 @@ const history = (player: number) => {
                 </span>
               </button>
             </th>
-            <td class="num">
+            <td :data-label="'DPS'" class="num">
               <b>{{ number(row.dps) }}</b>
               <small>{{
                 t("members.shareOf", { p: (row.share * 100).toFixed(1) })
               }}</small>
             </td>
-            <td class="num muted">
+            <td :data-label="'aDPS'" class="num muted">
               {{ number(perSecond(row.damage - row.single)) }}
             </td>
-            <td class="num muted">
+            <td :data-label="'nDPS'" class="num muted">
               {{ number(perSecond(row.damage - row.external)) }}
             </td>
-            <td class="num muted">
+            <td :data-label="'rDPS'" class="num muted">
               {{ number(perSecond(row.damage - row.external + row.given)) }}
             </td>
-            <td>
+            <td :data-label="t('members.gcd')">
               <span v-if="uptimeOf(row.player) !== undefined" class="gcd">
                 <ProgressRing
                   :value="uptimeOf(row.player) ?? 0"
@@ -239,11 +260,17 @@ const history = (player: number) => {
               </span>
               <span v-else class="muted">—</span>
             </td>
-            <td class="num" :class="{ dead: deathCount(row.player) }">
+            <td
+              :data-label="t('members.deaths')"
+              class="num"
+              :class="{ dead: deathCount(row.player) }"
+            >
               {{ deathCount(row.player) || "—" }}
             </td>
-            <td class="num">{{ row.taken ? compact(row.taken) : "—" }}</td>
-            <td class="num">
+            <td :data-label="t('members.taken')" class="num">
+              {{ row.taken ? compact(row.taken) : "—" }}
+            </td>
+            <td :data-label="t('members.healing')" class="num">
               <template v-if="row.healing">
                 {{ compact(row.healing) }}
                 <small>{{
@@ -254,7 +281,7 @@ const history = (player: number) => {
               </template>
               <template v-else>—</template>
             </td>
-            <td>
+            <td :data-label="t('members.history')">
               <span
                 class="history"
                 role="img"
@@ -270,6 +297,7 @@ const history = (player: number) => {
             </td>
             <template v-if="showBuffs">
               <td
+                :data-label="buffColumns[i]"
                 v-for="(b, i) in splitIds ? row.buffs : row.mergedBuffs"
                 :key="i"
                 class="num"
@@ -292,6 +320,44 @@ const history = (player: number) => {
 </template>
 
 <style scoped>
+.members-region {
+  container: members / inline-size;
+}
+.mobile-sort {
+  display: none;
+}
+@container members (width < 440px) {
+  .mobile-sort {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+  }
+  .mobile-sort label {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    flex: 1 1 120px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .mobile-sort select {
+    inline-size: 100%;
+    min-block-size: 44px;
+  }
+  .members tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .members tbody th {
+    grid-column: 1 / -1;
+  }
+  .member {
+    inline-size: 100%;
+    min-block-size: 44px;
+  }
+}
+
 .members th,
 .members td {
   vertical-align: middle;
