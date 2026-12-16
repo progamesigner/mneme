@@ -299,10 +299,16 @@ Do not upload logs, publish, deploy, or push without a request.
   so report hashes are unchanged. Translations reviewed by Codex in 2 rounds (last: Another round: no). Checked in the remote Chrome with synthetic
   feeders at 1440 and 320 px (no side scroll), four palettes, keyboard tabs, sorting, popovers, Escape and focus return on the sheet.
   Before (deployed v1.2.0) and after screenshots: private/ui-1.3. Death feeder with a lethal hit: the raidwide feeder plus one 21 and one 25 line.
+- 1.3 design system (after the user's preview feedback): shared atoms in ui.css and components in src/ui (BrandMark, ContentCard, SectionTitle, KeyCard,
+  StatValue, ShareMeter, ProgressRing, TabStrip, InfoTip, ScrollRegion, SideSheet, JobIcon, GameIcon); the pull page is split into src/pull parts
+  sharing context by provide/inject. Home has a centered gold brand, file table with region/version selects, verify tip and per-row open, features,
+  support table and methods. Stable member numbers 1-n per fight (members.ts); burst table (burstRows); timeline card with hover box. Fixed: ProgressRing
+  mask measured 50% of the corner distance (rings too thick); hidden labels in ScrollRegion widened the page at 320 px. Checked in the remote Chrome
+  with gen-pulls.py and gen-raidwide.py feeders: 1440 and 320 px (no side scroll), dark and retro palettes, hover box, sheet, tabs, personal view.
 
 ## Next task
 
-1.0, 1.1 and 1.2 are deployed (v1.0.0, v1.1.0, v1.2.0 tagged and pushed). 1.3 is done on branch ui-1.3 and waits for the user's test and review.
+1.0, 1.1 and 1.2 are deployed (v1.0.0, v1.1.0, v1.2.0 tagged and pushed). 1.3 (with the design-system rework) is on branch ui-1.3 and waits for the user's test and review.
 Next testable step: open the funnel for the user on the ui-1.3 build; merge to main, push and tag v1.3.0 only when the user asks.
 Later versions: per-job rotation checks 1.4, mobile 1.5, motion 1.6 (docs/product.md).
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
