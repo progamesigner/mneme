@@ -75,7 +75,7 @@ const choose = (player: number) => {
     <button
       type="button"
       class="item"
-      :disabled="!prev"
+      :aria-disabled="!prev"
       :aria-label="
         prev ? t('session.pull', { n: prev.number }) : t('pull.first')
       "
@@ -86,7 +86,7 @@ const choose = (player: number) => {
     <button
       type="button"
       class="item"
-      :disabled="!next"
+      :aria-disabled="!next"
       :aria-label="
         next ? t('session.pull', { n: next.number }) : t('pull.last')
       "
@@ -178,7 +178,8 @@ const choose = (player: number) => {
   font-size: 13px;
   text-align: center;
 }
-.item:disabled {
+/* aria-disabled, not disabled: the end button stays focused after the last tap instead of dropping focus. */
+.item[aria-disabled="true"] {
   color: var(--muted);
 }
 .list {

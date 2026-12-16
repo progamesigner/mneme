@@ -404,6 +404,7 @@
     "legend": "棒は {s} 秒ごとの平均 DPS（最大 {max}）です。",
     "legendHp": "線はボスの HP（0〜100%）です。",
     "cursorLabel": "時刻カーソル（矢印キーで移動、Shift で 10 秒ずつ；[ と ] で範囲の始点と終点を設定）",
+    "returnTo": "元の位置に戻る",
     "noCursor": "カーソル未設定",
     "plotTitle": "{who}の毎秒ダメージ",
     "deathMarker": "{player} が {at} に戦闘不能、経過を見る",

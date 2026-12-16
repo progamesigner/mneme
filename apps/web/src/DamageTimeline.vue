@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  toRaw,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import { actionIcon } from "./icons";
@@ -51,6 +59,13 @@ watch(
   },
 );
 
+// The range a jump selected stays marked until the range changes; each jump restarts the pulse (its key).
+const focused = shallowRef<[number, number]>();
+const flash = ref(0);
+// range is a deep ref, so its value is a proxy; compare the raw array.
+const isFocused = computed(
+  () => range.value !== undefined && toRaw(range.value) === focused.value,
+);
 // Context around a focused stretch, so the lead-in and what follows are in view.
 const FOCUS_PAD_MS = 5000;
 defineExpose({
@@ -62,10 +77,13 @@ defineExpose({
   focus(player: number | "team", fromMs: number, toMs: number) {
     who.value = player;
     cursor.value = Math.max(0, fromMs);
-    range.value = [
+    const next: [number, number] = [
       Math.max(0, fromMs - FOCUS_PAD_MS),
       Math.min(span.value, toMs + FOCUS_PAD_MS),
     ];
+    range.value = next;
+    focused.value = next;
+    flash.value++;
   },
 });
 
@@ -614,6 +632,7 @@ const plotTitle = computed(() =>
         </option>
       </select>
       <span class="grow"></span>
+      <slot name="tools" />
       <fieldset class="range">
         <legend class="visually-hidden">{{ t("timeline.range") }}</legend>
         <input
@@ -924,7 +943,10 @@ const plotTitle = computed(() =>
       <div ref="area" class="over" aria-hidden="true">
         <div
           v-if="range"
+          :key="isFocused ? flash : 'range'"
           class="selection"
+          :class="{ focused: isFocused }"
+          :data-flash="isFocused ? '' : undefined"
           :style="{ left: left(range[0]), width: width(range[0], range[1]) }"
         ></div>
         <template v-if="cursor !== undefined && info">
@@ -1293,6 +1315,26 @@ h2:focus {
   inset-block: 0;
   background: var(--select);
   border-inline: 1px solid var(--accent);
+  /* A range a jump selected: a thicker edge says "this is it" without motion; with motion it also pulses twice. */
+  &.focused {
+    border-inline-width: 3px;
+    @media (prefers-reduced-motion: no-preference) {
+      /* Opacity of a ring layer keeps the pulse on the compositor. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        box-shadow: inset 0 0 0 3px var(--accent);
+        opacity: 0;
+        animation: focus-pulse 600ms var(--ease-out) 2;
+      }
+    }
+  }
+}
+@keyframes focus-pulse {
+  50% {
+    opacity: 1;
+  }
 }
 .cursor {
   position: absolute;

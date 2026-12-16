@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import DamageTimeline from "./DamageTimeline.vue";
 import { personalAnalysis } from "./personal";
@@ -76,13 +85,49 @@ watch(
     else timeline.value?.choose(person.value);
   },
 );
+// Where a jump to the timeline came from, so one button brings the reader back.
+const returnTo = shallowRef<{
+  from: HTMLElement | undefined;
+  scroll: number;
+}>();
+// Safari does not focus a clicked button, so the last clicked control also counts as the origin.
+let lastClicked: HTMLElement | undefined;
+const noteClick = (event: MouseEvent) => {
+  const target = event.target;
+  lastClicked =
+    target instanceof Element
+      ? (target.closest<HTMLElement>("button, a, [tabindex]") ?? undefined)
+      : undefined;
+};
+onMounted(() => document.addEventListener("click", noteClick, true));
+onBeforeUnmount(() => document.removeEventListener("click", noteClick, true));
 const review = async (player: number | "team", span: Span) => {
+  const active = document.activeElement;
+  const from =
+    active instanceof HTMLElement && active !== document.body
+      ? active
+      : lastClicked;
+  returnTo.value = {
+    from,
+    scroll: Math.round(scrollY),
+  };
   timeline.value?.focus(player, span.fromMs, span.toMs);
   await nextTick();
   const card = document.getElementById("timeline");
   card?.scrollIntoView({ block: "start" });
   card?.focus({ preventScroll: true });
 };
+const goBack = () => {
+  const back = returnTo.value;
+  returnTo.value = undefined;
+  if (!back) return;
+  scrollTo({ top: back.scroll });
+  if (back.from?.isConnected) back.from.focus({ preventScroll: true });
+};
+// Another pull or member is another page: the way back no longer applies.
+watch([() => current.value.key, person], () => {
+  returnTo.value = undefined;
+});
 // The death whose recap sheet is open; App keeps it so Back closes the sheet.
 const openDeath = defineModel<number | undefined>("death");
 const showDeath = (i: number) => {
@@ -162,7 +207,18 @@ const canSplit = computed(
         :window="current"
         :label="label"
         @death="showDeath"
-      />
+      >
+        <template #tools>
+          <button
+            v-if="returnTo"
+            type="button"
+            class="btn outline small"
+            @click="goBack"
+          >
+            {{ t("timeline.returnTo") }}
+          </button>
+        </template>
+      </DamageTimeline>
       <div v-if="analysis" class="panels">
         <!-- Tables that need width span both columns; the two short panels share a row. -->
         <JobFindingsPanel :analysis="analysis" class="wide" />

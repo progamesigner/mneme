@@ -1,5 +1,12 @@
 /* The design system's atoms: base text, buttons and links, tags, tables, form fields and the switch.
    Larger pieces (cards, stats, meters, tabs) are components in ui/. Sizes: 4/8/12/16/24/32 px. */
+/* Motion: quick for feedback on the control itself, base for things that move or appear.
+   Motion only runs inside prefers-reduced-motion: no-preference; the reduced view states the same thing still. */
+:root {
+  --motion-quick: 120ms;
+  --motion-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
 body {
   margin: 0;
   background: var(--bg);
@@ -257,9 +264,10 @@ input[type="checkbox"][switch] {
     outline-offset: 3px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    transition-duration: 0.15s;
+    transition-duration: var(--motion-quick);
     &::before {
-      transition-duration: 0.15s;
+      transition-duration: var(--motion-quick);
+      transition-timing-function: var(--ease-out);
     }
   }
   @media (forced-colors: active) {

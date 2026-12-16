@@ -276,15 +276,12 @@ const effects = computed(() =>
 }
 .more summary::before {
   content: "›";
-  transition: rotate 0.15s;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: rotate var(--motion-quick) var(--ease-out);
+  }
 }
 .more[open] summary::before {
   rotate: 90deg;
-}
-@media (prefers-reduced-motion: reduce) {
-  .more summary::before {
-    transition: none;
-  }
 }
 .more[open] summary {
   margin-bottom: 8px;

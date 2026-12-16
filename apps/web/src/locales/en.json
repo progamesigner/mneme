@@ -404,6 +404,7 @@
     "legend": "Bars are average DPS per {s} s, up to {max}.",
     "legendHp": "The line is the boss's HP (0–100%).",
     "cursorLabel": "Time cursor (arrow keys move it, Shift moves 10 s; [ and ] set the range start and end)",
+    "returnTo": "Back to where you were",
     "noCursor": "No cursor placed",
     "plotTitle": "Damage per second: {who}",
     "deathMarker": "{player} died at {at}; see what led to it",

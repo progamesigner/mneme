@@ -525,15 +525,12 @@ select.compact {
   content: "›";
   color: var(--muted);
   font-size: 18px;
-  transition: rotate 0.15s;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: rotate var(--motion-quick) var(--ease-out);
+  }
 }
 .method[open] summary::before {
   rotate: 90deg;
-}
-@media (prefers-reduced-motion: reduce) {
-  .method summary::before {
-    transition: none;
-  }
 }
 .method p {
   margin: 0;
