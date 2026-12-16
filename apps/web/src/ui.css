@@ -310,6 +310,7 @@ input[type="checkbox"][switch] {
   /* Overrides compact component sizes (.btn.small, .link): touch needs the full target. */
   :is(
     button:not(.ib),
+    summary,
     select,
     input:not([type="checkbox"], [type="radio"]),
     [role="tab"],

@@ -376,7 +376,7 @@ figcaption {
   justify-content: space-between;
   padding-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .damage {
   color: var(--bad);

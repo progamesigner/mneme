@@ -20,6 +20,7 @@ import {
   setLocale,
   storeLocale,
 } from "./i18n";
+import { keepAnchorOnResize } from "./keep-anchor";
 import { memberNumbers } from "./members";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
@@ -341,7 +342,9 @@ watch(scheme, (value) => {
   );
   if (meta) applyScheme(value, meta, document.documentElement, localStore);
 });
+let releaseAnchor = () => {};
 onMounted(() => {
+  releaseAnchor = keepAnchorOnResize();
   addEventListener("dragover", allow);
   addEventListener("drop", drop);
   addEventListener("storage", onStorage);
@@ -350,6 +353,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stop();
+  releaseAnchor();
   removeEventListener("dragover", allow);
   removeEventListener("drop", drop);
   removeEventListener("storage", onStorage);
