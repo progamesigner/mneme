@@ -97,6 +97,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       given: 0,
       single: 0,
       statusEvents: [],
+      cancels: [],
       skills: [
         {
           actionId: 7,
@@ -138,6 +139,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       given: 0,
       single: 0,
       statusEvents: [],
+      cancels: [],
       skills: [
         {
           actionId: 7,
@@ -749,6 +751,29 @@ test("windows list enemies' cast bars from the window start; players' bars are l
       castMs: undefined,
     },
   ]);
+});
+
+test("rows list the player's own cancelled casts with the cast time lost; other sources are left out", () => {
+  const bar = (s: number, source: string, ms = 0) =>
+    `20|${T(s, ms)}|${source}|P|5EF8|注藥III|40001299|T|3.000|0|0|0|0|c\n`;
+  const cancel = (s: number, source: string, ms = 0) =>
+    `23|${T(s, ms)}|${source}|P|5EF8|注藥III|Cancelled|c\n`;
+  const text =
+    combatant("10000001", 0x18) +
+    combat(1, true) +
+    bar(2, "10000001") +
+    cancel(3, "10000001", 200) +
+    bar(3, "40000010") +
+    cancel(4, "40000010") +
+    hit(4, "10000001", 100) +
+    combat(6, false);
+  const same = buildReport(chunks(text));
+  expect(same.windows[0]?.rows[0]?.cancels).toEqual([
+    { offsetMs: 2200, actionId: 0x5ef8, name: "注藥III", missedMs: 1200 },
+  ]);
+  expect(buildReport(chunks(text, 5)).windows[0]?.rows[0]?.cancels).toEqual(
+    same.windows[0]?.rows[0]?.cancels,
+  );
 });
 
 test("mergeCasts joins one source's same action started within 500 ms", () => {

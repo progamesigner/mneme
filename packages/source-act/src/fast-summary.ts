@@ -1,5 +1,6 @@
 import { type ActorId, seriesTracker, type WindowSeries } from "@review/combat";
 import { creditOf, isPlayer } from "./actors";
+import { type CancelWindow, cancelTracker } from "./cancels";
 import { type CastBarWindow, castBarTracker } from "./cast-bars";
 import { type CastWindow, castTracker, isComboFlag, sequenceOf } from "./casts";
 import { combatInput, partyTracker } from "./combat-input";
@@ -46,7 +47,8 @@ const PERIODIC_FIELDS = 29;
 const STATUS_FIELDS = 11;
 
 // summaryKinds plus the status lines (26, 30) that uptime reads, the deaths (25) with their DoT/HoT ticks (24) and the
-// director lines (33) that outcomes read, the cast bar lines (20), the targetable lines (34) and enemy removals (04).
+// director lines (33) that outcomes read, the cast bar lines (20), the targetable lines (34), enemy
+// removals (04) and cancelled casts (23).
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
   "24",
@@ -57,6 +59,7 @@ export const reportKinds: ReadonlySet<string> = new Set([
   "20",
   "34",
   "04",
+  "23",
 ]);
 
 export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
@@ -73,6 +76,7 @@ export type WindowParts = {
   progress?: BossProgress | undefined;
   casts?: CastWindow | undefined;
   bars?: CastBarWindow | undefined;
+  cancels?: CancelWindow | undefined;
   targetable?: TargetableWindow | undefined;
   statusEvents?: StatusEventWindow | undefined;
   revives?: ReviveWindow | undefined;
@@ -163,6 +167,7 @@ function* inputs(
   const progress = progressTracker();
   const casts = castTracker();
   const bars = castBarTracker();
+  const cancels = cancelTracker();
   const targets = targetableTracker();
   const statuses = statusEventTracker();
   const playerName = nameTracker();
@@ -220,6 +225,7 @@ function* inputs(
       const found = partsOf(parts, item.encounter.start.lineNumber);
       found.progress = progress.close(item.encounter);
       found.bars = bars.close(item.encounter);
+      found.cancels = cancels.close(item.encounter);
       found.targetable = targets.close(item.encounter);
       found.statusEvents = statuses.close(item.encounter);
       found.revives = revives.close(item.encounter);
@@ -401,6 +407,9 @@ function* inputs(
         }
       } else if (event.type === "cast-start") {
         bars.start(event, scanner.window?.lineNumber);
+        cancels.start(event);
+      } else if (event.type === "cancel") {
+        cancels.cancel(event, scanner.window?.lineNumber);
       } else if (event.type === "targetable") {
         targets.toggle(event, scanner.window?.lineNumber);
       } else if (event.type === "director") {

@@ -4,6 +4,7 @@ import {
   actionInfo,
   type BossProgress,
   type BuffShareWindow,
+  type CancelWindow,
   type CastBar,
   type CastWindow,
   downtimeSpans,
@@ -59,6 +60,16 @@ export type ReportRow = Readonly<{
   skills: readonly SkillRow[];
   // The player's own 26/30 lines on any target, in line order; at is ms after the window start.
   statusEvents: readonly OwnStatus[];
+  // The player's own cancelled casts (23 lines) in line order, from the window start.
+  cancels: readonly OwnCancel[];
+}>;
+
+// A cast the player stopped; missedMs is the cast time lost before it (CastCancel in source-act).
+export type OwnCancel = Readonly<{
+  offsetMs: number;
+  actionId: number;
+  name: string;
+  missedMs: number;
 }>;
 
 export type OwnStatus = Readonly<{
@@ -449,6 +460,25 @@ function ownStatuses(
   );
 }
 
+function ownCancels(
+  window: CancelWindow | undefined,
+  actor: number,
+): readonly OwnCancel[] {
+  if (window === undefined) return Object.freeze([]);
+  return Object.freeze(
+    window.cancels
+      .filter((c) => Number.parseInt(c.sourceId, 16) === actor)
+      .map((c) =>
+        Object.freeze({
+          offsetMs: c.timeMs - window.startMs,
+          actionId: c.actionId,
+          name: c.actionName,
+          missedMs: c.missedMs,
+        }),
+      ),
+  );
+}
+
 // Recast and charges are those of the player's level (synced in level-synced duties).
 function skillsOf(
   window: CastWindow | undefined,
@@ -702,6 +732,7 @@ export function buildReport(
       series,
       casts,
       bars,
+      cancels,
       targetable,
       statusEvents,
       buffShares,
@@ -757,6 +788,7 @@ export function buildReport(
         ...sharesOf(buffShares, row.actor),
         skills: skillsOf(casts, row.actor, bars?.bars, row.level),
         statusEvents: ownStatuses(statusEvents, row.actor),
+        cancels: ownCancels(cancels, row.actor),
       });
     });
     const bands = uptime?.bands ?? [];
