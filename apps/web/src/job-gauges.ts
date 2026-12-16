@@ -1,12 +1,13 @@
 // Job gauge rules per job abbreviation, from xivanalysis gauge modules (MIT, commit 9ff56fb; see third-party/xivanalysis)
 // read for patch 7.3, plus own designs for Aetherflow and Astrologian cards. Ids are 7.3 action and status ids.
 import {
+  type GaugeGain,
   type GaugeSpec,
   type GaugeTrack,
   type GaugeValues,
   simulateGauges,
 } from "./gauges";
-import type { WindowReport } from "./report";
+import type { OwnStatus, WindowReport } from "./report";
 
 export type JobGauges = Readonly<{
   gauges: readonly GaugeSpec[];
@@ -495,6 +496,57 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
 const MAX_LEVEL = 100;
 
 // One player's rebuilt gauges in a window; undefined for a job without a table or a window without a length.
+const DEATHS_DESIGN = 2586;
+// Observed in the TC 7.3 logs: the 25 comes 2.0-4.0 s after the debuff ends early or the enemy's HP hits 0.
+export const DESIGN_DEATH_MS = 5000;
+// A removal this close to the natural end is the debuff running out, not the enemy dying.
+const EXPIRY_SLACK_MS = 1000;
+
+// xivanalysis RPR OtherGauges: +10 Soul when an enemy with the player's Death's Design dies. ACT logs the 25 seconds
+// after the debuff is gone, so the gain is placed where the debuff ended early (or at the 25 if it was still on),
+// once per enemy, and only with a 25 within DESIGN_DEATH_MS.
+export function designSoulGains(
+  events: readonly OwnStatus[],
+  enemyDeaths: readonly Readonly<{ targetId: string; offsetMs: number }>[],
+): GaugeGain[] {
+  const out: GaugeGain[] = [];
+  const done = new Set<string>();
+  for (const death of enemyDeaths) {
+    if (done.has(death.targetId)) continue;
+    let at: number | undefined;
+    let open: OwnStatus | undefined;
+    for (const e of events) {
+      if (
+        e.effectId !== DEATHS_DESIGN ||
+        e.self ||
+        e.targetId !== death.targetId
+      )
+        continue;
+      if (e.at > death.offsetMs) break;
+      if (e.kind === "add") {
+        open = e;
+        continue;
+      }
+      if (open === undefined) continue;
+      const end =
+        open.durationMs === undefined ? undefined : open.at + open.durationMs;
+      const early = end === undefined || end - e.at >= EXPIRY_SLACK_MS;
+      at = early && death.offsetMs - e.at <= DESIGN_DEATH_MS ? e.at : undefined;
+      open = undefined;
+    }
+    if (
+      open !== undefined &&
+      (open.durationMs === undefined ||
+        open.at + open.durationMs >= death.offsetMs)
+    )
+      at = death.offsetMs;
+    if (at === undefined) continue;
+    done.add(death.targetId);
+    out.push({ at, key: "soul", delta: 10 });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 export function playerGauges(
   window: WindowReport,
   player: number,
@@ -524,6 +576,9 @@ export function playerGauges(
       row.effects,
       deaths,
       window.durationMs,
+      row.abbreviation === "RPR"
+        ? designSoulGains(row.statusEvents, window.enemyDeaths)
+        : [],
     ),
     missing: job.missing === undefined ? undefined : { key: job.missing },
   };

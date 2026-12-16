@@ -1,4 +1,8 @@
-import type { JobRules } from "./finding";
-
-// PCT: job modules (xivanalysis pct/modules and own rules). See docs/architecture.md "xivanalysis 模組盤點".
-export const PCT: JobRules = { modules: [], verified: [] };
+import type { JobModule, JobRules } from "./finding";
+import { tinctureGoal } from "./tincture";
+// Core Tincture only observes uses; it has no potion-usage evaluation.
+export const tincture: JobModule = (input) => tinctureGoal(input, "PCT");
+export const PCT: JobRules = {
+  modules: [tincture],
+  verified: ["job.PCT.tincture"],
+};

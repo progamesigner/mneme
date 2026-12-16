@@ -1,0 +1,17 @@
+{
+  "surgingTempest": {
+    "title": "戰場風暴覆蓋率不足",
+    "text": "戰場風暴在可行動時間內的覆蓋率是 {uptime}%（目標 {target}%），斷掉 {drops} 次；整場計算是 {uptimeFull}%。開場第一次暴風碎之前最多三個 GCD 不計。",
+    "next": "在戰場風暴結束前用暴風碎續上，避免等它掉了才補。"
+  },
+  "beastGauge": {
+    "title": "Beast Gauge 溢出",
+    "text": "估計有 {wasted} 點 Beast Gauge 因為滿了而浪費（共 {times} 次）。",
+    "next": "量譜到 100 之前先用裂石飛環或狂魂花掉，再用戰嚎補量譜。"
+  },
+  "tincture": {
+    "title": "爆發藥",
+    "text": "這場開始後共用了 {actual} 次爆發藥。這只是觀察，不是建議。",
+    "next": "沒有建議。"
+  }
+}

@@ -24,6 +24,7 @@ export type GaugeRule = Readonly<{
   // A gain is halved (rounded down) when this holds for the values before it (Red Mage imbalance).
   halveIf?: (values: GaugeValues) => boolean;
 }>;
+export type GaugeGain = Readonly<{ at: number; key: string; delta: number }>;
 export type GaugeSpec = Readonly<{
   // Also the message key of the gauge's name (gauge.<key>).
   key: string;
@@ -103,6 +104,8 @@ export function simulateGauges(
   effects: readonly EffectUptime[],
   deaths: readonly number[],
   durationMs: number,
+  // Gains the casts do not show, by gauge key (RPR Soul from a Death's Design target's death).
+  extra: readonly GaugeGain[] = [],
 ): readonly GaugeTrack[] {
   const states: State[] = specs.map((spec) => {
     const value = spec.initial ?? 0;
@@ -246,6 +249,10 @@ export function simulateGauges(
             push(at, () => gain(s, at, st.amount));
           }
       }
+  }
+  for (const g of extra) {
+    const s = states.find((x) => x.spec.key === g.key);
+    if (s) push(g.at, () => gain(s, g.at, g.delta));
   }
   for (const d of deaths)
     push(d, () => {

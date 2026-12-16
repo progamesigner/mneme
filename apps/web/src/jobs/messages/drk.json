@@ -1,0 +1,27 @@
+{
+  "darkside": {
+    "title": "Darkside 覆蓋率不足",
+    "text": "Darkside 在可行動時間內的覆蓋率是 {uptime}%（目標 {target}%），斷掉 {drops} 次；整場計算是 {uptimeFull}%。紀錄沒有 Darkside 狀態，這是依暗影鋒與暗影波動重播的估計。",
+    "next": "在 Darkside 結束前打暗影鋒或暗影波動延長，掉了就盡快補回。"
+  },
+  "darkArtsLost": {
+    "title": "Dark Arts 沒有用掉",
+    "text": "這次至黑之夜破盾後得到的 Dark Arts 沒有用在暗影鋒或暗影波動上（被下一次破盾蓋掉：{overwritten}，1 表示是）。紀錄沒有 Dark Arts 狀態時，這項無法檢查（至黑之夜用了 {blackestNight} 次）。",
+    "next": "至黑之夜破盾後，下一次暗影鋒或暗影波動會免費，先用掉再放下一個至黑之夜。紀錄缺資料時沒有建議。"
+  },
+  "saltAndDarkness": {
+    "title": "腐穢黑暗沒有使用",
+    "text": "{earth} 次腐穢大地中，有 {missed} 次在 15 秒內沒有接腐穢黑暗。",
+    "next": "放腐穢大地後，在效果結束前用腐穢黑暗，並確認敵人還在範圍內。"
+  },
+  "bloodGauge": {
+    "title": "Blood Gauge 溢出",
+    "text": "估計有 {wasted} 點 Blood Gauge 因為滿了而浪費（共 {times} 次）。",
+    "next": "滿 50 就打血濺或寂滅，不要等到超過 100。"
+  },
+  "tincture": {
+    "title": "爆發藥",
+    "text": "這場開始後共用了 {actual} 次爆發藥。這只是觀察，不是建議。",
+    "next": "沒有建議。"
+  }
+}

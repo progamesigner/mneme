@@ -201,6 +201,8 @@ export type WindowReport = Readonly<{
   }>[];
   // Enemy actions that hit most members, with the mitigation then (raidwides.ts).
   raidwides: readonly RaidwideReport[];
+  // 25 lines of enemies (40 ids, no player pets) in the window, from the window start.
+  enemyDeaths: readonly Readonly<{ targetId: string; offsetMs: number }>[];
 }>;
 
 export type BuffBand = Readonly<{
@@ -803,6 +805,16 @@ export function buildReport(
         down.map((d) =>
           Object.freeze([d.fromMs - startMs, d.toMs - startMs] as const),
         ),
+      ),
+      enemyDeaths: Object.freeze(
+        (targetable?.lifecycle ?? [])
+          .filter((e) => e.kind === "death")
+          .map((e) =>
+            Object.freeze({
+              targetId: e.targetId,
+              offsetMs: e.timeMs - startMs,
+            }),
+          ),
       ),
       downtimeLikely: Object.freeze(
         down

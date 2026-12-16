@@ -1,0 +1,32 @@
+{
+  "deathsDesign": {
+    "title": "死亡之影",
+    "text": "{total} 次命中施放中，有 {unbuffed} 次的目標未帶有自己的死亡之影。",
+    "next": "命中敵人前，先補上並維持死亡之影。"
+  },
+  "gluttonyDrift": {
+    "title": "暴食延遲",
+    "text": "暴食轉好後經過 {delayMs} 毫秒可行動時間才使用，這輪容許 {allowanceMs} 毫秒。",
+    "next": "在能攻擊時安排暴食；兩分鐘爆發可以適度延後。"
+  },
+  "executioner": {
+    "title": "處刑者層數流失",
+    "text": "估計有 {lost} 層處刑者被其他技能取代。",
+    "next": "暴食後先完成處刑者技能，再回到一般連擊。"
+  },
+  "harvestMoon": {
+    "title": "收穫月使用機會",
+    "text": "估計有 {expected} 次收穫月機會，實際使用 {actual} 次。",
+    "next": "開戰前準備播魂；停機時若有足夠時間且仍存活，可再次準備。"
+  },
+  "reaver": {
+    "title": "妖異之鐮層數流失",
+    "text": "估計有 {lost} 層妖異之鐮被其他技能取代。",
+    "next": "消耗靈魂取得妖異之鐮後，先用對應技能消耗層數。"
+  },
+  "deathsDesignMissing": {
+    "title": "缺少死亡之影紀錄",
+    "text": "缺少 {missing}，無法核對死亡之影覆蓋情況。",
+    "next": ""
+  }
+}

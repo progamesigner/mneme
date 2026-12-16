@@ -1,0 +1,12 @@
+{
+  "thinAir": {
+    "title": "無中生有的使用時機",
+    "text": "這次無中生有估計只節省 {savedMp} MP，檢查門檻為 {target} MP。這是技能標準消耗的估計，不是實際 MP 變動。",
+    "next": "預留給需要的高 MP 治療或復活技能；不必為了增加使用次數而提早消耗。"
+  },
+  "thinAirMissing": {
+    "title": "無中生有缺少技能資料",
+    "text": "技能 {actionId} 缺少 {missing}，無法判斷這次節省的 MP。",
+    "next": ""
+  }
+}

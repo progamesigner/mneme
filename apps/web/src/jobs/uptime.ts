@@ -72,3 +72,42 @@ export function buffUptime(
         ];
   return { goals: [goal], findings };
 }
+
+// A self-buff uptime over active time that forgives the opener: the stretch before the buff first comes up is not
+// counted, up to graceMs (the player cannot have it before its first applier). The full-pull number, as
+// xivanalysis measures it, stays in the finding's uptimeFull.
+export function uptimeAfterOpener(
+  input: JobInput,
+  graceMs: number,
+  o: Readonly<{
+    job: string;
+    key: string;
+    statuses: readonly number[];
+    target: number;
+    source: string;
+  }>,
+): JobResult {
+  const first = Math.min(
+    ...input.row.effects
+      .filter((e) => o.statuses.includes(e.effectId))
+      .flatMap((e) => e.spans.map(([a]) => a)),
+  );
+  const limit = Number.isFinite(first) ? Math.min(first, graceMs) : 0;
+  const active = input.active
+    .map(([a, b]) => [Math.max(a, limit), b] as const)
+    .filter(([a, b]) => b > a);
+  const trimmed: JobInput = {
+    ...input,
+    active,
+    activeMs: active.reduce((s, [a, b]) => s + b - a, 0),
+  };
+  const r = buffUptime(trimmed, o);
+  const full = Math.round(activeUptime(input, o.statuses) * 10) / 10;
+  return {
+    goals: r.goals,
+    findings: r.findings.map((f) => ({
+      ...f,
+      params: { ...f.params, uptimeFull: full },
+    })),
+  };
+}
