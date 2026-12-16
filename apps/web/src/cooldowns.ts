@@ -87,6 +87,7 @@ export function cooldownUses(
   skills: readonly SkillRow[],
   durationMs: number,
   dead: readonly (readonly [number, number])[],
+  level?: number,
 ): readonly CooldownUse[] {
   const out: CooldownUse[] = [];
   const groups = new Map<string, SkillRow[]>();
@@ -100,7 +101,7 @@ export function cooldownUses(
     const k = members[0] as SkillRow;
     const times = members.flatMap((m) => m.times).sort((a, b) => a - b);
     // [time, ms] of own casts that shorten this cooldown, in time order.
-    const cuts = recastReductions(k.actionId)
+    const cuts = recastReductions(k.actionId, level)
       .flatMap(({ actionIds, ms }) =>
         skills
           .filter((r) => !r.pet && actionIds.includes(r.actionId))
@@ -217,10 +218,11 @@ export function defensiveUses(
   abbreviation: string,
   skills: readonly SkillRow[],
   durationMs: number,
+  level?: number,
 ): readonly DefensiveUse[] {
   return (defensiveJobs.get(abbreviation) ?? []).map((actionId) => {
     const own = skills.find((k) => !k.pet && k.actionId === actionId);
-    const info = actionInfo(actionId);
+    const info = actionInfo(actionId, level);
     const recastMs = info?.recastMs;
     return Object.freeze({
       actionId,

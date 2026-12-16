@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The aether crystal and the MNEME wordmark, all in gold; hero adds the tagline under a larger mark.
-withDefaults(defineProps<{ hero?: boolean; tagline?: string | undefined }>(), {
+// The aether crystal and the MNEME wordmark, all in gold; hero is the larger mark.
+withDefaults(defineProps<{ hero?: boolean }>(), {
   hero: false,
 });
 </script>
@@ -18,7 +18,6 @@ withDefaults(defineProps<{ hero?: boolean; tagline?: string | undefined }>(), {
     </svg>
     <span class="words">
       <span class="mark">MNEME</span>
-      <span v-if="hero && tagline" class="tagline">{{ tagline }}</span>
     </span>
   </span>
 </template>
@@ -50,11 +49,5 @@ svg {
 .hero .mark {
   color: var(--gold);
   font-size: clamp(32px, 6vw, 48px);
-}
-.tagline {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 15px;
-  letter-spacing: 0.04em;
 }
 </style>

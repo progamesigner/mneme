@@ -1,18 +1,21 @@
 // Writes apps/web/src/burst-data.ts: per combat job, the statuses of its xivanalysis buff windows (job modules that extend
 // BuffWindow, RaidBuffWindow or MuseBuffWindow; their buffStatus), plus Medicated (core Tincture) for every job.
-// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE). Input: a checkout with src/parser and src/data.
-// Usage: node scripts/gen-burst-data.mjs <xivanalysis dir> <commit> YYYY-MM-DD
+// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE). Input: a checkout with src/parser and src/data;
+// statuses and actions come with patch layers applied (xa-data.mjs).
+// Usage: node scripts/gen-burst-data.mjs <xivanalysis dir> <game patch> <commit> YYYY-MM-DD
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadXaData } from "./xa-data.mjs";
 
-const [dir, commit, retrieved] = process.argv.slice(2);
+const [dir, patch, commit, retrieved] = process.argv.slice(2);
 if (
   !dir ||
+  !/^\d+\.\d+$/.test(patch ?? "") ||
   !/^[0-9a-f]{40}$/.test(commit ?? "") ||
   !/^\d{4}-\d\d-\d\d$/.test(retrieved ?? "")
 ) {
   throw new Error(
-    "usage: gen-burst-data.mjs <xivanalysis dir> <commit> <YYYY-MM-DD>",
+    "usage: gen-burst-data.mjs <xivanalysis dir> <patch> <commit> <YYYY-MM-DD>",
   );
 }
 // Windows that do not follow the burst timing: Army's Muse follows Army's Paeon, Triplecast and Meikyo charges are
@@ -26,38 +29,22 @@ const SKIP = new Set([
 ]);
 const SKIP_JOBS = new Set(["blu", "bst"]);
 
-const statuses = new Map();
-const root = join(dir, "src/data/STATUSES/root");
-for (const file of readdirSync(root).filter((f) => f.endsWith(".ts"))) {
-  const text = readFileSync(join(root, file), "utf8");
-  for (const m of text.matchAll(
-    /^\t([A-Z0-9_]+): \{[^\n]*\n([\s\S]*?)^\t\},?$/gm,
-  )) {
-    const id = /^\t\tid: (\d+),/m.exec(m[2]);
-    const name = /^\t\tname: '((?:[^'\\]|\\.)*)'/m.exec(m[2]);
-    const duration = /^\t\tduration: (\d+),/m.exec(m[2]);
-    if (id && name)
-      statuses.set(m[1], {
-        id: Number(id[1]),
-        name: name[1].replace(/\\'/g, "'"),
-        duration: duration ? Number(duration[1]) : 0,
-      });
-  }
-}
-// Actions by lower-case English name, to name statuses the player never had in the shown language.
-const actions = new Map();
-const actionRoot = join(dir, "src/data/ACTIONS/root");
-for (const file of readdirSync(actionRoot).filter((f) => f.endsWith(".ts"))) {
-  const text = readFileSync(join(actionRoot, file), "utf8");
-  for (const m of text.matchAll(
-    /^\t([A-Z0-9_]+): \{[^\n]*\n([\s\S]*?)^\t\},?$/gm,
-  )) {
-    const id = /^\t\tid: (\d+),/m.exec(m[2]);
-    const name = /^\t\tname: '((?:[^'\\]|\\.)*)'/m.exec(m[2]);
-    if (id && name)
-      actions.set(name[1].replace(/\\'/g, "'").toLowerCase(), Number(id[1]));
-  }
-}
+const data = await loadXaData(join(dir, "src"), patch);
+const statuses = new Map(
+  Object.entries(data.statuses).map(([key, s]) => [
+    key,
+    { id: s.id, name: s.name, duration: s.duration ?? 0 },
+  ]),
+);
+// Actions by lower-case English name, to name statuses the player never had in the shown language;
+// layers retire an action by spreading SHARED.UNKNOWN over it.
+const actions = new Map(
+  Object.entries(data.actions)
+    .filter(
+      ([key, a]) => key === "UNKNOWN" || a.id !== data.actions.UNKNOWN?.id,
+    )
+    .map(([, a]) => [a.name.toLowerCase(), a.id]),
+);
 // The action of the same name; statuses like Enshrouded and Reawakened drop their "ed".
 const actionOf = (name) =>
   actions.get(name.toLowerCase()) ??

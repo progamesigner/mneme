@@ -542,7 +542,6 @@
     "toRecap": "See death recap"
   },
   "home": {
-    "tagline": "FFXIV combat log review, entirely in your browser",
     "features": "What you get",
     "support": "Support",
     "plugin": "ACT plugin",
@@ -643,5 +642,144 @@
     "THM": "Thaumaturge",
     "ACN": "Arcanist",
     "ROG": "Rogue"
+  },
+  "rotation": {
+    "title": "Job checks",
+    "tip": "How job checks work",
+    "basis": "Each job's buff window rules come from xivanalysis: the GCDs that fit in a window and the actions it should hold (actual / expected). Windows where the player died, or that the pull cut short, are listed but not counted; downtime inside a window lowers the expected GCD count. Combos follow xivanalysis action data: a starter mid-combo, a wrong step, a combo breaker, a later step with no combo, a miss, or more than 30 s since the last combo GCD (not counting downtime). Procs follow each job's xivanalysis setup: a proc that ends with fewer uses than stacks expired (not when it ends at a death, in downtime or at the pull end), and gaining it again while active overwrote it. Only procs xivanalysis reports are listed. DoTs follow xivanalysis: for each enemy it was put on, the time from apply to removal over the pull length, averaged over those enemies (adds pull it down). Reapplying before it runs out counts the time left as clipped, in seconds per minute. Black Mage fire-phase cycles follow xivanalysis: each switch into Umbral Ice by an ice spell or Transpose starts a cycle, and the MP and Paradox on entering Astral Fire set how many Fire IV, Despair and Flare Star it should hold. The last cycle, and one that ends in downtime, are not asked for Fire IV or Flare Star. The opening Fire III is logged before ACT's combat line, so a first cycle that starts with Fire IV counts as starting in Astral Fire III. Triplecast follows xivanalysis: from the status's gain to its removal (casts at that ms included), it lists the GCDs with a cast time it made instant; Fire III on Firestarter and casts under Swiftcast are left out. The window's first Blizzard III is no gain at Astral Fire III (already fast), neutral at Astral Fire I-II and a gain otherwise; using Triplecast again while it is up overwrites it. Astrologian draws follow xivanalysis: the prepull card counts, and Draw is taken as a 60 s cycle (its 55 s cooldown plus 5 s to line up with Divination). Fewer cards than the pull allowed, or holding Draw for a whole cycle, counts as a missed draw; drawing again while The Balance, The Spear or Lord of Crowns is unused overwrites it. Each Divination should hold 2 damage cards (played inside the window) and one Lightspeed. Monk follows xivanalysis Forms, PerfectBalance, Bookending and Revolution: wrong GCDs for the form, forms that time out and Form Shift outside downtime; form GCDs and Form Shift inside each Perfect Balance; nadi gained while already held and the Phantom Rush it costs; whether Formless Fist goes to an opo-opo GCD and Perfect Balance and Fire's Reply follow one. Dancer steps follow xivanalysis DirtyDancing: a dance runs from Standard or Technical Step to its finish, the next step or a death. A finish that hit nothing, a finish short of the full dance (2 steps for Standard, 4 for Technical) when there was time, more steps than the dance has, or a finish with no steps are listed. Dark Knight Living Shadow follows xivanalysis EsteemWindow: each Scorn starts a window that runs to the next one or the pull end; at level 100 it should hold Abyssal Drain, Shadowbringer, Edge of Shadow, Bloodspiller and Disesteem once each, and a missing Abyssal Drain, Edge of Shadow or Bloodspiller can be made up by an extra one of the others.",
+    "none": "{job} has no buff window rules.",
+    "synced": "Synced to level {level}; these rules apply at level 100 only.",
+    "summary": "Windows: {n} · missed GCDs: {gcds} · missed actions: {actions}",
+    "noWindow": "No {name} in this pull.",
+    "window": "Window",
+    "anyOf": "{n} of {name} etc.",
+    "state": {
+      "dead": "Dead",
+      "cut": "Pull ended"
+    },
+    "wrong": "Wrong GCDs",
+    "wrongSummary": " · wrong GCDs: {n}",
+    "rule": {
+      "tincture": "Tincture",
+      "burst": "All three buffs",
+      "armysMuse": "Army's Muse"
+    },
+    "unverified": "Not verified on real logs",
+    "unverifiedTip": "This rule is tested on synthetic cases only; the logs at hand have no level 100 pull where this job used it.",
+    "combo": {
+      "title": "Combos",
+      "summary": "Issues: {n}",
+      "clean": "No combo was broken or dropped in this pull.",
+      "at": "Time",
+      "issue": "Issue",
+      "action": "Action",
+      "chain": "Combo it ended",
+      "type": {
+        "break": "Broke a combo",
+        "uncomboed": "No combo to continue",
+        "failed": "Missed",
+        "timeout": "Combo timed out"
+      }
+    },
+    "proc": {
+      "title": "Procs",
+      "summary": "Expired {dropped}, overwritten {overwritten}",
+      "none": "No tracked proc came up in this pull.",
+      "name": "Proc",
+      "gained": "Gained",
+      "used": "Used",
+      "lost": "Stacks lost",
+      "list": "Expired and overwritten procs",
+      "type": {
+        "dropped": "Expired",
+        "overwritten": "Overwritten"
+      }
+    },
+    "dot": {
+      "title": "DoTs",
+      "summary": "Uptime {percent} (target {target})",
+      "uptime": "Uptime",
+      "clip": "Clipped (s/min)",
+      "applied": "Applied",
+      "targets": "Enemies"
+    },
+    "blm": {
+      "title": "Fire phase cycles",
+      "summary": "{flagged} of {total} cycle flagged | {flagged} of {total} cycles flagged",
+      "none": "Every cycle follows the rules.",
+      "reason": "Issue",
+      "last": "last cycle",
+      "error": {
+        "none": "No issues",
+        "finalOrDowntime": "Ended in downtime, or the last cycle",
+        "short": "Too short to check",
+        "skipThunder": "Should skip {thunder}",
+        "coldF3": "{f3} cast in Umbral Ice",
+        "missingFire4": "Fewer {f4} than expected",
+        "missedIceParadox": "{paradox} not used in Umbral Ice",
+        "missingDespair": "Fewer {despair} than expected",
+        "missingFlareStar": "Fewer {flareStar} than expected",
+        "lukewarmF4": "{f4} cast below Astral Fire III",
+        "manafontBeforeDespair": "{manafont} used before {despair}",
+        "extraF1": "Extra {f1}",
+        "noFireSpells": "No fire spells in the cycle",
+        "droppedElement": "Dropped Astral Fire or Umbral Ice",
+        "died": "Died during the cycle"
+      }
+    },
+    "triplecast": {
+      "summary": "{n} use, {overwritten} overwritten | {n} uses, {overwritten} overwritten",
+      "spells": "Spells made instant",
+      "b3": "Instant {b3}",
+      "verdict": {
+        "gain": "Gain",
+        "neutral": "Neutral (below Astral Fire III)",
+        "loss": "No gain (already fast at Astral Fire III)"
+      }
+    },
+    "ast": {
+      "title": "Draws and cards",
+      "summary": "{cards}/{maxCards} cards, {missed} draws missed, {overwritten} overwritten",
+      "window": "{buff} window",
+      "cards": "Damage cards",
+      "used": "Used",
+      "unused": "Not used"
+    },
+    "mnk": {
+      "title": "Forms and Perfect Balance",
+      "summary": "Issues: {n}",
+      "used": "Form GCDs",
+      "item": {
+        "formless": "Opo-opo GCDs without a form",
+        "reset": "Opo-opo GCDs in Raptor or Coeurl Form (form reset)",
+        "skipped": "{shift} outside downtime",
+        "dropped": "Forms timed out",
+        "balanceShort": "Form GCDs missed in {pb}",
+        "balanceBad": "{shift} in {pb}",
+        "nadiOvercap": "Nadi gained while held",
+        "lostPhantomRush": "{rush} lost to it",
+        "formlessUse": "Formless Fist on opo-opo GCDs",
+        "balanceAfterOpo": "{pb} after an opo-opo GCD",
+        "firesReplyAfterOpo": "{reply} after an opo-opo GCD",
+        "formlessOverwrites": "Formless Fist gained while held",
+        "revolutions": "{revolution} used"
+      }
+    },
+    "dance": {
+      "title": "Dances",
+      "summary": "{flagged} of {total} dances flagged",
+      "dance": "Step and finish",
+      "moves": "{n} step | {n} steps",
+      "issue": {
+        "missed": "Finish hit nothing",
+        "unclean": "Not the full finish",
+        "extraMoves": "Extra steps",
+        "zeroStep": "Finished with no steps"
+      }
+    },
+    "esteem": {
+      "title": "Living Shadow",
+      "summary": "{flagged} of {total} windows short"
+    }
   }
 }

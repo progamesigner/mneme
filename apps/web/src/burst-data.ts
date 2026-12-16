@@ -39,7 +39,7 @@ export const BURST_NAMES = `
 1831 16138 20000 No Mercy
 1864 85 20000 Lance Charge
 1878 16552 20000 Divination
-1971 7521 15000 Manafication
+1971 7521 30000 Manafication
 2593 24394 30000 Enshrouded
 2599 24405 20000 Arcane Circle
 2703 25842 30000 Searing Light

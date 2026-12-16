@@ -542,7 +542,6 @@
     "toRecap": "看死前經過"
   },
   "home": {
-    "tagline": "FFXIV 戰鬥紀錄復盤，全在瀏覽器裡完成",
     "features": "能看到什麼",
     "support": "支援範圍",
     "plugin": "ACT 外掛",
@@ -643,5 +642,144 @@
     "THM": "咒術士",
     "ACN": "巴術士",
     "ROG": "雙劍士"
+  },
+  "rotation": {
+    "title": "職業檢查",
+    "tip": "職業檢查怎麼算",
+    "basis": "每個職業的增益視窗規則取自 xivanalysis：視窗內應打的 GCD 數與該用的技能次數（實際／應有）。倒地的視窗、以及增益還沒結束場次就結束的視窗只列出、不計入；視窗內的停機時間會從應打的 GCD 數扣掉。連擊照 xivanalysis 的技能資料判斷：起手技打在連擊中間、接錯招、連擊中斷技能、沒連擊卻用後段、沒打中、或上一個連擊 GCD 之後超過 30 秒（停機時不算）。觸發效果照 xivanalysis 的各職業設定：效果結束時用掉的次數少於層數算過期（倒地、停機或場次結束時結束的不算），效果還在又獲得一次算覆蓋；只列 xivanalysis 會回報的效果。持續傷害照 xivanalysis：每個被上過的敵人，從上到移除的時間除以場次長度，再對這些敵人取平均（小怪會拉低）；還沒到期就再上一次，剩下的時間算提早續上，以每分鐘秒數表示。黑魔道士的火階段循環照 xivanalysis 的規則：每次用冰系魔法或星靈移位轉入靈極冰，就開始新的一輪；再依進入星極火時的 MP 和悖論，推算這一輪應有幾次超火焰、絕望和耀星。最後一輪，以及結束在停機時的一輪，不要求超火焰和耀星。開場的大火焰記在 ACT 開戰行之前，所以第一輪若從超火焰開始，視為已在星極火三層。三連詠唱照 xivanalysis：從狀態出現到移除（同一毫秒的施放也算）列出它讓哪些有詠唱時間的 GCD 變成即時；火苗的大火焰和即刻詠唱期間的施放不算。視窗中第一個大暴雪若在星極火三層時施放算沒有增益（本來就快），星極火一、二層算持平，其他算有增益；三連詠唱還在時再用一次算覆蓋。占星的抽卡照 xivanalysis：開場前的那張卡也算，抽卡冷卻當作 60 秒（55 秒加上為了對齊占卜的 5 秒）；拿到的卡比場次能拿到的少，或者抽卡壓了整整一輪冷卻，都算少抽；手上的太陽神之衡、戰爭神之槍或王冠之領主還沒用就再抽，算覆蓋。占卜期間要放 2 張攻擊卡（占卜期間放上去的才算），並且要用一次光速。 武僧照 xivanalysis 的 Forms、PerfectBalance、Bookending 與 Revolution：在身形中用錯 GCD、身形逾時、非停機時用演武；震腳每次應打的身形 GCD 與其中的演武；同一種 Nadi 重複取得與因此少的夢幻鬥舞；無相身形是否用在魔猿系 GCD、震腳與乾坤鬥氣彈是否接在魔猿系 GCD 之後。 舞者的舞步照 xivanalysis 的 DirtyDancing：從標準舞步或技巧舞步開始，到收尾、下一次舞步或死亡為止；收尾沒有打中目標、時間夠卻沒有用完整收尾（標準 2 步、技巧 4 步）、舞步比應有的多，或一步都沒跳就收尾，都列為問題。 暗黑騎士的掠影示現照 xivanalysis 的 EsteemWindow：每次取得掠影的蔑視預備就開始一輪，到下一次或場次結束；100 級時一輪要有吸血深淵、暗影使者、暗影鋒、血濺與掠影的蔑視各一次，其中吸血深淵、暗影鋒、血濺少的可用同組多打的補上。",
+    "none": "{job}沒有增益視窗規則。",
+    "synced": "同步到 {level} 級；這些規則只適用 100 級。",
+    "summary": "{n} 個視窗・少 {gcds} 個 GCD、{actions} 次技能",
+    "noWindow": "這場沒有{name}。",
+    "window": "視窗",
+    "anyOf": "{name} 等 {n} 下",
+    "state": {
+      "dead": "倒地",
+      "cut": "場次結束"
+    },
+    "wrong": "不該用的 GCD",
+    "wrongSummary": "・{n} 個不該用的 GCD",
+    "rule": {
+      "tincture": "爆發藥",
+      "burst": "三團輔重疊",
+      "armysMuse": "軍神的讚美歌結束後"
+    },
+    "unverified": "未以實際紀錄驗證",
+    "unverifiedTip": "這條規則只用合成案例測過；手上的紀錄沒有這個職業在 100 級用到它的場次。",
+    "combo": {
+      "title": "連擊",
+      "summary": "{n} 次問題",
+      "clean": "這場沒有斷掉或沒接上的連擊。",
+      "at": "時間",
+      "issue": "問題",
+      "action": "技能",
+      "chain": "中斷的連擊",
+      "type": {
+        "break": "中斷連擊",
+        "uncomboed": "沒有連擊可接",
+        "failed": "沒打中",
+        "timeout": "連擊逾時"
+      }
+    },
+    "proc": {
+      "title": "觸發效果",
+      "summary": "過期 {dropped}・覆蓋 {overwritten}",
+      "none": "這場沒有觸發需要追蹤的效果。",
+      "name": "效果",
+      "gained": "獲得",
+      "used": "使用",
+      "lost": "損失層數",
+      "list": "過期與覆蓋",
+      "type": {
+        "dropped": "過期",
+        "overwritten": "覆蓋"
+      }
+    },
+    "dot": {
+      "title": "持續傷害",
+      "summary": "覆蓋率 {percent}（目標 {target}）",
+      "uptime": "覆蓋率",
+      "clip": "提早續上（秒／分）",
+      "applied": "施放",
+      "targets": "敵人數"
+    },
+    "blm": {
+      "title": "火階段循環",
+      "summary": "{total} 輪中 {flagged} 輪有問題",
+      "none": "每一輪都符合規則。",
+      "reason": "問題",
+      "last": "最後一輪",
+      "error": {
+        "none": "沒有問題",
+        "finalOrDowntime": "結束在停機時，或是最後一輪",
+        "short": "太短，不檢查",
+        "skipThunder": "應該省略{thunder}",
+        "coldF3": "在靈極冰中施放{f3}",
+        "missingFire4": "{f4}少於應有次數",
+        "missedIceParadox": "靈極冰期間沒用掉{paradox}",
+        "missingDespair": "{despair}少於應有次數",
+        "missingFlareStar": "{flareStar}少於應有次數",
+        "lukewarmF4": "星極火未滿三層就施放{f4}",
+        "manafontBeforeDespair": "還沒用{despair}就先用了{manafont}",
+        "extraF1": "多用了{f1}",
+        "noFireSpells": "這一輪沒有任何火系魔法",
+        "droppedElement": "星極火或靈極冰中斷了",
+        "died": "這一輪中倒地"
+      }
+    },
+    "triplecast": {
+      "summary": "{n} 次，覆蓋 {overwritten} 次",
+      "spells": "變成即時的魔法",
+      "b3": "即時{b3}",
+      "verdict": {
+        "gain": "有增益",
+        "neutral": "持平（星極火未滿三層）",
+        "loss": "沒有增益（星極火三層時本來就快）"
+      }
+    },
+    "ast": {
+      "title": "抽卡與出卡",
+      "summary": "拿到 {cards}／{maxCards} 張卡，少抽 {missed} 輪，覆蓋 {overwritten} 次",
+      "window": "{buff}時間",
+      "cards": "攻擊卡",
+      "used": "有用",
+      "unused": "沒有用"
+    },
+    "mnk": {
+      "title": "身形與震腳",
+      "summary": "{n} 項有問題",
+      "used": "身形 GCD",
+      "item": {
+        "formless": "沒有身形時用魔猿系 GCD",
+        "reset": "盜龍形或猛虎形中用魔猿系 GCD（重置身形）",
+        "skipped": "非停機時用{shift}",
+        "dropped": "身形逾時",
+        "balanceShort": "{pb}少打的身形 GCD",
+        "balanceBad": "{pb}中用{shift}",
+        "nadiOvercap": "重複取得同一種 Nadi",
+        "lostPhantomRush": "因此少的{rush}",
+        "formlessUse": "無相身形用在魔猿系 GCD",
+        "balanceAfterOpo": "{pb}接在魔猿系 GCD 之後",
+        "firesReplyAfterOpo": "{reply}接在魔猿系 GCD 之後",
+        "formlessOverwrites": "無相身形還在時又取得",
+        "revolutions": "用{revolution}"
+      }
+    },
+    "dance": {
+      "title": "舞步",
+      "summary": "{total} 次舞步中 {flagged} 次有問題",
+      "dance": "舞步與收尾",
+      "moves": "{n} 步",
+      "issue": {
+        "missed": "收尾沒有打中目標",
+        "unclean": "沒有用完整收尾",
+        "extraMoves": "舞步比應有的多",
+        "zeroStep": "沒有跳舞步就收尾"
+      }
+    },
+    "esteem": {
+      "title": "掠影示現",
+      "summary": "{total} 輪中 {flagged} 輪不完整"
+    }
   }
 }

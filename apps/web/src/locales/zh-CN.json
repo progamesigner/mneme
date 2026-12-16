@@ -542,7 +542,6 @@
     "toRecap": "看死前经过"
   },
   "home": {
-    "tagline": "FFXIV 战斗记录复盘，全在浏览器里完成",
     "features": "能看到什么",
     "support": "支持范围",
     "plugin": "ACT 插件",
@@ -643,5 +642,144 @@
     "THM": "咒术师",
     "ACN": "秘术师",
     "ROG": "双剑师"
+  },
+  "rotation": {
+    "title": "职业检查",
+    "tip": "职业检查怎么算",
+    "basis": "每个职业的增益窗口规则取自 xivanalysis：窗口内应打的 GCD 数与该用的技能次数（实际／应有）。倒地的窗口、以及增益还没结束战斗就结束的窗口只列出、不计入；窗口内的停机时间会从应打的 GCD 数扣掉。连击按 xivanalysis 的技能数据判断：起手技打在连击中间、接错招、连击中断技能、没连击却用后段、没打中，或上一个连击 GCD 之后超过 30 秒（停机时不算）。触发效果按 xivanalysis 的各职业设置：效果结束时用掉的次数少于层数算过期（倒地、停机或场次结束时结束的不算），效果还在又获得一次算覆盖；只列 xivanalysis 会报告的效果。持续伤害按 xivanalysis：每个被上过的敌人，从上到移除的时间除以场次长度，再对这些敌人取平均（小怪会拉低）；还没到期就再上一次，剩下的时间算提前续上，以每分钟秒数表示。黑魔法师的火阶段循环按 xivanalysis 的规则：每次用冰系魔法或星灵移位转入灵极冰，就开始新的一轮；再按进入星极火时的 MP 和悖论，推算这一轮应有几次炽炎、绝望和耀星。最后一轮，以及结束在停机时的一轮，不要求炽炎和耀星。开场的爆炎记在 ACT 开战行之前，所以第一轮若从炽炎开始，视为已在星极火三层。三连咏唱按 xivanalysis：从状态出现到移除（同一毫秒的施放也算）列出它让哪些有咏唱时间的 GCD 变成即时；火苗的爆炎和即刻咏唱期间的施放不算。窗口中第一个冰封若在星极火三层时施放算没有增益（本来就快），星极火一、二层算持平，其他算有增益；三连咏唱还在时再用一次算覆盖。占星的抽卡按 xivanalysis：开场前的那张卡也算，抽卡冷却当作 60 秒（55 秒加上为了对齐占卜的 5 秒）；拿到的卡比本场能拿到的少，或者抽卡压了整整一轮冷却，都算少抽；手上的太阳神之衡、战争神之枪或王冠之领主还没用就再抽，算覆盖。占卜期间要放 2 张攻击卡（占卜期间放上去的才算），并且要用一次光速。 武僧按 xivanalysis 的 Forms、PerfectBalance、Bookending 与 Revolution：身形中用错 GCD、身形超时、非停机时用演武；震脚每次应打的身形 GCD 与其中的演武；重复获得同一种 Nadi 与因此少的梦幻斗舞；Formless Fist 是否用在第一段 GCD、震脚与乾坤斗气弹是否接在第一段 GCD 之后。 舞者的舞步按 xivanalysis 的 DirtyDancing：从标准舞步或技巧舞步开始，到结束、下一次舞步或死亡为止；结束没有打中目标、时间够却没有用完整结束（标准 2 步、技巧 4 步）、舞步比应有的多，或一步都没跳就结束，都列为问题。 暗黑骑士的掠影示现按 xivanalysis 的 EsteemWindow：每次获得 Scorn 就开始一轮，到下一次或本场结束；100 级时一轮要有吸血深渊、暗影使者、暗影锋、血溅与掠影的蔑视各一次，其中吸血深渊、暗影锋、血溅少的可用同组多打的补上。",
+    "none": "{job}没有增益窗口规则。",
+    "synced": "同步到 {level} 级；这些规则只适用 100 级。",
+    "summary": "{n} 个窗口・少 {gcds} 个 GCD、{actions} 次技能",
+    "noWindow": "这场没有{name}。",
+    "window": "窗口",
+    "anyOf": "{name} 等 {n} 下",
+    "state": {
+      "dead": "倒地",
+      "cut": "战斗结束"
+    },
+    "wrong": "不该用的 GCD",
+    "wrongSummary": "・{n} 个不该用的 GCD",
+    "rule": {
+      "tincture": "爆发药",
+      "burst": "三团辅重叠",
+      "armysMuse": "军神的赞美歌结束后"
+    },
+    "unverified": "未以实际记录验证",
+    "unverifiedTip": "这条规则只用合成案例测过；手上的记录没有这个职业在 100 级用到它的战斗。",
+    "combo": {
+      "title": "连击",
+      "summary": "{n} 次问题",
+      "clean": "这场没有断掉或没接上的连击。",
+      "at": "时间",
+      "issue": "问题",
+      "action": "技能",
+      "chain": "中断的连击",
+      "type": {
+        "break": "中断连击",
+        "uncomboed": "没有连击可接",
+        "failed": "没打中",
+        "timeout": "连击超时"
+      }
+    },
+    "proc": {
+      "title": "触发效果",
+      "summary": "过期 {dropped}・覆盖 {overwritten}",
+      "none": "这场没有触发需要追踪的效果。",
+      "name": "效果",
+      "gained": "获得",
+      "used": "使用",
+      "lost": "损失层数",
+      "list": "过期与覆盖",
+      "type": {
+        "dropped": "过期",
+        "overwritten": "覆盖"
+      }
+    },
+    "dot": {
+      "title": "持续伤害",
+      "summary": "覆盖率 {percent}（目标 {target}）",
+      "uptime": "覆盖率",
+      "clip": "提前续上（秒／分）",
+      "applied": "施放",
+      "targets": "敌人数"
+    },
+    "blm": {
+      "title": "火阶段循环",
+      "summary": "{total} 轮中 {flagged} 轮有问题",
+      "none": "每一轮都符合规则。",
+      "reason": "问题",
+      "last": "最后一轮",
+      "error": {
+        "none": "没有问题",
+        "finalOrDowntime": "结束在停机时，或是最后一轮",
+        "short": "太短，不检查",
+        "skipThunder": "应该省略{thunder}",
+        "coldF3": "在灵极冰中施放{f3}",
+        "missingFire4": "{f4}少于应有次数",
+        "missedIceParadox": "灵极冰期间没用掉{paradox}",
+        "missingDespair": "{despair}少于应有次数",
+        "missingFlareStar": "{flareStar}少于应有次数",
+        "lukewarmF4": "星极火未满三层就施放{f4}",
+        "manafontBeforeDespair": "还没用{despair}就先用了{manafont}",
+        "extraF1": "多用了{f1}",
+        "noFireSpells": "这一轮没有任何火系魔法",
+        "droppedElement": "星极火或灵极冰中断了",
+        "died": "这一轮中倒地"
+      }
+    },
+    "triplecast": {
+      "summary": "{n} 次，覆盖 {overwritten} 次",
+      "spells": "变成即时的魔法",
+      "b3": "即时{b3}",
+      "verdict": {
+        "gain": "有增益",
+        "neutral": "持平（星极火未满三层）",
+        "loss": "没有增益（星极火三层时本来就快）"
+      }
+    },
+    "ast": {
+      "title": "抽卡与出卡",
+      "summary": "拿到 {cards}/{maxCards} 张卡，少抽 {missed} 轮，覆盖 {overwritten} 次",
+      "window": "{buff}时间",
+      "cards": "攻击卡",
+      "used": "有用",
+      "unused": "没有用"
+    },
+    "mnk": {
+      "title": "身形与震脚",
+      "summary": "{n} 项有问题",
+      "used": "身形 GCD",
+      "item": {
+        "formless": "没有身形时用第一段 GCD",
+        "reset": "第二、第三段身形中用第一段 GCD（重置身形）",
+        "skipped": "非停机时用{shift}",
+        "dropped": "身形超时",
+        "balanceShort": "{pb}少打的身形 GCD",
+        "balanceBad": "{pb}中用{shift}",
+        "nadiOvercap": "重复获得同一种 Nadi",
+        "lostPhantomRush": "因此少的{rush}",
+        "formlessUse": "Formless Fist 用在第一段 GCD",
+        "balanceAfterOpo": "{pb}接在第一段 GCD 之后",
+        "firesReplyAfterOpo": "{reply}接在第一段 GCD 之后",
+        "formlessOverwrites": "Formless Fist 还在时又获得",
+        "revolutions": "用{revolution}"
+      }
+    },
+    "dance": {
+      "title": "舞步",
+      "summary": "{total} 次舞步中 {flagged} 次有问题",
+      "dance": "舞步与结束",
+      "moves": "{n} 步",
+      "issue": {
+        "missed": "结束没有打中目标",
+        "unclean": "没有用完整结束",
+        "extraMoves": "舞步比应有的多",
+        "zeroStep": "没有跳舞步就结束"
+      }
+    },
+    "esteem": {
+      "title": "掠影示现",
+      "summary": "{total} 轮中 {flagged} 轮不完整"
+    }
   }
 }

@@ -13,6 +13,7 @@ import {
   type PlayerDeath,
   partyBuffs,
   type ReviveWindow,
+  type StatusEventWindow,
   summarizeLog,
   type UptimeWindow,
 } from "@review/source-act";
@@ -56,6 +57,20 @@ export type ReportRow = Readonly<{
   single: number;
   // Per action (a pet's apart from the player's own), most damage first, then most casts.
   skills: readonly SkillRow[];
+  // The player's own 26/30 lines on any target, in line order; at is ms after the window start.
+  statusEvents: readonly OwnStatus[];
+}>;
+
+export type OwnStatus = Readonly<{
+  kind: "add" | "remove";
+  effectId: number;
+  // True when the target is the player itself (procs); false for enemies or others (DoTs).
+  self: boolean;
+  // 8 uppercase hex digits.
+  targetId: string;
+  at: number;
+  durationMs: number | undefined;
+  count: number;
 }>;
 
 export type SkillRow = Readonly<{
@@ -74,6 +89,10 @@ export type SkillRow = Readonly<{
   // Per cast, same order as times: a landed combo step (PlayerCast.combo), and damage on an enemy.
   combo: readonly boolean[];
   hit: readonly boolean[];
+  // The player's MP on each cast's line, before the cast's cost (PlayerCast.mp); same order as times.
+  mp: readonly (number | undefined)[];
+  // Distinct non-player targets of each cast (PlayerCast.enemies); same order as times.
+  enemies: readonly (readonly string[])[];
   // From the action table (actionInfo); a pet's action is always "other".
   kind: ActionKind;
   // Recast, charges, GCD lock and shared group from actionInfo; undefined for "other".
@@ -81,7 +100,7 @@ export type SkillRow = Readonly<{
   charges: number | undefined;
   gcdMs: number | undefined;
   group: string | undefined;
-  // Whether recast and charges are level-cap values (xivanalysis) rather than XIVAPI base ones.
+  // Whether recast and charges hold at the player's level (traits, xivanalysis) rather than XIVAPI base ones.
   levelCap: boolean;
 }>;
 
@@ -400,10 +419,34 @@ function startsOf(
   });
 }
 
+function ownStatuses(
+  events: StatusEventWindow | undefined,
+  actor: number,
+): readonly OwnStatus[] {
+  if (events === undefined) return Object.freeze([]);
+  return Object.freeze(
+    events.events
+      .filter((e) => e.sourceId === actor)
+      .map((e) =>
+        Object.freeze({
+          kind: e.kind,
+          effectId: e.effectId,
+          self: e.targetId === actor,
+          targetId: e.targetId.toString(16).toUpperCase().padStart(8, "0"),
+          at: e.timeMs - events.startMs,
+          durationMs: e.durationMs,
+          count: e.count,
+        }),
+      ),
+  );
+}
+
+// Recast and charges are those of the player's level (synced in level-synced duties).
 function skillsOf(
   window: CastWindow | undefined,
   actor: number,
   bars: readonly CastBar[] = [],
+  level?: number,
 ) {
   const found = new Map<
     string,
@@ -419,6 +462,8 @@ function skillsOf(
       castMs: number[];
       combo: boolean[];
       hit: boolean[];
+      mp: (number | undefined)[];
+      enemies: (readonly string[])[];
       kind: ActionKind;
       recastMs: number | undefined;
       charges: number | undefined;
@@ -442,7 +487,7 @@ function skillsOf(
     const key = `${cast.pet ? "p" : "s"}${cast.actionId}`;
     let row = found.get(key);
     if (row === undefined) {
-      const info = cast.pet ? undefined : actionInfo(cast.actionId);
+      const info = cast.pet ? undefined : actionInfo(cast.actionId, level);
       row = {
         actionId: cast.actionId,
         name: cast.name,
@@ -455,6 +500,8 @@ function skillsOf(
         castMs: [],
         combo: [],
         hit: [],
+        mp: [],
+        enemies: [],
         kind: info?.kind ?? "other",
         recastMs: info?.recastMs,
         charges: info?.charges,
@@ -473,6 +520,8 @@ function skillsOf(
     row.castMs.push(castMs);
     row.combo.push(cast.combo);
     row.hit.push(cast.damage > 0);
+    row.mp.push(cast.mp);
+    row.enemies.push(cast.enemies);
   }
   return Object.freeze(
     [...found.values()]
@@ -488,6 +537,8 @@ function skillsOf(
           castMs: Object.freeze(row.castMs),
           combo: Object.freeze(row.combo),
           hit: Object.freeze(row.hit),
+          mp: Object.freeze(row.mp),
+          enemies: Object.freeze(row.enemies),
         }),
       ),
   );
@@ -644,6 +695,7 @@ export function buildReport(
       casts,
       bars,
       targetable,
+      statusEvents,
       buffShares,
       raidwides,
     } = item;
@@ -685,7 +737,8 @@ export function buildReport(
         effects: Object.freeze(own),
         ...figuresOf(healed, row.actor),
         ...sharesOf(buffShares, row.actor),
-        skills: skillsOf(casts, row.actor, bars?.bars),
+        skills: skillsOf(casts, row.actor, bars?.bars, row.level),
+        statusEvents: ownStatuses(statusEvents, row.actor),
       });
     });
     const bands = uptime?.bands ?? [];

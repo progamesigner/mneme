@@ -1,20 +1,20 @@
 // Writes apps/web/src/defensive-data.ts: per combat job, the defensive actions xivanalysis tracks (its Defensives or
 // Mitigation module of the job, plus the role actions of parser/core/modules/Defensives.tsx), with English names.
-// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE). Inputs: a copy of src/data/ACTIONS/root/*.ts and the job
-// modules saved as <job>-Defensives.ts(x) or <job>-Mitigation.tsx.
-// Usage: node scripts/gen-defensive-data.mjs <ACTIONS/root dir> <modules dir> <commit> YYYY-MM-DD
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE): its src directory; actions with patch layers (xa-data.mjs).
+// Usage: node scripts/gen-defensive-data.mjs <xivanalysis src dir> <game patch> <commit> YYYY-MM-DD
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadXaData } from "./xa-data.mjs";
 
-const [root, modules, commit, retrieved] = process.argv.slice(2);
+const [src, patch, commit, retrieved] = process.argv.slice(2);
 if (
-  !root ||
-  !modules ||
+  !src ||
+  !/^\d+\.\d+$/.test(patch ?? "") ||
   !/^[0-9a-f]{40}$/.test(commit ?? "") ||
   !/^\d{4}-\d\d-\d\d$/.test(retrieved ?? "")
 ) {
   throw new Error(
-    "usage: gen-defensive-data.mjs <root dir> <modules dir> <commit> <YYYY-MM-DD>",
+    "usage: gen-defensive-data.mjs <src dir> <patch> <commit> <YYYY-MM-DD>",
   );
 }
 // Role per job as in xivanalysis src/data/JOBS.ts; role actions as in core Defensives.tsx (DEFENSIVE_ROLE_ACTIONS).
@@ -48,38 +48,24 @@ const ROLE_ACTIONS = {
   MAGICAL_RANGED: ["ADDLE"],
   HEALER: [],
 };
-const actions = new Map();
-for (const file of readdirSync(root).filter((f) => f.endsWith(".ts"))) {
-  const text = readFileSync(join(root, file), "utf8");
-  // Each entry is a block from "\tKEY: {" to "\t},"; id and name can come in any order inside it.
-  for (const m of text.matchAll(
-    /^\t([A-Z0-9_]+): \{[^\n]*\n([\s\S]*?)^\t\},?$/gm,
-  )) {
-    const id = /^\t\tid: (\d+),/m.exec(m[2]);
-    const name = /^\t\tname: '((?:[^'\\]|\\.)*)'/m.exec(m[2]);
-    if (id && name)
-      actions.set(m[1], {
-        id: Number(id[1]),
-        name: name[1].replace(/\\'/g, "'"),
-      });
-  }
-}
+const { actions } = await loadXaData(src, patch);
 const lines = [];
 const names = new Map();
 for (const job of Object.keys(ROLE).sort()) {
-  const file = readdirSync(modules).find((f) =>
-    f.toUpperCase().startsWith(`${job}-`),
-  );
+  const dir = join(src, "parser/jobs", job.toLowerCase(), "modules");
+  const file = ["Defensives.ts", "Defensives.tsx", "Mitigation.tsx"]
+    .map((f) => join(dir, f))
+    .find(existsSync);
   const keys = file
     ? [
-        ...readFileSync(join(modules, file), "utf8").matchAll(
+        ...readFileSync(file, "utf8").matchAll(
           /this\.data\.actions\.([A-Z0-9_]+)/g,
         ),
       ].map((m) => m[1])
     : [];
   const ids = [];
   for (const key of [...keys, ...ROLE_ACTIONS[ROLE[job]]]) {
-    const a = actions.get(key);
+    const a = actions[key];
     if (!a) throw new Error(`${job}: unknown action ${key}`);
     if (!ids.includes(a.id)) ids.push(a.id);
     names.set(a.id, a.name);

@@ -542,7 +542,6 @@
     "toRecap": "死亡までの経過を見る"
   },
   "home": {
-    "tagline": "FFXIV の戦闘ログ振り返り、すべてブラウザ内で",
     "features": "できること",
     "support": "対応範囲",
     "plugin": "ACT プラグイン",
@@ -643,5 +642,144 @@
     "THM": "呪術士",
     "ACN": "巴術士",
     "ROG": "双剣士"
+  },
+  "rotation": {
+    "title": "ジョブチェック",
+    "tip": "ジョブチェックの算出方法",
+    "basis": "各ジョブのバフ時間の規則は xivanalysis に基づきます。時間内に入る GCD 数と使うべきスキルの回数（実際／期待）。戦闘不能になった時間と、バフが切れる前に戦闘が終わった時間は表示のみで数えません。時間内のダウンタイムは期待 GCD 数から差し引きます。コンボは xivanalysis のスキルデータで判定します。コンボ途中の始動技、誤った次の技、コンボを切るスキル、コンボなしの後段、ミス、直前のコンボ GCD から 30 秒超（ダウンタイムを除く）。プロックは xivanalysis の各ジョブ設定に従います。スタック数より少ない使用で終わったものを期限切れ（戦闘不能・ダウンタイム・戦闘終了で終わったものは除く）、効果中に再び得たものを上書きとします。xivanalysis が報告するプロックのみ表示します。継続ダメージは xivanalysis に従います。付与した敵ごとに付与から解除までの時間を戦闘時間で割り、それらの敵で平均します（雑魚がいると下がります）。切れる前に再付与した残り時間を早期更新とし、1 分あたりの秒数で示します。黒魔道士のファイアフェーズは xivanalysis に従います。氷魔法かトランスでアンブラルブリザードに入るたびに新しいサイクルとし、アストラルファイアに入ったときの MP とパラドックスから、ファイジャ・デスペア・フレアスターの期待回数を出します。最後のサイクルと、ダウンタイムで終わるサイクルでは、ファイジャとフレアスターを求めません。開幕のファイガは ACT の戦闘開始行より前に記録されるため、ファイジャから始まる最初のサイクルはアストラルファイアIIIから始まったものとします。三連魔は xivanalysis に従い、効果の付与から解除まで（同じミリ秒の詠唱を含む）に即時になった詠唱時間のある GCD を示します。ファイアスターターのファイガと迅速魔中の詠唱は除きます。最初のブリザガがアストラルファイアIIIなら効果なし（もともと速い）、I・IIなら中立、それ以外は効果ありとし、効果中に再使用すると上書きとします。占星術師のドローは xivanalysis に従い、プル前のカードも数え、ドローの周期を 60 秒（リキャスト 55 秒にディヴィネーションに合わせる 5 秒）とします。プル中に得られる枚数より少ない場合や、ドローを丸 1 周期抱えた場合はドロー不足、アーゼマの均衡・ハルオーネの槍・クラウンロードを使わずに再ドローすると上書きです。ディヴィネーション中は攻撃カード 2 枚（効果中に付与したもの）とライトスピード 1 回が必要です。 モンクは xivanalysis の Forms、PerfectBalance、Bookending、Revolution に従い、型に合わない GCD、型の時間切れ、ダウンタイム以外の演武、踏鳴ごとの型 GCD と演武、同じ Nadi の重複と失った夢幻闘舞、無我が壱の型 GCD に使われたか、踏鳴と乾坤闘気弾が壱の型 GCD の後かを確認します。 踊り子のステップは xivanalysis の DirtyDancing に従い、スタンダードステップかテクニカルステップからフィニッシュ、次のステップ、または戦闘不能までを 1 回とします。フィニッシュが当たらなかった、時間があるのに完全なフィニッシュでなかった（スタンダード 2 歩、テクニカル 4 歩）、ステップが多すぎた、ステップなしでフィニッシュした場合を示します。 暗黒騎士の影身具現は xivanalysis の EsteemWindow に従い、Scorn を得るたびに 1 回とし、次の Scorn かプル終了までとします。レベル 100 ではアビサルドレイン、シャドウブリンガー、漆黒の剣、ブラッドスピラー、ディセスティームを各 1 回とし、前の 3 つは互いに補えます。",
+    "none": "{job}にはバフ時間の規則がありません。",
+    "synced": "レベル {level} にシンク中。これらの規則はレベル 100 のみ対象です。",
+    "summary": "{n} 回・GCD 不足 {gcds}・スキル不足 {actions}",
+    "noWindow": "この戦闘に{name}はありません。",
+    "window": "時間",
+    "anyOf": "{name} など {n} 回",
+    "state": {
+      "dead": "戦闘不能",
+      "cut": "戦闘終了"
+    },
+    "wrong": "不適切な GCD",
+    "wrongSummary": "・不適切な GCD {n}",
+    "rule": {
+      "tincture": "薬",
+      "burst": "3 バフ重複",
+      "armysMuse": "軍神のパイオン終了後"
+    },
+    "unverified": "実ログ未検証",
+    "unverifiedTip": "この規則は合成ケースでのみテストしています。手元のログに、このジョブがレベル 100 で使った戦闘はありません。",
+    "combo": {
+      "title": "コンボ",
+      "summary": "問題 {n} 件",
+      "clean": "この戦闘でコンボが途切れたり、つながらなかったりした箇所はありません。",
+      "at": "時間",
+      "issue": "問題",
+      "action": "スキル",
+      "chain": "途切れたコンボ",
+      "type": {
+        "break": "コンボ中断",
+        "uncomboed": "続けるコンボなし",
+        "failed": "ミス",
+        "timeout": "コンボ切れ"
+      }
+    },
+    "proc": {
+      "title": "プロック",
+      "summary": "期限切れ {dropped}・上書き {overwritten}",
+      "none": "この戦闘では追跡対象のプロックは発生していません。",
+      "name": "効果",
+      "gained": "獲得",
+      "used": "使用",
+      "lost": "失ったスタック",
+      "list": "期限切れと上書き",
+      "type": {
+        "dropped": "期限切れ",
+        "overwritten": "上書き"
+      }
+    },
+    "dot": {
+      "title": "継続ダメージ",
+      "summary": "維持率 {percent}（目標 {target}）",
+      "uptime": "維持率",
+      "clip": "早期更新（秒／分）",
+      "applied": "付与",
+      "targets": "敵の数"
+    },
+    "blm": {
+      "title": "ファイアフェーズのサイクル",
+      "summary": "{total} サイクル中 {flagged} 件に問題",
+      "none": "すべてのサイクルが基準どおりです。",
+      "reason": "問題",
+      "last": "最後のサイクル",
+      "error": {
+        "none": "問題なし",
+        "finalOrDowntime": "ダウンタイムで終了、または最後のサイクル",
+        "short": "短すぎるため対象外",
+        "skipThunder": "{thunder}は省略すべき",
+        "coldF3": "アンブラルブリザード中に{f3}",
+        "missingFire4": "{f4}が期待より少ない",
+        "missedIceParadox": "アンブラルブリザード中に{paradox}を使っていない",
+        "missingDespair": "{despair}が期待より少ない",
+        "missingFlareStar": "{flareStar}が期待より少ない",
+        "lukewarmF4": "アストラルファイアIII未満で{f4}",
+        "manafontBeforeDespair": "{despair}より先に{manafont}を使用",
+        "extraF1": "余分な{f1}",
+        "noFireSpells": "ファイア系魔法がない",
+        "droppedElement": "アストラルファイアかアンブラルブリザードが切れた",
+        "died": "サイクル中に戦闘不能"
+      }
+    },
+    "triplecast": {
+      "summary": "{n} 回、上書き {overwritten} 回",
+      "spells": "即時になった魔法",
+      "b3": "即時の{b3}",
+      "verdict": {
+        "gain": "効果あり",
+        "neutral": "中立（アストラルファイアIII未満）",
+        "loss": "効果なし（アストラルファイアIIIでもともと速い）"
+      }
+    },
+    "ast": {
+      "title": "ドローとカード",
+      "summary": "カード {cards}／{maxCards} 枚、ドロー不足 {missed} 回、上書き {overwritten} 回",
+      "window": "{buff}の時間",
+      "cards": "攻撃カード",
+      "used": "使用",
+      "unused": "未使用"
+    },
+    "mnk": {
+      "title": "型と踏鳴",
+      "summary": "問題 {n} 件",
+      "used": "型 GCD",
+      "item": {
+        "formless": "型なしでの壱の型 GCD",
+        "reset": "型：弐・型：参での壱の型 GCD（型のリセット）",
+        "skipped": "ダウンタイム以外の{shift}",
+        "dropped": "型の時間切れ",
+        "balanceShort": "{pb}で打てなかった型 GCD",
+        "balanceBad": "{pb}中の{shift}",
+        "nadiOvercap": "所持中の Nadi の重複",
+        "lostPhantomRush": "失った{rush}",
+        "formlessUse": "無我を壱の型 GCD に使用",
+        "balanceAfterOpo": "壱の型 GCD 後の{pb}",
+        "firesReplyAfterOpo": "壱の型 GCD 後の{reply}",
+        "formlessOverwrites": "無我の上書き",
+        "revolutions": "{revolution}の使用"
+      }
+    },
+    "dance": {
+      "title": "ステップ",
+      "summary": "{total} 回中 {flagged} 回に問題",
+      "dance": "ステップとフィニッシュ",
+      "moves": "{n} 歩",
+      "issue": {
+        "missed": "フィニッシュが当たらなかった",
+        "unclean": "完全なフィニッシュでない",
+        "extraMoves": "ステップが多すぎる",
+        "zeroStep": "ステップなしのフィニッシュ"
+      }
+    },
+    "esteem": {
+      "title": "影身具現",
+      "summary": "{total} 回中 {flagged} 回が不完全"
+    }
   }
 }

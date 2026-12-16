@@ -96,6 +96,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       external: 0,
       given: 0,
       single: 0,
+      statusEvents: [],
       skills: [
         {
           actionId: 7,
@@ -109,6 +110,8 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           castMs: [0, 0],
           combo: [false, false],
           hit: [true, true],
+          mp: [0, 0],
+          enemies: [["40001299"], ["40001299"]],
           kind: "other",
           recastMs: undefined,
           charges: undefined,
@@ -134,6 +137,7 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
       external: 0,
       given: 0,
       single: 0,
+      statusEvents: [],
       skills: [
         {
           actionId: 7,
@@ -147,6 +151,8 @@ test("each window lists anonymous players with job abbreviation, share and DPS",
           castMs: [0],
           combo: [false],
           hit: [true],
+          mp: [0],
+          enemies: [["40001299"]],
           kind: "other",
           recastMs: undefined,
           charges: undefined,
@@ -674,6 +680,8 @@ test("rows list damage and casts per skill, summing to the row's damage", () => 
       castMs: [0, 0],
       combo: [false, false],
       hit: [true, true],
+      mp: [0, 0],
+      enemies: [["40001299"], ["40001299"]],
       kind: "other",
       recastMs: undefined,
       charges: undefined,
@@ -1609,4 +1617,33 @@ test("timelineGaps names every timeline row left out and why", () => {
     buffBands: [{}],
   } as unknown as WindowReport;
   expect(timelineGaps(full)).toEqual(["hpCurve"]);
+});
+
+test("skill rows take recast and charges at the player's level", () => {
+  const synced = (id: string, level: number) =>
+    combatant(id, 0x21).replace("|21|64|", `|21|${level.toString(16)}|`);
+  const cast = (s: number, src: string) =>
+    hit(s, src, 100).replace("|7|Ability|", "|E16|Lightspeed|");
+  const report = buildReport(
+    chunks(
+      [
+        synced("10000001", 60),
+        synced("10000002", 100),
+        combat(1, true),
+        cast(2, "10000001"),
+        cast(2, "10000002"),
+        combat(9, false),
+      ].join(""),
+    ),
+  );
+  const lightspeed = (level: number) =>
+    report.windows[0]?.rows
+      ?.find((r) => r.level === level)
+      ?.skills.find((k) => k.actionId === 0xe16);
+  expect([lightspeed(60)?.recastMs, lightspeed(60)?.charges]).toEqual([
+    90000, 2,
+  ]);
+  expect([lightspeed(100)?.recastMs, lightspeed(100)?.charges]).toEqual([
+    60000, 2,
+  ]);
 });

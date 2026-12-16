@@ -12,9 +12,10 @@ const line = (
   source: string,
   target: string,
   pairs: string[],
-  { seq = "1", index = 0, count = 1, owner = "", action = "7" } = {},
+  { seq = "1", index = 0, count = 1, owner = "", action = "7", mp = "0" } = {},
 ) => {
   const tail = Array<string>(30).fill("0");
+  tail[12] = mp;
   tail[20] = seq;
   tail[21] = String(index);
   tail[22] = String(count);
@@ -44,12 +45,19 @@ test("an AoE's lines form one cast; damage counts on enemies, heals on anyone", 
       timeMs: Date.parse(at(1000)),
       lineNumber: 2,
       targets: 3,
+      enemies: ["40000001", "40000002"],
       damage: 3,
       heal: 0,
       combo: false,
+      mp: 0,
     },
     expect.objectContaining({ lineNumber: 5, damage: 0, heal: 100 }),
-    expect.objectContaining({ lineNumber: 6, targets: 0, damage: 0 }),
+    expect.objectContaining({
+      lineNumber: 6,
+      targets: 0,
+      enemies: [],
+      damage: 0,
+    }),
   ]);
 });
 
@@ -153,4 +161,24 @@ test("a cast is comboed when one of its lines has effect 1B with bit 0x100", () 
     end(5000),
   );
   expect(w?.casts.map((c) => c.combo)).toEqual([false, true, false]);
+});
+
+test("a player's cast carries the caster's MP (field 34) from its first line; a pet's cast has none", () => {
+  const aoe = { seq: "B1", count: 2, action: "1F" };
+  const [w] = run(
+    start(0),
+    line(1000, "10000001", "40000001", ["3", "10000"], { ...aoe, mp: "8000" }),
+    line(1000, "10000001", "40000002", ["3", "10000"], {
+      ...aoe,
+      index: 1,
+      mp: "7000",
+    }),
+    line(2000, "40000009", "40000001", ["3", "10000"], {
+      owner: "10000001",
+      mp: "100",
+    }),
+    line(3000, "10000001", "40000001", ["3", "10000"], { seq: "B2", mp: "x" }),
+    end(9000),
+  );
+  expect(w?.casts.map((c) => c.mp)).toEqual([8000, undefined, undefined]);
 });

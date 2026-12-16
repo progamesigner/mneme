@@ -44,6 +44,7 @@ const hit = (n: number): ActEventItem => ({
     targetName: "t",
     targetHp: undefined,
     targetMaxHp: undefined,
+    sourceMp: undefined,
     sequence: "0",
     targetIndex: 0,
     targetCount: 1,

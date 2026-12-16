@@ -30,6 +30,7 @@ import {
   raidwideTracker,
 } from "./raidwides";
 import { type ReviveWindow, reviveTracker } from "./revives";
+import { type StatusEventWindow, statusEventTracker } from "./status-events";
 import { type UptimeWindow, uptimeTracker } from "./status-uptime";
 import { type TargetableWindow, targetableTracker } from "./targetable";
 import { timestampMs } from "./time";
@@ -72,6 +73,7 @@ export type WindowParts = {
   casts?: CastWindow | undefined;
   bars?: CastBarWindow | undefined;
   targetable?: TargetableWindow | undefined;
+  statusEvents?: StatusEventWindow | undefined;
   revives?: ReviveWindow | undefined;
   buffShares?: BuffShareWindow | undefined;
   raidwides?: RaidwideWindow | undefined;
@@ -161,6 +163,7 @@ function* inputs(
   const casts = castTracker();
   const bars = castBarTracker();
   const targets = targetableTracker();
+  const statuses = statusEventTracker();
   const playerName = nameTracker();
   const revives = reviveTracker();
   const shares = buffShareTracker();
@@ -217,6 +220,7 @@ function* inputs(
       found.progress = progress.close(item.encounter);
       found.bars = bars.close(item.encounter);
       found.targetable = targets.close(item.encounter);
+      found.statusEvents = statuses.close(item.encounter);
       found.revives = revives.close(item.encounter);
       found.casts = casts.close(item.encounter);
       found.healing = healing.close(item.encounter);
@@ -368,7 +372,24 @@ function* inputs(
             event.duration,
             event.effectName,
           );
+          statuses.add(
+            time,
+            source,
+            target,
+            event.effectId,
+            event.duration,
+            event.count,
+            scanner.window?.lineNumber,
+          );
         } else {
+          statuses.remove(
+            time,
+            source,
+            target,
+            event.effectId,
+            event.count,
+            scanner.window?.lineNumber,
+          );
           tracker.remove(time, source, target, event.effectId, scanner.window);
           shares.remove(time, source, target, event.effectId);
           raids.remove(time, source, target, event.effectId);
@@ -511,7 +532,7 @@ function* inputs(
     let actionId = 0;
     // As sequenceOf: 1-8 hex digits, else -1.
     let sequence = -1;
-    // Start and end of fields 0-5 (ids and names) and 22-23 (target HP).
+    // Start and end of fields 0-5 (ids and names), 22-23 (target HP) and 34 (caster MP).
     const at = spans;
     let field = 0;
     for (p++; ; field++) {
@@ -563,6 +584,9 @@ function* inputs(
       } else if (field === 22 || field === 23) {
         at[field * 2 - 32] = start;
         at[field * 2 - 31] = p;
+      } else if (field === 34) {
+        at[16] = start;
+        at[17] = p;
       }
       if (p >= limit) break;
       if (b[p] !== PIPE) return false;
@@ -638,6 +662,7 @@ function* inputs(
         0,
         heal,
         comboIn(pairs),
+        decimal(b, at[16] as number, at[17] as number),
       );
       if (damage === 0 && heal === 0) return true;
       deaths.remember(nameOf(ids, target, b.subarray(at[8], at[9])), {
@@ -726,6 +751,7 @@ function* inputs(
       dealt,
       heal,
       comboIn(pairs),
+      decimal(b, at[16] as number, at[17] as number),
     );
     return true;
   };
@@ -820,6 +846,7 @@ function* inputs(
     let duration: number | undefined;
     let source = 0;
     let target = 0;
+    let count = 0;
     let nameFrom = 0;
     let nameTo = 0;
     let field = 0;
@@ -830,15 +857,17 @@ function* inputs(
         if (field === 0) effectId = value;
         else if (field === 3) source = value;
         else if (field === 5) {
-          // Only debuffs counted for buff shares on a non-player target reach the result, valid line or not.
+          // On a non-player target only debuffs counted for buff shares, and players' own statuses
+          // (status events), reach the result, valid line or not.
           if (
             !isPlayer(value) &&
+            !isPlayer(source) &&
             !onEnemies.has(effectId) &&
             !enemyMitigation.has(effectId)
           )
             return true;
           target = value;
-        }
+        } else count = value;
         p = end;
       } else if (field === 2) {
         // A plain decimal, read as Number() would read it; anything else is undefined.
@@ -894,7 +923,24 @@ function* inputs(
       tracker.add(time, source, target, effectId, duration, name, window);
       shares.add(time, source, target, effectId, duration);
       raids.add(time, source, target, effectId, duration, name);
+      statuses.add(
+        time,
+        source,
+        target,
+        effectId,
+        duration,
+        count,
+        window?.lineNumber,
+      );
     } else {
+      statuses.remove(
+        time,
+        source,
+        target,
+        effectId,
+        count,
+        window?.lineNumber,
+      );
       tracker.remove(time, source, target, effectId, window);
       shares.remove(time, source, target, effectId);
       raids.remove(time, source, target, effectId);

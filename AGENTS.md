@@ -203,10 +203,11 @@ Do not upload logs, publish, deploy, or push without a request.
 - Action data (user decision: XIVAPI, since cactbot has no recast data): scripts/gen-action-data.mjs turns a saved XIVAPI v2 Action sheet into
   action-data.ts (1713 player actions: GCD = cooldown group 58, else ability; recast, charges); actionInfo/actionKind (actions.ts). SkillRow gets
   kind/recastMs/charges (pets: other); the skill table shows type and base recast; the personal track adds an all-GCD row and groups GCD, ability, other.
-  Verified with private/actions-expect.py and actions-check.mjs: 0 mismatches over 51501 ids and per-kind cast totals on the three logs.
+  Verified with private/actions-expect.py and actions-check.mjs: 0 mismatches over all ids (7.3 dump: 46501) and per-kind cast totals on the three logs.
   Gaps: global data vs TC 7.3; speed and buffs do not change recastMs.
 - Level-cap cooldowns (user decision: xivanalysis, MIT, third-party/xivanalysis/LICENSE): scripts/gen-cooldown-data.mjs writes cooldown-data.ts from xivanalysis
-  src/data/ACTIONS/root (cooldown, charges, gcdRecast, cooldownGroup; 522 actions). actionInfo adds gcdMs, group, levelCap; kind stays XIVAPI's.
+  ACTIONS with patch layers up to 7.3 via xa-data.mjs (cooldown, charges, gcdRecast, cooldownGroup as the job's number; 533 job and role
+  actions, BLU/BST/duty/items/LB left out). actionInfo adds gcdMs, group, levelCap; kind stays XIVAPI's.
 - GCD idle: gcdIdle(skills, deathOffsets) (report.ts) sums, over consecutive own GCDs, the gap past the earlier one's lock (min(recast, 2.5 s)),
   skipping pairs around the player's death; lists gaps >= 2 s, flags >= 10 s as possibly a phase or mechanic. The player detail shows total, share,
   missed GCDs and the longest 5 gaps; the all-GCD track row marks gaps in red. Verified with private/gcd-idle-expect.py and gcd-idle-check.mjs:
@@ -218,7 +219,8 @@ Do not upload logs, publish, deploy, or push without a request.
 - Downtime: decodeActEvents types 34 as targetable; targetability (targetable.ts) lists toggles on 40 targets per window (decoder path in summarizeLog);
   BossProgress.enemies lists hit enemies; downtimeSpans gives spans when no hit enemy is targetable (WindowReport.downtime). GCD idle and cooldown
   delay leave them out; the timeline shows a row. Verified with private/downtime-expect.py and downtime-check.mjs: 0 mismatches (6/12/9 spans).
-- Cooldown data fixes: actions.ts XIVAPI_WINS (Thin Air, Ley Lines, Lightspeed, Draw, Subtractive Palette: logs disproved xivanalysis) and
+- Cooldown data fixes: actions.ts XIVAPI_WINS (Thin Air, Subtractive Palette: logs disproved xivanalysis; Ley Lines, Lightspeed and Draw
+  were dropped once the layers gave the same values; Lightspeed is now 60 s from the 7.01 layer) and
   recastReductions (game tooltips: Blazing Shot, Heat Blast, Infuriate reducers, Unmend); cooldownUses applies own reducing casts.
   Early uses 1314 -> 3. cooldown-expect.py has its own copy: 0 mismatches at 64 KiB and 4097 B; inputs saved in private/xiv.
   Boss invulnerability: no enemy invulnerability statuses in the logs, and xivanalysis's downtime also uses untargetable spans only.
@@ -257,7 +259,7 @@ Do not upload logs, publish, deploy, or push without a request.
   pre-review baseline; private checks run with decodeOnly as the general mode (private/review/run-checks.sh, run-web-checks.sh).
   The worker loop is read-batch.ts (readBatch with an injected read, tested): after a read error the batch and the page go on from the
   player map of the last partial report shown. groupFiles reuses one wrapper per window object, so personalAnalysis stays cached while reading.
-  actions-check gives 38 charge mismatches on main and here: actions-expect.py predates the XIVAPI_WINS data fixes.
+  actions-check: 0 mismatches since private/xa_actions.py reads the patch layers and actions-expect.py has its own XIVAPI_WINS copy.
 
 - 1.0 acceptance on https://mneme.0x148.com (remote Chrome, synthetic log passed inline, nothing uploaded): after one visit the service worker
   controls the page; offline, the page reopens, reads two files and opens the second file's unvisited report and a personal view.
@@ -308,9 +310,38 @@ Do not upload logs, publish, deploy, or push without a request.
 
 ## Next task
 
-1.0 to 1.3 are deployed (v1.0.0 to v1.3.0 tagged and pushed; 1.3 is on main at 159b67b, the funnel is closed).
-Next: 1.4, per-job rotation, resource and burst checks for every combat job (docs/product.md). First testable step: pick one job,
-list its xivanalysis rotation rules, and write tests for a correct, a wrong and a should-not-warn case before adding the check.
+1.0 to 1.3 are deployed (v1.0.0 to v1.3.0 tagged and pushed). 1.4 is in progress on branch rotation-1.4 (not pushed).
+1.4 so far: buff window engine (rotation/windows.ts) and rules (rotation/jobs.ts) for every job except SCH and BLM (no
+xivanalysis window to port); the 職業檢查 panel labels rules outside VERIFIED as not verified on real logs.
+private/review/run-rotation.sh (rotation-expect.py + rotation-check.mjs): 0 mismatches on the three logs at 64 KiB and 4097 B,
+including the single DRK, MNK and PCT pulls. Rules, skipped evaluators and decisions: docs/architecture.md 職業檢查（1.4）.
+Combos (rotation/combos.ts, private/combos-expect.py + combos-check.mjs): 0 mismatches on the three logs at 64 KiB and 4097 B.
+Procs (rotation/procs.ts from xivanalysis Procs modules; private/review/run-procs.sh): 0 mismatches on the three logs at 64 KiB and 4097 B.
+Every xivanalysis generator reads data with patch layers up to 7.3 (scripts/xa-data.mjs); burst-data only changed Manafication to 30 s; private/xa_actions.py parses root and layers on its own
+(533 actions, equal to cooldown-data.ts). Runners use private/xiv/xa-src and private/xiv/xa-def (Defensives modules copied from xa-src).
+DoTs (rotation/dots.ts from xivanalysis DoTs modules; private/review/run-dots.sh): 0 mismatches on the three logs at 64 KiB and 4097 B.
+SCH/BLM synthetic pull (private/browser/gen-sch-blm.py <out.js> [out.log], level 100, 120 s, BLM MP in field 34): DoT, proc,
+Polyglot overcap, cooldown holds and the short fire phase (BLM cycles) show. xivanalysis has no SCH window module.
+BLM cycles (rotation/blm.ts from xivanalysis RotationWatchdog + Gauge + evaluators; level 100): decodeActEvents reads caster MP
+(21/22 field 34, before the cast's cost) into ActionEffect.sourceMp, PlayerCast.mp and SkillRow.mp. The precast Fire III is logged
+before the in-game 260, so a window opening on Fire IV/Despair/Flare Star starts in Astral Fire III. private/review/run-blm.sh
+(blm-expect.py + blm-check.mjs): 0 mismatches at 64 KiB and 4097 B (1211: 9 pulls, 118 cycles; 1207 synced, 1210 no BLM).
+BLM Triplecast (blmTriplecast, xivanalysis Triplecast BuffWindow + InstantCastUsageEvaluator): same runner, T/O rows, 47 windows, 0 mismatches.
+ACT stamps Triplecast/Swiftcast/Firestarter 26/30 at the cast's ms after the cast line, so casts go before statuses there.
+Level gap: cooldownUses, gcdIdle, defensiveUses and advice use level-cap recasts at every level (1207 is synced 50/60). Source for
+per-level values: XIVAPI per patch (version=7.3): Action (base recast, charges, ClassJobLevel) plus Trait (job, level) and
+TraitTransient text, e.g. trait 189 Hyper Lightspeed (AST 68) "Reduces Lightspeed recast time to 60 seconds"; base 90 s, 2 charges.
+Per-level recasts (done): trait-data.ts from XIVAPI 7.3 Trait/TraitTransient; actionInfo(id, level), recastReductions(id, level);
+skill rows, cooldownUses and defensiveUses use the player's 03 level. Only Aurora differs from xivanalysis at 100 (trait gives 2 charges).
+Private: xa_actions.py trait_steps/at_level (own parse), cooldown/defensive expectations read levels from 03; 0 mismatches on all logs.
+action-data.ts is now XIVAPI 7.3 (994cabd497f33d52), saved in private/xiv/actions-7.3.json and traits-7.3.json.
+AST Draw and Divination cards/Lightspeed (rotation/ast.ts): synthetic tests only (no level-100 AST pull in the logs).
+MNK forms, Perfect Balance, nadi, bookending (rotation/mnk.ts; private/review/run-mnk.sh): 0 mismatches on the one 07 pull.
+DNC dances (rotation/dnc.ts, DirtyDancing): synthetic tests only.
+DRK Esteem (rotation/drk.ts; private/review/run-drk.sh): 0 mismatches on the one 07 pull (5 windows).
+BRD Iron Jaws per enemy hit (PlayerCast.enemies, SkillRow.enemies): synthetic only.
+Unported evaluators: MNK positionals and the Riddle of Fire blitz evaluator.
+Next step: ask the user whether 1.4 is complete; if so, do a remote browser pass over the job checks panel and tag v1.4.0 on request.
 Later versions: mobile 1.5, motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr

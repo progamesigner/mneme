@@ -144,7 +144,9 @@ const PLURAL = new Set(
   cooldown.early advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
   person.idleShare person.weaveCount person.castCount person.otherSkills person.allSkills home.sampleCount
   timeline.weaveTitle timeline.hiddenSkills timeline.hiddenStatuses burst.skipped finding.raidwide
-  finding.burst session.pullCount session.idle nav.files`.split(/\s+/),
+  finding.burst session.pullCount session.idle nav.files rotation.blm.summary rotation.triplecast.summary rotation.dance.moves`.split(
+    /\s+/,
+  ),
 );
 
 test("only messages given a count have plural forms", async () => {

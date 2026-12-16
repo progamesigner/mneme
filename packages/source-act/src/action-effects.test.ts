@@ -72,6 +72,7 @@ test("a single damaging hit becomes a typed action effect", () => {
       targetName: "Target",
       targetHp: 0,
       targetMaxHp: 0,
+      sourceMp: 0,
       sequence: "0000DB6E",
       targetIndex: 0,
       targetCount: 1,

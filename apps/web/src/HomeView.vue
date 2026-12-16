@@ -110,7 +110,7 @@ const change = (i: number, key: "region" | "version", event: Event) =>
       aria-labelledby="home-title"
     >
       <h1 id="home-title" class="visually-hidden">Mneme</h1>
-      <div class="brand"><BrandMark hero :tagline="t('home.tagline')" /></div>
+      <div class="brand"><BrandMark hero /></div>
       <div class="drop">
         <svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24">
           <path d="M12 15V3M7 8l5-5 5 5" />

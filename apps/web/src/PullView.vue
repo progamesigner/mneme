@@ -11,6 +11,7 @@ import DeathSheet from "./pull/DeathSheet.vue";
 import EventList from "./pull/EventList.vue";
 import FightRail from "./pull/FightRail.vue";
 import GaugePanel from "./pull/GaugePanel.vue";
+import JobChecksPanel from "./pull/JobChecksPanel.vue";
 import MembersTable from "./pull/MembersTable.vue";
 import PersonHeader from "./pull/PersonHeader.vue";
 import PullHeader from "./pull/PullHeader.vue";
@@ -162,6 +163,7 @@ const canSplit = computed(
         <!-- Tables that need width span both columns; the two short panels share a row. -->
         <RotationPanel :analysis="analysis" class="wide" />
         <BurstPanel :analysis="analysis" class="wide" />
+        <JobChecksPanel :analysis="analysis" class="wide" />
         <GaugePanel :analysis="analysis" />
         <ContentCard :title="t('person.deaths')" heading-id="person-deaths">
           <EventList :player="analysis.row.player" />

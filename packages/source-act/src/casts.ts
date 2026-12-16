@@ -15,11 +15,15 @@ export type PlayerCast = Readonly<{
   lineNumber: number;
   // Lines of the cast whose target is not E0000000.
   targets: number;
+  // Distinct non-player targets of those lines, as 8 uppercase hex digits, in first-hit order.
+  enemies: readonly string[];
   // Damage figures on non-player targets, as playerDamage counts them; heal figures on any target.
   damage: number;
   heal: number;
   // A counted line has effect type 1B (combo) with bit 0x100: the combo step landed; starters and broken combos lack it.
   combo: boolean;
+  // The caster's MP on the cast's first line (field 34); undefined for a pet's cast or an unreadable field.
+  mp: number | undefined;
 }>;
 export type CastWindow = Readonly<{
   windowId: number;
@@ -44,6 +48,7 @@ type Open = {
   actionId: number;
   name: string;
   lineNumber: number;
+  mp: number | undefined;
   // Flat [timeMs, targeted (0/1), damage, heal, combo (0/1)] per line.
   lines: number[];
 };
@@ -71,6 +76,7 @@ export function castTracker() {
       damage: number,
       heal: number,
       combo = false,
+      mp?: number,
     ) {
       if (windowId === undefined || caster === 0) return;
       let list = pending.get(windowId);
@@ -90,18 +96,13 @@ export function castTracker() {
           actionId,
           name: name(),
           lineNumber,
+          mp: caster === source ? mp : undefined,
           lines: [],
         };
         list.push(cast);
         last.set(source, [sequence, cast]);
       }
-      cast.lines.push(
-        timeMs,
-        target === NO_TARGET ? 0 : 1,
-        damage,
-        heal,
-        combo ? 1 : 0,
-      );
+      cast.lines.push(timeMs, target, damage, heal, combo ? 1 : 0);
     },
     action(event: ActionEffect, windowId: number | undefined) {
       if (windowId === undefined) return;
@@ -134,6 +135,7 @@ export function castTracker() {
         damage,
         heal,
         combo,
+        event.sourceMp,
       );
     },
     close(encounter: Encounter): CastWindow | undefined {
@@ -148,6 +150,7 @@ export function castTracker() {
       for (const cast of list) {
         let timeMs: number | undefined;
         let targets = 0;
+        const enemies: string[] = [];
         let damage = 0;
         let heal = 0;
         let combo = false;
@@ -156,7 +159,12 @@ export function castTracker() {
           const t = lines[i] as number;
           if (!inWindow(t, range)) continue;
           timeMs ??= t;
-          targets += lines[i + 1] as number;
+          const target = lines[i + 1] as number;
+          if (target !== NO_TARGET) {
+            targets++;
+            const id = hex8(target);
+            if (!isPlayer(target) && !enemies.includes(id)) enemies.push(id);
+          }
           damage += lines[i + 2] as number;
           heal += lines[i + 3] as number;
           if (lines[i + 4]) combo = true;
@@ -171,9 +179,11 @@ export function castTracker() {
             timeMs,
             lineNumber: cast.lineNumber,
             targets,
+            enemies: Object.freeze(enemies),
             damage,
             heal,
             combo,
+            mp: cast.mp,
           }),
         );
       }

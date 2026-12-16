@@ -485,7 +485,7 @@ const plotTitle = computed(() =>
           step="1"
           inputmode="numeric"
           :aria-label="t('timeline.rangeStart')"
-          :value="range ? Math.round(range[0] / 1000) : ''"
+          :value="range ? Math.floor(range[0] / 1000) : ''"
           :placeholder="t('timeline.start')"
           @change="setEdge(0, ($event.target as HTMLInputElement).value)"
         >
@@ -497,7 +497,7 @@ const plotTitle = computed(() =>
           step="1"
           inputmode="numeric"
           :aria-label="t('timeline.rangeEnd')"
-          :value="range ? Math.round(range[1] / 1000) : ''"
+          :value="range ? Math.ceil(range[1] / 1000) : ''"
           :placeholder="t('timeline.end')"
           @change="setEdge(1, ($event.target as HTMLInputElement).value)"
         >

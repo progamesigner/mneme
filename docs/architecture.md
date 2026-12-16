@@ -313,6 +313,9 @@
   所以這是治療量、不是實際回復量，溢補沒有扣掉。這是合理性檢查，不是證明。
 - HP：21／22 去掉類型與時間戳後第 22、23 欄是目標目前 HP 與最大 HP（`targetHp`、`targetMaxHp`，1–15 位十進位，否則 `undefined`）。
   這是**效果生效前**的 HP：例如 1211 有一筆死亡前同一毫秒的兩擊（49870 與 86260）都記錄滿血 116804；1211 的 82 筆死亡中有 73 筆的最後一擊傷害大於等於這個 HP。
+- MP：第 32、33 欄是施放者 HP 與最大 HP，第 34 欄是施放者 MP（`sourceMp`，同樣是 1–15 位十進位）。這是**這次施放扣 MP 之前**的值：
+  1211 黑魔開場的大火焰記 10000，接著五發超火焰記 8000、6400、4800、3200、1600，魔泉記 0。`PlayerCast.mp` 取施放第一行的值，寵物的施放沒有；
+  技能列依施放順序放在 `SkillRow.mp`。
 - `dot`／`hot`：`decodeActEvents` 把 `24`（[LogGuide Line 24](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#line-24-0x18-networkdot)）解成 `periodic`：
   去掉類型與時間戳後共 29 欄；目標 ID、效果 ID、數值、來源 ID 必須是 1–8 位十六進位，`which` 必須是 `DoT` 或 `HoT`，否則 `raw` 加 `invalid-fields`。
   數值是十六進位：LogGuide 沒寫明，但三份紀錄的 24 行約三分之二（4078／6254、12080／16015、11720／15646）數值含 A–F。HP 欄位同上。
@@ -402,31 +405,54 @@
 
 ### 技能資料表（GCD、能力技與冷卻）
 
-- 來源是 XIVAPI v2 的 Action 表（使用者選定；cactbot 沒有冷卻資料）。`scripts/gen-action-data.mjs` 讀存下的整張表（51,501 列），
+- 來源是 XIVAPI v2 的 Action 表（使用者選定；cactbot 沒有冷卻資料）。`scripts/gen-action-data.mjs` 讀存下的整張表（7.3 版 994cabd497f33d52，46,501 列；原本用最新版 a6763f1ad063eb10），
   寫出 `packages/source-act/src/action-data.ts`：非 PvP、屬於玩家（IsPlayerAction、ClassJobLevel > 0 或有 ClassJob）的技能，
-  CooldownGroup 或 AdditionalCooldownGroup 為 58（遊戲的 GCD 計時）記為 GCD，其餘 ActionCategory 4（Ability）記為能力技，共 1,713 個。
+  CooldownGroup 或 AdditionalCooldownGroup 為 58（遊戲的 GCD 計時）記為 GCD，其餘 ActionCategory 4（Ability）記為能力技，共 1,584 個。
+  改成 7.3 後少了 129 個 7.4 以後的技能，數值只差 3 個（魔元化 120 秒、烈牙 1 層、血壤 120 秒，xivanalysis 7.3 的值相同）；
+  三個 7.4 才有的 RDM 魔元化技能（45960–45962）也從量譜規則拿掉。
   不在 GCD 上的魔法或戰技（多半是同名技能的效果列，例如 27524 魂靈風息）時機不明，不收。來源與著作權說明在 `third-party/xivapi/README.md`。
 - `actionInfo(id)`（actions.ts）回傳 `{ kind, recastMs, charges }`；不在表內為 `undefined`，`actionKind` 回 `other`（普通攻擊、衝刺、道具、極限技）。
   `recastMs` 對一般 GCD 是基礎 GCD 長度，對有自己冷卻的 GCD（如魂靈風息）與能力技是該技能冷卻；技速、詠速與狀態造成的變化都沒算。
 - 報表每個 `SkillRow` 多 `kind`、`recastMs`、`charges`；寵物的技能一律是 `other`。技能表多「類型」與「基礎冷卻」兩欄。
-- 驗證：private/actions-expect.py 自己從 XIVAPI 原始資料分類全部 51,501 個 ID，並從 casts 預期檔數出每份紀錄各類施放次數；
+- 驗證：private/actions-expect.py 自己從 XIVAPI 原始資料分類全部 46,501 個 ID，並從 casts 預期檔數出每份紀錄各類施放次數；
   private/actions-check.mjs 逐一比對 `actionInfo`（0 筆不一致），並比對報表各類次數（GCD／能力技／其他／寵物：7873／1852／3660／395、
   13551／6689／10323／538、13801／5806／7199／575，全部相同）。改壞一個 ID 和一份計數報 2 筆。
 - 滿等數值（使用者同意）：XIVAPI 的 Recast100ms 與 MaxCharges 是技能本身的數值，不含等級特性（例如神名 2 層充能、即刻詠唱 40 秒）。
-  `scripts/gen-cooldown-data.mjs` 讀 xivanalysis（MIT，commit 9ff56fbf9f10bc7efd0cccb2e21790e79ef0bb90，取得日期 2026-12-15）的
-  `src/data/ACTIONS/root/*.ts`，寫出 `cooldown-data.ts`（522 個技能：cooldown、charges、gcdRecast、cooldownGroup）。授權全文在 `third-party/xivanalysis/LICENSE`。
+  `scripts/gen-cooldown-data.mjs` 讀 xivanalysis（MIT，commit 9ff56fbf9f10bc7efd0cccb2e21790e79ef0bb90，取得日期 2026-12-16）的
+  ACTIONS 資料，經 `scripts/xa-data.mjs` 套上 7.3 以前的修補層，寫出 `cooldown-data.ts`（533 個職業與職能技能：cooldown、charges、gcdRecast、
+  cooldownGroup；BLU、BST、副本、道具與極限技不收）。授權全文在 `third-party/xivanalysis/LICENSE`。
+  原本只讀 root，漏掉修補層的改動（例如光速 7.01 改成 60 秒 2 層、必殺劍・曉天 7.1 改成 5 秒、夜遊魂衣 7.3 改成 5 秒），也漏掉 9 個寫法不同的區塊（例如左大括號後有註解的危險帶（Danger Zone），在 GNB、SAM、VPR）。
   合併規則：類型仍以 XIVAPI 為準；xivanalysis 有 cooldown 或 charges 時兩者都用它（`levelCap`），否則都用 XIVAPI；
-  `gcdMs`（GCD 鎖定）用 gcdRecast，沒有就用 min(XIVAPI recast, 2.5 秒)；`group` 是共用充能的群組（職業名加群組名，AST 自稱「不是真的群組」的不收）。
-- 修正（`XIVAPI_WINS`）：三份 7.3 紀錄裡，有幾個技能的使用次數超過 xivanalysis 數值的上限，XIVAPI 遊戲資料（版本 a6763f1ad063eb10）卻允許。
-  這些改用 XIVAPI 的冷卻與充能：無中生有（Thin Air）60 秒 2 層（xivanalysis 寫 120 秒）、黑魔紋（Ley Lines）2 層、光速（Lightspeed）2 層、
-  星極／靈極抽卡 55 秒（xivanalysis 寫 60 秒）、減色混合（Subtractive Palette）1 秒（xivanalysis 的 20 秒其實是調色量表的限制，不是冷卻，所以不再列入冷卻延遲）。
+  `gcdMs`（GCD 鎖定）用 gcdRecast，沒有就用 min(XIVAPI recast, 2.5 秒)；`group` 是共用充能的群組（該職業列舉的數字，只在同一名玩家的技能之間比較；AST 自稱「不是真的群組」的不收，
+  除非修補層改成真的群組，例如 7.05 的 Play II／III 卡片）。
+- 修正（`XIVAPI_WINS`）：三份 7.3 紀錄裡，有幾個技能的使用次數超過 xivanalysis 數值的上限，XIVAPI 遊戲資料（版本 a6763f1ad063eb10，7.3 版數值相同）卻允許。
+  這些改用 XIVAPI 的冷卻與充能：無中生有（Thin Air）60 秒 2 層（xivanalysis 寫 120 秒，修補層也沒改）、
+  減色混合（Subtractive Palette）1 秒（xivanalysis 的 20 秒其實是調色量表的限制，不是冷卻，所以不再列入冷卻延遲）。
+  原本也在這裡的黑魔紋 2 層、光速 2 層、星極／靈極抽卡 55 秒，套上修補層後 xivanalysis 已經是這些數值，所以拿掉。
+  光速因此從 90 秒改成 60 秒（7.01 層；XIVAPI 寫 90 秒，紀錄 7 次最短間隔 65 秒，分不出兩者）。
   兩份資料其餘 74 個不同處多半是等級特性（xivanalysis 的數值已含），沒有紀錄反證，不改。
+  驗證：private/xa_actions.py 自己解析 root 與修補層（不共用程式），得到和 `cooldown-data.ts` 相同的 533 個技能與數值；
+  actions-check 0 筆不一致（之前因為 Python 端沒有這些修正，一直有 38 筆），改壞光速一列報 1 筆；
+  cooldown、gcd-idle、defensive、rotation 檢查在 64 KiB 與 4097 B 都是 0 筆不一致，提早使用仍是 3 次。
 - 縮短冷卻（`recastReductions`）：遊戲說明文字（XIVAPI ActionTransient／TraitTransient 搜尋「recast time of」）列出的 PvE 縮短，加上 xivanalysis 的
   WAR Infuriate 與 MCH oGCDCharges 模組：Blazing Shot 每次讓 Double Check 和 Checkmate 各少 15 秒；Heat Blast 讓 Gauss Round 和 Ricochet 各少 15 秒；
   Fell Cleave、Decimate（特性 157）、Inner Chaos、Chaotic Cyclone 讓 Infuriate 少 5 秒；Unmend 讓 Shadowstride 少 5 秒（特性 422）。
   xivanalysis 的 MCH 模組只認 Heat Blast，但 100 級的機工士用的是 Blazing Shot（三份紀錄 0 次 Heat Blast、854 次 Blazing Shot），所以照遊戲說明加上。
   不收：Tempera Coat（要看護盾是否被打破）、詩人的 Repertoire（隨機觸發；相關技能冷卻也不到 20 秒）。
-- 缺口：兩份資料都是國際版最新，臺灣伺服器是 7.3，個別技能可能不同；沒有中文技能名，畫面用紀錄中的名稱。
+- 依等級的冷卻與充能（使用者決定：用遊戲資料修正同步等級）：`scripts/gen-trait-data.mjs` 讀 XIVAPI 7.3 版的 Trait 與 TraitTransient
+  （994cabd497f33d52），從特性說明的三種句型（「Reduces X recast time/timer to N seconds」「Allows the accumulation of charges ... Maximum
+  Charges: N」「Allows a third charge of X」）取出每個技能在哪個等級改成多少，寫成 `trait-data.ts`（40 個技能、42 步）。技能名用特性所屬職業
+  或其基本職業對應到 Action 表有習得等級的技能；Striking Muse 在遊戲資料裡掛在職業 0，所以沒有同職業的才找職業 0／-1。
+  其他提到 recast 或 charge 的特性（每次施放縮短、重置、速度、量譜）不收；句型讀不懂時產生器會停下來。
+  `actionInfo(id, 等級)`：特性會改的技能，冷卻與充能 = XIVAPI 7.3 基礎值加上該等級以前學到的特性（100 級就是全部）；其他技能照舊。
+  `recastReductions` 也看等級（Enhanced Infuriate 66、Enhanced Unmend 84）。技能列、冷卻延遲與防禦技能都用玩家 03 行的等級（同步等級）。
+  例：光速 6 級起 90 秒 2 層，68 級（Hyper Lightspeed）起 60 秒；即刻詠唱 94 級前 60 秒。
+  100 級時與 xivanalysis 只差一個：極光（Aurora）xivanalysis 寫 1 層，特性 425（84 級）是 2 層，改用遊戲資料（測試固定這個差異）。
+  驗證：private/xa_actions.py 自己讀特性（同樣的輸入，不共用程式），得到的表與 `trait-data.ts` 相同；cooldown-expect.py 與 defensive-expect.py
+  自己從 03 行讀等級：三份紀錄 64 KiB 與 4097 B 都 0 筆不一致。同步的 07 紀錄因此改了 3 列冷卻延遲（同步 60 級的戰士沒有 Enhanced Infuriate）
+  與 48 列防禦技能可用次數（例如天星交錯、極光、神祝禱在 84／88 級前只有 1 層），轉好後放著的總時間 58,780 → 58,012 秒；10、11 紀錄不變。
+- 缺口：滿等數值的 xivanalysis 是國際版最新，臺灣伺服器是 7.3，個別技能可能不同；沒有中文技能名，畫面用紀錄中的名稱。
+  GCD 鎖定（gcdRecast）與量譜、循環檢查仍只用滿等數值（後兩者在 100 級以下不顯示）。
 
 ### 無法選取的時段（34）
 
@@ -473,8 +499,8 @@
 ### 減傷與防禦技能
 
 - `scripts/gen-defensive-data.mjs` 從 xivanalysis（MIT，9ff56fb）各職業的 Defensives／Mitigation 模組取出追蹤的技能（`this.data.actions.KEY`），
-  加上核心模組的職能技能（坦克：鐵壁、雪仇；近戰：牽制、浴血、內丹；遠敏：內丹；法系：昏亂；治療：無），以 ACTIONS/root 換成 id 與英文名稱，
-  寫出 `defensive-data.ts`（21 個職業、74 個技能）。
+  加上核心模組的職能技能（坦克：鐵壁、雪仇；近戰：牽制、浴血、內丹；遠敏：內丹；法系：昏亂；治療：無），以 ACTIONS（套上 7.3 以前的修補層）換成 id 與英文名稱，
+  寫出 `defensive-data.ts`（21 個職業、74 個技能；改讀修補層後內容不變）。
 - `defensiveUses(職業, skills, 場次長度)`：每個技能的使用次數、最多可用次數（充能數，至少 1，加上場次長度除以滿等冷卻）與使用時間。
   用過的技能顯示紀錄裡的名稱，沒用過的顯示英文名稱。共用冷卻的技能分開列，最多可用次數會重疊。玩家細節以表格列出，並說明這是用量，不判斷對錯。
 - 驗證：private/defensive-expect.py（自己解析 xivanalysis 模組與職能表、自己的 03 職業與場次結束行、xa_actions 的冷卻）對每場、每位有施放的玩家比對
@@ -605,6 +631,145 @@
   敵方詠唱只畫在軌道上，不再另列清單。區間統計是一張含職業圖示與占比長條的表。
 - 分析程式與報表型別在 1.3 都沒有改動，報表雜湊與 1.2 相同。
 
+### 職業檢查（1.4）
+
+- 使用者決定：全部 21 個戰鬥職業都要做。三份紀錄在 100 級有 9 場以上的只有 PLD、MCH、SGE、RPR、WHM、SAM、DRG、WAR、RDM、BLM；
+  其他職業只用合成案例驗證，頁面與支援表標示「未以實際紀錄驗證」。先做有資料的職業。
+- 規則只適用 100 級（同 xivanalysis）；同步等級顯示不適用。來源是 xivanalysis 的職業模組（MIT），逐條抄成 `rotation/jobs.ts` 的規則，
+  不自動解析 TSX，因為各模組有自己的過濾與調整。每個職業先寫正常、失誤、不應提示三種測試，再寫規則。
+- 增益視窗（`rotation/windows.ts` 的 `checkWindows`，對應 BuffWindow 與 ExpectedGcdCount／ExpectedActions／ExpectedActionGroups）：
+  - 視窗是玩家身上該狀態的一段（`EffectUptime.spans`，相連的合併）；只看玩家自己的施放（不含寵物），時間是 `SkillRow.times`。
+  - 視窗結束那一毫秒的施放不算，除非規則標 `sameTimestamp`（會用完層數的增益，例如安魂祈禱）。
+  - 應打 GCD 數 = min(N, ⌈(視窗長 − 停機 − 250 ms) ÷ GCD 長度⌉)，有層數的增益不扣 250 ms；GCD 長度用 `estimateGcdMs`，算不出來用 2.5 秒。
+  - 與 xivanalysis 不同（不應提示的情況）：視窗內停機時間從應打 GCD 數扣掉；玩家倒地的視窗、以及增益還沒到期場次就結束的視窗只列出、不計入。
+- PLD：戰逃反應（8 GCD；瀝血劍、悔罪、信念之劍、真理之劍、英勇之劍各 1；王權劍、贖罪劍、祈告劍、葬送劍、聖靈 3 下；榮耀之劍、償贖劍、厄運流轉、調停各 1；
+  不算深仁厚澤）與安魂祈禱（由絕對統治給予；悔罪、信念之劍、真理之劍、英勇之劍各 1；聖靈、聖環在 Divine Might（狀態 2673）下不算；停機後不到一個 GCD 時各少 1）。
+- 引擎另外支援：由技能開始的視窗（`fromCast`，xivanalysis TimedWindow，如巨龍狂血由武神槍開始 20 秒）、只允許特定 GCD
+  （`gcds.allowed`，AllowedGcdsOnly；其他 GCD 記為「不該用的 GCD」）、寵物技能（`pets`）、依狀態結束計數的群組
+  （`statusEnds`，MCH 整備以 Reassembled 消耗計，從爆發藥內第一個 GCD 起算），以及每個群組的 `adjust`（拿到視窗開始時間、
+  名目時間、視窗內與上一個視窗的施放）。
+- 有實際資料的職業規則（都抄自 xivanalysis）：
+  - DRG：戰鬥連禱、猛槍、巨龍狂血各 8 GCD 與同一組技能；龍炎衝在上一個視窗用過、且整個視窗都在冷卻時不要求（DfdTracker）。
+  - RPR：神秘環（開場 15 秒內只要求一半，向上取整）、夜遊魂衣（視窗最後一毫秒也算）、爆發藥（交錯 2 次，開場 1 次）。
+  - SAM 明鏡止水（3 個斬擊 GCD，其他算不該用）；SGE 活化（用 GCD 治療消耗）與爆發藥；RDM 魔元化（7.3 以前；6 個 GCD）。
+  - WHM、WAR、MCH、PLD 的爆發藥視窗（Medicated，狀態 49，30 秒；開場 10 秒內 WHM 多要一次 Dia、MCH 只要 5 發 Blazing Shot）。
+  - BLM 的三連詠唱要詠唱時間資料，先不做；RDM 鼓勵沒有評估項目，也不做。
+- 沒有 100 級實際資料的職業（只有合成測試，面板標「未以實際紀錄驗證」，名單在 `VERIFIED` 之外）：
+  - GNB 無情（9 GCD；xivanalysis 拿毫秒的 GCD 跟 2.47 比，所以烈牙一律要求 1 次；終結之心在視窗內有血壤
+    或終結之心時才要求）與爆發藥；DRK 嗜血（3 GCD）、血亂（連段或 Impalement 共 3 下）與爆發藥；
+  - MNK 紅蓮極意（11 GCD）與義結金蘭（10 GCD），六合星導腳算兩個 GCD；紅蓮極意裡的冥想與 Form Shift 只在停機時允許；
+  - NIN 百雷銃（7 GCD，天地人加 1；結印不算 GCD；開場少一次雷遁之術、可用一次強甲破點突）；PCT 星空構想裡不該用加色魔法；
+    SMN 灼熱之光裡要用灼熱之閃；VPR 祖靈降臨、蛇靈氣（由施放開始 30 秒）與爆發藥；AST 占卜與爆發藥；
+  - DNC 技巧舞步（由技巧舞步結束施放開始 20 秒；舞步不算 GCD；基本連擊算不該用）；BRD 三團輔重疊時（`all`，
+    7 GCD 固定要求，軍神的讚美歌結束後的效果裡有 2 個 GCD 時加 1；紛亂箭以輝煌箭或影噬箭之後的消耗計）、
+    該效果本身（5 GCD）與三個團輔各自（8 GCD）。
+  - AST 抽卡與占卜（`rotation/ast.ts`，xivanalysis AST Draw 與 Divination 的 ExpectedCardsEvaluator、LightspeedEvaluator）：
+    開場前的卡算已抽、還沒出（所以開場第一次抽卡若沒先出卡就算覆蓋）；抽卡週期 60 秒（55 秒冷卻加 5 秒對齊占卜），從 0 起算，
+    每次抽卡累計超過可用時間的部分，場次結束再加剩餘可用時間減 7.5 秒；少抽 = 累計 ÷ 60 秒取整（負數記 0）；應得卡數 =
+    ⌈(場長 − 15 秒) ÷ 60 秒⌉ + 1。死亡清掉手上的卡。占卜視窗取引擎的視窗，[開始, 結束) 內由這位占星放在 10 開頭玩家身上的
+    太陽神之衡（3887）或戰爭神之槍（3889）算出卡（目標 2），光速（841）在視窗內出現或消失算有用（整段都在的不算，照原碼）。
+    xivanalysis 的 Lightspeed 模組只調整詠唱時間，沒有評估。三份紀錄沒有 100 級 AST 的完整場次，只有合成測試，面板標未驗證。
+  - MNK 身形與震腳（`rotation/mnk.ts`，xivanalysis MNK Forms、PerfectBalance、Bookending、Revolution）：同一毫秒先施放、再死亡、
+    再依紀錄順序的 26/30（ACT 把身形與震腳的狀態行記在施放之後）。Forms 只在取得身形後、移除前看 GCD（原碼的 hook）；震腳視窗由 3 層的 26 開，
+    層數遞減的 26 不另開；移除時若剛好滿持續時間（資料 30 秒）就結束，否則 20 秒後或下一個必殺技結束；其間的身形 GCD 與演武分別計數。
+    Nadi：同一種重複取得算溢出，死亡清空，場次結束時依溢出數與手上的 Nadi 算少的夢幻鬥舞；場次結束後的死亡不算。
+    驗證：private/mnk-expect.py（自己解析 xivanalysis 資料、自己讀 26/30 與層數）與 mnk-check.mjs，跑法 private/review/run-mnk.sh：
+    07 的 100 級 MNK 一場（14 次震腳），64 KiB 與 4097 B 都 0 筆不一致；10、11 沒有完整的 100 級 MNK 場次。改壞一列報 1 筆；
+    狀態排在施放前、死亡不清 Nadi、每行震腳都開新視窗的突變報 1、1、14 筆。這位玩家開場連用真空波，xivanalysis 算 Nadi 溢出（4 次，少 2 次夢幻鬥舞）。
+    只有一場實際資料，面板標未驗證。
+  - DNC 舞步（`rotation/dnc.ts`，xivanalysis DirtyDancing 與 HitTarget、CleanDance、Footloose、ZeroStep 評估）：舞步從標準舞步或技巧舞步開始，
+    到收尾（施放即結束，ACT 的施放行就是傷害行）、下一次舞步、死亡或場次結束；收尾的 hit 為否算沒打中；應有時間 = 1.5 秒 + 每步 1 秒 + 1 秒，
+    超過場次結束或落在停機（代替無敵）就不要求完整收尾。三份紀錄沒有 100 級 DNC 的完整場次，只有合成測試，面板標未驗證。
+  - DRK 掠影示現（`rotation/drk.ts`，xivanalysis EsteemWindow 與 EsteemUsageEvaluator，100 級）：玩家身上每次取得 Scorn（3837）開一輪，
+    到下一次 Scorn 或場次結束（沒有持續時間）；只數寵物施放。五個技能各一次為完整，吸血深淵、暗影鋒、血濺（及 Flood、Carve）少的可用多打的補。
+    最後一輪常被場次結束切短，頁面標「最後一輪」但照原規則判定。驗證：private/drk-expect.py（自己的 xivanalysis 解析、03 寵物主人、Scorn 26 行）與
+    drk-check.mjs（private/review/run-drk.sh）：07 的 100 級 DRK 一場 5 輪，64 KiB 與 4097 B 都 0 筆不一致；改壞一列報 1 筆、改成 20 秒視窗報 5 筆。只有一場，面板標未驗證。
+  - BRD 三團輔重疊時，伶牙俐齒的應有次數 = 視窗內玩家自己的施放打到的不同敵人數（至少 1；xivanalysis adjustExpectedBarrageIronJawsCount）。
+    為此 `PlayerCast.enemies` 記下一次施放各行打到的非玩家目標（去重、依首次出現），`SkillRow.enemies` 依施放順序放；快速路徑與解碼路徑共用
+    castTracker，兩者一致（隨機紀錄快照已更新）。三份紀錄沒有 100 級 BRD，只有合成測試。
+  - 沒有移植的評估：MNK 的位置技與 RiddleOfFire 內的必殺技評估、
+    SCH 沒有視窗規則；BLM 的火階段循環與三連詠唱另外移植，見下。
+  - 時間軸範圍輸入框顯示起點向下取整、終點向上取整的秒數，和範圍統計用的整秒區間一致。
+  - 07 紀錄裡 DRK、MNK、PCT 各一場 100 級，也放進 Python 比對（34 個視窗，0 筆不一致），但只有一場，仍標未驗證。
+- 與 xivanalysis 的差異：團隊增益的視窗取自玩家身上的狀態，不分來源；同職業兩人時會合併（三份紀錄沒有這種情況：
+  每個戰鬥連禱、猛槍、神秘環視窗開始前 622–668 ms 內都有自己的施放）。
+- 驗證：private/rotation-expect.py（自己讀 03 行判斷職業與等級、自己的 GCD 估計、倒地區段與每條規則，輸入沿用已驗證的施放、
+  狀態、死亡、停機與詠唱條期望檔）與 rotation-check.mjs，跑法 private/review/run-rotation.sh：三份紀錄 64 KiB 與 4097 B
+  都 0 筆不一致（68、786、387 個視窗）；改壞一列報 1 筆，四個程式突變（拿掉龍炎衝調整、開場判斷、明鏡止水最後一毫秒、
+  允許清單少一個、上限群組改成下限）各報 35、12/9、75、78、8 筆。WAR、MCH 與 RPR 的爆發藥在三份紀錄裡沒有出現，只有合成測試。
+- 實際紀錄中最常少的：戰逃反應內王權劍連段（228 次）與調停（175 次）；戰鬥連禱內的武神槍（38/42 個視窗，常在增益生效前就用掉）；
+  神秘環內的收割（200 次）。
+
+- 連擊（共用檢查，`rotation/combos.ts`，xivanalysis core Combos）：`scripts/gen-combo-data.mjs` 用 xivanalysis 自己的 applyLayer 把 ACTIONS root 套上 7.3 以前的
+  修補層（`scripts/xa-data.mjs`，esbuild 打包）後產生 `combo-data.ts`（165 個技能：起手、接在哪些技能後、結束、breaksCombo、onGcd）。依施放順序判斷：連擊中間用起手技或接錯招算中斷，
+  沒有連擊卻用後段算沒接上，沒打中敵人的連擊技能算沒打中，上一個連擊 GCD 之後超過 30 秒算逾時（逾時那一刻前 1 秒內有停機就不算），
+  死亡清掉連擊。只看打到敵人的施放（xivanalysis 讀傷害事件）。SAM：明鏡止水期間非起手技不需要連擊，明鏡止水本身會中斷進行中的連擊
+  （已逾時時記為逾時）；RDM：魔元化與讀條開始會中斷。只做 100 級。
+  - 與 xivanalysis 的差異：明鏡止水最後一個 GCD 和狀態移除同一毫秒，仍算在明鏡止水內（xivanalysis 的事件順序也是如此；
+    遊戲的連擊旗標證實有吃到連擊）。
+  - 驗證：private/combos-expect.py（自己解析 xivanalysis 資料、自己的施放與命中、明鏡止水區段、讀條配對）與 combos-check.mjs：
+    三份紀錄 64 KiB 與 4097 B 都 0 筆不一致（20、287、138 個問題）；改壞一列報 1 筆，拿掉停機寬限的突變報 274/147 筆。
+  - 對照遊戲的連擊旗標（效果 1B 的 0x100）：約 5,900 個連擊後段中，我們判為正常的都有旗標；判為問題卻有旗標的只有 8 個
+    （PLD 4、RDM 2、DRG 1、WAR 1；原因沒有逐一查）。
+- 自己的狀態行（`source-act/src/status-events.ts`）：summarizeLog 依視窗保留來源是玩家的每一行 26/30（目標不限，含敵人身上的
+  DoT），規則同其他視窗清單（行在視窗內、時間在 [start, end+500]）；位元組快速路徑因此不再略過「來源是玩家、目標是敵人」的 26/30。
+  報表每列帶 `statusEvents`（相對視窗開始的時間、是否在自己身上、層數）。Node 計時與上一個 commit 相比沒有變慢。
+- 觸發效果（共用檢查，`rotation/procs.ts`，xivanalysis core Procs）：`scripts/gen-proc-data.mjs` 讀 xivanalysis 各職業繼承 Procs
+  的模組（trackedProcs、PCT 的技能清單與一次吃多個觸發），狀態與技能 id 取自套上 7.3 修補層的資料（例：WAR 原初的解放
+  stacksApplied 3、RDM 魔法劍術 3），寫成 `proc-data.ts`（17 個職業 70 個觸發）。效果獲得時開窗，移除時關窗；用掉的次數少於
+  stacksApplied 算過期，效果還在時又獲得一次算覆蓋（mayOverwrite 的除外）；比 stacksApplied 少層的 26 是用掉一層，不是新的觸發。
+  一次施放只吃最早打開、且能吃的那一個（PCT 繪靈幻景期間的法術可以繼續吃下一個）；停機時的施放不吃觸發。結束在倒地（25 行前
+  2.5 秒內或倒地到復活之間）、停機或場次結束的不算過期。RPR 的絞決效果提高 2.3 秒內重複獲得不算（照 xivanalysis）。
+  - 只列 xivanalysis 會回報的種類：模組的建議（全部觸發）、問題表（未隱藏的種類）、清單（全部觸發）或點名該狀態的計數。
+    因此 RPR 的虛無／交錯收割效果提高與勾刃不列（每次夜遊魂衣結束都剩一個，會變成大量「過期」）；沒回報的觸發仍參與「吃哪一個」。
+  - 與 xivanalysis 的差異：xivanalysis 每個模組各自判斷「一次只吃一個」；同一職業的不同模組沒有共用技能，因此合併成一個職業
+    計算結果相同。RDM 的顯貴衝擊預備在兩個模組都有，合併後只要任一個回報就回報。無敵（invuln）不做：紀錄裡沒有敵人無敵狀態。
+  - 倒地時觸發效果的 30 行比 25 行早約 2 秒（10、11 兩份紀錄各有 26 與 39 個落在 25 行前 1.75 到 2.25 秒），因此用 2.5 秒。
+  - 驗證：private/procs-expect.py（自己解析 xivanalysis 模組、資料與修補層，自己讀 26/30，施放、視窗、死亡、復活、停機取自其他
+    預期檔）與 procs-check.mjs：三份紀錄 64 KiB 與 4097 B 都 0 筆不一致（15、188、258 列）；兩邊推得的觸發表 70 列完全相同；
+    改壞一列報 1 筆；拿掉倒地提前量的突變報 202/293 筆。絞決效果提高的 2.3 秒規則與「一次吃多個」在紀錄裡碰不到，由單元測試抓（兩個突變都會失敗）。
+
+- 持續傷害（共用檢查，`rotation/dots.ts`，xivanalysis core DoTs 與 Statuses.getUptime）：`scripts/gen-dot-data.mjs` 讀各職業繼承
+  DoTs 的模組（trackedStatuses、清單規則的需求與目標，預設 95%，DRG 與 SAM 90%），持續時間取自套上 7.3 修補層的資料，另記上
+  這個狀態的技能（statusesApplied，供顯示名稱），寫成 `dot-data.ts`（AST、BLM、BRD、DRG、SAM、SCH、SGE、WHM）。只看自己放在
+  40 開頭敵人身上的 26/30。每個敵人：上到移除算覆蓋，最後沒移除的算到最後一次續上加資料的持續時間，都切在場次內；覆蓋率除以
+  場次長度後對上過的敵人取平均。再上一次時，資料持續時間減去距上次的時間（大於 0 的部分）算提早續上，每個敵人四捨五入成每分鐘
+  毫秒後相加。需求把各狀態的覆蓋率相加（BLM、SGE 的兩種互斥 DoT），規則取需求平均（BRD 兩個 DoT）。
+  - 照 xivanalysis：敵人無法選取的時間不扣（xivanalysis 只扣無敵，紀錄裡沒有）；小怪活得短，會把平均拉低很多（1210 的
+    WHM 有 3 到 4 個敵人的場次天輝約 20%，只有 BOSS 的場次約 78%）。
+  - ACT 每上一次 DoT 寫一行 26，到期或移除才寫 30（1210：天輝 297 次施放、291 行 26、61 行 30），與 FFLogs 的 apply/refresh/remove 相同。
+  - 驗證：private/dots-expect.py（自己解析模組、資料與修補層，自己讀 26/30，視窗與玩家取自其他預期檔）與 dots-check.mjs：
+    三份紀錄 64 KiB 與 4097 B 都 0 筆不一致（7、108、72 列）；兩邊推得的規則表相同；改壞一列報 1 筆；拿掉每個敵人四捨五入的
+    突變報 46/27 筆。沒移除的 DoT 算到哪裡在紀錄裡碰不到，由單元測試抓。
+
+- BLM 火階段循環（`rotation/blm.ts`，xivanalysis 7.3 BLM RotationWatchdog、Gauge 與各評估項目，100 級才做）：
+  - 量譜：照 Gauge 的施放與命中規則重播星極火、靈極冰、Umbral Heart、悖論與 Astral Soul（7.2 起沒有計時，只會因死亡、靈極冰時用火焰或星極火時用暴雪而中斷）；
+    通曉不影響循環，不重播。大火焰在火苗狀態（165）期間施放不吃 Umbral Heart。xivanalysis 的施放與命中是兩個時間點，這裡都放在 21 行的時間，
+    先算施放再算命中；「命中」是這次施放對敵人有傷害。
+  - 每輪從大暴雪、星靈移位、中暴雪與高階中暴雪施放開始（上一輪沒有動作、星靈移位時在靈極冰、靈極冰未滿三層時不切），3 個動作以下算太短、不評估；
+    結束時敵人都無法選取、或是最後一輪，算停機或最後一輪：不要求超火焰與耀星。死亡直接標死亡；元素中斷而期間有 15 秒以上的停機改標停機。
+  - 期望次數照 adjustExpectedActionsCount：超火焰由進入星極火時的 Umbral Heart 與 MP（冰階段有三層冰時的冰系魔法或三次靈極魂就算滿 MP，
+    否則取進入星極火後第一個 GCD 與滿三層後第一個 GCD 行上的 MP 較大者）算出，悖論扣一次，有魔泉加 6（11 進位成 12），每個火光扣 3；
+    絕望與耀星照原式，包括 xivanalysis 在魔泉前火光那段讀「最後一個火光」而不是「魔泉前的火光」的寫法。評估順序與優先度照原檔，
+    錯誤只留最高的一個；頁面只列優先度高於「太短」的循環，最後一輪加註。
+  - 與 xivanalysis 的差異：開場的大火焰（有時連高階雷電）記在 ACT 開戰的 260 行之前，視窗裡看不到；超火焰、絕望、耀星只能在星極火中施放，
+    所以第一個元素相關施放是這三個時，這一輪視為在視窗開始時已是星極火三層（xivanalysis 從 FFLogs 看得到預唱）。拿掉這條，1211 有 7 個開場被誤報
+    超火焰未滿層。無敵與無法行動都用敵人都無法選取的時段代替（xivanalysis 的無敵預設也包含無法選取；無法行動的狀態清單是產生檔，不在原始碼裡）。
+  - 驗證：private/blm-expect.py（自己解析資料與修補層的 ID、超火焰 MP 與詠唱時間，自己用 XIVAPI 7.3 的冷卻群組 58 判斷 GCD，自己讀第 34 欄 MP
+    與火苗的 26/30；施放、視窗、死亡、停機取自其他預期檔）與 blm-check.mjs（private/review/run-blm.sh）：1211 的 9 場 100 級黑魔（同一人）共 118 輪，
+    64 KiB 與 4097 B 都 0 筆不一致；1207 是同步等級、1210 沒有黑魔，都是 0 列。改壞一列報 1 筆；拿掉開場預唱、MP 減 1、每次滿三層都更新時間的突變報 7、2、73 筆。
+    火苗不吃 Umbral Heart 在紀錄裡碰不到（突變 0 筆），由單元測試抓。1211 的結果：死亡 7、元素中斷 1、超火焰未滿層 1、靈極冰中大火焰 1、魔泉先於絕望 1、
+    冰中悖論沒用 6、絕望不足 4、耀星不足 8、整輪沒有火 1，其餘 88 輪沒有問題。結束在滅團的最後一輪也會要求絕望（照 xivanalysis），頁面標「最後一輪」。
+- BLM 三連詠唱（`blmTriplecast`，xivanalysis BLM Triplecast：BuffWindow、SAME-TIMESTAMP 與 InstantCastUsageEvaluator）：視窗從三連詠唱狀態（1211）
+  出現到移除；資料裡這個狀態沒有持續時間，所以沒有移除就到場次結束，視窗開著時再出現不另開（層數減少時 ACT 會再寫 26）。視窗只收 xivanalysis 資料裡
+  在 GCD 上、詠唱時間大於 0 的 13 個黑魔技能，略過火苗期間的大火焰與即刻詠唱（167）期間的施放。視窗中第一個收進來的大暴雪：施放前星極火三層算沒有增益，
+  一、二層算持平，其他算有增益（量譜取自火階段循環的重播）。三連詠唱狀態還在時又施放三連詠唱算覆蓋。
+  - ACT 把三連詠唱、即刻詠唱、火苗的 26/30 記在施放的同一毫秒、施放行之後，所以同一毫秒先算施放再算狀態：三連詠唱本身不會被當成覆蓋自己，
+    用掉最後一層的施放仍在視窗內。
+  - 驗證：blm-expect.py 的 T、O 列（自己解析黑魔資料檔的 onGcd 與 castTime，自己讀 26/30）與 blm-check.mjs：1211 共 47 個視窗（40 個 3 發、5 個 2 發、
+    1 個 1 發、1 個被覆蓋而延長成 5 發），大暴雪有增益 2、沒有增益 5，覆蓋 1；64 KiB 與 4097 B 都 0 筆不一致。改壞一列報 1 筆；
+    狀態排在施放前、不略過即刻詠唱、不略過火苗的突變報 53、1、10 筆。
+
 ### 介面語言與技能名稱（1.1）
 
 - 介面用 vue-i18n（Composition API）。zh-TW 是原文，打包在主程式裡，也是缺字時的備援；zh-CN、en、ja 第一次選用時才載入（各自一個小 chunk，仍在 precache 內）。
@@ -640,6 +805,8 @@
 
 - 爆發清單（使用者決定用 xivanalysis）：`scripts/gen-burst-data.mjs` 讀 xivanalysis（commit 9ff56fb）各職業繼承 BuffWindow、RaidBuffWindow、
   MuseBuffWindow 的模組，取它們的 buffStatus，再加上所有職業共用的強化藥（Medicated，核心 Tincture 模組），寫成 `burst-data.ts`。
+  狀態與技能資料套上 7.3 以前的修補層；唯一的變化是魔元化（Manafication）持續時間從 15 秒改成 30 秒（7.01 層，7.38 遊戲說明也是 30 秒）。
+  這個時間只在狀態從沒出現在玩家身上時才用，三份紀錄每名玩家的爆發結果改前改後相同。
   不收：吟遊詩人的軍神的讚美（跟著軍神的讚歌走）、黑魔法師的三連咏唱與武士的明鏡止水（充能整場都在用）、賢者的活化（治療）、
   赤魔法師給隊友的那一份鼓勵，以及青魔法師、BST 這兩個限定職業。戰士、機工士、武士、學者、白魔道士與賢者在 xivanalysis 沒有爆發時段模組，只檢查強化藥。
   每個狀態另外對應同名的技能編號（狀態名稱去掉結尾的 ed 也算），讓頁面用目前語言顯示名稱。
@@ -765,7 +932,7 @@
 - 畫面：展開玩家的「冷卻延遲」列出放著最久的 8 項（有傷害的在前），寫出用了幾次、最多幾次、放著總秒數與最長一段；沒有傷害的技能註明可能是防禦或治療，
   值來自 XIVAPI 基礎數值的也註明。個人軌道在各技能列用淡橘色畫出放著的時段。
 - 驗證：private/xa_actions.py 自己讀 xivanalysis 原始檔並和 XIVAPI 合併；private/cooldown-expect.py 用它、casts／deaths／revives 預期檔與依行號回讀的玩家 ID
-  獨立模擬，private/cooldown-check.mjs 逐列比對：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致（580、987、757 列）。actions-check 也比對全部 51,501 個 ID 的新欄位：0 筆不一致。
+  獨立模擬，private/cooldown-check.mjs 逐列比對：三份紀錄在 64 KiB 與 4097 B 下 0 筆不一致（580、987、757 列）。actions-check 也比對全部 ID 的新欄位：0 筆不一致。
   修正與縮短也在 cooldown-expect.py 裡自己寫一份（讀 XIVAPI 原始列、自己的縮短表）：仍是 0 筆不一致；改壞一列報 1 筆，拿掉縮短報 24 筆。
   `early` 合計 1、0、2 次（共 3 次，約 12,400 次使用中）；加入修正與縮短前是 1,314 次，其中 1,179 次是 Double Check／Checkmate。
   XIVAPI 原始表與 xivanalysis 原始檔存在 private/xiv（不進版本庫），重新下載的表產生的 action-data.ts 與版本庫內的逐位元組相同。

@@ -6,9 +6,19 @@ import {
   defensiveUses,
   mergeSpans,
 } from "./cooldowns";
-import { type BadWeave, badWeaves, gcdIdle } from "./gcd";
+import { type BadWeave, badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
 import type { DeathReport, WindowReport } from "./report";
+import { astDraw, divinationExtras } from "./rotation/ast";
+import { blmCycles, blmTriplecast } from "./rotation/blm";
+import { COMBOS, comboIssues } from "./rotation/combos";
+import { dncDances } from "./rotation/dnc";
+import { dotCheck } from "./rotation/dots";
+import { esteemWindows } from "./rotation/drk";
+import { JOB_WINDOWS } from "./rotation/jobs";
+import { mnkCheck } from "./rotation/mnk";
+import { procCheck } from "./rotation/procs";
+import { checkWindows } from "./rotation/windows";
 import { mitigationNames, personalStatuses } from "./statuses";
 
 // A cooldown held for at least this long is worth a look; shorter holds are usually alignment with buffs.
@@ -87,7 +97,7 @@ export function playerAdvice(
     });
   const holds = (
     cooldowns ??
-    cooldownUses(row.skills, end, mergeSpans(dead, window.downtime))
+    cooldownUses(row.skills, end, mergeSpans(dead, window.downtime), row.level)
   )
     .filter((u) => u.dealsDamage)
     .flatMap((u) =>
@@ -146,7 +156,23 @@ function analyze(window: WindowReport, player: number) {
           row.skills,
           window.durationMs,
           mergeSpans(deadSpans(window, player), window.downtime),
+          row.level,
         );
+  const jobWindows =
+    JOB_WINDOWS[row.abbreviation] === undefined
+      ? undefined
+      : (row.level ?? 0) < 100
+        ? ("synced" as const)
+        : checkWindows(row, JOB_WINDOWS[row.abbreviation] ?? [], {
+            durationMs: window.durationMs ?? 0,
+            gcdMs: estimateGcdMs(row.skills, deaths) ?? 2500,
+            dead: deadSpans(window, player),
+            downtime: window.downtime,
+          });
+  const divination =
+    typeof jobWindows === "object"
+      ? jobWindows.find((r) => r.rule.key === "divination")
+      : undefined;
   return {
     row,
     idle: gcdIdle(row.skills, deaths, window.downtime),
@@ -157,6 +183,7 @@ function analyze(window: WindowReport, player: number) {
       row.abbreviation,
       row.skills,
       window.durationMs ?? 0,
+      row.level,
     ),
     burst: burstCheck(row, window.durationMs ?? 0, deadSpans(window, player)),
     burstRows: burstRows(
@@ -165,6 +192,93 @@ function analyze(window: WindowReport, player: number) {
       deadSpans(window, player),
     ),
     statuses: personalStatuses(row, mitigationNames(window.rows)),
+    // Job buff window checks; undefined without rules for the job, "synced" below level 100 (rules are level-cap).
+    jobWindows,
+    // AST Draw and the Divination card and Lightspeed checks; undefined for other jobs or below level 100.
+    ast:
+      divination === undefined
+        ? undefined
+        : {
+            draw: astDraw(row.skills, deaths, window.durationMs ?? 0),
+            divination: divinationExtras(divination.windows, row.statusEvents),
+          },
+    // Combo mistakes; undefined below level 100 (level-cap combos) or when the player cast no combo action.
+    combos:
+      (row.level ?? 0) < 100 ||
+      !row.skills.some((s) => !s.pet && COMBOS.get(s.actionId)?.combo)
+        ? undefined
+        : comboIssues(
+            row.abbreviation,
+            row.skills,
+            row.effects,
+            deaths,
+            window.downtime,
+          ),
+    // Proc use; undefined below level 100 or for jobs without tracked procs.
+    procs:
+      (row.level ?? 0) < 100
+        ? undefined
+        : procCheck(
+            row.abbreviation,
+            row.skills,
+            row.statusEvents,
+            deaths,
+            deadSpans(window, player),
+            window.downtime,
+            window.durationMs ?? 0,
+          ),
+    // DoT uptime and clipping; undefined below level 100 or for jobs without tracked DoTs.
+    dots:
+      (row.level ?? 0) < 100
+        ? undefined
+        : dotCheck(row.abbreviation, row.statusEvents, window.durationMs ?? 0),
+    // BLM fire-phase cycles; undefined for other jobs or below level 100 (level-cap MP and gauge rules).
+    blm:
+      row.abbreviation !== "BLM" || (row.level ?? 0) < 100
+        ? undefined
+        : blmCycles(
+            row.skills,
+            row.statusEvents,
+            deaths,
+            window.downtime,
+            window.durationMs ?? 0,
+          ),
+    // BLM Triplecast windows; same condition as blm.
+    triplecast:
+      row.abbreviation !== "BLM" || (row.level ?? 0) < 100
+        ? undefined
+        : blmTriplecast(
+            row.skills,
+            row.statusEvents,
+            deaths,
+            window.durationMs ?? 0,
+          ),
+    // MNK forms, Perfect Balance, nadi and bookending; undefined for other jobs or below level 100.
+    mnk:
+      row.abbreviation !== "MNK" || (row.level ?? 0) < 100
+        ? undefined
+        : mnkCheck(
+            row.skills,
+            row.statusEvents,
+            deaths,
+            window.downtime,
+            window.durationMs ?? 0,
+          ),
+    // DNC dances; undefined for other jobs or below level 100.
+    dances:
+      row.abbreviation !== "DNC" || (row.level ?? 0) < 100
+        ? undefined
+        : dncDances(
+            row.skills,
+            deaths,
+            window.downtime,
+            window.durationMs ?? 0,
+          ),
+    // DRK Esteem windows; undefined for other jobs or below level 100.
+    esteem:
+      row.abbreviation !== "DRK" || (row.level ?? 0) < 100
+        ? undefined
+        : esteemWindows(row.skills, row.statusEvents, window.durationMs ?? 0),
     // The gauge replay is the costliest part, so it runs only when a view reads it.
     get gauges() {
       gauges ??= { value: playerGauges(window, player) };

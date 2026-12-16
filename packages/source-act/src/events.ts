@@ -63,6 +63,8 @@ export type ActionEffect = Source &
     // Target HP as logged on the line (before this effect applies); undefined when not a plain decimal.
     targetHp: number | undefined;
     targetMaxHp: number | undefined;
+    // Caster MP as logged on the line (field 34); undefined when not a plain decimal.
+    sourceMp: number | undefined;
     sequence: string;
     targetIndex: number;
     targetCount: number;
@@ -304,6 +306,7 @@ function interpretAction(record: ActRecord): ActEvent | undefined {
     targetName: at(5),
     targetHp: decimalOf(at(22)),
     targetMaxHp: decimalOf(at(23)),
+    sourceMp: decimalOf(at(34)),
     sequence: at(42),
     targetIndex,
     targetCount,

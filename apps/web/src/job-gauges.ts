@@ -49,11 +49,11 @@ const MANA: readonly (readonly [number[], number, number])[] = [
   [[7509, 16526, 37006], 3, 3],
   [[16530, 25858], 4, 4],
 ];
-// Enchanted Reprise; Moulinet I-III; Riposte, Zwerchhau, Redoublement (and their Manafication forms).
+// Enchanted Reprise; Moulinet I-III; Riposte, Zwerchhau, Redoublement.
 const MANA_COST: readonly (readonly [number[], number])[] = [
   [[16528], 5],
-  [[7530, 7527, 45960], 20],
-  [[37002, 37003, 7528, 45961, 7529, 45962], 15],
+  [[7530, 7527], 20],
+  [[37002, 37003, 7528, 7529], 15],
 ];
 const mana = (key: "white" | "black"): GaugeSpec => ({
   key,
