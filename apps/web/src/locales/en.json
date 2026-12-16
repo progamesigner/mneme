@@ -441,6 +441,7 @@
     "teamDps": "Team DPS",
     "tip": "Reading the timeline",
     "keys": "Point at the chart to see the values then. With the timeline focused, arrow keys move (Shift: 10 s), [ and ] set the range start and end, Esc clears. Drag to select a range.",
+    "touch": "Touch: tap to set the cursor, pinch to zoom the range, drag sideways with one finger to pan it (with no range, dragging selects one).",
     "lane": {
       "dps": "DPS / HP",
       "phases": "Phases",

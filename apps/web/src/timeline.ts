@@ -305,3 +305,42 @@ export function axisTicks(spanMs: number, max: number): readonly number[] {
     (_, i) => i * step,
   );
 }
+
+// The narrowest range a pinch can zoom to.
+export const MIN_RANGE_MS = 2000;
+
+// The range after a pinch of `scale` (> 1 in, < 1 out) around centerMs, starting from `range` (the whole window
+// when none): the moment under the fingers keeps its relative place. Clamped to the window; undefined once it
+// covers the whole window again.
+export function zoomRange(
+  range: readonly [number, number] | undefined,
+  spanMs: number,
+  centerMs: number,
+  scale: number,
+): [number, number] | undefined {
+  const [from, to] = range ?? [0, spanMs];
+  const width = Math.min(
+    spanMs,
+    Math.max(Math.min(MIN_RANGE_MS, spanMs), (to - from) / scale),
+  );
+  if (width >= spanMs) return undefined;
+  const at = (centerMs - from) / (to - from);
+  const start = Math.min(spanMs - width, Math.max(0, centerMs - at * width));
+  return [start, start + width];
+}
+
+// The range moved by deltaMs, keeping its width inside the window.
+export function panRange(
+  range: readonly [number, number],
+  spanMs: number,
+  deltaMs: number,
+): [number, number] {
+  const width = range[1] - range[0];
+  const start = Math.min(spanMs - width, Math.max(0, range[0] + deltaMs));
+  return [start, start + width];
+}
+
+// A touch that lasted under 500 ms and moved under 10 px counts as a tap.
+export function isTap(dxPx: number, dyPx: number, ms: number): boolean {
+  return Math.hypot(dxPx, dyPx) < 10 && ms < 500;
+}

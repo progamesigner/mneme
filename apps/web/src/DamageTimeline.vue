@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import { actionIcon } from "./icons";
@@ -9,10 +9,13 @@ import {
   axisTicks,
   binSeries,
   cursorInfo,
+  isTap,
   mergeCasts,
+  panRange,
   rangeStats,
   timelineGaps,
   windowPhases,
+  zoomRange,
 } from "./timeline";
 import ContentCard from "./ui/ContentCard.vue";
 import GameIcon from "./ui/GameIcon.vue";
@@ -44,6 +47,7 @@ watch(
     who.value = "team";
     range.value = undefined;
     cursor.value = undefined;
+    hovering.value = false;
   },
 );
 
@@ -172,15 +176,125 @@ const ticks = computed(() => axisTicks(span.value, 8));
 // Pointer: hovering moves the cursor; dragging over the lanes selects a range (a plain click clears it).
 const area = ref<HTMLElement>();
 let anchor: number | undefined;
-const msAt = (event: PointerEvent) => {
+const msAtX = (clientX: number) => {
   const box = area.value?.getBoundingClientRect();
   if (!box || box.width === 0) return 0;
   return (
-    Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) *
-    span.value
+    Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * span.value
   );
 };
+const msAt = (event: PointerEvent) => msAtX(event.clientX);
+
+// Touch: one finger taps to set the cursor, drags to pan a range (or to select one when there is none); two
+// fingers pinch the range around their midpoint. Positions are re-read from the layout at each event, so a resize
+// or rotation between events keeps the range (it is stored in ms). Mouse and pen use the pointer code below.
+type Finger = { x: number; y: number };
+type Gesture =
+  | {
+      kind: "tap";
+      x: number;
+      y: number;
+      at: number;
+      base?: [number, number] | undefined;
+    }
+  | { kind: "pan"; x: number; base: [number, number] }
+  | { kind: "select" }
+  | {
+      kind: "pinch";
+      dist: number;
+      centerMs: number;
+      base?: [number, number] | undefined;
+    }
+  | { kind: "idle" };
+const fingers = new Map<number, Finger>();
+let gesture: Gesture | undefined;
+// Pixels a finger must move before a tap turns into a pan or a selection.
+const SLOP_PX = 10;
+const pinchDistance = () => {
+  const [a, b] = [...fingers.values()] as [Finger, Finger];
+  return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+};
+const touchDown = (event: PointerEvent) => {
+  // Buttons and the stacked label rows are not part of the chart.
+  if ((event.target as Element).closest("button, .label, .group")) return;
+  const box = area.value?.getBoundingClientRect();
+  if (!box || event.clientX < box.left || fingers.size >= 2) return;
+  fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  (event.currentTarget as Element).setPointerCapture(event.pointerId);
+  anchor = undefined;
+  const base = range.value && ([...range.value] as [number, number]);
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()] as [Finger, Finger];
+    gesture = {
+      kind: "pinch",
+      dist: pinchDistance(),
+      centerMs: msAtX((a.x + b.x) / 2),
+      base,
+    };
+  } else {
+    gesture = {
+      kind: "tap",
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp,
+      base,
+    };
+  }
+};
+const touchMove = (event: PointerEvent) => {
+  const finger = fingers.get(event.pointerId);
+  if (!finger || !gesture) return;
+  finger.x = event.clientX;
+  finger.y = event.clientY;
+  const box = area.value?.getBoundingClientRect();
+  if (gesture.kind === "pinch" && fingers.size === 2) {
+    range.value = zoomRange(
+      gesture.base,
+      span.value,
+      gesture.centerMs,
+      pinchDistance() / gesture.dist,
+    );
+  } else if (gesture.kind === "tap") {
+    if (Math.abs(event.clientX - gesture.x) < SLOP_PX) return;
+    if (gesture.base) {
+      gesture = { kind: "pan", x: gesture.x, base: gesture.base };
+    } else {
+      anchor = msAtX(gesture.x);
+      gesture = { kind: "select" };
+    }
+  }
+  if (gesture.kind === "pan" && box && box.width > 0) {
+    range.value = panRange(
+      gesture.base,
+      span.value,
+      (-(event.clientX - gesture.x) / box.width) * span.value,
+    );
+  } else if (gesture.kind === "select" && anchor !== undefined) {
+    const at = msAtX(event.clientX);
+    cursor.value = at;
+    range.value = [Math.min(anchor, at), Math.max(anchor, at)];
+  }
+};
+const touchUp = (event: PointerEvent) => {
+  if (!fingers.delete(event.pointerId)) return;
+  const g = gesture;
+  if (g?.kind === "tap" && event.type === "pointerup") {
+    if (
+      isTap(event.clientX - g.x, event.clientY - g.y, event.timeStamp - g.at)
+    ) {
+      cursor.value = msAtX(event.clientX);
+      hovering.value = true;
+    }
+  } else if (g?.kind === "select") {
+    anchor = undefined;
+    if (range.value && range.value[1] - range.value[0] < span.value / 200)
+      range.value = undefined;
+  }
+  // After a pinch the remaining finger does nothing until all are lifted.
+  gesture = fingers.size ? { kind: "idle" } : undefined;
+};
 const down = (event: PointerEvent) => {
+  if (event.pointerType === "touch") return touchDown(event);
   if ((event.target as Element).closest("button")) return;
   const box = area.value?.getBoundingClientRect();
   if (!box || event.clientX < box.left) return;
@@ -188,6 +302,7 @@ const down = (event: PointerEvent) => {
   (event.currentTarget as Element).setPointerCapture(event.pointerId);
 };
 const move = (event: PointerEvent) => {
+  if (event.pointerType === "touch") return touchMove(event);
   const box = area.value?.getBoundingClientRect();
   hovering.value = !!box && event.clientX >= box.left;
   if (hovering.value || anchor !== undefined) cursor.value = msAt(event);
@@ -196,12 +311,34 @@ const move = (event: PointerEvent) => {
   range.value = [Math.min(anchor, at), Math.max(anchor, at)];
 };
 const up = (event: PointerEvent) => {
+  if (event.pointerType === "touch") return touchUp(event);
   if (anchor === undefined) return;
   move(event);
   anchor = undefined;
   if (range.value && range.value[1] - range.value[0] < span.value / 200)
     range.value = undefined;
 };
+// A finger lifting also fires pointerleave; the card it opened stays until the next tap elsewhere or a window change.
+const leave = (event: PointerEvent) => {
+  if (event.pointerType !== "touch") hovering.value = false;
+};
+// The tap card closes with a pointer press outside the chart or Escape anywhere.
+const closeCard = (event: Event) => {
+  if (
+    event instanceof KeyboardEvent
+      ? event.key === "Escape"
+      : !(event.target as Element).closest(".lanes")
+  )
+    hovering.value = false;
+};
+onMounted(() => {
+  document.addEventListener("pointerdown", closeCard);
+  document.addEventListener("keydown", closeCard);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", closeCard);
+  document.removeEventListener("keydown", closeCard);
+});
 // Keys: arrows move the cursor by 1 s (Shift: 10 s), Home/End jump to the ends, [ and ] set the range's start and
 // end at it, Escape clears the range.
 const key = (event: KeyboardEvent) => {
@@ -461,6 +598,7 @@ const plotTitle = computed(() =>
         }}
         <template v-if="hpLine">{{ t("timeline.legendHp") }}</template>
         <br>{{ t("timeline.keys") }}
+        <br>{{ t("timeline.touch") }}
         <template v-if="gaps.length">
           <br>{{ t("timeline.gaps", { list: gaps.join(t("partSep")) }) }}
         </template>
@@ -527,7 +665,7 @@ const plotTitle = computed(() =>
       @pointermove="move"
       @pointerup="up"
       @pointercancel="up"
-      @pointerleave="hovering = false"
+      @pointerleave="leave"
       @keydown="key"
     >
       <span class="label">{{
@@ -872,7 +1010,7 @@ const plotTitle = computed(() =>
 
 <style scoped>
 .timeline {
-  --label: 96px;
+  container-type: inline-size;
 }
 #timeline {
   scroll-margin-top: 88px;
@@ -914,6 +1052,7 @@ h2:focus {
   font-variant-numeric: tabular-nums;
 }
 .lanes {
+  --label: 96px;
   position: relative;
   display: grid;
   grid-template-columns: var(--label) minmax(0, 1fr);
@@ -1004,7 +1143,7 @@ h2:focus {
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--raise);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
 }
 .phases i {
@@ -1134,7 +1273,7 @@ h2:focus {
 .axis {
   height: 16px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .tick {
@@ -1244,9 +1383,28 @@ h2:focus {
   align-items: center;
   gap: 8px;
 }
-@media (width < 560px) {
-  .timeline {
-    --label: 64px;
+/* Under 520 px of card width a label gets a row of its own above its lane, so it keeps its whole text. */
+@container (width < 520px) {
+  .lanes {
+    --label: 0px;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+  .label {
+    padding-block-start: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* The label rows sit above the range and cursor overlay, so it only crosses the lanes. */
+  .label,
+  .group,
+  .more {
+    position: relative;
+    z-index: 1;
+    background: var(--panel);
+  }
+  .label:empty {
+    display: none;
   }
   .plot {
     height: 110px;
