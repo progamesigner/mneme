@@ -53,14 +53,13 @@
   },
   "file": {
     "waiting": "Waiting",
-    "reading": "Reading {read} / {size} MB",
-    "readingWindows": ", {n} window shown | , {n} windows shown",
+    "reading": "Reading {p}% · {n} fight found | Reading {p}% · {n} fights found",
     "error": "Could not read: {reason}",
     "notAct": "Not an ACT network log; skipped",
-    "stopped": "Stopped: read {read} / {size} MB, {n} window | Stopped: read {read} / {size} MB, {n} windows",
-    "windows": "{n} combat window | {n} combat windows",
+    "stopped": "Stopped · {n} fight | Stopped · {n} fights",
     "noPlugin": "ACT log (no plugin version line)",
-    "plugin": "ACT plugin {version}"
+    "plugin": "ACT plugin {version}",
+    "fights": "{n} fight | {n} fights"
   },
   "revive": {
     "after": "Revived {s} s later",
@@ -105,7 +104,6 @@
     "synced": "This window was synced to level {level}; the gauge rules are for level 100 (lower levels have different skills and gains), so gauges are not estimated."
   },
   "gaugeTable": {
-    "more": " and more, {n} in all",
     "down": "Broke {n} time, {s} s in all | Broke {n} times, {s} s in all",
     "shortfall": "{n} spent with no known source"
   },
@@ -114,7 +112,6 @@
     "noEstimate": "Fewer than {min} GCD intervals, so the GCD length cannot be estimated; the base 2.50 s is used.",
     "estimate": "From the GCD intervals, this player's GCD is estimated at {s} s.",
     "downtime": "{time} when no enemy could be targeted is left out.",
-    "summary": "{gcd} Estimated idle time {idle}, {share}% of the {span} between the first and last GCD, about {missed} GCD lost. {skipped} {down} | {gcd} Estimated idle time {idle}, {share}% of the {span} between the first and last GCD, about {missed} GCDs lost. {skipped} {down}",
     "title": "GCD idle time",
     "none": "This player used fewer than two GCDs in this window, or used skills missing from the action data, so it cannot be estimated.",
     "basis": "Basis: the interval between two consecutive GCDs minus this player's estimated GCD length (shorter skills scaled down). The estimate follows xivanalysis: intervals are grouped in 45 ms steps, the most common group and two on each side are averaged with weights, rounded to 0.01 s and kept between 1.50 and 2.50 s. Cast skills count from their own cast bar. The estimate is off if the player had a speed buff all fight or often delayed casts.",
@@ -122,13 +119,8 @@
   },
   "weave": {
     "long": "{n} more place where the next GCD came over 10 s late is left out, as it is more likely a mechanic or phase change. | {n} more places where the next GCD came over 10 s late are left out, as they are more likely mechanics or phase changes.",
-    "bad": "{n} place with too many oGCDs between two GCDs; the next GCDs were {delay} late in total. | {n} places with too many oGCDs between two GCDs; the next GCDs were {delay} late in total.",
-    "noneShort": "No oGCD weaving slowed the GCD.",
-    "item": "{at}: {weaves} oGCD woven ({allowed} allowed), next GCD {delay} late | {at}: {weaves} oGCDs woven ({allowed} allowed), next GCD {delay} late",
     "title": "oGCD weaving",
-    "none": "No place where too many oGCDs delayed the next GCD.",
-    "basis": "Basis: following xivanalysis, a GCD with a cast under 1 s allows 2 oGCDs, 1 to 2.5 s allows 1, and 2.5 s or more allows none; one fewer when the GCD recast is under 1.8 s. It counts only when there are more oGCDs than allowed and the next GCD starts later than this GCD's recast. Times when no enemy could be targeted and around deaths are left out; potions and other items are not in the action data and are not counted.",
-    "next": "Next time, try: weave fewer oGCDs after cast skills and move them after instant GCDs."
+    "basis": "Basis: following xivanalysis, a GCD with a cast under 1 s allows 2 oGCDs, 1 to 2.5 s allows 1, and 2.5 s or more allows none; one fewer when the GCD recast is under 1.8 s. It counts only when there are more oGCDs than allowed and the next GCD starts later than this GCD's recast. Times when no enemy could be targeted and around deaths are left out; potions and other items are not in the action data and are not counted."
   },
   "cooldown": {
     "early": "Used {n} time earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain. | Used {n} times earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain.",
@@ -145,16 +137,15 @@
     "title": "Burst alignment",
     "synced": "This window was synced to level {level}; the burst list is for level 100 and some actions are not learned yet, so it is not checked.",
     "none": "xivanalysis has no burst window module for this job, and no potion was used in this window.",
-    "status": "{name}: used {uses} time; overlapped {hit} of {windows} party buff windows. | {name}: used {uses} times; overlapped {hit} of {windows} party buff windows.",
-    "noWindow": "{name}: used {uses} time; no party buff window to align with. | {name}: used {uses} times; no party buff window to align with.",
-    "fromCasts": "(No record of this status on you; estimated from the casts plus its duration.)",
-    "missed": "Missed windows:",
-    "buffs": "({names})",
-    "potion": "{name} (from {at}): overlapped party buffs for {covered}.",
     "potionMiss": "{name} (from {at}): no party buff overlap; the nearest, {buff}, started at {buffAt}.",
     "potionAlone": "{name} (from {at}): no party buffs in this window to align with.",
     "basis": "Basis: party buff windows merge the party buffs you had; a party buff is never compared with itself. Every other use of a 60 s cooldown falls outside the windows by design, so only whether each window got a use counts. Parentheses list that window's party buffs; when party buffs drift apart, not every window can be met. Burst statuses come from xivanalysis's buff window modules per job; each potion is checked on its own.",
-    "skipped": "{n} window was not counted because you were dead or it started in the last 10 s of the fight. | {n} windows were not counted because you were dead or they started in the last 10 s of the fight."
+    "skipped": "{n} window was not counted because you were dead or it started in the last 10 s of the fight. | {n} windows were not counted because you were dead or they started in the last 10 s of the fight.",
+    "window": "Party burst",
+    "potionColumn": "Potion",
+    "late": "{s} late",
+    "unused": "not used",
+    "usedAt": "used {at}"
   },
   "advice": {
     "title": "Review these first",
@@ -184,74 +175,57 @@
   "event": {
     "phase": "Phase {n} begins",
     "downtime": "No enemy can be targeted, until {to}",
-    "revive": "{player} revived",
-    "reviveBy": " (by {raiser})",
     "blowSource": "{source}'s ",
     "blowHp": ", HP then {hp}",
     "blow": "; likely killing blow: {source}{action} ({damage}{hp})",
     "noBlow": "; no damage recorded in the 15 s before death",
-    "death": "{player} died{blow}"
+    "death": "{player} ({job}) died{blow}"
   },
   "recap": {
     "dot": "Damage over time",
-    "hot": "Healing over time",
-    "mitigation": " (mitigation)",
-    "beforeBlow": "Before the killing blow",
-    "beforeDeath": "Before death",
-    "statuses": "{when}, statuses on the player: {list}",
-    "noStatuses": "{when}, no statuses recorded on the player (statuses held almost the whole window are left out)."
+    "hot": "Healing over time"
   },
   "files": {
-    "heading": "ACT logs",
-    "add": "Add ACT logs",
-    "choose": "Choose ACT logs",
-    "file": "File",
+    "heading": "Combat logs",
+    "add": "Add logs",
+    "choose": "Choose files",
+    "file": "Log",
     "state": "Status",
-    "format": "Format",
     "region": "Region",
-    "version": "Game version",
+    "version": "Version",
     "support": "Verification",
     "regionOf": "Region of {file}",
     "versionOf": "Game version of {file}",
-    "fromLog": "From log: {region}",
-    "versionExample": "e.g. 7.3",
-    "note": "The region follows the ACT plugin's setting, which may differ from the actual server; you can correct it. Logs carry no game version, so enter it yourself. Corrections last only for this visit and are used to match verified combinations (so far only Traditional Chinese 7.3 with plugin 3.0.3.7); the analysis itself does not depend on the version yet. Skill cooldowns, charges and the GCD/oGCD split come from the latest XIVAPI and xivanalysis data, so these results may be off for unverified versions.",
-    "stop": "Stop reading",
+    "stop": "Stop",
     "clear": "Clear all",
     "duplicates": "Skipped {n} file already added (same name, size and modified time). | Skipped {n} files already added (same name, size and modified time).",
     "noWindows": "No combat windows found in these logs.",
     "drop": "Drop ACT Network logs here",
     "lock": "Read only on this computer · pick several .log files at once",
-    "open": "View report",
-    "supportTip": "About verification",
-    "progressOf": "Reading progress of {file}"
+    "open": "Open report",
+    "progressOf": "Reading progress of {file}",
+    "view": "View",
+    "viewOf": "View {file}",
+    "actions": "Actions",
+    "pickVersion": "Pick",
+    "otherVersion": "Other",
+    "supportOf": "{file}: {state}",
+    "supportNote": "The region comes from the ACT plugin setting and may differ from the actual server; you can correct it. Logs do not record the game version, so pick one. Corrections last for this visit only."
   },
   "groups": {
     "unknownZone": "Unknown zone",
-    "best": "Best {hp}",
     "clear": "Clear",
     "wipeAt": "Wipe {hp}",
     "wipe": "Wipe"
   },
   "trend": {
-    "title": "Pulls of this fight",
-    "count": "{zone} · {target}: {n} pulls",
-    "best": "best wipe at {hp} left",
-    "firstClear": "first clear on pull {n}",
-    "noClear": "not cleared yet",
     "pull": "Pull",
     "start": "Start",
     "duration": "Duration",
     "result": "Result",
     "dps": "Team DPS",
     "deaths": "Deaths",
-    "open": "Open pull {n}",
-    "left": "{hp} left",
-    "note": "Windows in the same zone with the same main target count as one fight, in start order across files. Remaining HP is the main target's last logged HP; deaths include those a few seconds after the fight ends."
-  },
-  "summary": {
-    "dps": "DPS · Total damage {damage}",
-    "target": "Main target {name}: {hp} HP left"
+    "left": "{hp} left"
   },
   "person": {
     "synced": "Synced to level {level}",
@@ -262,7 +236,6 @@
     "spent": "Spent",
     "wasted": "Overcapped",
     "wasteTimes": "Overcap times",
-    "note": "Notes",
     "gaugeBasis": "Basis: logs have no gauge values, so they are estimated from casts. The rules come from xivanalysis's level 100 gauge modules: combo steps count only when the combo continues, skills that must hit count only when they hit, gauges reset on death, and each window starts at 0 (White Mage and Sage timed resources follow the game rules). \"No known source\" is mostly gauge built before the pull; synced duties have different rules, so the numbers are not accurate there.",
     "gaugeNext": "Next time, try: spend once when the gauge is nearly full so the next generator does not overcap it.",
     "noGauge": "There are no gauge rules for this job (unknown job, or a base class before its job).",
@@ -285,11 +258,11 @@
     "title": "{player} · {job}",
     "level": "Level {level}",
     "gcdEstimate": "Estimated GCD {s} s",
-    "burstOf": "{hit} of {total} windows aligned",
+    "burstOf": "{hit} / {total}",
     "rotation": "Rotation",
     "rotationTip": "How rotation is checked",
     "idleShare": "{share}% · about {n} GCD | {share}% · about {n} GCDs",
-    "weaveCount": "{n} weave delayed a GCD | {n} weaves delayed a GCD",
+    "weaveCount": "{n} place | {n} places",
     "weaveOk": "Fine",
     "longestGaps": "Longest gaps",
     "length": "Length",
@@ -301,12 +274,26 @@
     "usedOf": "Used / possible",
     "held": "Held while ready",
     "recast": "{s} s recast",
-    "longestFrom": "Longest from",
     "defensiveTip": "How defensives are counted",
     "sources": "Damage sources",
-    "sourceValue": "{share} · {n} cast | {share} · {n} casts",
     "otherSkills": "{n} other skill | {n} other skills",
-    "allSkills": "All {n} skill | All {n} skills"
+    "allSkills": "All {n} skill | All {n} skills",
+    "castCount": "{n} cast | {n} casts",
+    "deaths": "Deaths",
+    "delay": "Delay",
+    "during": "At the time",
+    "gcdBase": "too few intervals; 2.50 s used",
+    "gcdEstimated": "estimated from GCD intervals",
+    "gcdLength": "Estimated GCD",
+    "longestAt": "Longest stretch from {at}, {s}; show on the timeline",
+    "noDeath": "no deaths",
+    "partyBuff": "party",
+    "perSecond": "{n} per second",
+    "uncertainOf": "{name}: uncertain data",
+    "weaveAt": "Overweave",
+    "weaves": "Woven / allowed",
+    "weaveDelay": "next GCDs {s} late in all",
+    "weaveFine": "no GCD delayed"
   },
   "members": {
     "splitIds": "Split party buff columns by raw ID (self and party separate)",
@@ -333,35 +320,37 @@
     "descending": "descending"
   },
   "events": {
-    "title": "Main events",
     "none": "No deaths, revivals or untargetable stretches in this window; there is only one phase.",
     "jump": "View {at} on the timeline",
     "recap": "Death recap",
     "phases": "Phases are split at stretches where no enemy can be targeted (ACT line 34, nameplate hidden); a fight without transitions has only one phase.",
     "phasesLead": "P1, P2 on the timeline are phases.",
-    "phasesTip": "How phases are split"
+    "phasesTip": "How phases are split",
+    "kind": {
+      "phase": "Phase",
+      "downtime": "Downtime",
+      "death": "Death",
+      "revive": "Revive"
+    }
   },
   "raidwide": {
     "title": "Raidwides",
     "none": "No enemy action in this pull hit at least three quarters of the members.",
     "time": "Time",
     "action": "Action",
-    "hit": "Hit",
     "average": "Average damage",
     "lowest": "Lowest HP left",
     "cover": "Mitigation and barriers",
     "bare": "Unmitigated",
     "count": "{name} {n}/{hit}",
     "note": "Lists enemy actions that hit at least three quarters of the members (21/22 lines with the same source, action and sequence). Mitigation and barriers are the statuses members had at the hit whose game description says they reduce damage taken or put up a barrier, plus statuses players put on the enemy to reduce its damage (such as Reprisal, Feint and Addle), each with how many members had it. A hit is marked unmitigated when none of them covered at least half the members hit. Lowest HP left is the HP before the hit minus its damage.",
-    "lead": "Enemy attacks that hit at least three quarters of the party.",
-    "tip": "How raidwides are found"
+    "tip": "How raidwides are found",
+    "hitCount": "hit {n}"
   },
   "timelineTitle": "Timeline",
   "hot": "Healing over time (HoT) in all: {amount}. ACT merges all HoTs on a player into one figure that cannot be split among healers, so it is not in the healing column.",
   "deaths": {
-    "title": "Deaths",
     "none": "No player died in this window.",
-    "source": "Source: {source}",
     "afterEnd": "After end",
     "recap": "Death recap",
     "noRecap": "No damage or healing on this player recorded in the 15 s before death.",
@@ -373,7 +362,7 @@
     "recapNote": "Damage and healing received in the 15 s before death. A hit dealing at least as much damage as the player's HP before the hit is marked as the killing blow. HP is the value logged before each hit.",
     "position": "{i} of {n}",
     "prev": "Previous death",
-    "next": "Next death",
+    "next": "Find the hit that killed: next time mitigate or heal before it, or dodge it.",
     "close": "Close",
     "who": "{player} died at {at}",
     "noRevive": "Not raised before the pull ended",
@@ -382,56 +371,47 @@
     "window": "Last 15 seconds",
     "chart": "HP over the last 15 s before death; last logged about {hp}",
     "chartStart": "−{s} s",
-    "chartEnd": "Death"
+    "chartEnd": "Death",
+    "bareBlow": "no mitigation or shield on",
+    "lethal": "killing blow",
+    "noMitigation": "No mitigation",
+    "openPerson": "Open personal view",
+    "statuses": "Statuses at the time",
+    "tryNext": "Next time"
   },
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
     "draft": " (translation awaiting review)",
-    "method": "After one visit this page works offline. DPS uses the combat start and end times ACT records as the denominator; damage recorded within 500 ms after the end still counts for the window. Job abbreviations and the party buff list come from cactbot. Windows are grouped by visit to a zone; clears and wipes come from the duty victory and fade-out/fade-in signals ACT records (cactbot LogGuide line 33), and windows without a signal (such as open-world or trash fights) are not marked. The main target is the enemy with the highest max HP that was hit in the window; its remaining HP is the value ACT recorded the last time it was hit (before that hit applied). Uptime is a status's share of the window time; a status counts at most until its duration ends. Damage taken is damage from enemy skills and DoTs; healing is the direct healing of skills (overheal included, pets credited to their owners). Overheal is an estimate: the part of each heal above the target's missing HP at that moment (max HP minus current HP as ACT recorded on that line), not counting damage or shields at the same moment. A revival is the Transcendent status the game gives when a player gets up (line 26, 1A2); the raiser is the source of the last Raise status (94) after the death; revivals with none recorded (such as a limit break) show only the time. Death time is ACT's death record, usually 2–4 s after the killing blow; deaths within 5 s after a window ends still count for it and are marked \"After end\". The death recap lists the damage and healing on the player in the 15 s before death (at most 30 entries); HP is the value ACT recorded on that line, before the effect applied. aDPS leaves out only single-target buffs others gave you (the Balance, the Spear, and a dance partner's Standard Finish and Devilment); nDPS leaves out damage added by all others' buffs and by debuffs on enemies; rDPS adds back the damage your buffs added to teammates, so the party total still equals total damage. Percentage buffs (Divination, Embolden, Arcane Circle, Dokumori and so on) are split by their values; critical and direct hit buffs (Battle Litany, Battle Voice, Chain Stratagem, Devilment) get a share only of critical or direct hits, in proportion to the rate they added. Each player's own critical and direct hit rates are estimated from their hits in this window (leaving out guaranteed critical and direct hits), with a critical multiplier of 1.35 + the critical rate. Values come from the 7.3 action tooltips; cards count 6% or 3% by the target's role, and Technical Finish, Standard Finish and Radiant Finale are taken at full steps and full coda.",
-    "icons": "Job and action icons load directly from XIVAPI (only the icon path is sent, never log contents) and stay in the browser cache once viewed; offline, icons not viewed before show as text only.",
-    "names": "Skill names come from game data (Traditional and Simplified Chinese from each region's game data, English and Japanese from XIVAPI).",
-    "about": "Data and method"
+    "privacy": "Logs are analyzed in this browser and never uploaded.",
+    "sources": "Data:"
   },
   "timeline": {
     "show": "Show",
     "team": "Party",
-    "legend": "Average DPS per {s} s, peak {max}",
-    "legendHp": "; the white line is {name}'s HP (0–100%)",
-    "legendDeaths": "; red dots are deaths (open one to see what led to it)",
-    "legendRevives": "; green diamonds are revivals",
-    "hint": "Move the pointer over the chart, or select the timeline below and use the arrow keys, to see every row at the same moment.",
+    "legend": "Bars are average DPS per {s} s, up to {max}.",
+    "legendHp": "The line is the boss's HP (0–100%).",
     "cursorLabel": "Time cursor (arrow keys move it, Shift moves 10 s; [ and ] set the range start and end)",
     "noCursor": "No cursor placed",
     "plotTitle": "Damage per second: {who}",
     "deathMarker": "{player} died at {at}; see what led to it",
     "deathTitle": "{player} died ({at})",
-    "downtime": "No enemy targetable",
     "downtimeTitle": "{from}–{to} no enemy can be targeted; not counted as GCD idle time or cooldown delay",
-    "buffs": "Party buffs (counted when any player has one; different ids of the same buff are merged)",
-    "casts": "Casts by {player} (the first row is all GCDs: red stretches are GCD idle time over 2 s, yellow underlines are GCDs with too many oGCDs woven; then one row per skill, ordered GCD, oGCD, other and by casts within each group; light orange stretches are cooldowns ready but unused)",
     "allGcd": "All GCDs",
     "hiddenSkills": "{n} more skill not drawn; the full list is in the skill table of the personal analysis. | {n} more skills not drawn; the full list is in the skill table of the personal analysis.",
-    "statuses": "Statuses on {player} (green is mitigation someone used in this window, blue is other statuses; party buffs and statuses held almost the whole window are left out)",
     "statusShare": "{name}: {share}% of the time",
     "hiddenStatuses": "{n} more status not drawn; the full list is under \"Status uptime\" in the personal analysis. | {n} more statuses not drawn; the full list is under \"Status uptime\" in the personal analysis.",
-    "gauges": "Job gauges of {player} (estimated from casts with level 100 rules; red dots are overcaps, red stretches are breaks in a timed effect)",
     "gaps": "Not drawn: {list}.",
     "range": "Range (s)",
     "rangeStart": "Range start (s)",
     "rangeEnd": "Range end (s)",
     "start": "Start",
-    "to": "to",
     "end": "End",
     "clearRange": "Clear range",
-    "drag": "or drag on the chart",
-    "rangeStats": "{from}–{to}: party {dps} DPS, damage {damage} (whole seconds)",
     "member": "Member",
     "damage": "Damage",
     "share": "Share",
-    "enemyCasts": "{n} enemy cast (orange bars below the chart; same-named casts starting within 0.5 s count once, marked ×count) | {n} enemy casts (orange bars below the chart; same-named casts starting within 0.5 s count once, marked ×count)",
     "castTime": " ({s} s cast)",
-    "cursorDps": "{at}, {dps} DPS this second",
     "cursorCasting": "Enemy casting {list}",
     "cursorBuffs": "Party buffs {list}",
     "cursorLast": "Last cast {name} ({at})",
@@ -441,7 +421,6 @@
     "weaveLong": " (possibly a mechanic)",
     "heldTitle": "{from}–{to} cooldown ready but unused",
     "secondUnit": " s",
-    "gaugeBroken": "broke {n} time | broke {n} times",
     "gaugeWasted": "overcapped {n}{unit}",
     "gaugeGenerated": "{name}: generated {n}{unit}",
     "gaugeSpent": ", spent {n}",
@@ -451,7 +430,31 @@
     "noGauge": "Job gauges: unknown job or a base class, no gauge rules",
     "revive": "{player} revived at {at}",
     "reviveNone": " (no raise recorded)",
-    "reviveBy": " ({raiser} cast at {at})"
+    "reviveBy": " ({raiser} cast at {at})",
+    "bossHp": "Boss HP",
+    "teamDps": "Team DPS",
+    "tip": "Reading the timeline",
+    "keys": "Point at the chart to see the values then. With the timeline focused, arrow keys move (Shift: 10 s), [ and ] set the range start and end, Esc clears. Drag to select a range.",
+    "lane": {
+      "dps": "DPS / HP",
+      "phases": "Phases",
+      "casts": "Enemy casts",
+      "raidwides": "Raidwides",
+      "deaths": "Deaths",
+      "castsOf": "{player}'s casts",
+      "statusesOf": "{player}'s statuses",
+      "gaugesOf": "{player}'s gauges"
+    },
+    "castsTip": "Reading the cast rows",
+    "castsNote": "The first row is every GCD: red marks idle over 2 s, a yellow underline marks too many weaves. Then one row per action (GCDs, abilities, others); light orange marks a cooldown ready but unused.",
+    "statusesTip": "Reading the status rows",
+    "statusesNote": "Green is mitigation someone used in this fight, blue is any other status; party buffs and statuses up almost the whole fight are left out.",
+    "gaugesTip": "Reading the gauge rows",
+    "gaugesNote": "Rebuilt from casts with level 100 rules; red dots are overcap, red stretches are a timer running out.",
+    "tipDeaths": "Died: {list}",
+    "rangeStatsTitle": "Range",
+    "rangeTip": "How the range is counted",
+    "rangeNote": "Counted in whole seconds: both ends round to a second, and the last one stops at the fight's end."
   },
   "gap": {
     "hpNone": "Enemy HP line: no enemy was hit by a player",
@@ -468,8 +471,9 @@
     "fight": "Fight",
     "pull": "Pull",
     "player": "Member",
-    "files": "Files {n}",
-    "reading": "Reading progress"
+    "files": "{n} log | {n} logs",
+    "reading": "Reading progress",
+    "readingShare": "reading {p}%"
   },
   "session": {
     "range": "{from} – {to}",
@@ -480,8 +484,6 @@
     "pullCount": "{n} pull | {n} pulls",
     "cleared": "Cleared on pull {n}",
     "where": "Where wipes ended",
-    "whereTip": "How \"where wipes ended\" is counted",
-    "whereText": "Phases are split at stretches where the boss cannot be targeted; each wipe counts in the phase it ended in.",
     "phase": "P{n}",
     "progress": "Progress per pull",
     "progressTip": "How to read \"progress per pull\"",
@@ -491,31 +493,152 @@
     "firstIssue": "First problem",
     "firstDeath": "{at} {player} died",
     "others": "Other fights",
-    "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed."
+    "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed.",
+    "allFiles": "Show all logs",
+    "fileOnly": "Only {file}",
+    "bestWipe": "best wipe {hp}",
+    "firstBare": "{at} raidwide without mitigation",
+    "showAll": "Show all {n} pulls"
   },
   "pull": {
     "rail": "Pulls of this fight",
     "bossHp": "Boss HP left",
     "best": "Best of the fight",
-    "teamDps": "Team DPS {dps}",
     "details": "Details",
     "tab": {
       "members": "Members",
       "raid": "Raidwides",
       "events": "Events"
-    }
+    },
+    "title": "{boss} pull {n}",
+    "bossHpShort": "Boss HP",
+    "clearCount": "{n} cleared",
+    "first": "Previous",
+    "last": "Next",
+    "teamDpsLabel": "Team DPS",
+    "raidwides": "Raidwides"
   },
   "finding": {
     "title": "Highlights",
     "none": "Nothing stands out in this pull.",
-    "death": "{at} {player} died",
+    "death": "{player} ({job}) died at {at}",
     "blow": "{action} {damage}",
     "raidwide": "{n} raidwide with no mitigation | {n} raidwides with no mitigation",
     "firstAt": "First at {at}",
     "burst": "{player} missed {n} party burst window | {player} missed {n} party burst windows",
-    "openPerson": "Open the personal view",
     "gcd": "{player}'s GCD sat idle for {s}",
     "uptime": "GCD uptime {p}",
-    "noBlow": "No damage recorded in the 15 s before death"
+    "noBlow": "No damage recorded in the 15 s before death",
+    "kickerDeath": "First death",
+    "kickerRaidwide": "Mitigation",
+    "kickerBurst": "Burst",
+    "kickerGcd": "GCD",
+    "burstDetail": "Own burst not used during party buffs",
+    "toPerson": "Open personal view",
+    "toRaidwides": "See raidwides",
+    "toRecap": "See death recap"
+  },
+  "home": {
+    "tagline": "FFXIV combat log review, entirely in your browser",
+    "features": "What you get",
+    "support": "Support",
+    "plugin": "ACT plugin",
+    "samples": "Samples",
+    "sampleCount": "{n} log | {n} logs",
+    "verified": "Verified",
+    "unverified": "Not verified",
+    "otherRegions": "Other regions",
+    "otherVersions": "Other versions",
+    "supportNote": "Unverified combinations still work, but recasts, charges and action types come from the latest Global data, so results may be off.",
+    "method": "How the numbers work"
+  },
+  "feature": {
+    "group": {
+      "title": "Grouped by fight",
+      "text": "Read several logs at once; every pull is sorted by boss with its clear, wipe and HP left."
+    },
+    "key": {
+      "title": "Key points first",
+      "text": "Each pull opens with the first death, raidwides taken without mitigation, missed burst and GCD idle."
+    },
+    "timeline": {
+      "title": "One timeline",
+      "text": "DPS, boss HP, enemy casts, party buffs and deaths share one axis; drag a range to recount it."
+    },
+    "death": {
+      "title": "Death recaps",
+      "text": "Damage, healing, HP and statuses over the 15 s before a death, with the killing blow marked."
+    },
+    "person": {
+      "title": "Personal rotation",
+      "text": "GCD idle, weaving, burst alignment, gauge overcap and idle cooldowns, each linked back to the moment."
+    },
+    "local": {
+      "title": "Offline and private",
+      "text": "Logs never leave this computer; after one visit it works offline, with no account."
+    }
+  },
+  "method": {
+    "fights": {
+      "title": "Fights and results",
+      "text": "Fights are cut at ACT's combat start and end, then grouped by the zone entered. Clears and wipes come from the duty victory and fade-out/fade-in lines ACT records (cactbot LogGuide line 33); fights without them are not marked. The main target is the enemy hit in the fight with the highest max HP; HP left is its value when last hit (before that hit)."
+    },
+    "dps": {
+      "title": "DPS",
+      "text": "DPS divides by the time between ACT's combat start and end; damage logged up to 500 ms after the end still counts. Job codes and the party buff list come from cactbot."
+    },
+    "metrics": {
+      "title": "aDPS, nDPS, rDPS",
+      "text": "aDPS removes only single-target buffs others gave you; nDPS removes everything others' buffs and enemy debuffs added; rDPS then adds what your buffs added to others, so the party total still equals total damage. Percentage buffs split by value; crit and direct-hit buffs count only on crits or direct hits, by their share of that hit's chance. Each player's crit and direct-hit rates are estimated from the fight's hits (guaranteed ones left out). Values come from the 7.3 tooltips."
+    },
+    "healing": {
+      "title": "Damage taken and healing",
+      "text": "Damage taken is from enemy actions and DoTs; healing is direct healing from actions (overheal included, pets credited to their owner). Overheal is an estimate: the part of each heal above the target's missing HP on that line, ignoring damage and shields at the same moment."
+    },
+    "deaths": {
+      "title": "Deaths and revives",
+      "text": "A death is stamped when ACT logs it, usually 2–4 s after the killing blow; deaths up to 5 s after the end still count and are marked \"after end\". Recaps list damage and healing in the 15 s before (at most 30 lines). A revive is the Transcendent status on getting up; the raiser is the source of the last Raise status after the death. Untracked raises (such as limit breaks) show only the time."
+    },
+    "statuses": {
+      "title": "Status uptime",
+      "text": "Uptime is the share of the fight a status was on, never past its duration. IDs of the same party buff are merged by default."
+    },
+    "data": {
+      "title": "Data and icons",
+      "text": "Job and action icons load from XIVAPI (only the icon path is sent, never log content) and stay in the browser cache once seen. Action names come from game data (Chinese from each region's data, English and Japanese from XIVAPI). Cooldown data comes from XIVAPI and xivanalysis."
+    }
+  },
+  "jobName": {
+    "PLD": "Paladin",
+    "WAR": "Warrior",
+    "DRK": "Dark Knight",
+    "GNB": "Gunbreaker",
+    "WHM": "White Mage",
+    "SCH": "Scholar",
+    "AST": "Astrologian",
+    "SGE": "Sage",
+    "MNK": "Monk",
+    "DRG": "Dragoon",
+    "NIN": "Ninja",
+    "SAM": "Samurai",
+    "RPR": "Reaper",
+    "VPR": "Viper",
+    "BRD": "Bard",
+    "MCH": "Machinist",
+    "DNC": "Dancer",
+    "BLM": "Black Mage",
+    "SMN": "Summoner",
+    "RDM": "Red Mage",
+    "PCT": "Pictomancer",
+    "BLU": "Blue Mage",
+    "GLA": "Gladiator",
+    "PGL": "Pugilist",
+    "MRD": "Marauder",
+    "LNC": "Lancer",
+    "ARC": "Archer",
+    "CNJ": "Conjurer",
+    "THM": "Thaumaturge",
+    "ACN": "Arcanist",
+    "ROG": "Rogue"
   }
 }

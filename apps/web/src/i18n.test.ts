@@ -119,8 +119,8 @@ test("plural forms follow the count", async () => {
     locale: "en",
     messages: { en, "zh-TW": zhTW },
   }).global;
-  expect(t("file.windows", { n: 1 }, 1)).toBe("1 combat window");
-  expect(t("file.windows", { n: 3 }, 3)).toBe("3 combat windows");
+  expect(t("file.fights", { n: 1 }, 1)).toBe("1 fight");
+  expect(t("file.fights", { n: 3 }, 3)).toBe("3 fights");
   expect(t("idle.skipped", { n: 1 }, 1)).toBe(
     "1 gap with a death in between is not counted.",
   );
@@ -133,7 +133,6 @@ test("plural forms follow the count", async () => {
     " ",
     " s",
   ]);
-  expect(t("gaugeTable.more", { n: 9 }, 9)).toBe(" and more, 9 in all");
   expect(t("files.duplicates", { n: 2 }, { plural: 2, locale: "zh-TW" })).toBe(
     "略過 2 個已經加入的檔案（名稱、大小與修改時間都相同）。",
   );
@@ -141,15 +140,11 @@ test("plural forms follow the count", async () => {
 
 // Messages the page calls with a plural count; only these may have "a | b" forms.
 const PLURAL = new Set(
-  `file.readingWindows file.stopped file.windows gaugeTable.more gaugeTable.down idle.skipped
-  idle.summary weave.long weave.bad weave.item cooldown.chargeCount cooldown.early
-  advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
-  person.idleShare person.weaveCount person.sourceValue person.otherSkills person.allSkills
-  timeline.weaveTitle timeline.gaugeBroken
-  timeline.hiddenSkills timeline.hiddenStatuses timeline.enemyCasts burst.status burst.noWindow
-  burst.skipped finding.raidwide finding.burst session.pullCount session.idle nav.files`.split(
-    /\s+/,
-  ),
+  `file.reading file.stopped file.fights gaugeTable.down idle.skipped weave.long cooldown.chargeCount
+  cooldown.early advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
+  person.idleShare person.weaveCount person.castCount person.otherSkills person.allSkills home.sampleCount
+  timeline.weaveTitle timeline.hiddenSkills timeline.hiddenStatuses burst.skipped finding.raidwide
+  finding.burst session.pullCount session.idle nav.files`.split(/\s+/),
 );
 
 test("only messages given a count have plural forms", async () => {
@@ -164,7 +159,7 @@ test("only messages given a count have plural forms", async () => {
     }
   }
   const sources = Object.values(
-    import.meta.glob<string>("./*.vue", {
+    import.meta.glob<string>("./**/*.vue", {
       query: "?raw",
       import: "default",
       eager: true,
@@ -172,7 +167,7 @@ test("only messages given a count have plural forms", async () => {
   );
   for (const key of PLURAL)
     expect(
-      sources.some((s) => s.includes(`"${key}"`)),
+      sources.some((s) => s.includes(`"${key}"`) || s.includes(`'${key}'`)),
       `${key} is used`,
     ).toBe(true);
 });

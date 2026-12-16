@@ -11,8 +11,7 @@ import {
 import { useI18n } from "vue-i18n";
 import type { Entry } from "./entry";
 import { useFormat } from "./format";
-import ImportView from "./ImportView.vue";
-import InfoTip from "./InfoTip.vue";
+import HomeView from "./HomeView.vue";
 import {
   LOCALE_KEY,
   type LocaleChoice,
@@ -21,7 +20,7 @@ import {
   setLocale,
   storeLocale,
 } from "./i18n";
-import ProgressRing from "./ProgressRing.vue";
+import { memberNumbers } from "./members";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import { groupFiles } from "./report";
@@ -35,10 +34,13 @@ import {
   SCHEME_KEY,
   type Scheme,
 } from "./theme";
-import { listFights } from "./trends";
+import { type FightTrend, listFights } from "./trends";
+import BrandMark from "./ui/BrandMark.vue";
+import ProgressRing from "./ui/ProgressRing.vue";
 
 const { t, locale } = useI18n();
 const { remaining } = useFormat();
+type Fight = FightTrend<import("./report").FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
 // Files dropped at the last pick because they were chosen before.
 const duplicates = ref(0);
@@ -54,13 +56,25 @@ const person = ref<number>();
 // Character names instead of player numbers; on unless turned off, and the choice is kept.
 const showNames = ref(readNames(localStore));
 watch(showNames, (show) => storeNames(show, localStore));
-const label = (player: number) => {
-  if (showNames.value)
-    for (const e of [...entries.value].reverse()) {
-      const name = e.report?.names[player];
-      if (name) return name;
-    }
-  return t("player", { n: player });
+// A player by character name, or by number 1..n within the fight (tanks, healers, damage) when names are off.
+const nameOf = (player: number) => {
+  for (const e of [...entries.value].reverse()) {
+    const name = e.report?.names[player];
+    if (name) return name;
+  }
+  return undefined;
+};
+const numbers = new WeakMap<Fight, ReadonlyMap<number, number>>();
+const labelIn = (fight: Fight | undefined) => (player: number) => {
+  const name = showNames.value ? nameOf(player) : undefined;
+  if (name) return name;
+  if (!fight) return t("player", { n: player });
+  let map = numbers.get(fight);
+  if (!map) {
+    map = memberNumbers(fight.pulls.map((p) => p.window.rows));
+    numbers.set(fight, map);
+  }
+  return t("player", { n: map.get(player) ?? player });
 };
 let worker: Worker | undefined;
 // A newer version is downloaded and waits; the bar offers to switch to it.
@@ -100,6 +114,9 @@ const fight = computed(() =>
     f.pulls.some((p) => p.window.key === selected.value),
   ),
 );
+// The session overview narrowed to one file, from that file's button on the home page.
+const fileFilter = ref<number>();
+const label = computed(() => labelIn(fight.value));
 const fightName = (f: (typeof fights.value)[number]) =>
   [f.zone?.name || t("groups.unknownZone"), f.target]
     .filter(Boolean)
@@ -129,12 +146,15 @@ const select = (key: string) => {
   view.value = "pull";
   scrollTo({ top: 0 });
 };
-const showReport = () => {
-  view.value = fights.value.length > 1 ? "session" : "pull";
+const showReport = (file?: number) => {
+  fileFilter.value = file;
+  view.value = "session";
+  scrollTo({ top: 0 });
 };
 const home = () => {
-  view.value = fights.value.length ? "session" : "files";
+  view.value = "files";
   person.value = undefined;
+  scrollTo({ top: 0 });
 };
 
 const patch = (index: number, change: Partial<Entry>) => {
@@ -255,6 +275,7 @@ function clear() {
   partialPlayers = [];
   selected.value = undefined;
   person.value = undefined;
+  fileFilter.value = undefined;
   view.value = "files";
 }
 // The whole page accepts a dropped file; the button covers keyboard and touch.
@@ -319,7 +340,7 @@ onBeforeUnmount(() => {
     v-model:show-names="showNames"
     :browser-locale="browserLocale"
     :system-dark="systemDark"
-    :home="fights.length > 0"
+    :home="view !== 'files'"
     @home="home"
   >
     <nav
@@ -336,6 +357,7 @@ onBeforeUnmount(() => {
           {{ fightName(f) }}
         </option>
       </select>
+      <span class="sep" aria-hidden="true">/</span>
       <select
         :value="selected"
         :aria-label="t('nav.pull')"
@@ -349,44 +371,46 @@ onBeforeUnmount(() => {
           {{ pullName(p) }}
         </option>
       </select>
-      <select
-        v-if="person !== undefined && current"
-        v-model="person"
-        :aria-label="t('nav.player')"
-      >
-        <option v-for="r in current.rows" :key="r.player" :value="r.player">
-          {{ label(r.player) }}
-        </option>
-      </select>
+      <template v-if="person !== undefined && current">
+        <span class="sep" aria-hidden="true">/</span>
+        <select v-model="person" :aria-label="t('nav.player')">
+          <option v-for="r in current.rows" :key="r.player" :value="r.player">
+            {{ label(r.player) }}
+          </option>
+        </select>
+      </template>
     </nav>
-    <button
-      v-if="entries.length > 0"
-      type="button"
-      class="files-button"
-      :aria-current="view === 'files' ? 'page' : undefined"
-      @click="view = 'files'"
-    >
-      <ProgressRing
-        v-if="busy"
-        :value="progress"
-        :label="t('nav.reading')"
-        :size="20"
-        :thickness="3"
-      />
-      {{ t("nav.files", { n: entries.length }, entries.length) }}
-    </button>
+    <template #end>
+      <button
+        v-if="entries.length > 0 && view !== 'files'"
+        type="button"
+        class="btn small"
+        @click="home"
+      >
+        <ProgressRing
+          v-if="busy"
+          :value="progress"
+          :label="t('nav.reading')"
+          :size="18"
+        />
+        {{ t("nav.files", { n: entries.length }, entries.length) }}
+        <span v-if="busy" class="muted">{{
+          t("nav.readingShare", { p: Math.floor(progress * 100) })
+        }}</span>
+      </button>
+    </template>
   </TopBar>
-  <main>
-    <div v-if="updateReady" class="update" role="status">
-      {{ t("update.ready") }}
-      <button type="button" @click="updateSW(true)">
-        {{ t("update.reload") }}
-      </button>
-      <button type="button" @click="updateReady = false">
-        {{ t("update.later") }}
-      </button>
-    </div>
-    <ImportView
+  <div v-if="updateReady" class="update" role="status">
+    {{ t("update.ready") }}
+    <button type="button" class="btn small primary" @click="updateSW(true)">
+      {{ t("update.reload") }}
+    </button>
+    <button type="button" class="btn small" @click="updateReady = false">
+      {{ t("update.later") }}
+    </button>
+  </div>
+  <main :class="view">
+    <HomeView
       v-if="view === 'files' || fights.length === 0"
       :entries="entries"
       :busy="busy"
@@ -400,9 +424,11 @@ onBeforeUnmount(() => {
     />
     <SessionView
       v-else-if="view === 'session'"
+      v-model:file="fileFilter"
       :fights="fights"
+      :files="entries.map((e) => e.file.name)"
       :idle="idle"
-      :label="label"
+      :label-in="labelIn"
       @select="select"
     />
     <template v-else-if="current">
@@ -411,86 +437,116 @@ onBeforeUnmount(() => {
         v-model:person="person"
         :window="current"
         :fight="fight"
+        :fights="fights"
         :label="label"
         @select="select"
       />
-      <p v-else-if="current.status === 'no-skill-data'">
+      <p v-else-if="current.status === 'no-skill-data'" class="note">
         {{ t("noSkillData") }}
       </p>
-      <p v-else>{{ t("invalid") }}</p>
+      <p v-else class="note">{{ t("invalid") }}</p>
     </template>
   </main>
-  <footer>
-    <p v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</p>
-    <p>
-      <span class="about">
-        {{ t("footer.about") }}
-        <InfoTip :label="t('footer.about')">
-          {{ t("footer.method") }}
-        </InfoTip>
-      </span>
-      {{ t("footer.icons") }} {{ t("footer.names") }}
+  <footer class="foot">
+    <p class="line">
+      <BrandMark />
+      <span>{{ t("footer.privacy") }}</span>
+      <span
+        >{{ t("footer.sources") }}
+        <a href="https://xivapi.com/" rel="noreferrer">XIVAPI</a>・<a
+          href="https://github.com/OverlayPlugin/cactbot"
+          rel="noreferrer"
+          >cactbot</a
+        >・<a href="https://github.com/xivanalysis/xivanalysis" rel="noreferrer"
+          >xivanalysis</a
+        ></span
+      >
+      <span v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</span>
     </p>
-    <p lang="en">
-      Job and action icons and action data via XIVAPI. FINAL FANTASY is a
-      registered trademark of Square Enix Holdings Co., Ltd. © SQUARE ENIX
+    <p lang="en" class="legal">
+      FINAL FANTASY is a registered trademark of Square Enix Holdings Co., Ltd.
+      © SQUARE ENIX
     </p>
   </footer>
 </template>
 
 <style scoped>
 main {
+  box-sizing: border-box;
   max-width: 1200px;
   margin: auto;
-  padding: 24px clamp(12px, 3vw, 28px) 40px;
+  padding: 24px clamp(12px, 3vw, 24px) 48px;
+}
+main.pull {
+  max-width: 1440px;
+}
+main.files {
+  max-width: 1040px;
+  padding-top: 0;
 }
 .context {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }
 .context select {
   max-width: 16em;
-  padding: 4px 8px;
+  min-height: 36px;
+  padding: 0 8px;
   border: 1px solid transparent;
   background: none;
+  font-size: 14px;
   font-weight: 600;
 }
 .context select:hover {
   border-color: var(--line);
   background: var(--raise);
 }
-.files-button {
-  gap: 8px;
-  min-height: 32px;
-  font-size: 13px;
-}
-.files-button[aria-current="page"] {
-  border-color: var(--accent);
-  color: var(--accent);
+.sep {
+  color: var(--line);
 }
 .update {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin-bottom: 16px;
   padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  font-size: 14px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--accent);
 }
-footer {
+.foot {
+  display: grid;
+  gap: 6px;
   max-width: 1200px;
   margin: auto;
-  padding: 0 clamp(12px, 3vw, 28px) 32px;
+  padding: 20px clamp(12px, 3vw, 24px) 32px;
+  border-top: 1px solid var(--hair);
   color: var(--muted);
   font-size: 12px;
 }
-.about {
-  display: inline-flex;
+.foot p {
+  margin: 0;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  margin-inline-end: 8px;
+  gap: 4px 16px;
+}
+.line :deep(.mark) {
+  font-size: 13px;
+}
+.foot a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.foot a:hover {
+  color: var(--accent);
+}
+.legal {
+  opacity: 0.8;
 }
 </style>

@@ -2,7 +2,9 @@
 import { useI18n } from "vue-i18n";
 import { HTML_LANG, LOCALES, type Locale, type LocaleChoice } from "./i18n";
 import type { Scheme } from "./theme";
+import BrandMark from "./ui/BrandMark.vue";
 
+// The bar on every page: brand (home), where you are (the slot), then the page settings at the end.
 const scheme = defineModel<Scheme>("scheme", { required: true });
 const language = defineModel<LocaleChoice>("language", { required: true });
 const showNames = defineModel<boolean>("showNames", { required: true });
@@ -22,25 +24,16 @@ const LANGUAGE_NAMES = {
     <button
       v-if="home"
       type="button"
-      class="logo"
+      class="home"
       :aria-label="t('nav.home')"
       @click="emit('home')"
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
-        <path d="M12 1 19 9 12 23 5 9Z" class="crystal" />
-        <path d="M5 9h14M12 1v22" class="facet" />
-      </svg>
-      Mneme
+      <BrandMark />
     </button>
-    <span v-else class="logo">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
-        <path d="M12 1 19 9 12 23 5 9Z" class="crystal" />
-        <path d="M5 9h14M12 1v22" class="facet" />
-      </svg>
-      Mneme
-    </span>
+    <span v-else class="home"><BrandMark /></span>
     <slot />
     <div class="settings">
+      <slot name="end" />
       <label class="switch">
         <input
           v-model="showNames"
@@ -90,8 +83,10 @@ const LANGUAGE_NAMES = {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding: 10px clamp(12px, 3vw, 28px);
+  gap: 8px 12px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 8px clamp(12px, 3vw, 24px);
   background: var(--panel);
   border-bottom: var(--bw) solid var(--line);
 }
@@ -101,28 +96,11 @@ const LANGUAGE_NAMES = {
     position: static;
   }
 }
-.logo {
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
+.home {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font: 700 18px var(--logo);
-  letter-spacing: 0.04em;
-  color: var(--text);
-}
-.crystal {
-  fill: var(--soft);
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-.facet {
-  fill: none;
-  stroke: var(--gold);
-  stroke-width: 1;
+  min-height: 36px;
+  margin-inline-end: 8px;
 }
 .settings {
   display: flex;
@@ -130,14 +108,13 @@ const LANGUAGE_NAMES = {
   align-items: center;
   gap: 8px 16px;
   margin-inline-start: auto;
-  font-size: 13px;
   color: var(--muted);
+  font-size: 13px;
 }
-.settings label {
+.settings label:not(.switch) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  cursor: pointer;
 }
 </style>

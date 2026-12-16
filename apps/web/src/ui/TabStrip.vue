@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { nextTick } from "vue";
+
+// A tab strip with a roving tabindex (arrow keys, Home, End); tools sit at its end on the same row.
+// The parent renders each panel with id `${idPrefix}-panel-${key}` and role="tabpanel".
+const props = defineProps<{
+  tabs: readonly { key: string; label: string; badge?: number }[];
+  label: string;
+  idPrefix: string;
+}>();
+const model = defineModel<string>({ required: true });
+defineSlots<{ tools?: () => unknown }>();
+const move = async (event: KeyboardEvent) => {
+  const keys = props.tabs.map((t) => t.key);
+  const at = keys.indexOf(model.value);
+  const next =
+    event.key === "ArrowRight"
+      ? keys[(at + 1) % keys.length]
+      : event.key === "ArrowLeft"
+        ? keys[(at - 1 + keys.length) % keys.length]
+        : event.key === "Home"
+          ? keys[0]
+          : event.key === "End"
+            ? keys.at(-1)
+            : undefined;
+  if (next === undefined) return;
+  event.preventDefault();
+  model.value = next;
+  await nextTick();
+  document.getElementById(`${props.idPrefix}-tab-${next}`)?.focus();
+};
+</script>
+
+<template>
+  <div class="strip">
+    <div class="tabs" role="tablist" :aria-label="label">
+      <button
+        v-for="t in tabs"
+        :id="`${idPrefix}-tab-${t.key}`"
+        :key="t.key"
+        type="button"
+        role="tab"
+        :aria-selected="model === t.key"
+        :aria-controls="`${idPrefix}-panel-${t.key}`"
+        :tabindex="model === t.key ? 0 : -1"
+        @click="model = t.key"
+        @keydown="move"
+      >
+        {{ t.label }}
+        <span v-if="t.badge" class="badge">{{ t.badge }}</span>
+      </button>
+    </div>
+    <div class="tools"><slot name="tools" /></div>
+  </div>
+</template>
+
+<style scoped>
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  align-self: flex-end;
+}
+[role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+[role="tab"]:hover {
+  color: var(--text);
+}
+[role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.badge {
+  color: var(--bad);
+  font-weight: 600;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-inline-start: auto;
+  padding-bottom: 4px;
+}
+.tools:empty {
+  display: none;
+}
+</style>

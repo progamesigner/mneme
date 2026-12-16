@@ -1,43 +1,50 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
-import InfoTip from "./InfoTip.vue";
 import type { FileWindow } from "./report";
-import ScrollRegion from "./ScrollRegion.vue";
 import { windowPhases } from "./timeline";
-import type { FightTrend } from "./trends";
+import { type FightTrend, onlyFile } from "./trends";
+import ContentCard from "./ui/ContentCard.vue";
+import InfoTip from "./ui/InfoTip.vue";
+import ScrollRegion from "./ui/ScrollRegion.vue";
+import StatValue from "./ui/StatValue.vue";
 
-// Everything read so far: totals, then one card per fight with its pulls; single unmarked fights are listed last.
+// Everything read so far (or one file's part): totals, one card per fight with its pulls, then single fights.
 const props = defineProps<{
   fights: readonly FightTrend<FileWindow>[];
+  files: readonly string[];
   idle: number;
-  label: (player: number) => string;
+  labelIn: (
+    fight: FightTrend<FileWindow> | undefined,
+  ) => (player: number) => string;
 }>();
+const file = defineModel<number | undefined>("file");
 const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
 const { number, day, clock, duration, elapsed, remaining } = useFormat();
 
 type Fight = FightTrend<FileWindow>;
 type Pull = Fight["pulls"][number];
+const shown = computed(() => onlyFile(props.fights, file.value));
 // A fight gets a card when it was pulled more than once or ended with a clear or wipe.
 const cards = computed(() =>
-  props.fights.filter(
+  shown.value.filter(
     (f) =>
       f.pulls.length > 1 || f.pulls.some((p) => p.window.outcome !== "unknown"),
   ),
 );
 const others = computed(() =>
-  props.fights.filter((f) => !cards.value.includes(f)),
+  shown.value.filter((f) => !cards.value.includes(f)),
 );
-const pulls = computed(() => props.fights.flatMap((f) => f.pulls));
+const pulls = computed(() => shown.value.flatMap((f) => f.pulls));
 const totals = computed(() => {
   const starts = pulls.value.map((p) => p.window.startMs);
   const from = day(Math.min(...starts));
   const to = day(Math.max(...starts));
   return {
     title: from === to ? from : t("session.range", { from, to }),
-    fights: props.fights.length,
+    fights: shown.value.length,
     pulls: pulls.value.length,
     clears: pulls.value.filter((p) => p.window.outcome === "clear").length,
     time: duration(
@@ -49,6 +56,17 @@ const fightName = (f: Fight) =>
   [f.zone?.name || t("groups.unknownZone"), f.target]
     .filter(Boolean)
     .join(t("nameColon"));
+const fightSub = (f: Fight) =>
+  [
+    day(f.pulls[0]?.window.startMs ?? 0),
+    f.firstClear
+      ? t("session.cleared", { n: f.firstClear })
+      : f.bestWipe !== undefined
+        ? t("session.bestWipe", { hp: remaining(f.bestWipe) })
+        : "",
+  ]
+    .filter(Boolean)
+    .join("・");
 // Wipes by the phase they ended in (phases split at untargetable stretches), then clears.
 const where = (f: Fight) => {
   const counts: number[] = [];
@@ -61,7 +79,7 @@ const where = (f: Fight) => {
     key: `p${i + 1}`,
     text: t("session.phase", { n: i + 1 }),
     n,
-    clear: false,
+    tone: i === 0 ? "muted" : "warn",
   }));
   const clears = f.pulls.filter((p) => p.window.outcome === "clear").length;
   if (clears)
@@ -69,13 +87,14 @@ const where = (f: Fight) => {
       key: "clear",
       text: t("groups.clear"),
       n: clears,
-      clear: true,
+      tone: "good",
     });
-  const total = parts.reduce((sum, p) => sum + p.n, 0);
-  return parts
-    .filter((p) => p.n > 0)
-    .map((p) => ({ ...p, share: p.n / (total || 1) }));
+  return parts.filter((p) => p.n > 0);
 };
+const whereLabel = (f: Fight) =>
+  where(f)
+    .map((p) => `${p.text} ${p.n}`)
+    .join(t("listSep"));
 const depth = (p: Pull) => (p.window.outcome === "clear" ? 1 : 1 - p.remaining);
 const result = (p: Pull) =>
   p.window.outcome === "clear"
@@ -83,160 +102,195 @@ const result = (p: Pull) =>
     : t(p.window.outcome === "wipe" ? "groups.wipeAt" : "trend.left", {
         hp: remaining(p.remaining),
       });
-const firstIssue = (p: Pull) => {
+const firstIssue = (f: Fight, p: Pull) => {
   const d = p.window.deaths[0];
-  return d
-    ? t("session.firstDeath", {
-        at: elapsed(d.offsetMs),
-        player: props.label(d.player),
-      })
-    : "—";
+  if (d)
+    return t("session.firstDeath", {
+      at: elapsed(d.offsetMs),
+      player: props.labelIn(f)(d.player),
+    });
+  const bare = p.window.raidwides.find((r) => r.unmitigated);
+  return bare ? t("session.firstBare", { at: elapsed(bare.offsetMs) }) : "—";
+};
+// Long fights show their latest pulls; the rest open on request.
+const RECENT = 5;
+const expanded = ref(new Set<Fight>());
+const rows = (f: Fight) => {
+  const latest = [...f.pulls].reverse();
+  return expanded.value.has(f) ? latest : latest.slice(0, RECENT);
+};
+const expand = (f: Fight) => {
+  expanded.value = new Set([...expanded.value, f]);
 };
 </script>
 
 <template>
   <section class="session" aria-labelledby="session-title">
     <header class="head">
-      <h1 id="session-title">{{ totals.title }}</h1>
-      <dl class="stats">
-        <div>
-          <dt>{{ t("session.fights") }}</dt>
-          <dd>{{ totals.fights }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("session.pulls") }}</dt>
-          <dd>{{ totals.pulls }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("session.clears") }}</dt>
-          <dd>{{ totals.clears }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("session.time") }}</dt>
-          <dd>{{ totals.time }}</dd>
-        </div>
-      </dl>
+      <div class="title">
+        <h1 id="session-title">{{ totals.title }}</h1>
+        <p v-if="file !== undefined" class="filter">
+          <span class="tag accent">{{
+            t("session.fileOnly", { file: files[file] })
+          }}</span>
+          <button type="button" class="link" @click="file = undefined">
+            {{ t("session.allFiles") }}
+          </button>
+        </p>
+      </div>
+      <div class="stats">
+        <StatValue
+          :label="t('session.fights')"
+          :value="String(totals.fights)"
+        />
+        <StatValue :label="t('session.pulls')" :value="String(totals.pulls)" />
+        <StatValue
+          :label="t('session.clears')"
+          :value="String(totals.clears)"
+          :tone="totals.clears ? 'good' : undefined"
+        />
+        <StatValue :label="t('session.time')" :value="totals.time" />
+      </div>
     </header>
 
-    <article
+    <ContentCard
       v-for="f in cards"
-      :key="f.pulls[0]?.window.key"
-      class="card"
-      :aria-labelledby="`fight-${f.pulls[0]?.window.key}`"
+      :key="f.pulls[0]?.window.key ?? ''"
+      tag="article"
+      :aria-label="fightName(f)"
     >
-      <header class="card-head">
-        <h2 :id="`fight-${f.pulls[0]?.window.key}`">{{ fightName(f) }}</h2>
-        <span class="chip">{{
-          t("session.pullCount", { n: f.pulls.length }, f.pulls.length)
-        }}</span>
-        <span v-if="f.firstClear" class="chip good">
-          {{ t("session.cleared", { n: f.firstClear }) }}
-        </span>
-        <span v-if="f.bestWipe !== undefined" class="chip">
-          {{ t("groups.best", { hp: remaining(f.bestWipe) }) }}
-        </span>
-      </header>
-      <div class="charts">
-        <div v-if="where(f).length" class="chart">
-          <h3>
-            {{ t("session.where") }}
-            <InfoTip :label="t('session.whereTip')">
-              {{ t("session.whereText") }}
-            </InfoTip>
-          </h3>
-          <ul class="stack">
-            <li
+      <div class="fight-head">
+        <div>
+          <h2>{{ fightName(f) }}</h2>
+          <p class="sub">{{ fightSub(f) }}</p>
+        </div>
+        <div v-if="where(f).length" class="where">
+          <p class="where-head">
+            <span>{{ t("session.where") }}</span>
+            <span>{{
+              t("session.pullCount", { n: f.pulls.length }, f.pulls.length)
+            }}</span>
+          </p>
+          <div class="stack" role="img" :aria-label="whereLabel(f)">
+            <span
               v-for="part in where(f)"
               :key="part.key"
-              :class="{ clear: part.clear }"
-              :style="{ flexGrow: part.share }"
-            >
-              {{ part.text }} {{ part.n }}
-            </li>
-          </ul>
-        </div>
-        <div class="chart">
-          <h3>
-            {{ t("session.progress") }}
-            <InfoTip :label="t('session.progressTip')">
-              {{ t("session.progressText") }}
-            </InfoTip>
-          </h3>
-          <div class="bars">
-            <button
-              v-for="p in f.pulls"
-              :key="p.window.key"
-              type="button"
-              :class="p.window.outcome"
-              :aria-label="
-                t('session.openPull', { n: p.number, result: result(p) })
-              "
-              @click="emit('select', p.window.key)"
-            >
-              <span
-                :style="{ height: `${Math.max(4, depth(p) * 100)}%` }"
-              ></span>
-              <small aria-hidden="true">{{ p.number }}</small>
-            </button>
+              :class="part.tone"
+              :style="{ flexGrow: part.n }"
+            ></span>
           </div>
+          <p class="legend" aria-hidden="true">
+            <span v-for="part in where(f)" :key="part.key"
+              ><i :class="part.tone"></i>{{ part.text }} {{ part.n }}</span
+            >
+          </p>
+        </div>
+      </div>
+      <div v-if="f.pulls.length > 1" class="chart">
+        <p class="chart-label">
+          {{ t("session.progress") }}
+          <InfoTip :label="t('session.progressTip')">
+            {{ t("session.progressText") }}
+          </InfoTip>
+        </p>
+        <div class="bars">
+          <button
+            v-for="p in f.pulls"
+            :key="p.window.key"
+            type="button"
+            :class="p.window.outcome"
+            :aria-label="
+              t('session.openPull', { n: p.number, result: result(p) })
+            "
+            @click="emit('select', p.window.key)"
+          >
+            <small aria-hidden="true">{{
+              p.window.outcome === "clear" ? "✓" : remaining(p.remaining)
+            }}</small>
+            <span
+              class="bar"
+              :style="{ '--d': Math.max(0.03, depth(p)) }"
+            ></span>
+            <small aria-hidden="true">{{ p.number }}</small>
+          </button>
         </div>
       </div>
       <ScrollRegion :label="fightName(f)">
-        <table>
+        <table class="data">
           <thead>
             <tr>
               <th scope="col">{{ t("trend.pull") }}</th>
+              <th scope="col">{{ t("trend.result") }}</th>
               <th scope="col">{{ t("trend.start") }}</th>
               <th scope="col">{{ t("trend.duration") }}</th>
-              <th scope="col">{{ t("trend.result") }}</th>
               <th scope="col" class="num">{{ t("trend.dps") }}</th>
               <th scope="col" class="num">{{ t("trend.deaths") }}</th>
               <th scope="col">{{ t("session.firstIssue") }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in f.pulls" :key="p.window.key">
+            <tr v-for="p in rows(f)" :key="p.window.key" class="clickable">
               <th scope="row">
                 <button
                   type="button"
-                  class="link"
+                  class="row-link"
                   @click="emit('select', p.window.key)"
                 >
                   {{ t("session.pull", { n: p.number }) }}
                 </button>
               </th>
-              <td>{{ clock(p.window.startMs) }}</td>
+              <td>
+                <span
+                  class="tag"
+                  :class="
+                    p.window.outcome === 'clear'
+                      ? 'good'
+                      : p.window.outcome === 'wipe'
+                        ? 'bad'
+                        : ''
+                  "
+                  >{{
+                    result(p)
+                  }}</span
+                >
+              </td>
+              <td class="muted">{{ clock(p.window.startMs) }}</td>
               <td>{{ duration(p.window.durationMs) }}</td>
-              <td :class="p.window.outcome">{{ result(p) }}</td>
               <td class="num">{{ number(p.window.dps) }}</td>
-              <td class="num">{{ p.window.deaths.length || "—" }}</td>
-              <td>{{ firstIssue(p) }}</td>
+              <td class="num" :class="{ dead: p.window.deaths.length }">
+                {{ p.window.deaths.length || "—" }}
+              </td>
+              <td class="muted">{{ firstIssue(f, p) }}</td>
             </tr>
           </tbody>
         </table>
       </ScrollRegion>
-    </article>
+      <p v-if="f.pulls.length > RECENT && !expanded.has(f)" class="more">
+        <button type="button" class="link" @click="expand(f)">
+          {{ t("session.showAll", { n: f.pulls.length }) }}
+        </button>
+      </p>
+    </ContentCard>
 
-    <article v-if="others.length" class="card" aria-labelledby="others-title">
-      <h2 id="others-title">{{ t("session.others") }}</h2>
-      <ul class="others">
-        <li v-for="f in others" :key="f.pulls[0]?.window.key">
-          <button
-            type="button"
-            class="link"
-            @click="emit('select', f.pulls[0]?.window.key ?? '')"
-          >
-            {{ fightName(f) }}
-          </button>
-          <span class="meta">
-            {{ clock(f.pulls[0]?.window.startMs ?? 0) }} ·
+    <ul v-if="others.length" class="others" :aria-label="t('session.others')">
+      <li v-for="f in others" :key="f.pulls[0]?.window.key">
+        <button
+          type="button"
+          class="other"
+          @click="emit('select', f.pulls[0]?.window.key ?? '')"
+        >
+          <span class="other-head">
+            <strong>{{ fightName(f) }}</strong>
+            <small>{{ clock(f.pulls[0]?.window.startMs ?? 0) }}</small>
+          </span>
+          <span class="muted">
             {{ duration(f.pulls[0]?.window.durationMs) }} ·
             {{ number(f.pulls[0]?.window.dps ?? 0) }} DPS
           </span>
-        </li>
-      </ul>
-    </article>
-    <p v-if="idle > 0" class="note">
+        </button>
+      </li>
+    </ul>
+    <p v-if="idle > 0 && file === undefined" class="note">
       {{ t("session.idle", { n: idle }, idle) }}
     </p>
   </section>
@@ -251,200 +305,195 @@ const firstIssue = (p: Pull) => {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
   gap: 12px 32px;
 }
-h1 {
-  margin: 0;
-  font: 700 clamp(24px, 4vw, 32px) / 1.2 var(--display);
-}
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-}
-.stats dt {
-  color: var(--muted);
-  font-size: 12px;
-}
-.stats dd {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-}
-.card {
+.title {
   display: grid;
-  gap: 16px;
-  padding: clamp(14px, 3vw, 24px);
-  background: var(--panel);
-  border: var(--bw) solid var(--hair);
-  border-radius: var(--r);
+  gap: 8px;
+  margin-inline-end: auto;
 }
-.card-head {
+h1 {
+  font-size: 28px;
+  font-weight: 700;
+}
+.filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  margin: 0;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+.fight-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
 }
 h2 {
-  margin: 0 8px 0 0;
-  font: 600 18px var(--display);
+  font-size: 18px;
+  font-weight: 700;
 }
-h2::before {
-  content: "◆";
-  margin-inline-end: 8px;
-  color: var(--gold);
-  font-size: 0.7em;
-  vertical-align: 0.15em;
+.where {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 320px);
 }
-h3 {
+.where p,
+.more {
+  margin: 0;
+}
+.where-head {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-.chip {
-  padding: 2px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--raise);
+  justify-content: space-between;
   color: var(--muted);
   font-size: 12px;
 }
-.chip.good {
-  border-color: var(--good);
-  color: var(--good);
-}
-.charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px 32px;
-}
 .stack {
-  margin: 0;
-  padding: 0;
-  list-style: none;
   display: flex;
   gap: 2px;
-  height: 28px;
+  height: 12px;
   overflow: hidden;
   border-radius: 6px;
 }
-.stack li {
+.stack span {
   flex: 1 1 0;
-  min-width: 3em;
-  display: grid;
-  place-items: center;
-  background: var(--badsoft);
-  color: var(--bad);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
 }
-.stack li.clear {
-  background: var(--soft);
-  color: var(--good);
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+.legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border-radius: 2px;
+}
+.stack .muted,
+.legend .muted {
+  background: var(--muted);
+  opacity: 0.55;
+}
+.stack .warn,
+.legend .warn {
+  background: var(--warn);
+}
+.stack .good,
+.legend .good {
+  background: var(--good);
+}
+.chart {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+}
+.chart-label {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 2px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 .bars {
   display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 72px;
+  gap: 6px;
+  height: 132px;
   overflow-x: auto;
+  border-bottom: 1px solid var(--line);
 }
 .bars button {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  align-items: end;
-  flex: 0 0 auto;
-  width: 24px;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: 1 0 28px;
+  max-width: 56px;
+  gap: 2px;
+  text-align: center;
 }
-.bars button span {
-  display: block;
+.bar {
+  height: calc((100% - 34px) * var(--d));
   border-radius: 3px 3px 0 0;
-  background: var(--bad);
-}
-.bars button.clear span {
-  background: var(--good);
-}
-.bars button.unknown span {
-  background: var(--muted);
-}
-.bars button:hover span {
-  opacity: 0.8;
+  background: var(--accent);
+  opacity: 0.7;
 }
 .bars small {
   color: var(--muted);
   font-size: 11px;
-  text-align: center;
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  white-space: nowrap;
+.bars button.unknown .bar {
+  background: var(--muted);
+  opacity: 0.55;
 }
-th,
-td {
-  padding: 8px 12px;
-  border-top: 1px solid var(--hair);
-  text-align: start;
-  font-weight: 400;
+.bars button.clear .bar {
+  background: var(--good);
+  opacity: 1;
 }
-thead th {
-  border-top: 0;
-  background: var(--raise);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+.bars button:hover .bar {
+  opacity: 1;
 }
-.num {
-  text-align: end;
+.row-link {
+  font-weight: 600;
 }
-td.clear {
-  color: var(--good);
+/* The whole row opens the pull; the button keeps it reachable by keyboard. */
+tr.clickable {
+  position: relative;
 }
-td.wipe {
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.dead {
   color: var(--bad);
-}
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
 }
 .others {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.other {
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  font-size: 13px;
+}
+.other:hover {
+  border-color: var(--accent);
+}
+.other-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.other-head strong {
   font-size: 14px;
 }
-.others li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.note,
-.meta {
+.other-head small {
   color: var(--muted);
 }
-.note {
-  margin: 0;
-  font-size: 14px;
+@media (width < 560px) {
+  .chart {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

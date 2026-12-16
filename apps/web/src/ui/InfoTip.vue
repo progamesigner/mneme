@@ -1,14 +1,24 @@
 <script setup lang="ts">
 import { useId } from "vue";
 
-// An "i" button that opens a short explanation next to it; click outside or Esc closes it (popover="auto").
+// A small button that opens a short explanation next to it; click outside or Esc closes it (popover="auto").
+// The trigger is an "i" by default; the trigger slot replaces it (a status icon, for example).
 defineProps<{ label: string }>();
+const slots = defineSlots<{
+  default?: () => unknown;
+  trigger?: () => unknown;
+}>();
 const id = useId();
 </script>
 
 <template>
-  <button type="button" class="ib" :popovertarget="id" :aria-label="label">
-    i
+  <button
+    type="button"
+    :class="slots.trigger ? 'custom' : 'ib'"
+    :popovertarget="id"
+    :aria-label="label"
+  >
+    <slot name="trigger">i</slot>
   </button>
   <div :id="id" popover class="tip"><slot /></div>
 </template>
@@ -20,21 +30,25 @@ const id = useId();
   flex: none;
   width: 18px;
   height: 18px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-  font: 700 11px / 1 var(--font);
-  cursor: pointer;
-  vertical-align: middle;
-  min-height: 0;
   /* A 24px target around the 18px circle. */
   margin: 3px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  font: 700 11px / 1 var(--font);
+  vertical-align: middle;
 }
 .ib:hover {
   color: var(--text);
   border-color: var(--muted);
+}
+.custom {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+  vertical-align: middle;
 }
 .tip {
   width: min(300px, calc(100vw - 24px));

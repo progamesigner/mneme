@@ -53,14 +53,13 @@
   },
   "file": {
     "waiting": "等待讀取",
-    "reading": "讀取中 {read} / {size} MB",
-    "readingWindows": "，已開放 {n} 個時段",
+    "reading": "讀取中 {p}%・已找到 {n} 場戰鬥",
     "error": "無法讀取：{reason}",
     "notAct": "不是 ACT Network 紀錄，已略過",
-    "stopped": "已停止：讀到 {read} / {size} MB，{n} 個時段",
-    "windows": "{n} 個戰鬥時段",
+    "stopped": "已停止・{n} 場戰鬥",
     "noPlugin": "ACT 紀錄（找不到外掛版本行）",
-    "plugin": "ACT 外掛 {version}"
+    "plugin": "ACT 外掛 {version}",
+    "fights": "{n} 場戰鬥"
   },
   "revive": {
     "after": "{s} 秒後復活",
@@ -105,7 +104,6 @@
     "synced": "這場同步到 {level} 級；量譜規則是 100 級的（低等級的技能與增量不同），因此不推算。"
   },
   "gaugeTable": {
-    "more": " 等 {n} 次",
     "down": "中斷 {n} 次，共 {s} 秒",
     "shortfall": "有 {n} 的使用找不到來源"
   },
@@ -114,7 +112,6 @@
     "noEstimate": "GCD 間隔不到 {min} 個，估不出 GCD 長度，用基礎 2.50 秒。",
     "estimate": "從 GCD 間隔估計這位玩家的 GCD 是 {s} 秒。",
     "downtime": "敵人都無法選取的 {time}已扣除。",
-    "summary": "{gcd}估計空轉 {idle}，占第一到最後一個 GCD 之間 {span} 的 {share}%，約等於少打 {missed} 個 GCD。{skipped}{down}",
     "title": "GCD 空轉",
     "none": "這場這位玩家的 GCD 不到兩次，或施放的技能不在技能資料表中，無法估算。",
     "basis": "依據：相鄰兩個 GCD 的間隔扣掉這位玩家估計的 GCD 長度（較短的技能依比例縮短）。估計方法和 xivanalysis 相同：把間隔以 45 毫秒分組，取最常見的一組與前後各兩組的加權平均，四捨五入到 0.01 秒，限制在 1.50 到 2.50 秒之間。詠唱技能從自己的讀條開始算。整場都在加速狀態、或常常延後施放時，估計值會有偏差。",
@@ -122,13 +119,8 @@
   },
   "weave": {
     "long": "另有 {n} 處下一個 GCD 晚了 10 秒以上，比較可能是機制或轉場，不列入。",
-    "bad": "有 {n} 處在兩個 GCD 之間插了太多能力技，下一個 GCD 合計晚了 {delay}。",
-    "noneShort": "沒有插入太多能力技而拖慢 GCD 的地方。",
-    "item": "{at}：插了 {weaves} 個（可插 {allowed} 個），下一個 GCD 晚了 {delay}",
     "title": "插入能力技",
-    "none": "沒有發現插入太多能力技、拖慢下一個 GCD 的地方。",
-    "basis": "依據：照 xivanalysis 的規則，GCD 詠唱不到 1 秒可插 2 個能力技，1 到 2.5 秒可插 1 個，2.5 秒以上不能插；GCD 冷卻短於 1.8 秒時再少 1 個。超過可插數量、而且下一個 GCD 比這個 GCD 的冷卻晚開始，才算一次。敵人都無法選取的時段與死亡前後不算；藥水等道具不在技能資料表中，不計入。",
-    "next": "下次可試：讀條技能之後少插能力技，把能力技移到瞬發 GCD 之後。"
+    "basis": "依據：照 xivanalysis 的規則，GCD 詠唱不到 1 秒可插 2 個能力技，1 到 2.5 秒可插 1 個，2.5 秒以上不能插；GCD 冷卻短於 1.8 秒時再少 1 個。超過可插數量、而且下一個 GCD 比這個 GCD 的冷卻晚開始，才算一次。敵人都無法選取的時段與死亡前後不算；藥水等道具不在技能資料表中，不計入。"
   },
   "cooldown": {
     "early": "有 {n} 次比資料表的冷卻早用，可能有縮短冷卻的效果，這項不確定。",
@@ -145,16 +137,15 @@
     "title": "爆發對齊",
     "synced": "這場同步到 {level} 級；爆發清單是 100 級的，部分技能還沒學會，因此不檢查。",
     "none": "這個職業在 xivanalysis 沒有爆發時段的模組，這場也沒有用強化藥。",
-    "status": "{name}：用了 {uses} 次；{windows} 個團隊增益時段中有 {hit} 個重疊。",
-    "noWindow": "{name}：用了 {uses} 次；這場沒有可以對齊的團隊增益時段。",
-    "fromCasts": "（你身上沒有這個狀態的紀錄，依施放時間加上持續時間推算。）",
-    "missed": "沒對上的時段：",
-    "buffs": "（{names}）",
-    "potion": "{name}（{at} 起）：和團隊增益重疊 {covered}。",
     "potionMiss": "{name}（{at} 起）：沒有和團隊增益重疊，最近的「{buff}」在 {buffAt} 開始。",
     "potionAlone": "{name}（{at} 起）：這場沒有團隊增益可以對齊。",
     "basis": "依據：團隊增益時段是你身上的團隊增益合併而成，同一種團隊增益不跟自己比。冷卻 60 秒的技能每隔一次本來就在時段外，所以只看每個時段有沒有用上。括號是那段時間的團隊增益；團隊增益本身彼此錯開時，不一定能全部對上。爆發狀態清單取自 xivanalysis 各職業的增益時段模組，強化藥每次分開看。",
-    "skipped": "有 {n} 個時段因為你當時陣亡，或在戰鬥最後 10 秒才開始，沒有算進去。"
+    "skipped": "有 {n} 個時段因為你當時陣亡，或在戰鬥最後 10 秒才開始，沒有算進去。",
+    "window": "團隊爆發",
+    "potionColumn": "爆發藥",
+    "late": "晚 {s}",
+    "unused": "沒開",
+    "usedAt": "{at} 才開"
   },
   "advice": {
     "title": "先回看這幾段",
@@ -184,74 +175,57 @@
   "event": {
     "phase": "第 {n} 階段開始",
     "downtime": "敵人都無法選取，到 {to}",
-    "revive": "{player} 復活",
-    "reviveBy": "（由{raiser}）",
     "blowSource": "{source}的",
     "blowHp": "，當時 HP {hp}",
     "blow": "，致命一擊可能是{source}{action}（{damage}{hp}）",
     "noBlow": "，死前 15 秒內沒有受到傷害的紀錄",
-    "death": "{player} 死亡{blow}"
+    "death": "{player}（{job}）死亡{blow}"
   },
   "recap": {
     "dot": "持續傷害",
-    "hot": "持續回復",
-    "mitigation": "（減傷）",
-    "beforeBlow": "致命一擊前",
-    "beforeDeath": "死亡前",
-    "statuses": "{when}身上的狀態：{list}",
-    "noStatuses": "{when}身上沒有狀態紀錄（不含幾乎整場都在的狀態）。"
+    "hot": "持續回復"
   },
   "files": {
-    "heading": "ACT 紀錄",
-    "add": "加入 ACT 紀錄",
-    "choose": "選擇 ACT 紀錄",
-    "file": "檔案",
+    "heading": "戰鬥紀錄",
+    "add": "新增紀錄",
+    "choose": "選擇檔案",
+    "file": "戰鬥紀錄",
     "state": "狀態",
-    "format": "格式",
     "region": "地區",
-    "version": "遊戲版本",
+    "version": "版本",
     "support": "驗證",
     "regionOf": "{file} 的地區",
     "versionOf": "{file} 的遊戲版本",
-    "fromLog": "依紀錄：{region}",
-    "versionExample": "例如 7.3",
-    "note": "地區依 ACT 外掛的設定；外掛設定可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行填寫。更正只在這次瀏覽有效，用來比對已驗證的組合（目前只有繁中 7.3、外掛 3.0.3.7）；分析本身還不分版本。技能冷卻、充能、GCD 與能力技分類取自 XIVAPI 與 xivanalysis 的最新資料，未驗證的版本這些結果可能不準。",
     "stop": "停止讀取",
     "clear": "清除全部",
     "duplicates": "略過 {n} 個已經加入的檔案（名稱、大小與修改時間都相同）。",
     "noWindows": "這些紀錄裡沒有找到戰鬥場次。",
     "drop": "把 ACT 的 Network 紀錄拖到這裡",
     "lock": "只在這台電腦讀取・可一次選多個 .log",
-    "open": "看報表",
-    "supportTip": "驗證說明",
-    "progressOf": "{file} 的讀取進度"
+    "open": "查看報表",
+    "progressOf": "{file} 的讀取進度",
+    "view": "查看",
+    "viewOf": "查看 {file}",
+    "actions": "動作",
+    "pickVersion": "選擇",
+    "otherVersion": "其他",
+    "supportOf": "{file}：{state}",
+    "supportNote": "地區取自 ACT 外掛設定，可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行選擇。更正只在這次瀏覽有效。"
   },
   "groups": {
     "unknownZone": "未知地區",
-    "best": "最佳 {hp}",
     "clear": "通關",
     "wipeAt": "滅團 {hp}",
     "wipe": "滅團"
   },
   "trend": {
-    "title": "同一戰鬥的各次嘗試",
-    "count": "{zone} · {target}：共 {n} 次",
-    "best": "最佳滅團剩 {hp}",
-    "firstClear": "第 {n} 次通關",
-    "noClear": "還沒通關",
-    "pull": "次",
+    "pull": "輪次",
     "start": "開始",
     "duration": "時長",
     "result": "結果",
     "dps": "團隊 DPS",
     "deaths": "死亡",
-    "open": "看第 {n} 次",
-    "left": "剩 {hp}",
-    "note": "同一地區、主要目標相同的時段算同一戰鬥，跨檔案依開始時間排序。剩餘 HP 是主要目標最後記錄到的 HP；死亡包含戰鬥結束後幾秒內的死亡。"
-  },
-  "summary": {
-    "dps": "DPS · 總傷害 {damage}",
-    "target": "主要目標 {name}：剩 {hp} HP"
+    "left": "剩 {hp}"
   },
   "person": {
     "synced": "同步 {level} 級",
@@ -262,7 +236,6 @@
     "spent": "使用",
     "wasted": "溢出",
     "wasteTimes": "溢出時間",
-    "note": "備註",
     "gaugeBasis": "依據：紀錄裡沒有量譜數值，這裡用施放推算。規則取自 xivanalysis 的 100 級量譜模組：連擊要接上才算、要命中才算的技能沒打到就不算，死亡時量譜歸零，每場從 0 開始（白魔與賢者的計時資源依遊戲規則）。「找不到來源」多半是開怪前累積的量；同步等級的副本規則不同，數字不準。",
     "gaugeNext": "下次可試：快滿的時候先用掉一次，別讓下一個產生量譜的技能溢出。",
     "noGauge": "這個職業沒有收錄量譜規則（職業不明，或是轉職前的基本職業）。",
@@ -285,11 +258,11 @@
     "title": "{player}・{job}",
     "level": "{level} 級",
     "gcdEstimate": "估計 GCD {s} 秒",
-    "burstOf": "{total} 個時段對上 {hit} 個",
+    "burstOf": "{hit} / {total}",
     "rotation": "循環",
     "rotationTip": "循環怎麼判斷",
     "idleShare": "占 {share}%・約 {n} 個 GCD",
-    "weaveCount": "{n} 處拖慢 GCD",
+    "weaveCount": "{n} 處",
     "weaveOk": "正常",
     "longestGaps": "最長空轉",
     "length": "長度",
@@ -301,12 +274,26 @@
     "usedOf": "使用 / 可用",
     "held": "轉好後放著",
     "recast": "冷卻 {s} 秒",
-    "longestFrom": "最長一次從",
     "defensiveTip": "防禦技能怎麼計算",
     "sources": "傷害來源",
-    "sourceValue": "{share}・{n} 次",
     "otherSkills": "其他 {n} 個",
-    "allSkills": "全部 {n} 個技能"
+    "allSkills": "全部 {n} 個技能",
+    "castCount": "{n} 次",
+    "deaths": "死亡",
+    "delay": "拖慢",
+    "during": "當時",
+    "gcdBase": "間隔不足，用 2.50 秒",
+    "gcdEstimated": "從 GCD 間隔估計",
+    "gcdLength": "估計 GCD",
+    "longestAt": "最長一段從 {at} 起 {s}，在時間軸上看",
+    "noDeath": "這次沒有倒地",
+    "partyBuff": "團隊",
+    "perSecond": "每秒 {n}",
+    "uncertainOf": "{name} 的資料不確定",
+    "weaveAt": "插入過多",
+    "weaves": "插入／可插",
+    "weaveDelay": "下一個 GCD 共晚 {s}",
+    "weaveFine": "沒有拖慢 GCD"
   },
   "members": {
     "splitIds": "團隊增益依原始 ID 分欄（自身與隊伍分開）",
@@ -333,35 +320,37 @@
     "descending": "由高到低"
   },
   "events": {
-    "title": "主要事件",
     "none": "這場沒有死亡、復活或敵人都無法選取的時段，只有一個階段。",
     "jump": "在時間軸上看 {at}",
     "recap": "死前經過",
     "phases": "階段以敵人都無法選取的時段切分（ACT 34 行，名牌隱藏）；沒有轉場的戰鬥只有一個階段。",
     "phasesLead": "時間軸上的 P1、P2 是階段。",
-    "phasesTip": "階段怎麼切分"
+    "phasesTip": "階段怎麼切分",
+    "kind": {
+      "phase": "階段",
+      "downtime": "轉場",
+      "death": "死亡",
+      "revive": "復活"
+    }
   },
   "raidwide": {
     "title": "全團傷害",
     "none": "這場沒有命中至少四分之三成員的敵方招式。",
     "time": "時間",
     "action": "招式",
-    "hit": "命中",
     "average": "平均傷害",
     "lowest": "最低剩餘 HP",
     "cover": "減傷與護盾",
     "bare": "無減傷",
     "count": "{name} {n}/{hit}",
     "note": "列出命中至少四分之三成員的敵方招式（同一來源、同一招式、同一序號的 21/22 行）。減傷與護盾是命中當下成員身上、由遊戲說明寫明減少受到傷害或產生護盾的狀態，以及玩家放在敵人身上的降低傷害狀態（例如雪仇、牽制、昏亂），後面是有這個狀態的人數。沒有任何一項涵蓋至少一半命中的人時標為「無減傷」。最低剩餘 HP 用命中前的 HP 減去這一下的傷害估算。",
-    "lead": "命中至少四分之三成員的敵方招式。",
-    "tip": "全團傷害怎麼判斷"
+    "tip": "全團傷害怎麼判斷",
+    "hitCount": "命中 {n} 人"
   },
   "timelineTitle": "時間軸",
   "hot": "持續回復（HoT）共 {amount}：ACT 把同一位玩家身上所有 HoT 合成一筆，無法分給個別治療者，所以不算在治療欄。",
   "deaths": {
-    "title": "死亡",
     "none": "這場沒有玩家死亡。",
-    "source": "來源：{source}",
     "afterEnd": "結束後",
     "recap": "死前經過",
     "noRecap": "死前 15 秒內沒有這位玩家受到傷害或治療的紀錄。",
@@ -373,7 +362,7 @@
     "recapNote": "列出死前 15 秒打在這位玩家身上的傷害與治療；傷害達到命中前 HP 的那一下標成致命一擊。HP 是命中前紀錄的數值。",
     "position": "{i} / {n}",
     "prev": "上一次死亡",
-    "next": "下一次死亡",
+    "next": "找出致死的那一下：下次提前開減傷、補血，或避開它。",
     "close": "關閉",
     "who": "{player} 在 {at} 死亡",
     "noRevive": "到場次結束都沒有復活",
@@ -382,56 +371,47 @@
     "window": "死前 15 秒",
     "chart": "死前 15 秒的 HP 變化，最後一筆約 {hp}",
     "chartStart": "−{s} 秒",
-    "chartEnd": "死亡"
+    "chartEnd": "死亡",
+    "bareBlow": "身上沒有減傷或護盾",
+    "lethal": "致命一擊",
+    "noMitigation": "沒有減傷",
+    "openPerson": "看個人分析",
+    "statuses": "當時身上的狀態",
+    "tryNext": "下次可試"
   },
   "noSkillData": "這場沒有任何玩家造成傷害的紀錄（紀錄裡沒有玩家的傷害行 21／22，例如過場或沒有出手的時段）。",
   "invalid": "這場缺少有效的開始或結束時間，無法計算 DPS。",
   "footer": {
     "draft": "（譯文待審稿）",
-    "method": "開過一次之後，這個頁面可以離線使用。DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500 毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。場次依進入地區的時段分組；通關與滅團取自 ACT 記下的副本勝利與淡出／淡入訊號（cactbot LogGuide 第 33 行），沒有訊號的場次（例如野外或小怪）不標示。主要目標是場次內被打過、最大 HP 最高的敵人；剩餘 HP 取它最後一次被打時 ACT 記下的值（該擊生效前）。覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前 HP）的部分，未計同時發生的傷害與護盾。復活是遊戲在玩家起身時給的「生還」狀態（26 行 1A2），施放者取死後最後一次「復活」狀態（94）的來源；沒有記到的（例如極限技）只寫復活時間。死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5 秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30 筆）這位玩家受到的傷害與治療；HP 是 ACT 在該行記下的數值，效果生效之前。aDPS 只扣掉別人給你的單體增益（太陽神之衡、戰爭神之槍，舞伴的標準舞步結束與進攻之探戈）；nDPS 扣掉別人所有增益與敵人身上減益加上的傷害；rDPS 再加回你的增益讓隊友多打的傷害，全隊加總仍等於總傷害。增傷 % 類（占卜、鼓勵、神秘環、介毒之術等）按數值拆分；暴擊、直擊類（戰鬥連禱、戰鬥之聲、連環計、進攻之探戈）只在暴擊或直擊的那一下，依增益占該下機率的比例分給給增益的人。每人自己的暴擊率、直擊率由這個時段的命中估算（不含必定暴擊、直擊的技能），暴擊倍率取 1.35 + 暴擊率。數值取自 7.3 的遊戲技能說明；卡片依對象職能算 6% 或 3%，技巧舞步、標準舞步與光明神的最終樂章按滿步、滿樂章計算。",
-    "icons": "職業與技能圖示直接從 XIVAPI 載入（只送出圖示路徑，不送出紀錄內容），看過的會留在瀏覽器快取；離線時沒看過的圖示只顯示文字。",
-    "names": "技能名稱取自遊戲資料（繁中、簡中取自各地區的遊戲資料，英文與日文取自 XIVAPI）。",
-    "about": "資料與方法"
+    "privacy": "紀錄只在這個瀏覽器裡分析，不會上傳。",
+    "sources": "資料來源"
   },
   "timeline": {
     "show": "顯示",
     "team": "全隊",
-    "legend": "每 {s} 秒平均 DPS，最高 {max}",
-    "legendHp": "；白線是{name}的 HP（0–100%）",
-    "legendDeaths": "；紅點是死亡（點開看死前經過）",
-    "legendRevives": "；綠色菱形是復活",
-    "hint": "把游標移到圖上，或選取下方的時間軸後用方向鍵，可看同一時間各列的狀況。",
+    "legend": "柱子是每 {s} 秒的平均 DPS，最高 {max}。",
+    "legendHp": "白線是 Boss 的 HP（0–100%）。",
     "cursorLabel": "時間游標（方向鍵移動，Shift 一次 10 秒；[ 和 ] 設定區間起點與終點）",
     "noCursor": "未放置游標",
     "plotTitle": "{who}的每秒傷害",
     "deathMarker": "{player} 在 {at} 死亡，查看死前經過",
     "deathTitle": "{player} 死亡（{at}）",
-    "downtime": "敵人都無法選取",
     "downtimeTitle": "{from}–{to} 敵人都無法選取，不算 GCD 空轉與冷卻延遲",
-    "buffs": "團隊增益（任一位玩家身上有就算，同一增益的不同 id 合併）",
-    "casts": "{player} 的施放（第一列是全部 GCD，紅色區段是超過 2 秒的 GCD 空轉，黃色底線是插了太多能力技的 GCD；接著每列一個技能，依 GCD、能力技、其他排列，各組內依次數排序；淡橘色區段是冷卻已轉好但還沒用）",
     "allGcd": "全部 GCD",
     "hiddenSkills": "另有 {n} 個技能未畫出，完整清單在個人分析的技能表。",
-    "statuses": "{player} 身上的狀態（綠色是這場有人用過的減傷，藍色是其他狀態；團隊增益與幾乎整場都在的狀態不列）",
     "statusShare": "{name}：{share}% 的時間",
     "hiddenStatuses": "另有 {n} 個狀態未畫出，完整清單在個人分析的「狀態覆蓋率」。",
-    "gauges": "{player} 的職業量譜（由施放推算，依 100 級規則；紅點是溢出，紅色區段是持續效果中斷）",
     "gaps": "沒有畫出：{list}。",
     "range": "區間（秒）",
     "rangeStart": "區間開始（秒）",
     "rangeEnd": "區間結束（秒）",
     "start": "開始",
-    "to": "到",
     "end": "結束",
     "clearRange": "清除區間",
-    "drag": "或在圖上拖曳選取",
-    "rangeStats": "{from}–{to}：全隊 {dps} DPS，傷害 {damage}（以整秒計）",
     "member": "成員",
     "damage": "傷害",
     "share": "占比",
-    "enemyCasts": "敵方詠唱 {n} 次（圖下方的橘色條；同名技能 0.5 秒內同時開始的算一次，標 ×數量）",
     "castTime": "（詠唱 {s} 秒）",
-    "cursorDps": "{at}，這一秒 {dps} DPS",
     "cursorCasting": "敵方詠唱 {list}",
     "cursorBuffs": "團隊增益 {list}",
     "cursorLast": "上一個施放 {name}（{at}）",
@@ -441,7 +421,6 @@
     "weaveLong": "（可能是機制）",
     "heldTitle": "{from}–{to} 冷卻已轉好未使用",
     "secondUnit": "秒",
-    "gaugeBroken": "斷了 {n} 次",
     "gaugeWasted": "溢出 {n}{unit}",
     "gaugeGenerated": "{name}：產生 {n}{unit}",
     "gaugeSpent": "，使用 {n}",
@@ -451,7 +430,31 @@
     "noGauge": "職業量譜：職業不明或是基本職業，沒有量譜規則",
     "revive": "{player} 在 {at} 復活",
     "reviveNone": "（沒有記到復活技能）",
-    "reviveBy": "（{raiser} 在 {at} 施放）"
+    "reviveBy": "（{raiser} 在 {at} 施放）",
+    "bossHp": "Boss HP",
+    "teamDps": "團隊 DPS",
+    "tip": "時間軸怎麼看",
+    "keys": "把滑鼠移到圖上可看當下的數值；選取時間軸後可用方向鍵移動（Shift 一次 10 秒），[ 和 ] 設定區間起點與終點，Esc 清除。在圖上拖曳可選取區間。",
+    "lane": {
+      "dps": "DPS／HP",
+      "phases": "階段",
+      "casts": "敵方詠唱",
+      "raidwides": "全團傷害",
+      "deaths": "死亡・復活",
+      "castsOf": "{player} 的施放",
+      "statusesOf": "{player} 的狀態",
+      "gaugesOf": "{player} 的量譜"
+    },
+    "castsTip": "施放列怎麼看",
+    "castsNote": "第一列是全部 GCD：紅色區段是超過 2 秒的空轉，黃色底線是插了太多能力技。接著每列一個技能，依 GCD、能力技、其他排列；淡橘色區段是冷卻已轉好但還沒用。",
+    "statusesTip": "狀態列怎麼看",
+    "statusesNote": "綠色是這場有人用過的減傷，藍色是其他狀態；團隊增益與幾乎整場都在的狀態不列。",
+    "gaugesTip": "量譜列怎麼看",
+    "gaugesNote": "由施放推算，依 100 級規則；紅點是溢出，紅色區段是持續效果中斷。",
+    "tipDeaths": "倒地：{list}",
+    "rangeStatsTitle": "區間統計",
+    "rangeTip": "區間怎麼算",
+    "rangeNote": "以整秒計算：區間兩端取到整秒，最後一秒不超過場次結束。"
   },
   "gap": {
     "hpNone": "敵人 HP 線：沒有被玩家打到的敵人",
@@ -468,8 +471,9 @@
     "fight": "戰鬥",
     "pull": "嘗試",
     "player": "成員",
-    "files": "檔案 {n}",
-    "reading": "讀取進度"
+    "files": "戰鬥紀錄 {n}",
+    "reading": "讀取進度",
+    "readingShare": "讀取中 {p}%"
   },
   "session": {
     "range": "{from} – {to}",
@@ -480,8 +484,6 @@
     "pullCount": "{n} 次",
     "cleared": "第 {n} 次通關",
     "where": "滅在哪裡",
-    "whereTip": "「滅在哪裡」怎麼算",
-    "whereText": "以 Boss 無法選取的空檔切分階段，計算每次滅團停在第幾階段。",
     "phase": "P{n}",
     "progress": "各次進度",
     "progressTip": "「各次進度」怎麼看",
@@ -491,31 +493,152 @@
     "firstIssue": "第一個問題",
     "firstDeath": "{at} {player} 死亡",
     "others": "其他戰鬥",
-    "idle": "另有 {n} 段沒有傷害資料（例如城鎮或野外），不列出。"
+    "idle": "另有 {n} 段沒有傷害資料（例如城鎮或野外），不列出。",
+    "allFiles": "看全部紀錄",
+    "fileOnly": "只看 {file}",
+    "bestWipe": "最佳滅團 {hp}",
+    "firstBare": "{at} 全團傷害沒減傷",
+    "showAll": "顯示全部 {n} 次"
   },
   "pull": {
     "rail": "同一戰鬥的各次嘗試",
     "bossHp": "Boss 剩餘 HP",
     "best": "本場最佳",
-    "teamDps": "團隊 DPS {dps}",
     "details": "細節",
     "tab": {
       "members": "成員",
       "raid": "全團傷害",
       "events": "事件"
-    }
+    },
+    "title": "{boss} 第 {n} 次",
+    "bossHpShort": "Boss HP",
+    "clearCount": "通關 {n}",
+    "first": "上一次",
+    "last": "下一次",
+    "teamDpsLabel": "團隊 DPS",
+    "raidwides": "全團傷害"
   },
   "finding": {
     "title": "重點",
     "none": "這次沒有明顯的問題。",
-    "death": "{at} {player} 倒地",
+    "death": "{player}（{job}）在 {at} 倒地",
     "blow": "{action} {damage}",
     "raidwide": "{n} 次全團傷害沒有減傷",
     "firstAt": "第一次在 {at}",
     "burst": "{player} 錯過 {n} 次團隊爆發",
-    "openPerson": "看個人分析",
     "gcd": "{player} 的 GCD 空了 {s}",
     "uptime": "GCD 運轉率 {p}",
-    "noBlow": "死前 15 秒內沒有受到傷害的紀錄"
+    "noBlow": "死前 15 秒內沒有受到傷害的紀錄",
+    "kickerDeath": "第一次死亡",
+    "kickerRaidwide": "減傷",
+    "kickerBurst": "爆發",
+    "kickerGcd": "GCD",
+    "burstDetail": "團隊增益期間沒有開自己的爆發",
+    "toPerson": "看個人分析",
+    "toRaidwides": "看全團傷害",
+    "toRecap": "看死前經過"
+  },
+  "home": {
+    "tagline": "FFXIV 戰鬥紀錄復盤，全在瀏覽器裡完成",
+    "features": "能看到什麼",
+    "support": "支援範圍",
+    "plugin": "ACT 外掛",
+    "samples": "樣本",
+    "sampleCount": "{n} 份紀錄",
+    "verified": "已驗證",
+    "unverified": "未驗證",
+    "otherRegions": "其他地區",
+    "otherVersions": "其他版本",
+    "supportNote": "未驗證的組合仍可分析，但技能冷卻、充能與分類取自最新的國際版資料，結果可能不準。",
+    "method": "數字怎麼算"
+  },
+  "feature": {
+    "group": {
+      "title": "依戰鬥整理",
+      "text": "多份紀錄一起讀，依 Boss 排好每次嘗試，標出通關、滅團與剩餘 HP。"
+    },
+    "key": {
+      "title": "先看重點",
+      "text": "每次嘗試先列出第一次死亡、沒減傷的全團傷害、錯過的爆發和 GCD 空轉。"
+    },
+    "timeline": {
+      "title": "共用時間軸",
+      "text": "DPS、Boss HP、敵方詠唱、團隊增益與死亡在同一條時間軸上，拖曳選取區間即可重算。"
+    },
+    "death": {
+      "title": "死前經過",
+      "text": "死亡前 15 秒的傷害、治療、HP 與身上狀態，並標出致命一擊。"
+    },
+    "person": {
+      "title": "個人循環",
+      "text": "GCD 空轉、插入能力技、爆發對齊、量譜溢出與冷卻閒置，每項都能跳回當下。"
+    },
+    "local": {
+      "title": "離線與隱私",
+      "text": "紀錄不會離開這台電腦；開過一次就能離線使用，也不需要帳號。"
+    }
+  },
+  "method": {
+    "fights": {
+      "title": "戰鬥與結果",
+      "text": "場次依 ACT 記錄的進出戰鬥切分，再依進入的地區分組。通關與滅團取自 ACT 記下的副本勝利與淡出、淡入訊號（cactbot LogGuide 第 33 行），沒有訊號的場次不標示。主要目標是場次內被打過、最大 HP 最高的敵人；剩餘 HP 取它最後一次被打時 ACT 記下的值（該擊生效前）。"
+    },
+    "dps": {
+      "title": "DPS",
+      "text": "DPS 以 ACT 記錄的進出戰鬥時間為分母，結束後 500 毫秒內記錄的傷害仍算入該場。職業縮寫與團隊增益清單取自 cactbot。"
+    },
+    "metrics": {
+      "title": "aDPS、nDPS、rDPS",
+      "text": "aDPS 只扣掉別人給你的單體增益；nDPS 扣掉別人所有增益與敵人身上減益加上的傷害；rDPS 再加回你的增益讓隊友多打的傷害，全隊加總仍等於總傷害。增傷 % 類按數值拆分；暴擊、直擊類只在暴擊或直擊的那一下，依增益占該下機率的比例分給給增益的人。每人的暴擊率、直擊率由這場的命中估算（不含必定暴擊、直擊的技能）。數值取自 7.3 的遊戲技能說明。"
+    },
+    "healing": {
+      "title": "承傷與治療",
+      "text": "承傷是敵方技能與持續傷害造成的傷害；治療是技能的直接治療量（含溢補，寵物算給主人）。溢補是估計值：每次治療超過目標當下缺血量（ACT 在該行記下的最大 HP 減目前 HP）的部分，未計同時發生的傷害與護盾。"
+    },
+    "deaths": {
+      "title": "死亡與復活",
+      "text": "死亡時間是 ACT 的死亡紀錄時間，通常比致命一擊晚 2–4 秒；場次結束後 5 秒內的死亡仍算入該場，標為「結束後」。死前經過列出死亡前 15 秒內（最多 30 筆）的傷害與治療。復活取自玩家起身時的「生還」狀態，施放者取死後最後一次「復活」狀態的來源；沒記到的（例如極限技）只寫復活時間。"
+    },
+    "statuses": {
+      "title": "狀態覆蓋率",
+      "text": "覆蓋率是狀態在場次時間內的占比，狀態最長只算到持續時間結束。同一團隊增益的不同 ID 預設合併。"
+    },
+    "data": {
+      "title": "資料與圖示",
+      "text": "職業與技能圖示直接從 XIVAPI 載入（只送出圖示路徑，不送出紀錄內容），看過的會留在瀏覽器快取。技能名稱取自遊戲資料（繁中、簡中取自各地區的遊戲資料，英文與日文取自 XIVAPI）。冷卻資料取自 XIVAPI 與 xivanalysis。"
+    }
+  },
+  "jobName": {
+    "PLD": "騎士",
+    "WAR": "戰士",
+    "DRK": "暗黑騎士",
+    "GNB": "絕槍戰士",
+    "WHM": "白魔道士",
+    "SCH": "學者",
+    "AST": "占星術師",
+    "SGE": "賢者",
+    "MNK": "武僧",
+    "DRG": "龍騎士",
+    "NIN": "忍者",
+    "SAM": "武士",
+    "RPR": "奪魂者",
+    "VPR": "毒蛇劍士",
+    "BRD": "吟遊詩人",
+    "MCH": "機工士",
+    "DNC": "舞者",
+    "BLM": "黑魔道士",
+    "SMN": "召喚士",
+    "RDM": "赤魔道士",
+    "PCT": "繪靈法師",
+    "BLU": "青魔道士",
+    "GLA": "劍術士",
+    "PGL": "格鬥士",
+    "MRD": "斧術士",
+    "LNC": "槍術士",
+    "ARC": "弓術士",
+    "CNJ": "幻術士",
+    "THM": "咒術士",
+    "ACN": "巴術士",
+    "ROG": "雙劍士"
   }
 }

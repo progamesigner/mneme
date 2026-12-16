@@ -11,10 +11,14 @@ const props = withDefaults(
     valueText?: string;
     size?: number;
     thickness?: number;
-    tone?: "accent" | "warn" | "bad" | "good";
+    tone?: "accent" | "warn" | "bad" | "good" | "muted";
     segments?: number;
   }>(),
-  { max: 1, size: 28, thickness: 4, tone: "accent", segments: 1 },
+  { max: 1, size: 28, tone: "accent", segments: 1 },
+);
+// Thin by default: a tenth of the size, at least 2 px.
+const stroke = computed(
+  () => props.thickness ?? Math.max(2, Math.round(props.size / 10)),
 );
 const slots = defineSlots<{ default?: () => unknown }>();
 const share = computed(() =>
@@ -37,7 +41,7 @@ const fill = computed(() => {
 <template>
   <span
     class="ring"
-    :style="{ '--size': `${size}px`, '--thickness': `${thickness}px` }"
+    :style="{ '--size': `${size}px`, '--thickness': `${stroke}px` }"
   >
     <progress
       :value="value"
@@ -71,9 +75,11 @@ progress {
   margin: 0;
   border: 0;
   border-radius: 50%;
+  /* closest-side: 100% is the radius, so the ring is exactly --thickness wide. */
   mask-image: radial-gradient(
-    transparent calc(50% - var(--thickness)),
-    black calc(50% - var(--thickness) + 0.5px)
+    closest-side,
+    transparent calc(100% - var(--thickness)),
+    black calc(100% - var(--thickness) + 0.5px)
   );
   /* Separate rules: one unknown vendor pseudo-element would drop a shared selector list. */
   &::-webkit-progress-bar {
@@ -94,6 +100,9 @@ progress {
   &.good {
     --fill: var(--good);
   }
+  &.muted {
+    --fill: var(--muted);
+  }
   @media (forced-colors: active) {
     forced-color-adjust: none;
     --fill: CanvasText;
@@ -105,8 +114,8 @@ progress {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: calc(var(--size) / 5.2);
-  font-weight: 600;
+  font-size: calc(var(--size) / 5);
+  font-weight: 700;
   line-height: 1.1;
   text-align: center;
 }

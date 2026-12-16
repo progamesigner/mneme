@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A named, keyboard-focusable box that scrolls a wide table sideways inside the page.
+// A named, keyboard-focusable box that scrolls a wide table sideways inside its card.
 defineProps<{ label: string }>();
 </script>
 
@@ -9,10 +9,10 @@ defineProps<{ label: string }>();
 </template>
 
 <style scoped>
+/* relative: hidden labels inside are positioned here, not past the page edge. */
 .scroll {
+  position: relative;
   overflow-x: auto;
-  background: var(--panel);
-  border: var(--bw) solid var(--hair);
-  border-radius: var(--r);
+  min-width: 0;
 }
 </style>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import GameIcon from "./GameIcon.vue";
-import { actionName } from "./i18n";
+import { useFormat } from "./format";
 import { actionIcon } from "./icons";
 import { personalAnalysis } from "./personal";
 import type { ReviveReport, WindowReport } from "./report";
 import {
+  axisTicks,
   binSeries,
   cursorInfo,
   mergeCasts,
@@ -14,21 +14,30 @@ import {
   timelineGaps,
   windowPhases,
 } from "./timeline";
+import ContentCard from "./ui/ContentCard.vue";
+import GameIcon from "./ui/GameIcon.vue";
+import InfoTip from "./ui/InfoTip.vue";
+import JobIcon from "./ui/JobIcon.vue";
+import ScrollRegion from "./ui/ScrollRegion.vue";
+import ShareMeter from "./ui/ShareMeter.vue";
 
-// label names a player by number ("玩家 n" in zh-TW), or the character name when the page shows names.
+// The pull on one time axis: labeled lanes (DPS and boss HP, phases, enemy casts, raidwides, deaths, party buffs,
+// and for one player casts, statuses and gauges) under one cursor; drag or type a range to recount it.
 const props = defineProps<{
   window: WindowReport;
   label: (player: number) => string;
 }>();
 const emit = defineEmits<{ death: [index: number] }>();
-const { t, locale } = useI18n();
+const { t } = useI18n();
+const { number, list, skillName, percent, jobName } = useFormat();
 
 // "team" or a player number.
 const who = ref<number | "team">("team");
 // The selected range in ms from the window start, while dragging too; undefined when none.
 const range = ref<[number, number]>();
-// The shared cursor in ms from the window start: one line across the plot and every track.
+// The shared cursor in ms from the window start; shown while the pointer is over the lanes or after a key.
 const cursor = ref<number>();
+const hovering = ref(false);
 watch(
   () => props.window.windowId,
   () => {
@@ -40,15 +49,15 @@ watch(
 
 // Context around a focused stretch, so the lead-in and what follows are in view.
 const FOCUS_PAD_MS = 5000;
-// Shows one player's track (or the team) and selects [fromMs, toMs] with some context; used by advice and event links.
 defineExpose({
   // Shows one player's track (or the team) and keeps the range and cursor.
   choose(player: number | "team") {
     who.value = player;
   },
+  // Selects [fromMs, toMs] with some context; used by advice and event links.
   focus(player: number | "team", fromMs: number, toMs: number) {
     who.value = player;
-    cursor.value = fromMs;
+    cursor.value = Math.max(0, fromMs);
     range.value = [
       Math.max(0, fromMs - FOCUS_PAD_MS),
       Math.min(span.value, toMs + FOCUS_PAD_MS),
@@ -56,13 +65,6 @@ defineExpose({
   },
 });
 
-const numberFormat = computed(
-  () => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
-);
-const number = { format: (n: number) => numberFormat.value.format(n) };
-const list = (items: readonly string[]) => items.join(t("listSep"));
-const skillName = (id: number, logged: string) =>
-  actionName(id, logged) || t("noName");
 // An enemy cast as "source：action" (the separator is the language's).
 const castName = (c: { source: string; actionId: number; action: string }) =>
   `${c.source}${t("nameColon")}${skillName(c.actionId, c.action)}`;
@@ -71,12 +73,17 @@ const clock = (ms: number) =>
 // Bars are capped so a long fight stays readable at 320 px.
 const MAX_BARS = 150;
 const W = 1000;
-const H = 200;
+const H = 100;
 
 const span = computed(() => {
   const s = props.window.series;
   return props.window.durationMs ?? (s ? s.total.length * s.bucketMs : 0);
 });
+// Position and width along the axis as CSS percentages; a death after the end sits at the right edge.
+const left = (offsetMs: number) =>
+  `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
+const width = (from: number, to: number) =>
+  `${Math.max(0, ((Math.min(to, span.value) - from) / span.value) * 100)}%`;
 const chart = computed(() => {
   const s = props.window.series;
   if (s === undefined || span.value <= 0) return undefined;
@@ -94,18 +101,27 @@ const chart = computed(() => {
       x: (from / span.value) * W,
       width: Math.max(0, ((to - from) / span.value) * W - 1),
       height: (v / max) * H,
-      label: `${clock(from)}–${clock(to)} · ${number.format(v)} DPS`,
     };
   });
   return { binMs, max, bars };
 });
-// Enemy cast bars in lanes: each goes to the first lane free at its start, so overlapping casts stack;
-// past MAX_LANES they share the last lane.
-const LANE_PX = 14;
-const MAX_LANES = 6;
+// The main target's HP share at the end of each second, as a polyline over the bars.
+const hpLine = computed(() => {
+  const p = props.window.progress;
+  if (!p?.curve || span.value <= 0) return undefined;
+  const step = props.window.series?.bucketMs ?? 1000;
+  const points = [`0,${H - H * ((p.curve[0] ?? p.maxHp) / p.maxHp)}`];
+  p.curve.forEach((hp, i) => {
+    const x = (Math.min(span.value, (i + 1) * step) / span.value) * W;
+    points.push(`${x},${H - H * Math.min(1, hp / p.maxHp)}`);
+  });
+  return points.join(" ");
+});
+// Enemy cast bars in sub-lanes: each goes to the first one free at its start; past MAX_LANES they share the last.
+const MAX_LANES = 4;
 const casts = computed(() => {
   const ends: number[] = [];
-  const list = mergeCasts(props.window.enemyCasts).map((c) => {
+  const bars = mergeCasts(props.window.enemyCasts).map((c) => {
     const to = c.offsetMs + Math.max(c.castMs ?? 0, 0);
     let lane = ends.findIndex((end) => end <= c.offsetMs);
     if (lane < 0)
@@ -113,58 +129,81 @@ const casts = computed(() => {
     // A bar keeps its lane at least 1% of the span, so instant casts stay visible.
     ends[lane] = Math.max(to, c.offsetMs + span.value / 100);
     return {
-      ...c,
       lane,
       left: left(c.offsetMs),
-      width: `${Math.max(0.3, ((to - c.offsetMs) / span.value) * 100)}%`,
-      label: `${clock(c.offsetMs)} ${castName(c)}${
+      width: `${Math.max(0.4, ((to - c.offsetMs) / span.value) * 100)}%`,
+      title: `${clock(c.offsetMs)} ${castName(c)}${
         c.castMs
           ? t("timeline.castTime", { s: (c.castMs / 1000).toFixed(1) })
           : ""
       }${c.count > 1 ? ` ×${c.count}` : ""}`,
     };
   });
-  return { list, lanes: ends.length };
+  return { bars, lanes: ends.length };
 });
-// Dragging across the plot selects a range; the inputs below do the same from the keyboard.
-const plot = ref<HTMLElement>();
+// Phases split at downtime; drawn only when there is downtime to show.
+const phases = computed(() =>
+  props.window.downtime.length ? windowPhases(props.window) : [],
+);
+// Deaths and revives; a player's view shows only that player's.
+const shownDeaths = computed(() =>
+  props.window.deaths
+    .map((d, index) => ({ ...d, index }))
+    .filter((d) => who.value === "team" || d.player === who.value),
+);
+const shownRevives = computed(() =>
+  props.window.revives.filter(
+    (r) => who.value === "team" || r.player === who.value,
+  ),
+);
+const reviveText = (r: ReviveReport) =>
+  t("timeline.revive", {
+    player: props.label(r.player),
+    at: clock(r.offsetMs),
+  }) +
+  (r.raiser === undefined || r.raiseOffsetMs === undefined
+    ? t("timeline.reviveNone")
+    : t("timeline.reviveBy", {
+        raiser: props.label(r.raiser),
+        at: clock(r.raiseOffsetMs),
+      }));
+const ticks = computed(() => axisTicks(span.value, 8));
+
+// Pointer: hovering moves the cursor; dragging over the lanes selects a range (a plain click clears it).
+const area = ref<HTMLElement>();
 let anchor: number | undefined;
 const msAt = (event: PointerEvent) => {
-  const box = plot.value?.getBoundingClientRect();
+  const box = area.value?.getBoundingClientRect();
   if (!box || box.width === 0) return 0;
-  const share = Math.min(
-    1,
-    Math.max(0, (event.clientX - box.left) / box.width),
+  return (
+    Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) *
+    span.value
   );
-  return share * span.value;
 };
 const down = (event: PointerEvent) => {
   if ((event.target as Element).closest("button")) return;
+  const box = area.value?.getBoundingClientRect();
+  if (!box || event.clientX < box.left) return;
   anchor = msAt(event);
-  plot.value?.setPointerCapture(event.pointerId);
+  (event.currentTarget as Element).setPointerCapture(event.pointerId);
 };
 const move = (event: PointerEvent) => {
+  const box = area.value?.getBoundingClientRect();
+  hovering.value = !!box && event.clientX >= box.left;
+  if (hovering.value || anchor !== undefined) cursor.value = msAt(event);
   if (anchor === undefined) return;
   const at = msAt(event);
   range.value = [Math.min(anchor, at), Math.max(anchor, at)];
 };
 const up = (event: PointerEvent) => {
+  if (anchor === undefined) return;
   move(event);
   anchor = undefined;
-  // A click without a drag clears the range.
   if (range.value && range.value[1] - range.value[0] < span.value / 200)
     range.value = undefined;
 };
-// The cursor follows the pointer anywhere over the lanes; arrows move it by 1 s (Shift: 10 s), Home/End jump to
-// the ends, [ and ] set the range's start and end at it, Escape clears the range.
-const stack = ref<HTMLElement>();
-const hover = (event: PointerEvent) => {
-  const box = stack.value?.getBoundingClientRect();
-  if (!box || box.width === 0) return;
-  cursor.value =
-    Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) *
-    span.value;
-};
+// Keys: arrows move the cursor by 1 s (Shift: 10 s), Home/End jump to the ends, [ and ] set the range's start and
+// end at it, Escape clears the range.
 const key = (event: KeyboardEvent) => {
   const at = cursor.value ?? range.value?.[0] ?? 0;
   const step = event.shiftKey ? 10000 : 1000;
@@ -188,44 +227,52 @@ const key = (event: KeyboardEvent) => {
   } else return;
   event.preventDefault();
 };
-// Phase labels on the plot, only when downtime splits the window.
-const phases = computed(() => {
-  const list = windowPhases(props.window);
-  return list.length > 1 ? list : [];
-});
-const info = computed(() =>
-  cursor.value === undefined
-    ? undefined
-    : cursorInfo(props.window, who.value, cursor.value),
-);
-const infoText = computed(() => {
-  const i = info.value;
-  if (i === undefined || cursor.value === undefined) return "";
-  return [
-    t("timeline.cursorDps", {
-      at: clock(cursor.value),
-      dps: number.format(i.dps),
-    }),
-    i.hpShare === undefined
-      ? ""
-      : `${props.window.progress?.name} HP ${(i.hpShare * 100).toFixed(1)}%`,
-    i.casting.length > 0
-      ? t("timeline.cursorCasting", { list: list(i.casting.map(castName)) })
-      : "",
-    i.buffs.length > 0
-      ? t("timeline.cursorBuffs", { list: list(i.buffs) })
-      : "",
-    i.last
+
+// What is under the cursor, for the hover card and the slider's spoken value.
+const info = computed(() => {
+  const at = cursor.value;
+  if (at === undefined) return undefined;
+  const i = cursorInfo(props.window, who.value, at);
+  const near = (ms: number) => Math.abs(ms - at) <= 1500;
+  return {
+    at: clock(at),
+    dps: number(i.dps),
+    hp: i.hpShare === undefined ? undefined : percent(i.hpShare),
+    deaths: shownDeaths.value
+      .filter((d) => near(d.offsetMs))
+      .map((d) => props.label(d.player)),
+    casting: i.casting.map(castName),
+    buffs: i.buffs,
+    last: i.last
       ? t("timeline.cursorLast", {
           name: skillName(i.last.actionId, i.last.name),
           at: clock(i.last.offsetMs),
         })
-      : "",
+      : undefined,
+  };
+});
+const infoText = computed(() => {
+  const i = info.value;
+  if (!i) return t("timeline.noCursor");
+  return [
+    i.at,
+    `${who.value === "team" ? t("timeline.teamDps") : "DPS"} ${i.dps}`,
+    i.hp && `${t("timeline.bossHp")} ${i.hp}`,
+    i.deaths.length && t("timeline.tipDeaths", { list: list(i.deaths) }),
+    i.casting.length && t("timeline.cursorCasting", { list: list(i.casting) }),
+    i.buffs.length && t("timeline.cursorBuffs", { list: list(i.buffs) }),
+    i.last,
   ]
     .filter(Boolean)
     .join(t("partSep"));
 });
+// The hover card sits beside the cursor, on the side with more room.
+const tipSide = computed(() =>
+  (cursor.value ?? 0) > span.value * 0.6 ? "before" : "after",
+);
+
 const setEdge = (edge: 0 | 1, seconds: string) => {
+  if (seconds === "") return;
   const value = Math.min(span.value, Math.max(0, Number(seconds) * 1000));
   if (!Number.isFinite(value)) return;
   const next: [number, number] = range.value
@@ -239,21 +286,18 @@ const stats = computed(() => {
   if (s === undefined || range.value === undefined) return undefined;
   return rangeStats(s, span.value, range.value[0], range.value[1]);
 });
-const jobOf = (player: number) => {
-  const job = props.window.rows.find((r) => r.player === player)?.abbreviation;
-  return job === undefined || job === "unknown" ? t("unknownJob") : job;
-};
+const abbreviationOf = (player: number) =>
+  props.window.rows.find((r) => r.player === player)?.abbreviation ?? "unknown";
+
 // The chosen player's casts: one row of all GCDs, then one row per skill (GCDs, abilities, others; most cast
 // first within each); rows past MAX_SKILLS are counted, not drawn.
 const MAX_SKILLS = 14;
 const KIND_ORDER = { gcd: 0, ogcd: 1, other: 2 } as const;
-
 const track = computed(() => {
   if (who.value === "team") return undefined;
   const mine = personalAnalysis(props.window, who.value);
   if (mine === undefined) return undefined;
-  const { row } = mine;
-  const skills = [...row.skills].sort(
+  const skills = [...mine.row.skills].sort(
     (a, b) =>
       KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
       b.casts - a.casts ||
@@ -261,20 +305,19 @@ const track = computed(() => {
   );
   const gcds = skills.filter((k) => k.kind === "gcd");
   const all = gcds.flatMap((k) => k.times);
-  // Idle gaps of at least GAP_LIST_MS, drawn on the first GCD row.
+  // Idle gaps of at least GAP_LIST_MS and GCDs with too many abilities, drawn on the all-GCD row.
   const idle = (mine.idle?.gaps ?? []).map((g) => ({
     left: left(g.offsetMs),
-    width: `${(g.idleMs / span.value) * 100}%`,
+    width: width(g.offsetMs, g.offsetMs + g.idleMs),
     title:
       t("timeline.idleTitle", {
         at: clock(g.offsetMs),
         s: (g.idleMs / 1000).toFixed(1),
       }) + (g.long ? t("timeline.idleLong") : ""),
   }));
-  // GCD windows with too many abilities, underlined on the first GCD row.
   const weaves = mine.weaves.map((w) => ({
     left: left(w.fromMs),
-    width: `${((w.toMs - w.fromMs) / span.value) * 100}%`,
+    width: width(w.fromMs, w.toMs),
     title:
       t(
         "timeline.weaveTitle",
@@ -287,20 +330,18 @@ const track = computed(() => {
         w.weaves,
       ) + (w.long ? t("timeline.weaveLong") : ""),
   }));
-  // Stretches where a cooldown sat ready, drawn on that skill's row.
+  // Stretches where a cooldown sat ready; every action of a shared group shows the group's.
   const held = new Map(
     mine.cooldowns.flatMap((u) => {
       const spans = u.held.map(([a, b]) => ({
         left: left(a),
-        width: `${((b - a) / span.value) * 100}%`,
+        width: width(a, b),
         title: t("timeline.heldTitle", { from: clock(a), to: clock(b) }),
       }));
-      // Every action of a shared group shows the group's held stretches.
       return u.actionIds.map((id) => [id, spans] as const);
     }),
   );
   return {
-    weaves,
     rows: [
       ...(gcds.length > 1
         ? [
@@ -308,10 +349,11 @@ const track = computed(() => {
               key: "all-gcd",
               icon: undefined,
               name: t("timeline.allGcd"),
-              kind: t("kind.gcd"),
               type: "gcd",
-              held: [],
               casts: all.length,
+              held: [],
+              idle,
+              weaves,
               ticks: all.map(left),
             },
           ]
@@ -320,15 +362,15 @@ const track = computed(() => {
         key: `${k.pet}:${k.actionId}`,
         icon: k.pet ? undefined : actionIcon(k.actionId),
         name: skillName(k.actionId, k.name) + (k.pet ? t("pet") : ""),
-        kind: t(`kind.${k.kind}`),
         type: k.kind,
         casts: k.casts,
         held: k.pet ? [] : (held.get(k.actionId) ?? []),
-        ticks: k.times.map((t) => left(t)),
+        idle: [],
+        weaves: [],
+        ticks: k.times.map(left),
       })),
     ],
     hidden: skills.length - MAX_SKILLS,
-    idle,
     statuses: mine.statuses,
   };
 });
@@ -339,9 +381,8 @@ const gauges = computed(() => {
   if (who.value === "team" || span.value <= 0) return undefined;
   const g = personalAnalysis(props.window, who.value)?.gauges;
   if (!g) return undefined;
-  const x = (t: number) =>
-    (Math.min(span.value, Math.max(0, t)) / span.value) * 1000;
-  const width = (a: number, b: number) => `${((b - a) / span.value) * 100}%`;
+  const x = (at: number) =>
+    (Math.min(span.value, Math.max(0, at)) / span.value) * 1000;
   return {
     missing:
       g.missing &&
@@ -349,47 +390,31 @@ const gauges = computed(() => {
     rows: g.tracks.map((track) => {
       const y = (v: number) => 10 - (v / track.max) * 10;
       const [first, ...rest] = track.steps;
-      const d = track.timer
-        ? ""
-        : `M0 ${y(first?.[1] ?? 0)}${rest.map(([time, v]) => ` H${x(time)} V${y(v)}`).join("")} H1000`;
       const unit = track.timer ? t("timeline.secondUnit") : "";
-      const wasted = track.timer
-        ? Math.round(track.wasted / 1000)
-        : track.wasted;
+      const amount = (n: number) =>
+        gaugeAmount(track.timer ? Math.round(n / 1000) : n);
       const name = t(`gauge.${track.key}`);
       return {
         key: track.key,
         name,
         timer: track.timer,
-        d,
-        summary: track.timer
-          ? t(
-              "timeline.gaugeBroken",
-              { n: track.down.length },
-              track.down.length,
-            )
-          : t("timeline.gaugeWasted", { n: gaugeAmount(wasted), unit }),
+        d: track.timer
+          ? ""
+          : `M0 ${y(first?.[1] ?? 0)}${rest.map(([at, v]) => ` H${x(at)} V${y(v)}`).join("")} H1000`,
         title:
           t("timeline.gaugeGenerated", {
             name,
-            n: gaugeAmount(
-              track.timer
-                ? Math.round(track.generated / 1000)
-                : track.generated,
-            ),
+            n: amount(track.generated),
             unit,
           }) +
           (track.timer ? "" : t("timeline.gaugeSpent", { n: track.spent })) +
-          t("timeline.gaugeWastedPart", { n: gaugeAmount(wasted), unit }) +
+          t("timeline.gaugeWastedPart", { n: amount(track.wasted), unit }) +
           (track.shortfall > 0
             ? t("timeline.gaugeShortfall", { n: track.shortfall })
             : ""),
-        wastes: track.wastes.map(([time, amount]) => ({
-          left: left(time),
-          title: `${clock(time)} ${t("timeline.gaugeWasted", {
-            n: gaugeAmount(track.timer ? Math.round(amount / 1000) : amount),
-            unit,
-          })}`,
+        wastes: track.wastes.map(([at, n]) => ({
+          left: left(at),
+          title: `${clock(at)} ${t("timeline.gaugeWasted", { n: amount(n), unit })}`,
         })),
         down: track.down.map(([a, b]) => ({
           left: left(a),
@@ -404,118 +429,111 @@ const gauges = computed(() => {
     }),
   };
 });
-// Rows left out of the timeline and why (timelineGaps), plus the gauge rows for a job without rules.
+// Rows left out and why (timelineGaps), plus the gauge rows for a job without rules; listed in the tip.
 const gaps = computed(() => {
   const player = who.value === "team" ? undefined : who.value;
-  const keys = timelineGaps(props.window, player).map((key) => t(`gap.${key}`));
+  const keys = timelineGaps(props.window, player).map((k) => t(`gap.${k}`));
   if (player !== undefined && !gauges.value) keys.push(t("timeline.noGauge"));
   return keys;
-});
-// The main target's HP share at the end of each second, as an SVG polyline over the bars.
-const hpLine = computed(() => {
-  const p = props.window.progress;
-  if (!p?.curve || span.value <= 0) return undefined;
-  const step = props.window.series?.bucketMs ?? 1000;
-  const points = [`0,${H - H * ((p.curve[0] ?? p.maxHp) / p.maxHp)}`];
-  p.curve.forEach((hp, i) => {
-    const x = (Math.min(span.value, (i + 1) * step) / span.value) * W;
-    points.push(`${x},${H - H * Math.min(1, hp / p.maxHp)}`);
-  });
-  return points.join(" ");
 });
 const plotTitle = computed(() =>
   t("timeline.plotTitle", {
     who: who.value === "team" ? t("timeline.team") : props.label(who.value),
   }),
 );
-const reviveText = (r: ReviveReport) =>
-  t("timeline.revive", {
-    player: props.label(r.player),
-    at: clock(r.offsetMs),
-  }) +
-  (r.raiser === undefined || r.raiseOffsetMs === undefined
-    ? t("timeline.reviveNone")
-    : t("timeline.reviveBy", {
-        raiser: props.label(r.raiser),
-        at: clock(r.raiseOffsetMs),
-      }));
-// A death after the end sits at the right edge.
-const left = (offsetMs: number) =>
-  `${Math.min(100, Math.max(0, (offsetMs / span.value) * 100))}%`;
 </script>
+
 <template>
-  <div v-if="chart" class="timeline">
-    <div class="controls">
-      <label>
-        {{ t("timeline.show") }}
-        <select v-model="who">
-          <option value="team">{{ t("timeline.team") }}</option>
-          <option
-            v-for="row in window.rows"
-            :key="row.player"
-            :value="row.player"
-          >
-            {{ label(row.player) }}（{{
-              row.abbreviation === "unknown"
-                ? t("unknownJob")
-                : row.abbreviation
-            }}）
-          </option>
-        </select>
-      </label>
-      <span
-        >{{
+  <ContentCard
+    v-if="chart"
+    class="timeline"
+    tag="section"
+    aria-labelledby="timeline"
+  >
+    <header class="head">
+      <h2 id="timeline" tabindex="-1">{{ t("timelineTitle") }}</h2>
+      <InfoTip :label="t('timeline.tip')">
+        {{
           t("timeline.legend", {
             s: chart.binMs / 1000,
-            max: number.format(chart.max),
+            max: number(chart.max),
           })
-        }}<template v-if="hpLine">{{
-          t("timeline.legendHp", { name: window.progress?.name })
-        }}</template><template v-if="window.deaths.length > 0">{{
-          t("timeline.legendDeaths")
-        }}</template><template v-if="window.revives.length > 0">{{
-          t("timeline.legendRevives")
-        }}</template></span
-      >
-    </div>
-    <p class="readout">
-      {{ infoText || t("timeline.hint") }}
-    </p>
+        }}
+        <template v-if="hpLine">{{ t("timeline.legendHp") }}</template>
+        <br>{{ t("timeline.keys") }}
+        <template v-if="gaps.length">
+          <br>{{ t("timeline.gaps", { list: gaps.join(t("partSep")) }) }}
+        </template>
+      </InfoTip>
+      <select v-model="who" class="who" :aria-label="t('timeline.show')">
+        <option value="team">{{ t("timeline.team") }}</option>
+        <option
+          v-for="row in window.rows"
+          :key="row.player"
+          :value="row.player"
+        >
+          {{ label(row.player) }}・{{ jobName(row.abbreviation) }}
+        </option>
+      </select>
+      <span class="grow"></span>
+      <fieldset class="range">
+        <legend class="visually-hidden">{{ t("timeline.range") }}</legend>
+        <input
+          type="number"
+          min="0"
+          :max="Math.ceil(span / 1000)"
+          step="1"
+          inputmode="numeric"
+          :aria-label="t('timeline.rangeStart')"
+          :value="range ? Math.round(range[0] / 1000) : ''"
+          :placeholder="t('timeline.start')"
+          @change="setEdge(0, ($event.target as HTMLInputElement).value)"
+        >
+        <span aria-hidden="true">–</span>
+        <input
+          type="number"
+          min="0"
+          :max="Math.ceil(span / 1000)"
+          step="1"
+          inputmode="numeric"
+          :aria-label="t('timeline.rangeEnd')"
+          :value="range ? Math.round(range[1] / 1000) : ''"
+          :placeholder="t('timeline.end')"
+          @change="setEdge(1, ($event.target as HTMLInputElement).value)"
+        >
+        <span class="unit">{{ t("timeline.secondUnit") }}</span>
+        <button
+          v-if="range"
+          type="button"
+          class="btn small"
+          @click="range = undefined"
+        >
+          {{ t("timeline.clearRange") }}
+        </button>
+      </fieldset>
+    </header>
+
+    <!-- The lanes act as one slider over time: arrow keys move the shared cursor. -->
     <div
-      ref="stack"
-      class="stack"
+      class="lanes"
       tabindex="0"
       role="slider"
       :aria-label="t('timeline.cursorLabel')"
       aria-valuemin="0"
       :aria-valuemax="Math.round(span / 1000)"
       :aria-valuenow="cursor === undefined ? 0 : Math.round(cursor / 1000)"
-      :aria-valuetext="infoText || t('timeline.noCursor')"
-      @pointermove="hover"
+      :aria-valuetext="infoText"
+      @pointerdown="down"
+      @pointermove="move"
+      @pointerup="up"
+      @pointercancel="up"
+      @pointerleave="hovering = false"
       @keydown="key"
     >
-      <div
-        v-if="cursor !== undefined"
-        class="cursor"
-        :style="{ left: left(cursor) }"
-        aria-hidden="true"
-      ></div>
-      <div
-        ref="plot"
-        class="plot"
-        @pointerdown="down"
-        @pointermove="move"
-        @pointerup="up"
-        @pointercancel="up"
-      >
-        <div
-          v-if="range"
-          class="selection"
-          :style="{
-            left: left(range[0]),
-            width: `${((range[1] - range[0]) / span) * 100}%`,
-          }"
-        ></div>
+      <span class="label">{{
+        who === "team" ? t("timeline.lane.dps") : "DPS"
+      }}</span>
+      <div class="cell plot">
         <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
           <title>{{ plotTitle }}</title>
           <rect
@@ -525,131 +543,140 @@ const left = (offsetMs: number) =>
             :y="H - bar.height"
             :width="bar.width"
             :height="bar.height"
-          >
-            <title>{{ bar.label }}</title>
-          </rect>
-          <polyline v-if="hpLine" class="hp" :points="hpLine"></polyline>
+          />
+          <polyline v-if="hpLine" class="hp" :points="hpLine" />
         </svg>
-        <button
-          v-for="(d, i) in window.deaths"
-          :key="i"
-          type="button"
-          class="marker"
-          :style="{ left: left(d.offsetMs) }"
-          :aria-label="
-            t('timeline.deathMarker', {
-              player: label(d.player),
-              at: clock(d.offsetMs),
-            })
-          "
-          :title="
-            t('timeline.deathTitle', {
-              player: label(d.player),
-              at: clock(d.offsetMs),
-            })
-          "
-          @click="emit('death', i)"
-        ></button>
-        <span
-          v-for="([ from ], i) in phases"
-          :key="`p${i}`"
-          class="phase"
-          :style="{ left: left(from) }"
-          >P{{ i + 1 }}</span
-        >
-        <span
-          v-for="(r, i) in window.revives"
-          :key="`r${i}`"
-          class="revive"
-          :style="{ left: left(r.offsetMs) }"
-          :title="reviveText(r)"
-        ></span>
       </div>
-      <div
-        v-if="casts.lanes > 0"
-        class="lane"
-        :style="{ height: `${casts.lanes * LANE_PX}px` }"
-        aria-hidden="true"
-      >
-        <span
-          v-for="(c, i) in casts.list"
-          :key="i"
-          :style="{
-            left: c.left,
-            width: c.width,
-            top: `${c.lane * LANE_PX}px`,
-          }"
-          :title="c.label"
-        ></span>
-      </div>
-      <div class="axis">
-        <span>0:00</span>
-        <span>{{ clock(span / 2) }}</span>
-        <span>{{ clock(span) }}</span>
-      </div>
-      <div v-if="window.downtime.length > 0" class="track">
-        <div class="skill">
-          <span class="name">{{ t("timeline.downtime") }}</span>
-          <span class="ticks" aria-hidden="true">
-            <b
-              v-for="([ from, to ], i) in window.downtime"
-              :key="i"
-              class="down"
-              :style="{
-                left: left(from),
-                width: `${((to - from) / span) * 100}%`,
-              }"
-              :title="
-                t('timeline.downtimeTitle', {
-                  from: clock(from),
-                  to: clock(to),
-                })
-              "
-            ></b>
-          </span>
-        </div>
-      </div>
-      <div v-if="window.buffBands.length > 0" class="track">
-        <p>{{ t("timeline.buffs") }}</p>
-        <div v-for="b in window.buffBands" :key="b.name" class="skill">
-          <span class="name" :title="b.name">{{ b.name }}</span>
-          <span class="ticks" aria-hidden="true">
-            <b
-              v-for="([ from, to ], i) in b.spans"
-              :key="i"
-              :style="{
-                left: left(from),
-                width: `${((to - from) / span) * 100}%`,
-              }"
-              :title="`${clock(from)}–${clock(to)}`"
-            ></b>
-          </span>
-        </div>
-      </div>
-      <div v-if="track" class="track">
-        <p>{{ t("timeline.casts", { player: label(who as number) }) }}</p>
-        <div v-for="r in track.rows" :key="r.key" class="skill" :class="r.type">
-          <span class="name" :title="`${r.name}（${r.kind}）`"
-            ><GameIcon :src="r.icon" :size="14" />{{ r.name }} ·
-            {{ r.casts }}</span
+
+      <template v-if="phases.length">
+        <span class="label">{{ t("timeline.lane.phases") }}</span>
+        <div class="cell phases" aria-hidden="true">
+          <b
+            v-for="([ from, to ], i) in phases"
+            :key="`p${i}`"
+            :style="{ left: left(from), width: width(from, to) }"
+            >P{{ i + 1 }}</b
           >
-          <span class="ticks" aria-hidden="true">
-            <template v-if="r.key === track.rows[0]?.key && r.type === 'gcd'">
-              <b
-                v-for="(g, i) in track.idle"
-                :key="`idle${i}`"
-                class="idle"
-                :style="{ left: g.left, width: g.width }"
-                :title="g.title"
-              ></b>
-              <b
-                v-for="(w, i) in track.weaves"
-                :key="`weave${i}`"
-                class="weave"
-                :style="{ left: w.left, width: w.width }"
-                :title="w.title"
-              ></b>
-            </template>
+          <i
+            v-for="([ from, to ], i) in window.downtime"
+            :key="`d${i}`"
+            :style="{ left: left(from), width: width(from, to) }"
+            :title="
+              t('timeline.downtimeTitle', { from: clock(from), to: clock(to) })
+            "
+          ></i>
+        </div>
+      </template>
+
+      <template v-if="casts.lanes">
+        <span class="label">{{ t("timeline.lane.casts") }}</span>
+        <div
+          class="cell casts"
+          :style="{ height: `${casts.lanes * 10 + 4}px` }"
+          aria-hidden="true"
+        >
+          <b
+            v-for="(c, i) in casts.bars"
+            :key="i"
+            :style="{
+              left: c.left,
+              width: c.width,
+              top: `${c.lane * 10 + 2}px`,
+            }"
+            :title="c.title"
+          ></b>
+        </div>
+      </template>
+
+      <template v-if="who === 'team' && window.raidwides.length">
+        <span class="label">{{ t("timeline.lane.raidwides") }}</span>
+        <div class="cell marks" aria-hidden="true">
+          <i
+            v-for="(r, i) in window.raidwides"
+            :key="i"
+            class="raidwide"
+            :class="{ bare: r.unmitigated }"
+            :style="{ left: left(r.offsetMs) }"
+            :title="`${clock(r.offsetMs)} ${skillName(r.actionId, r.action)}`"
+          ></i>
+        </div>
+      </template>
+
+      <template v-if="shownDeaths.length || shownRevives.length">
+        <span class="label">{{ t("timeline.lane.deaths") }}</span>
+        <div class="cell marks">
+          <button
+            v-for="d in shownDeaths"
+            :key="d.index"
+            type="button"
+            class="death"
+            :style="{ left: left(d.offsetMs) }"
+            :aria-label="
+              t('timeline.deathMarker', {
+                player: label(d.player),
+                at: clock(d.offsetMs),
+              })
+            "
+            :title="
+              t('timeline.deathTitle', {
+                player: label(d.player),
+                at: clock(d.offsetMs),
+              })
+            "
+            @click="emit('death', d.index)"
+          ></button>
+          <i
+            v-for="(r, i) in shownRevives"
+            :key="`r${i}`"
+            class="revive"
+            :style="{ left: left(r.offsetMs) }"
+            :title="reviveText(r)"
+            aria-hidden="true"
+          ></i>
+        </div>
+      </template>
+
+      <template v-for="b in window.buffBands" :key="b.name">
+        <span class="label" :title="b.name">{{ b.name }}</span>
+        <div class="cell bars" aria-hidden="true">
+          <b
+            v-for="([ from, to ], i) in b.spans"
+            :key="i"
+            class="buff"
+            :style="{ left: left(from), width: width(from, to) }"
+            :title="`${b.name} ${clock(from)}–${clock(to)}`"
+          ></b>
+        </div>
+      </template>
+
+      <template v-if="track">
+        <span class="group">
+          {{ t("timeline.lane.castsOf", { player: label(who as number) }) }}
+          <InfoTip :label="t('timeline.castsTip')">{{
+            t("timeline.castsNote")
+          }}</InfoTip>
+        </span>
+        <template v-for="r in track.rows" :key="r.key">
+          <span class="label skill" :title="`${r.name} · ${r.casts}`"
+            ><GameIcon :src="r.icon" :size="14" /><span>{{
+              r.name
+            }}</span></span
+          >
+          <div class="cell bars ticks" :class="r.type" aria-hidden="true">
+            <b
+              v-for="(g, i) in r.idle"
+              :key="`idle${i}`"
+              class="idle"
+              :style="{ left: g.left, width: g.width }"
+              :title="g.title"
+            ></b>
+            <b
+              v-for="(w, i) in r.weaves"
+              :key="`weave${i}`"
+              class="weave"
+              :style="{ left: w.left, width: w.width }"
+              :title="w.title"
+            ></b>
             <b
               v-for="(h, i) in r.held"
               :key="`held${i}`"
@@ -658,43 +685,44 @@ const left = (offsetMs: number) =>
               :title="h.title"
             ></b>
             <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
-          </span>
-        </div>
-        <p v-if="track.hidden > 0">
+          </div>
+        </template>
+        <p v-if="track.hidden > 0" class="more">
           {{ t("timeline.hiddenSkills", { n: track.hidden }, track.hidden) }}
         </p>
-        <template v-if="track.statuses.list.length > 0">
-          <p>{{ t("timeline.statuses", { player: label(who as number) }) }}</p>
-          <div
-            v-for="st in track.statuses.list"
-            :key="st.effectId"
-            class="skill"
-          >
+        <template v-if="track.statuses.list.length">
+          <span class="group">
+            {{
+              t("timeline.lane.statusesOf", { player: label(who as number) })
+            }}
+            <InfoTip :label="t('timeline.statusesTip')">{{
+              t("timeline.statusesNote")
+            }}</InfoTip>
+          </span>
+          <template v-for="st in track.statuses.list" :key="st.effectId">
             <span
-              class="name"
+              class="label"
               :title="
                 t('timeline.statusShare', {
                   name: st.name,
                   share: Math.round(st.share * 100),
                 })
               "
-              >{{ st.name || t("noName") }} ·
-              {{ Math.round(st.share * 100) }}%</span
+              >{{
+                st.name || t("noName")
+              }}</span
             >
-            <span class="ticks" aria-hidden="true">
+            <div class="cell bars" aria-hidden="true">
               <b
                 v-for="([ from, to ], i) in st.spans"
                 :key="i"
                 :class="st.mitigation ? 'guard' : 'self'"
-                :style="{
-                  left: left(from),
-                  width: `${((to - from) / span) * 100}%`,
-                }"
+                :style="{ left: left(from), width: width(from, to) }"
                 :title="`${st.name} ${clock(from)}–${clock(to)}`"
               ></b>
-            </span>
-          </div>
-          <p v-if="track.statuses.hidden > 0">
+            </div>
+          </template>
+          <p v-if="track.statuses.hidden > 0" class="more">
             {{
               t(
                 "timeline.hiddenStatuses",
@@ -704,15 +732,16 @@ const left = (offsetMs: number) =>
             }}
           </p>
         </template>
-        <template v-if="gauges">
-          <p v-if="gauges.rows.length > 0">
-            {{ t("timeline.gauges", { player: label(who as number) }) }}
-          </p>
-          <div v-for="g in gauges.rows" :key="g.key" class="skill gauge">
-            <span class="name" :title="g.title"
-              >{{ g.name }} · {{ g.summary }}</span
-            >
-            <span class="ticks" aria-hidden="true">
+        <template v-if="gauges?.rows.length">
+          <span class="group">
+            {{ t("timeline.lane.gaugesOf", { player: label(who as number) }) }}
+            <InfoTip :label="t('timeline.gaugesTip')">{{
+              t("timeline.gaugesNote")
+            }}</InfoTip>
+          </span>
+          <template v-for="g in gauges.rows" :key="g.key">
+            <span class="label" :title="g.title">{{ g.name }}</span>
+            <div class="cell bars gauge" aria-hidden="true">
               <svg
                 v-if="!g.timer"
                 aria-hidden="true"
@@ -724,7 +753,7 @@ const left = (offsetMs: number) =>
               <b
                 v-for="(d, i) in g.down"
                 :key="`down${i}`"
-                class="gauge-down"
+                class="down"
                 :style="{ left: d.left, width: d.width }"
                 :title="d.title"
               ></b>
@@ -735,365 +764,492 @@ const left = (offsetMs: number) =>
                 :style="{ left: w.left }"
                 :title="w.title"
               ></i>
-            </span>
+            </div>
+          </template>
+        </template>
+      </template>
+
+      <span class="label"></span>
+      <div class="cell axis" aria-hidden="true">
+        <span
+          v-for="ms in ticks"
+          :key="ms"
+          class="tick"
+          :style="{ left: left(ms) }"
+          >{{
+            clock(ms)
+          }}</span
+        >
+      </div>
+
+      <!-- One layer over every lane's time column: range, cursor line and the hover card. -->
+      <div ref="area" class="over" aria-hidden="true">
+        <div
+          v-if="range"
+          class="selection"
+          :style="{ left: left(range[0]), width: width(range[0], range[1]) }"
+        ></div>
+        <template v-if="cursor !== undefined && info">
+          <div class="cursor" :style="{ left: left(cursor) }"></div>
+          <div
+            v-if="hovering"
+            class="hover"
+            :class="tipSide"
+            :style="{ left: left(cursor) }"
+          >
+            <b class="at">{{ info.at }}</b>
+            <dl>
+              <dt>{{ who === "team" ? t("timeline.teamDps") : "DPS" }}</dt>
+              <dd>{{ info.dps }}</dd>
+              <template v-if="info.hp">
+                <dt>{{ t("timeline.bossHp") }}</dt>
+                <dd>{{ info.hp }}</dd>
+              </template>
+            </dl>
+            <p v-if="info.deaths.length" class="dead">
+              {{ t("timeline.tipDeaths", { list: list(info.deaths) }) }}
+            </p>
+            <p v-for="c in info.casting" :key="c" class="cast">{{ c }}</p>
+            <p v-if="info.buffs.length" class="buffs">{{ list(info.buffs) }}</p>
+            <p v-if="info.last" class="last">{{ info.last }}</p>
           </div>
-          <p v-if="gauges.missing">{{ gauges.missing }}</p>
         </template>
       </div>
     </div>
-    <p v-if="gaps.length > 0" class="gaps">
-      {{ t("timeline.gaps", { list: gaps.join(t("partSep")) }) }}
-    </p>
-    <div class="range">
-      <span>{{ t("timeline.range") }}</span>
-      <input
-        type="number"
-        min="0"
-        :max="Math.ceil(span / 1000)"
-        step="1"
-        :aria-label="t('timeline.rangeStart')"
-        :value="range ? Math.round(range[0] / 1000) : ''"
-        :placeholder="t('timeline.start')"
-        @change="setEdge(0, ($event.target as HTMLInputElement).value)"
-      >
-      <span>{{ t("timeline.to") }}</span>
-      <input
-        type="number"
-        min="0"
-        :max="Math.ceil(span / 1000)"
-        step="1"
-        :aria-label="t('timeline.rangeEnd')"
-        :value="range ? Math.round(range[1] / 1000) : ''"
-        :placeholder="t('timeline.end')"
-        @change="setEdge(1, ($event.target as HTMLInputElement).value)"
-      >
-      <button v-if="range" type="button" @click="range = undefined">
-        {{ t("timeline.clearRange") }}
-      </button>
-      <span v-else>{{ t("timeline.drag") }}</span>
-    </div>
-    <div v-if="stats" class="stats" aria-live="polite">
-      <p>
-        {{
-          t("timeline.rangeStats", {
-            from: clock(stats.startMs),
-            to: clock(stats.endMs),
-            dps: number.format(stats.dps),
-            damage: number.format(stats.damage),
-          })
-        }}
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>{{ t("timeline.member") }}</th>
-            <th>{{ t("timeline.damage") }}</th>
-            <th>DPS</th>
-            <th>{{ t("timeline.share") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in stats.rows" :key="r.player">
-            <th scope="row">{{ label(r.player) }}（{{ jobOf(r.player) }}）</th>
-            <td>{{ number.format(r.damage) }}</td>
-            <td>{{ number.format(r.dps) }}</td>
-            <td>{{ (r.share * 100).toFixed(1) }}%</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <details v-if="casts.list.length > 0">
-      <summary>
-        {{
-          t("timeline.enemyCasts", { n: casts.list.length }, casts.list.length)
-        }}
-      </summary>
-      <ol>
-        <li v-for="(c, i) in casts.list" :key="i">{{ c.label }}</li>
-      </ol>
-    </details>
-  </div>
+
+    <section
+      v-if="stats"
+      class="stats"
+      aria-live="polite"
+      :aria-label="t('timeline.rangeStatsTitle')"
+    >
+      <div class="summary">
+        <span class="kicker">{{ t("timeline.rangeStatsTitle") }}</span>
+        <b>{{ clock(stats.startMs) }}–{{ clock(stats.endMs) }}</b>
+        <span>{{ t("timeline.teamDps") }} <b>{{ number(stats.dps) }}</b></span>
+        <span
+          >{{ t("timeline.damage") }} <b>{{ number(stats.damage) }}</b></span
+        >
+        <InfoTip :label="t('timeline.rangeTip')">{{
+          t("timeline.rangeNote")
+        }}</InfoTip>
+      </div>
+      <ScrollRegion :label="t('timeline.rangeStatsTitle')">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">{{ t("timeline.member") }}</th>
+              <th scope="col" class="num">DPS</th>
+              <th scope="col" class="num">{{ t("timeline.damage") }}</th>
+              <th scope="col">{{ t("timeline.share") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in stats.rows" :key="r.player">
+              <th scope="row">
+                <span class="member">
+                  <JobIcon
+                    :abbreviation="abbreviationOf(r.player)"
+                    :size="20"
+                  />
+                  {{ label(r.player) }}
+                </span>
+              </th>
+              <td class="num"><b>{{ number(r.dps) }}</b></td>
+              <td class="num muted">{{ number(r.damage) }}</td>
+              <td>
+                <ShareMeter :value="r.share" tone="accent" width="80px">{{
+                  percent(r.share)
+                }}</ShareMeter>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </ScrollRegion>
+    </section>
+  </ContentCard>
 </template>
+
 <style scoped>
-.controls {
+.timeline {
+  --label: 96px;
+}
+#timeline {
+  scroll-margin-top: 88px;
+}
+.head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--muted);
+  gap: 8px 10px;
 }
-select {
-  min-height: 36px;
-  margin-left: 6px;
-  background: transparent;
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
+h2 {
+  font-size: 15px;
+  font-weight: 600;
 }
-.stack {
-  position: relative;
+h2:focus {
+  outline: none;
 }
-.stack:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.cursor {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  bottom: 0;
-  width: 0;
-  border-left: 1px solid var(--mark);
-  pointer-events: none;
-}
-.readout {
-  min-height: 2.6em;
-  margin: 8px 0 0;
+.who {
+  min-height: 32px;
   font-size: 13px;
+}
+.grow {
+  flex: 1;
+}
+.range {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.range input {
+  width: 4.5em;
+  min-height: 30px;
   font-variant-numeric: tabular-nums;
 }
-.phase {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  padding: 0 3px;
-  font-size: 11px;
+.lanes {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+  align-items: center;
+  row-gap: 4px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.lanes:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.label {
+  overflow: hidden;
+  padding-inline-end: 8px;
   color: var(--muted);
-  pointer-events: none;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label.skill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.label.skill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group,
+.more {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+  font-size: 12px;
+  font-weight: 600;
+}
+.more {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+.cell {
+  position: relative;
+  height: 14px;
+  cursor: crosshair;
+}
+.cell b,
+.cell i {
+  position: absolute;
 }
 .plot {
-  position: relative;
-  touch-action: pan-y;
-  cursor: crosshair;
-  margin-top: 12px;
-  height: 160px;
+  height: 150px;
   border-bottom: 1px solid var(--line);
 }
-svg {
+.plot svg {
   display: block;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
-rect {
+.plot rect {
   fill: var(--accent);
-  opacity: 0.75;
+  opacity: 0.55;
 }
-.hp {
+.plot .hp {
   fill: none;
-  stroke: var(--mark);
-  stroke-width: 2;
+  stroke: var(--text);
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
-rect:hover {
-  opacity: 1;
+.phases {
+  height: 20px;
 }
-.marker {
-  position: absolute;
+.phases b {
   top: 0;
   bottom: 0;
-  width: 2px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--bad);
-  transform: translateX(-1px);
+  box-sizing: border-box;
+  padding-inline-start: 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--raise);
+  font-size: 11px;
+  line-height: 18px;
 }
-.marker::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  left: -9px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+.phases i {
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--hair) 0 3px,
+    transparent 3px 6px
+  );
+}
+.casts b {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--muted);
+  opacity: 0.8;
+}
+.marks {
+  height: 16px;
+}
+.raidwide,
+.revive {
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: var(--muted);
+}
+.raidwide.bare {
   background: var(--bad);
 }
 .revive {
-  position: absolute;
-  bottom: -6px;
-  width: 12px;
-  height: 12px;
   background: var(--good);
-  transform: translateX(-6px) rotate(45deg);
 }
-.marker:focus-visible {
-  outline: 2px solid var(--mark);
-}
-.gaps {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.track {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.track p {
-  margin: 4px 0;
-}
-.skill {
-  position: relative;
-  height: 18px;
-}
-.skill .name {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  max-width: 40%;
-  padding-right: 4px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  background: var(--overlay);
-  pointer-events: none;
-}
-.ticks {
-  position: absolute;
-  inset: 3px 0 0;
-  border-bottom: 1px solid var(--line);
-}
-.ticks b {
+.death {
   position: absolute;
   top: 1px;
+  width: 14px;
+  height: 14px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--bad);
+}
+.death:hover,
+.death:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+/* A larger hit area than the dot, for touch. */
+.death::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.bars b {
+  top: 2px;
   height: 10px;
   border-radius: 2px;
-  background: var(--buff);
-  opacity: 0.8;
 }
-.ticks b.down {
-  background: var(--muted);
-  opacity: 0.35;
+.buff {
+  background: var(--gold);
+  opacity: 0.7;
 }
-.ticks b.guard {
+.guard {
   background: var(--guard);
   opacity: 0.6;
 }
-.ticks b.self {
+.self {
   background: var(--self);
   opacity: 0.45;
 }
-.gauge .ticks svg {
+.ticks {
+  border-bottom: 1px solid var(--hair);
+}
+.ticks i {
+  top: 1px;
+  width: 2px;
+  height: 12px;
+  margin-inline-start: -1px;
+  background: var(--accent);
+}
+.ticks.ogcd i {
+  background: var(--weave);
+}
+.ticks.other i {
+  background: var(--muted);
+}
+.ticks b.idle {
+  background: var(--bad);
+  opacity: 0.35;
+}
+.ticks b.weave {
+  top: 12px;
+  height: 2px;
+  background: var(--warn);
+}
+.ticks b.held {
+  background: var(--hold);
+  opacity: 0.45;
+}
+.gauge svg {
   position: absolute;
-  inset: 1px 0 2px;
+  inset: 1px 0;
   width: 100%;
-  height: calc(100% - 3px);
+  height: 12px;
   overflow: visible;
 }
-.gauge .ticks path {
+.gauge path {
   fill: none;
   stroke: var(--gauge);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
-.ticks b.gauge-down {
+.gauge b.down {
   background: var(--alert);
   opacity: 0.45;
 }
-.ticks i.waste {
+.gauge i.waste {
   top: 2px;
-  width: 5px;
-  height: 5px;
-  margin-left: -2px;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: -3px;
   border-radius: 50%;
   background: var(--alert);
 }
-.ticks b.held {
-  background: var(--hold);
-  opacity: 0.3;
+.axis {
+  height: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
-.ticks b.weave {
-  top: 11px;
-  height: 3px;
-  background: var(--weave);
-}
-.ticks b.idle {
-  background: var(--alert);
-  opacity: 0.45;
-}
-.ticks i {
+.tick {
   position: absolute;
-  top: 0;
-  width: 2px;
-  height: 12px;
-  background: var(--accent);
-  transform: translateX(-1px);
+  translate: -50% 0;
 }
-.ogcd .ticks i {
-  background: var(--hold);
+.tick:first-child {
+  translate: 0;
 }
-.other .ticks i {
-  background: var(--muted);
+.over {
+  position: absolute;
+  inset: 0 0 0 var(--label);
+  pointer-events: none;
 }
 .selection {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  inset-block: 0;
   background: var(--select);
-  border-inline: 1px solid var(--mark);
-  pointer-events: none;
+  border-inline: 1px solid var(--accent);
 }
-.range {
+.cursor {
+  position: absolute;
+  inset-block: 0;
+  border-inline-start: 1px dashed var(--text);
+  opacity: 0.6;
+}
+.hover {
+  position: absolute;
+  top: 8px;
+  z-index: 3;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: 260px;
+  margin-inline: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  font-size: 12px;
+}
+.hover.before {
+  translate: calc(-100% - 20px) 0;
+}
+.hover p {
+  margin: 0;
+}
+.at {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hover dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  margin: 0;
+}
+.hover dt {
+  color: var(--muted);
+}
+.hover dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.dead {
+  color: var(--bad);
+  font-weight: 600;
+}
+.cast::before {
+  content: "◆ ";
+  color: var(--muted);
+}
+.buffs {
+  color: var(--gold);
+}
+.last {
+  color: var(--muted);
+}
+.stats {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+.summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 14px;
+  gap: 4px 16px;
   color: var(--muted);
-}
-.range input {
-  width: 6em;
-  min-height: 36px;
-  background: transparent;
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
-}
-.range button {
-  min-height: 36px;
-}
-.stats p {
-  margin: 8px 0 4px;
-}
-.stats table {
   font-size: 13px;
 }
-.lane {
-  position: relative;
-  margin-top: 4px;
+.summary b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
-.lane span {
-  position: absolute;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--hold);
-}
-details {
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-summary {
-  cursor: pointer;
-  min-height: 32px;
-}
-details ol {
-  max-height: 240px;
-  overflow-y: auto;
-  margin: 4px 0;
-  padding-left: 24px;
-}
-.axis {
-  display: flex;
-  justify-content: space-between;
+.kicker {
+  color: var(--accent);
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 600;
+}
+.member {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (width < 560px) {
+  .timeline {
+    --label: 64px;
+  }
+  .plot {
+    height: 110px;
+  }
 }
 </style>
