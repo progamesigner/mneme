@@ -781,5 +781,649 @@
       "title": "Living Shadow",
       "summary": "{flagged} of {total} windows short"
     }
+  },
+  "job": {
+    "AST": {
+      "earlyStar": {
+        "title": "Earthly Star detonated early",
+        "text": "The log shows {count} detonation(s) before Earthly Star matured.",
+        "next": "Place Earthly Star ahead of incoming damage and let it mature when possible; urgent healing still comes first."
+      },
+      "starUses": {
+        "title": "Earthly Star opportunities",
+        "text": "Earthly Star sat ready for {heldMs} (s) of active time, costing an estimated {missed} opportunity(ies).",
+        "next": "Plan placement ahead of time to use both its matured damage and healing."
+      },
+      "helios": {
+        "title": "Available buffs before group healing",
+        "text": "{count} group GCD heals were used without an available Horoscope or a Neutral Sect that could enhance them. The model does not know your later healing plan.",
+        "next": "Review whether the buff could have been used earlier; keep your plan if it was needed for later damage."
+      },
+      "synastry": {
+        "title": "Synastry available before single-target healing",
+        "text": "Synastry was available for {count} Benefic or Benefic II casts. The model does not know your later healing plan.",
+        "next": "Consider Synastry before sustained single-target GCD healing."
+      },
+      "macrocosmos": {
+        "title": "Macrocosmos opportunities",
+        "text": "Used {uses} time(s); the model estimates {possible} opportunity(ies) during active time.",
+        "next": "Consider using it for movement, weaving or healing; it need not be used on cooldown if reserved for a later mechanic."
+      },
+      "droppedDefensive": {
+        "title": "Unused prepared defense or healing",
+        "text": "{actionId} was ready but was not used before this interval ended. This does not mean it had to be used.",
+        "next": "Review whether this resource could fit into your defensive or healing plan."
+      }
+    },
+    "BLM": {
+      "fire4": {
+        "title": "Too few Fire IV casts",
+        "text": "This cycle was short by {count} Fire IV casts.",
+        "next": "Check MP and Astral Fire, and use the available Fire IV casts before switching to ice."
+      },
+      "despair": {
+        "title": "Missing Despair",
+        "text": "This cycle was short by {count} Despair casts.",
+        "next": "Check whether you can still cast Despair before switching to ice or using Manafont."
+      },
+      "flareStar": {
+        "title": "Missing Flare Star",
+        "text": "This cycle was short by {count} Flare Star casts.",
+        "next": "Spend Astral Soul before switching to ice."
+      },
+      "paradox": {
+        "title": "Paradox overwritten",
+        "text": "Element changes or Manafont overwrote {count} unused Paradox opportunities (model estimate).",
+        "next": "Review the cast order before changing elements and spend the existing Paradox first."
+      },
+      "umbralSoul": {
+        "title": "Umbral Soul while a target was available",
+        "text": "Used Umbral Soul {count} time(s) during active time.",
+        "next": "Prioritize ice spells that deal damage when a target is available."
+      },
+      "leylines": {
+        "title": "Cast without Ley Lines haste",
+        "text": "Ley Lines was present when this GCD began, but Circle of Power was not.",
+        "next": "Adjust Ley Lines placement for mechanics, or use Retrace."
+      },
+      "hotBlizzard3": {
+        "title": "Blizzard III during Astral Fire",
+        "text": "Records Blizzard III casts during Astral Fire; does not judge whether spare instant-cast resources were available.",
+        "next": ""
+      },
+      "tincture": {
+        "title": "Tincture record",
+        "text": "Records only Medicated windows overlapping this fight; does not rate use count or timing.",
+        "next": ""
+      }
+    },
+    "BRD": {
+      "driftingEa": {
+        "title": "Empyreal Arrow delay",
+        "text": "Empyreal Arrow was more than 2 s late {count} time(s); the longest delay was {worstMs} (s), totaling {totalMs} (s).",
+        "next": "Use it on cooldown rather than saving it for burst; if it becomes ready after downtime, use the first opening after returning."
+      }
+    },
+    "DNC": {
+      "devilment": {
+        "title": "Devilment on time",
+        "text": "Share of Technical Step windows where Devilment was the first action."
+      },
+      "devilmentLate": {
+        "title": "Late Devilment",
+        "text": "Of {windows} Technical Step windows with Devilment, {late} did not use it first.",
+        "next": "Use Devilment immediately after Technical Finish, before other actions."
+      },
+      "devilmentOutside": {
+        "title": "Devilment outside the window",
+        "text": "Used Devilment {outside} time(s) outside any Technical Step window.",
+        "next": "Use Devilment with Technical Step unless your opener calls for otherwise."
+      },
+      "pooledFeathers": {
+        "title": "No feathers saved for Technical Step",
+        "text": "Of {evaluated} Technical Step windows, {unpooled} had fewer than 3 Fan Dances after feathers had already been spent since the previous window.",
+        "next": "Save feathers between Technical Step windows and spend them during the window."
+      },
+      "lateStandard": {
+        "title": "Standard Step at the end of the window",
+        "text": "Of {windows} Technical Step windows, {late} ended with Standard Step, putting its finish outside the buff.",
+        "next": "Use another GCD near the end, and start Standard Step after the window."
+      },
+      "standardFinish": {
+        "title": "Standard Finish uptime",
+        "text": "Standard Finish covered only {uptime}% of active time, against a {target}% target, with {drops} gap(s).",
+        "next": "Refresh Standard Step before the buff expires."
+      },
+      "closedPosition": {
+        "title": "Dance partner uptime",
+        "text": "Closed Position covered only {uptime}% of active time, against a {target}% target, with {drops} gap(s).",
+        "next": "Choose a dance partner on entering, and choose again if your partner falls."
+      },
+      "tincture": {
+        "title": "Tinctures",
+        "text": "Recorded {actual} tincture uses. This is an observation, not advice."
+      }
+    },
+    "DRG": {
+      "powerSurge": {
+        "title": "Power Surge uptime",
+        "text": "The damage buff from Disembowel and Spiral Blow covered only {uptime}% of active time (target {target}%), with {drops} gap(s).",
+        "next": "Use Disembowel or Spiral Blow before Power Surge expires to keep it active."
+      },
+      "lifeSurge": {
+        "title": "Life Surge on weaker actions",
+        "text": "Life Surge affected {bad} low-potency casts (or Coerthan Torment hitting fewer than three targets).",
+        "next": "Save Life Surge for high-potency hits such as Full Thrust, Heavens' Thrust or Drakesbane; use it on Coerthan Torment only when hitting at least three targets."
+      },
+      "tincture": {
+        "title": "Tincture use count",
+        "text": "Used {actual} tincture(s) this fight (observation only, not advice).",
+        "next": "No change suggested."
+      }
+    },
+    "DRK": {
+      "darkside": {
+        "title": "Low Darkside uptime",
+        "text": "Darkside covered {uptime}% of active time (target {target}%), with {drops} gap(s); full-fight uptime was {uptimeFull}%. The log has no Darkside status, so this is estimated by replaying Edge of Shadow and Flood of Shadow.",
+        "next": "Extend Darkside with Edge of Shadow or Flood of Shadow before it expires, and restore it promptly if it drops."
+      },
+      "darkArtsLost": {
+        "title": "Unused Dark Arts",
+        "text": "Dark Arts from this broken The Blackest Night was not spent on Edge of Shadow or Flood of Shadow (overwritten by the next broken shield: {overwritten}, where 1 means yes). This cannot be checked without Dark Arts status records (The Blackest Night used {blackestNight} time(s)).",
+        "next": "After The Blackest Night breaks, spend the free Edge of Shadow or Flood of Shadow before using another The Blackest Night. No advice is given when data is missing."
+      },
+      "saltAndDarkness": {
+        "title": "Missing Salt and Darkness",
+        "text": "Of {earth} Salted Earth uses, {missed} were not followed by Salt and Darkness within 15 s.",
+        "next": "Use Salt and Darkness before Salted Earth expires, and check that enemies are still in range."
+      },
+      "bloodGauge": {
+        "title": "Blood Gauge overcap",
+        "text": "An estimated {wasted} Blood Gauge was wasted at cap ({times} time(s)).",
+        "next": "Use Bloodspiller or Quietus at 50 rather than waiting to exceed 100."
+      },
+      "tincture": {
+        "title": "Tinctures",
+        "text": "Used {actual} tincture(s) after this fight began. This is an observation, not advice.",
+        "next": "No advice."
+      }
+    },
+    "GNB": {
+      "gnashingFang": {
+        "title": "Gnashing Fang combo interrupted",
+        "text": "This Gnashing Fang combo landed only {hits} hit(s) (expected {expected}), missing {missingGcd} GCD(s).",
+        "next": "Follow Gnashing Fang with Savage Claw and Wicked Talon, and each follow-up Jugular Rip, Abdomen Tear and Eye Gouge; avoid combo starters such as Keen Edge in between."
+      },
+      "lionHeart": {
+        "title": "Lion Heart combo interrupted",
+        "text": "This Reign of Beasts combo landed only {hits} hit(s) (expected {expected}), missing {missingGcd} GCD(s).",
+        "next": "Follow Reign of Beasts with Noble Blood and Lion Heart, without other combos or Gnashing Fang in between."
+      },
+      "ammo": {
+        "title": "Cartridge overcap",
+        "text": "An estimated {wasted} cartridge(s) were wasted at cap ({times} time(s)).",
+        "next": "Spend cartridges near cap before using a cartridge-generating combo or Bloodfest."
+      },
+      "tincture": {
+        "title": "Tinctures",
+        "text": "Used {actual} tincture(s) after this fight began. This is an observation, not advice.",
+        "next": "No advice."
+      }
+    },
+    "MCH": {
+      "drift": {
+        "title": "Air Anchor and Chain Saw delay",
+        "text": "{action} was late {count} time(s); the longest delay was {worstMs} (s), totaling {totalMs} (s).",
+        "next": "Use Air Anchor and Chain Saw on cooldown; avoid Hypercharge when they are about to become ready."
+      },
+      "hypercharge": {
+        "title": "GCDs during Hypercharge",
+        "text": "Of {windows} Hypercharge windows, {short} had fewer than 5 Heat Blast, Blazing Shot or Auto Crossbow casts; {missing} cast(s) were missing in total, with a minimum of {worstGcds}.",
+        "next": "Prepare your GCD and oGCD weaves before Hypercharge so you can fit all 5 casts into 10 s."
+      },
+      "reassemble": {
+        "title": "Reassemble on strong GCDs",
+        "text": "Share of Reassemble uses spent on Chain Saw, Excavator, Air Anchor, Drill or Scattergun."
+      },
+      "reassembleGcd": {
+        "title": "Reassemble on weaker GCDs",
+        "text": "Of {uses} Reassemble uses, {bad} were spent on weaker GCDs such as combo actions or Heat Blast.",
+        "next": "Save Reassemble for Chain Saw, Excavator, Air Anchor or Drill; Scattergun also works on multiple targets."
+      },
+      "reassembleDropped": {
+        "title": "Reassemble expired unused",
+        "text": "Of {uses} Reassemble uses, {dropped} expired without affecting a GCD.",
+        "next": "Avoid Reassemble just before the boss becomes untargetable, and spend it on the next GCD."
+      },
+      "wildfire": {
+        "title": "GCDs during Wildfire",
+        "text": "Of {windows} Wildfire windows, {short} had fewer than 6 hits; {missing} hit(s) were missing in total, with a minimum of {worstHits}.",
+        "next": "Have Hypercharge ready before Wildfire to land all 6 GCDs within the window."
+      },
+      "queen": {
+        "title": "Automaton Queen missed its finisher",
+        "text": "Of {summons} Queen summons, {missed} ended without Crowned Collider.",
+        "next": "Let Queen finish while the boss is targetable; use Queen Overdrive to finish early if the boss is about to leave or die."
+      },
+      "tincture": {
+        "title": "Tinctures",
+        "text": "Recorded {actual} tincture uses. This is an observation, not advice."
+      }
+    },
+    "MNK": {
+      "blitz": {
+        "title": "Missing Masterful Blitz during Riddle of Fire",
+        "text": "Missed {missed} Masterful Blitz uses across {windows} Riddle of Fire windows.",
+        "next": "Prepare Masterful Blitz before Riddle of Fire; use two in the opener and even windows, and one in odd windows."
+      },
+      "riddleOfWind": {
+        "title": "Auto-attacks during Riddle of Wind",
+        "text": "Landed only {actual} auto-attack(s) during Riddle of Wind, against {expected} expected.",
+        "next": "Stay within melee range during Riddle of Wind to avoid missing auto-attacks."
+      },
+      "brotherhoodDrift": {
+        "title": "Brotherhood misaligned with Riddle of Fire",
+        "text": "{drifted} Brotherhood uses began too early or too late to fit fully within Riddle of Fire.",
+        "next": "Use Brotherhood and Riddle of Fire near the same GCD so their durations overlap fully."
+      },
+      "brotherhoodMissed": {
+        "title": "Brotherhood missed Riddle of Fire",
+        "text": "{missed} Brotherhood uses did not overlap Riddle of Fire at all.",
+        "next": "Use Brotherhood with Riddle of Fire to align the party buff with your strongest burst."
+      }
+    },
+    "NIN": {
+      "kunaisBane": {
+        "title": "Kunai's Bane not used on cooldown",
+        "text": "Kunai's Bane accumulated {lostSeconds} (s) of delay, costing about {lostCasts} use(s).",
+        "next": "Use Kunai's Bane on cooldown to align with party buffs and gain more uses."
+      },
+      "kunaisBaneNone": {
+        "title": "No Kunai's Bane uses",
+        "text": "Kunai's Bane was never cast this fight.",
+        "next": "Kunai's Bane is your most important personal damage buff; use it early in the opener and on cooldown afterward."
+      },
+      "kassatsuWaste": {
+        "title": "Kassatsu expired unused",
+        "text": "{wasted} Kassatsu uses expired without any ninjutsu.",
+        "next": "Use mudras immediately after Kassatsu for Hyosho Ranryu (single target) or Goka Mekkyaku (AoE)."
+      },
+      "kassatsuHuton": {
+        "title": "Huton during Kassatsu",
+        "text": "Used Huton {count} time(s) during Kassatsu.",
+        "next": "Save Kassatsu for Hyosho Ranryu; use Huton only on three or more targets when preparing Kunai's Bane is necessary."
+      },
+      "kassatsuDamage": {
+        "title": "Normal damage ninjutsu during Kassatsu",
+        "text": "Used Fuma Shuriken, Raiton or Doton {count} time(s) during Kassatsu.",
+        "next": "Use Hyosho Ranryu on a single target or Goka Mekkyaku for AoE to avoid wasting Kassatsu's 30% bonus."
+      },
+      "kassatsuSuiton": {
+        "title": "Suiton during Kassatsu",
+        "text": "Used Suiton {count} time(s) during Kassatsu.",
+        "next": "Use Suiton outside Kassatsu, or only when needed to prepare Kunai's Bane."
+      },
+      "kassatsuRabbit": {
+        "title": "Failed mudras during Kassatsu",
+        "text": "Cast Rabbit Medium {count} time(s) during Kassatsu due to failed mudras, wasting the buff.",
+        "next": "Check your mudra order before pressing each button during Kassatsu."
+      },
+      "hyoton": {
+        "title": "Hyoton used",
+        "text": "Used Hyoton {count} time(s); it is the weakest ninjutsu.",
+        "next": "Hyoton is rarely needed in raids; check the mudra combination before using it."
+      },
+      "rabbit": {
+        "title": "Failed mudras",
+        "text": "Cast Rabbit Medium {count} time(s) due to failed mudras, delaying Kunai's Bane.",
+        "next": "Keep mudra inputs steady; mistakes cost damage and Kunai's Bane uses."
+      },
+      "doton": {
+        "title": "Missing data for Doton ticks",
+        "text": "Cast Doton {casts} time(s), but ground-effect damage ticks are not read from the log, so their value cannot be judged (missing: {missing}).",
+        "next": "No advice."
+      },
+      "raiju": {
+        "title": "Raiju Ready stacks lost",
+        "text": "Lost {dropped} Raiju Ready stacks by using other melee GCDs.",
+        "next": "Spend Raiju Ready on Forked Raiju or Fleeting Raiju before using other melee GCDs."
+      },
+      "kassatsu": {
+        "title": "Kassatsu on high-potency ninjutsu",
+        "text": "Of {actual} Kassatsu uses, {target} can be evaluated.",
+        "next": "Use Hyosho Ranryu or Goka Mekkyaku after Kassatsu."
+      }
+    },
+    "PCT": {
+      "tincture": {
+        "title": "Tincture record",
+        "text": "Records only Medicated windows overlapping this fight; does not rate use count or timing.",
+        "next": ""
+      }
+    },
+    "PLD": {
+      "confiteor": {
+        "title": "Confiteor Ready expired",
+        "text": "Confiteor Ready expired unused after {seconds} (s), losing Confiteor and the three following blade actions.",
+        "next": "Use Confiteor before Confiteor Ready expires, then complete the three blade actions."
+      },
+      "royalAuthority": {
+        "title": "Atonement combo interrupted",
+        "text": "After this Royal Authority, {missed} of Atonement, Supplication and Sepulchre were missed; only {used} were used.",
+        "next": "Complete Atonement, Supplication and Sepulchre after Royal Authority without other actions in between."
+      },
+      "divineMight": {
+        "title": "Divine Might unused",
+        "text": "This Divine Might was not spent on Holy Spirit or Holy Circle (overwritten by a new stack: {overwritten}, where 1 means yes).",
+        "next": "Use Holy Spirit or Holy Circle on the next GCD after gaining Divine Might, before the next Royal Authority overwrites it."
+      },
+      "oathGauge": {
+        "title": "Oath Gauge overcap",
+        "text": "An estimated {wasted} Oath Gauge was wasted at cap ({times} time(s)).",
+        "next": "Spend gauge near cap on Sheltron, Holy Sheltron or Intervention to support mitigation."
+      },
+      "tincture": {
+        "title": "Tinctures",
+        "text": "Used {actual} tincture(s) after this fight began. This is an observation, not advice.",
+        "next": "No advice."
+      }
+    },
+    "RDM": {
+      "dualcastWasted": {
+        "title": "Dualcast spent on short casts",
+        "text": "Spent Dualcast on short-cast spells {count} time(s).",
+        "next": "Prioritize long-cast spells or Verraise for Dualcast."
+      },
+      "dualcastExpired": {
+        "title": "Unused Dualcast",
+        "text": "Dualcast expired {count} time(s) during active time without a spell seen consuming it.",
+        "next": "Watch Dualcast's remaining duration and cast a suitable spell before it expires."
+      },
+      "meleeFinisher": {
+        "title": "Melee finisher wasted a proc",
+        "text": "This finisher may have overwritten an existing Verfire or Verstone proc (mana model estimate).",
+        "next": "Choose Verholy or Verflare based on Black and White Mana and existing procs."
+      },
+      "tincture": {
+        "title": "Tincture record",
+        "text": "Records only Medicated windows overlapping this fight; does not rate use count or timing.",
+        "next": ""
+      }
+    },
+    "RPR": {
+      "deathsDesign": {
+        "title": "Death's Design",
+        "text": "Of {total} cast(s) that hit, {unbuffed} hit a target without your Death's Design.",
+        "next": "Apply and maintain Death's Design before hitting enemies."
+      },
+      "gluttonyDrift": {
+        "title": "Gluttony delay",
+        "text": "Gluttony was used after {delayMs} (s) of active time once ready; this cycle allows {allowanceMs} (s).",
+        "next": "Plan Gluttony during target uptime; some delay for two-minute burst is allowed."
+      },
+      "executioner": {
+        "title": "Executioner stacks lost",
+        "text": "An estimated {lost} Executioner stacks were replaced by other actions.",
+        "next": "Finish Executioner actions after Gluttony before returning to your normal combo."
+      },
+      "harvestMoon": {
+        "title": "Harvest Moon opportunities",
+        "text": "An estimated {expected} Harvest Moon opportunities were available; used {actual}.",
+        "next": "Prepare Soulsow before combat; prepare it again during downtime if there is enough time and you are alive."
+      },
+      "reaver": {
+        "title": "Soul Reaver stacks lost",
+        "text": "An estimated {lost} Soul Reaver stacks were replaced by other actions.",
+        "next": "After spending Soul to gain Soul Reaver, use the corresponding actions to spend its stacks first."
+      },
+      "deathsDesignMissing": {
+        "title": "Missing Death's Design records",
+        "text": "Missing {missing}; Death's Design coverage cannot be checked.",
+        "next": ""
+      }
+    },
+    "SAM": {
+      "fugetsu": {
+        "title": "Fugetsu uptime",
+        "text": "Fugetsu covered {uptime}% of active time, against a {target}% target.",
+        "next": "Refresh Fugetsu with Jinpu or the corresponding combo before it expires."
+      },
+      "fuka": {
+        "title": "Fuka uptime",
+        "text": "Fuka covered {uptime}% of active time, against a {target}% target.",
+        "next": "Refresh Fuka with Shifu or the corresponding combo before it expires."
+      },
+      "sen": {
+        "title": "Sen overwritten",
+        "text": "Gained the same Sen again while already holding it, wasting {wasted} Sen.",
+        "next": "Gain a different Sen, or spend your existing Sen on Iaijutsu first."
+      },
+      "tincture": {
+        "title": "Tincture windows",
+        "text": "Lists the tincture windows observed this fight, for reference only.",
+        "next": "Choose tincture timing to fit the party's burst plan."
+      }
+    },
+    "SCH": {
+      "aetherflow": {
+        "title": "Aetherflow overwritten",
+        "text": "The model estimates {stacks} stack(s) remained when Aetherflow was refreshed. Free Indomitability and Excogitation under Recitation do not consume stacks.",
+        "next": "Plan how to spend remaining stacks before the next refresh; prioritize healing when needed."
+      },
+      "aetherflowDrift": {
+        "title": "Aetherflow delay",
+        "text": "From the first use, {actionId} sat ready for {heldMs} (s) of active time, costing an estimated {missed} opportunity(ies).",
+        "next": "Check upcoming healing needs and plan the refresh when stacks can be spent."
+      },
+      "dissipationDrift": {
+        "title": "Dissipation delay",
+        "text": "{actionId} sat ready for {heldMs} (s) of active time, costing an estimated {missed} opportunity(ies); the model cannot judge whether the faerie was needed.",
+        "next": "Review the faerie's healing plan before deciding whether Dissipation could be used earlier."
+      },
+      "tincture": {
+        "title": "Tincture use count (observation only)",
+        "text": "Records only Medicated windows starting in this fight; the target equals the observed count. Does not evaluate cast count or suggest using more consumables.",
+        "next": ""
+      }
+    },
+    "SGE": {
+      "kardia": {
+        "title": "Kardia uptime",
+        "text": "Kardia covered {uptime}% of active time, against a {target}% target, with {drops} gap(s) of at least one GCD.",
+        "next": "Check that Kardia has a party member selected; check again after reviving or changing targets."
+      }
+    },
+    "SMN": {
+      "aetherflow": {
+        "title": "Aetherflow overwritten",
+        "text": "{count} Aetherflow stacks remained before the next Aetherflow refill.",
+        "next": "Spend Aetherflow before the next Aetherflow refill."
+      },
+      "ruin4": {
+        "title": "Unused Ruin IV",
+        "text": "Used a filler spell this cycle but missed Ruin IV before the next Aetherflow refill.",
+        "next": "Prioritize Ruin IV over Ruin or Tri-disaster."
+      },
+      "filler": {
+        "title": "Too many filler spells",
+        "text": "This cycle had {count} filler casts beyond the two allowed.",
+        "next": "Check for missed summon actions or Ruin IV."
+      },
+      "physick": {
+        "title": "Physick while a target was available",
+        "text": "Used Physick {count} time(s) during active time.",
+        "next": "Prioritize damage in group combat; use suitable self-healing or ask a teammate when healing is needed."
+      },
+      "demiGcds": {
+        "title": "Too few demi-summon spells",
+        "text": "Missed {count} spell(s) during demi-summons with full active time.",
+        "next": "Prioritize all six dedicated spells during the summon."
+      },
+      "demiFlow": {
+        "title": "Missing demi-summon Astral Flow",
+        "text": "Missed {count} Astral Flow actions during demi-summons.",
+        "next": "Use the corresponding Astral Flow action before the summon ends."
+      },
+      "enkindle": {
+        "title": "Missing demi-summon Enkindle",
+        "text": "Missed {count} Enkindle uses during demi-summons.",
+        "next": "Use Enkindle before the summon ends."
+      },
+      "mountainBuster": {
+        "title": "Missing Mountain Buster",
+        "text": "Missed {count} Mountain Buster uses after topaz spells.",
+        "next": "Check for Mountain Buster after each topaz spell."
+      },
+      "ruin4Demi": {
+        "title": "Ruin IV during a demi-summon",
+        "text": "Used Ruin IV {count} time(s) during demi-summons.",
+        "next": "Save Ruin IV until after the demi-summon ends."
+      },
+      "slipstream": {
+        "title": "Cannot check Slipstream damage over time",
+        "text": "Missing {missing}; ACT periodic damage records contain only the target total.",
+        "next": ""
+      },
+      "tincture": {
+        "title": "Tincture record",
+        "text": "Records only Medicated windows overlapping this fight; does not rate use count or timing.",
+        "next": ""
+      }
+    },
+    "VPR": {
+      "huntersInstinct": {
+        "title": "Hunter's Instinct uptime",
+        "text": "Hunter's Instinct covered {uptime}% of active time, against a {target}% target.",
+        "next": "Refresh Hunter's Instinct with the corresponding combo before it expires."
+      },
+      "swiftscaled": {
+        "title": "Swiftscaled uptime",
+        "text": "Swiftscaled covered {uptime}% of active time, against a {target}% target.",
+        "next": "Refresh Swiftscaled with the corresponding combo before it expires."
+      },
+      "tail34634": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "tail34635": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "tail34640": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "tail34641": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "tail34642": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "tail34643": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34621": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34622": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34624": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34625": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34636": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34637": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34638": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      },
+      "vice34639": {
+        "title": "Missing follow-up action",
+        "text": "Missed {missed} use(s) of {action} after its prerequisite.",
+        "next": "Complete this sequence's follow-up before the next incompatible GCD."
+      }
+    },
+    "WAR": {
+      "surgingTempest": {
+        "title": "Low Surging Tempest uptime",
+        "text": "Surging Tempest covered {uptime}% of active time (target {target}%), with {drops} gap(s); full-fight uptime was {uptimeFull}%. Up to three GCDs before the first Storm's Eye in the opener are excluded.",
+        "next": "Refresh Surging Tempest with Storm's Eye before it expires rather than waiting for it to drop."
+      },
+      "beastGauge": {
+        "title": "Beast Gauge overcap",
+        "text": "An estimated {wasted} Beast Gauge was wasted at cap ({times} time(s)).",
+        "next": "Spend gauge on Fell Cleave or Inner Chaos before reaching 100, then refill with Infuriate."
+      },
+      "tincture": {
+        "title": "Tinctures",
+        "text": "Used {actual} tincture(s) after this fight began. This is an observation, not advice.",
+        "next": "No advice."
+      }
+    },
+    "WHM": {
+      "thinAir": {
+        "title": "Thin Air timing",
+        "text": "This Thin Air saved an estimated {savedMp} MP, against a {target} MP threshold. This uses standard action costs, not actual MP changes.",
+        "next": "Save it for needed high-MP healing or resurrection spells; do not spend it early just to increase the use count."
+      },
+      "thinAirMissing": {
+        "title": "Missing action data for Thin Air",
+        "text": "{actionId} is missing {missing}, so the MP saved cannot be assessed.",
+        "next": ""
+      }
+    }
+  },
+  "jobResult": {
+    "title": "Job analysis",
+    "tip": "How job analysis works",
+    "basis": "Rules come from xivanalysis job modules, adjusted to what ACT records can establish. Uptime and counts use active time only: the fight minus your dead time and full-party downtime. Time before a buff could first be applied in the opener is excluded. Estimated values are labeled as estimates; checks with missing log data explain what is missing and give no advice.",
+    "findings": "Areas to improve",
+    "goals": "Checks",
+    "none": "No areas to improve were found in this fight.",
+    "noRules": "No job analysis rules are available for {job} yet.",
+    "synced": "Synced to level {level}; job analysis applies only at level 100.",
+    "severity": {
+      "major": "Priority",
+      "medium": "Attention",
+      "minor": "Minor"
+    },
+    "estimated": "Estimate",
+    "missing": "The log is missing data needed for this check, so no advice is given.",
+    "next": "Next time: {text}",
+    "review": "View {from}–{to} on the timeline",
+    "met": "Met",
+    "unmet": "Not met",
+    "percent": "{actual}% / target {target}%",
+    "count": "{actual} / {target}",
+    "observed": "{actual} use(s) (recorded only, not rated)"
   }
 }

@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
+import { JOB_RULES, jobResult } from "./jobs";
 import { personalAnalysis, playerAdvice } from "./personal";
 import { buildReport } from "./report";
 
@@ -31,6 +32,9 @@ const report = buildReport([
   ),
 ]);
 const window = report.windows[0];
+const never = (): never => {
+  throw Error("no row");
+};
 
 test("a player's analysis is computed once per window object and matches the single analyses", () => {
   if (!window) throw Error("no window");
@@ -42,6 +46,10 @@ test("a player's analysis is computed once per window object and matches the sin
   expect(a?.gauges).toEqual(playerGauges(window, 1));
   expect(a?.gauges?.tracks).toHaveLength(1);
   expect(a?.gauges).toBe(a?.gauges);
+  // Job goals and findings (jobs/), with the job's list of rules checked on real logs.
+  expect(a?.job).toEqual(jobResult(window, a?.row ?? never()));
+  expect(a?.job?.goals.map((g) => g.key)).toContain("job.WAR.surgingTempest");
+  expect(a?.jobVerified).toBe(JOB_RULES["WAR"]?.verified);
   // Another window object (a new snapshot) gets its own analysis.
   expect(personalAnalysis({ ...window }, 1)).not.toBe(a);
 });

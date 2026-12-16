@@ -355,8 +355,17 @@ private/review/run-lifecycle.sh: 0 mismatches and 0 invalid-fields on the three 
 ModelStatus = RenderFlags, not targetability (private/review/modelstatus-research.md); 261 stays out of the fast path (user).
 Lifecycle downtime done (targetable.ts: 03/25/04 + 34, pets skipped, proven/likely): run-downtime.sh and every downstream
 private check (web, rotation, combos, procs, BLM, MNK, DRK) give 0 mismatches at 64 KiB and 4097 B; 青龍 pull 9: 66.0-93.1, 153.5-186.3 s.
-Next step: shared active-time denominator. Failing test first: GCD uptime (team.ts, 1 - idle/span) must leave downtime and dead
-spans out of the span as gcdIdle already does for idle; then cooldown opportunities, 23 cancels, Finding contract, job analysis.
+Done since: GCD uptime over active time (GcdIdle.activeMs). Job analysis layer apps/web/src/jobs/: finding.ts (Finding, Goal,
+JobInput with active spans), one file per job registered in jobs/index.ts (jobResult), shared uptime.ts (opener grace),
+tincture.ts (potions overlapping the pull, observation only), view.ts. All 21 jobs have modules (six parallel agents; reports in
+private/jobs/*-report.md). RPR Soul +10 on a Death's Design target's death (designSoulGains; WindowReport.enemyDeaths).
+Real-log checks: private/review/checks.py runs every private check in parallel with cached expectations (--quick, --worktree,
+names or groups report/analysis/jobs); jobs/<job>-expect.py (jobctx.py) vs jobs/job-check.mjs: 331 runs, 0 mismatches.
+GNB, AST, NIN, BRD, DNC, VPR, SMN have no level-100 player in the logs (synthetic only). Page: 職業分析 panel (pull/JobFindingsPanel.vue)
+first in the personal view; messages under locale key job.<JOB>.<rule> (zh-TW source, zh-CN/en/ja by an agent, drafts).
+Footer shows v<apps/web package.json version>+<short commit> (SemVer build metadata; version.ts, vite.config.ts).
+Next step: the user tests the panel on the funnel (test/findings-synthetic.log); then push main. Later: common modules (AoE,
+Swiftcast, role actions, interrupts, positionals, overheal), 23 cancels, cooldown opportunities from the first possible use.
 v1.4.0 waits until the plan is done.
 Later versions: mobile 1.5, motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).

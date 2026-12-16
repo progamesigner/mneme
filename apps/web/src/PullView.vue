@@ -12,6 +12,7 @@ import EventList from "./pull/EventList.vue";
 import FightRail from "./pull/FightRail.vue";
 import GaugePanel from "./pull/GaugePanel.vue";
 import JobChecksPanel from "./pull/JobChecksPanel.vue";
+import JobFindingsPanel from "./pull/JobFindingsPanel.vue";
 import MembersTable from "./pull/MembersTable.vue";
 import PersonHeader from "./pull/PersonHeader.vue";
 import PullHeader from "./pull/PullHeader.vue";
@@ -161,6 +162,7 @@ const canSplit = computed(
       />
       <div v-if="analysis" class="panels">
         <!-- Tables that need width span both columns; the two short panels share a row. -->
+        <JobFindingsPanel :analysis="analysis" class="wide" />
         <RotationPanel :analysis="analysis" class="wide" />
         <BurstPanel :analysis="analysis" class="wide" />
         <JobChecksPanel :analysis="analysis" class="wide" />
