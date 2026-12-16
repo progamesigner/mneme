@@ -76,19 +76,16 @@ const overlap = (spans: readonly Span[], from: number, to: number) =>
     0,
   );
 
-// Burst statuses (xivanalysis buff windows, burst-data.ts) against the party buff windows the player had: unions of
-// party buff spans, never counting a buff against its own group (Litany with Litany, either Embolden id).
-// Undefined below level 100, where some burst actions are not learned yet.
-export function burstCheck(
-  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
+// Per burst status of the player's job: the party buff windows it is checked against (others' groups only), those
+// counted (not dead in them, not starting in the last LATE_MS) and the status's own spans.
+function statusWindows(
+  row: Pick<ReportRow, "abbreviation" | "effects" | "skills">,
   durationMs: number,
   dead: readonly Span[],
-): BurstCheck | undefined {
-  if (row.level !== undefined && row.level < 100) return undefined;
+) {
   const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
   const byId = new Map(row.effects.map((e) => [e.effectId, e]));
-  let skipped = 0;
-  const statuses = (burstByJob.get(row.abbreviation) ?? []).map((id) => {
+  return (burstByJob.get(row.abbreviation) ?? []).map((id) => {
     const group = partyBuffs.get(id);
     const others = party.filter((e) => partyBuffs.get(e.effectId) !== group);
     const windows = mergeSpans(
@@ -99,7 +96,6 @@ export function burstCheck(
       ([from, to]) =>
         from < durationMs - LATE_MS && overlap(dead, from, to) === 0,
     );
-    skipped = Math.max(skipped, windows.length - counted.length);
     const info = burstNames.get(id);
     const casts = row.skills.find(
       (s) => !s.pet && info?.actionId && s.actionId === info.actionId,
@@ -115,23 +111,50 @@ export function burstCheck(
           [],
         )
       : (byId.get(id)?.spans ?? []);
-    return Object.freeze({
-      effectId: id,
-      name: byId.get(id)?.name ?? burstNames.get(id)?.name ?? String(id),
+    return {
+      id,
+      name: byId.get(id)?.name ?? info?.name ?? String(id),
       actionId: info?.actionId ?? 0,
       fromCasts,
-      uses: own.length,
-      windows: counted.length,
+      others,
+      windows,
+      counted,
+      own,
+    };
+  });
+}
+
+// Burst statuses (xivanalysis buff windows, burst-data.ts) against the party buff windows the player had: unions of
+// party buff spans, never counting a buff against its own group (Litany with Litany, either Embolden id).
+// Undefined below level 100, where some burst actions are not learned yet.
+export function burstCheck(
+  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
+  durationMs: number,
+  dead: readonly Span[],
+): BurstCheck | undefined {
+  if (row.level !== undefined && row.level < 100) return undefined;
+  const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
+  const byId = new Map(row.effects.map((e) => [e.effectId, e]));
+  let skipped = 0;
+  const statuses = statusWindows(row, durationMs, dead).map((w) => {
+    skipped = Math.max(skipped, w.windows.length - w.counted.length);
+    return Object.freeze({
+      effectId: w.id,
+      name: w.name,
+      actionId: w.actionId,
+      fromCasts: w.fromCasts,
+      uses: w.own.length,
+      windows: w.counted.length,
       missed: Object.freeze(
-        counted
-          .filter(([from, to]) => overlap(own, from, to) === 0)
+        w.counted
+          .filter(([from, to]) => overlap(w.own, from, to) === 0)
           .map(([fromMs, toMs]) =>
             Object.freeze({
               fromMs,
               toMs,
               names: Object.freeze([
                 ...new Set(
-                  others
+                  w.others
                     .filter((e) => overlap(e.spans, fromMs, toMs) > 0)
                     .map((e) => e.name),
                 ),
@@ -171,5 +194,72 @@ export function burstCheck(
     statuses: Object.freeze(statuses),
     potions: Object.freeze(potions),
     skipped,
+  });
+}
+
+// A burst status started this long after its party buff window opened is shown as late (it still counts as met).
+export const LATE_START_MS = 5000;
+// A missed window names the next use when it comes this soon after the window.
+export const NEXT_USE_MS = 30000;
+
+export type BurstCell = Readonly<
+  | { kind: "hit"; atMs: number }
+  | { kind: "late"; atMs: number; lateMs: number }
+  | { kind: "miss"; atMs: number | undefined }
+  | { kind: "none" }
+>;
+
+// The burst table: one row per party buff window (the counted windows of all statuses, merged where they overlap)
+// and per status whether it was up then; the potion column marks a potion overlapping the row.
+export function burstRows(
+  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
+  durationMs: number,
+  dead: readonly Span[],
+) {
+  if (row.level !== undefined && row.level < 100) return undefined;
+  const list = statusWindows(row, durationMs, dead);
+  const potions =
+    row.effects.find((e) => e.effectId === MEDICATED)?.spans ?? [];
+  const merged = mergeSpans(
+    list.flatMap((w) => w.counted),
+    [],
+  );
+  const cell = (w: (typeof list)[number], from: number, to: number) => {
+    const own = w.counted.find(([a, b]) => a < to && b > from);
+    if (!own) return Object.freeze({ kind: "none" as const });
+    const [wFrom, wTo] = own;
+    const used = w.own.find(([a, b]) => a < wTo && b > wFrom);
+    if (used === undefined) {
+      const next = w.own.find(([a]) => a >= wFrom && a <= wTo + NEXT_USE_MS);
+      return Object.freeze({ kind: "miss" as const, atMs: next?.[0] });
+    }
+    const lateMs = used[0] - wFrom;
+    return Object.freeze(
+      lateMs > LATE_START_MS
+        ? { kind: "late" as const, atMs: used[0], lateMs }
+        : { kind: "hit" as const, atMs: used[0] },
+    );
+  };
+  return Object.freeze({
+    statuses: Object.freeze(
+      list.map((w) =>
+        Object.freeze({ effectId: w.id, name: w.name, actionId: w.actionId }),
+      ),
+    ),
+    rows: Object.freeze(
+      merged.map(([fromMs, toMs]) => {
+        const potion = potions.find(([a, b]) => a < toMs && b > fromMs);
+        return Object.freeze({
+          fromMs,
+          toMs,
+          cells: Object.freeze(list.map((w) => cell(w, fromMs, toMs))),
+          potion: Object.freeze(
+            potion
+              ? { kind: "hit" as const, atMs: potion[0] }
+              : { kind: "none" as const },
+          ),
+        });
+      }),
+    ),
   });
 }

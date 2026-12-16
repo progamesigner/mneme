@@ -81,3 +81,14 @@ export function fightTrends<W extends Pull>(
   }
   return trends;
 }
+
+// The fights as seen from one file: only that file's pulls (keeping their numbers), and only fights left with one.
+export function onlyFile<
+  F extends { pulls: readonly { window: { file: number } }[] },
+>(fights: readonly F[], file: number | undefined): readonly F[] {
+  if (file === undefined) return fights;
+  return fights.flatMap((f) => {
+    const pulls = f.pulls.filter((p) => p.window.file === file);
+    return pulls.length ? [Object.freeze({ ...f, pulls })] : [];
+  });
+}

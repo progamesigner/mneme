@@ -159,3 +159,45 @@ test("a burst status that goes on the enemy is taken from the action's casts", (
     },
   ]);
 });
+
+test("burst rows line up each party buff window with every burst status and the potion", async () => {
+  const { burstRows } = await import("./burst");
+  const table = burstRows(
+    row("DRG", [
+      e(1864, "LC", [
+        [10000, 30000],
+        [145000, 165000],
+      ]),
+      e(786, "BL", [[12000, 32000]]),
+      e(1878, "Div", [
+        [20000, 40000],
+        [130000, 150000],
+      ]),
+      e(49, "Medicated", [[8000, 38000]]),
+    ]),
+    300000,
+    [],
+  );
+  expect(table?.statuses.map((s) => s.effectId)).toEqual([786, 1864]);
+  expect(table?.rows).toEqual([
+    {
+      fromMs: 12000,
+      toMs: 40000,
+      cells: [
+        { kind: "hit", atMs: 12000 },
+        { kind: "hit", atMs: 10000 },
+      ],
+      potion: { kind: "hit", atMs: 8000 },
+    },
+    {
+      fromMs: 130000,
+      toMs: 150000,
+      cells: [
+        { kind: "miss", atMs: undefined },
+        { kind: "late", atMs: 145000, lateMs: 15000 },
+      ],
+      potion: { kind: "none" },
+    },
+  ]);
+  expect(burstRows(row("DRG", [], 90), 300000, [])).toBeUndefined();
+});

@@ -102,3 +102,32 @@ test("the fight list keeps single pulls and pulls without a zone or target, orde
   expect([fights[0]?.bestWipe, fights[0]?.firstClear]).toEqual([0.5, 2]);
   expect(fights[2]?.target).toBe("");
 });
+
+test("a fight list narrowed to one file keeps only that file's pulls and drops empty fights", async () => {
+  const { onlyFile } = await import("./trends");
+  const pull = (file: number, number: number) => ({
+    window: { file },
+    number,
+    remaining: 0,
+  });
+  const fights = [
+    {
+      zone: undefined,
+      target: "a",
+      bestWipe: undefined,
+      firstClear: undefined,
+      pulls: [pull(0, 1), pull(1, 2)],
+    },
+    {
+      zone: undefined,
+      target: "b",
+      bestWipe: undefined,
+      firstClear: undefined,
+      pulls: [pull(0, 1)],
+    },
+  ];
+  const one = onlyFile(fights, 1);
+  expect(one.map((f) => f.target)).toEqual(["a"]);
+  expect(one[0]?.pulls.map((p) => p.number)).toEqual([2]);
+  expect(onlyFile(fights, undefined)).toBe(fights);
+});

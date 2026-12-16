@@ -50,3 +50,9 @@ export function supportOf(
     missing: Object.freeze(missing),
   });
 }
+
+// Game versions offered in the file table: the verified ones; anything else is "other" and stays unverified.
+export const VERSIONS = Object.freeze([
+  ...new Set(VERIFIED.map((v) => v.version)),
+]);
+export const OTHER_VERSION = "other";

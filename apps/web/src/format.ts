@@ -5,7 +5,7 @@ import type { SkillRow } from "./report";
 
 // Number, time and name formats shared by the views; they follow the shown language.
 export function useFormat() {
-  const { t, locale } = useI18n();
+  const { t, te, locale } = useI18n();
   const formats = computed(() => ({
     number: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
     clock: new Intl.DateTimeFormat(locale.value, {
@@ -18,10 +18,24 @@ export function useFormat() {
       month: "long",
       day: "numeric",
     }),
+    when: new Intl.DateTimeFormat(locale.value, {
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }),
+    compact: new Intl.NumberFormat(locale.value, {
+      notation: "compact",
+      maximumSignificantDigits: 3,
+    }),
   }));
   const number = (n: number) => formats.value.number.format(n);
   const clock = (ms: number) => formats.value.clock.format(ms);
   const day = (ms: number) => formats.value.day.format(ms);
+  const when = (ms: number) => formats.value.when.format(ms);
+  // Large totals (damage taken, healing) in three significant digits: 2.41M.
+  const compact = (n: number) => formats.value.compact.format(n);
   const list = (items: readonly string[]) => items.join(t("listSep"));
   // Action names in the shown language; the logged name until that language's names arrive or when one is missing.
   const skillName = (id: number, logged: string) =>
@@ -50,10 +64,19 @@ export function useFormat() {
         : t("recast.base", { s: k.recastMs / 1000 });
   const job = (abbreviation: string) =>
     abbreviation === "unknown" ? t("unknownJob") : abbreviation;
+  // The job's full name in the shown language; the abbreviation when the table has none.
+  const jobName = (abbreviation: string) =>
+    abbreviation === "unknown"
+      ? t("unknownJob")
+      : te(`jobName.${abbreviation}`)
+        ? t(`jobName.${abbreviation}`)
+        : abbreviation;
   return {
     number,
     clock,
     day,
+    when,
+    compact,
     list,
     skillName,
     percent,
@@ -66,5 +89,6 @@ export function useFormat() {
     kindText,
     recastText,
     job,
+    jobName,
   };
 }

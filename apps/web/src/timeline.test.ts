@@ -27,3 +27,17 @@ test("HP steps clip lines before the range and HP above the maximum", () => {
     [1, 0],
   ]);
 });
+
+test("axis ticks use the smallest round step that keeps at most the given count", async () => {
+  const { axisTicks } = await import("./timeline");
+  expect(axisTicks(522000, 10)).toEqual([
+    0, 60000, 120000, 180000, 240000, 300000, 360000, 420000, 480000,
+  ]);
+  expect(axisTicks(90000, 8)).toEqual([
+    0, 15000, 30000, 45000, 60000, 75000, 90000,
+  ]);
+  expect(axisTicks(649000, 6)).toEqual([
+    0, 120000, 240000, 360000, 480000, 600000,
+  ]);
+  expect(axisTicks(0, 6)).toEqual([0]);
+});
