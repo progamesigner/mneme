@@ -21,6 +21,7 @@ import {
   mergeCasts,
   panRange,
   rangeStats,
+  rankMoves,
   timelineGaps,
   windowPhases,
   zoomRange,
@@ -281,6 +282,7 @@ const touchMove = (event: PointerEvent) => {
       gesture = { kind: "select" };
     }
   }
+  if (gesture.kind !== "idle") dragging.value = true;
   if (gesture.kind === "pan" && box && box.width > 0) {
     range.value = panRange(
       gesture.base,
@@ -310,6 +312,7 @@ const touchUp = (event: PointerEvent) => {
   }
   // After a pinch the remaining finger does nothing until all are lifted.
   gesture = fingers.size ? { kind: "idle" } : undefined;
+  if (!fingers.size) dragging.value = false;
 };
 const down = (event: PointerEvent) => {
   if (event.pointerType === "touch") return touchDown(event);
@@ -317,6 +320,7 @@ const down = (event: PointerEvent) => {
   const box = area.value?.getBoundingClientRect();
   if (!box || event.clientX < box.left) return;
   anchor = msAt(event);
+  dragging.value = true;
   (event.currentTarget as Element).setPointerCapture(event.pointerId);
 };
 const move = (event: PointerEvent) => {
@@ -333,6 +337,7 @@ const up = (event: PointerEvent) => {
   if (anchor === undefined) return;
   move(event);
   anchor = undefined;
+  dragging.value = false;
   if (range.value && range.value[1] - range.value[0] < span.value / 200)
     range.value = undefined;
 };
@@ -440,6 +445,23 @@ const stats = computed(() => {
   const s = props.window.series;
   if (s === undefined || range.value === undefined) return undefined;
   return rangeStats(s, span.value, range.value[0], range.value[1]);
+});
+// True while a drag, pan or pinch is reshaping the range; rank moves wait for it to settle.
+const dragging = ref(false);
+// Rank changes since the previous settled range, and a count that replays the mark's fade for each settle.
+const moves = shallowRef<ReadonlyMap<number, number>>(new Map());
+const settles = ref(0);
+let lastOrder: number[] | undefined;
+watch([stats, dragging], ([s, busy]) => {
+  // Marks from the last range would sit beside numbers that are changing: clear them while dragging.
+  if (busy) {
+    moves.value = new Map();
+    return;
+  }
+  const order = s?.rows.map((r) => r.player);
+  moves.value = order && lastOrder ? rankMoves(lastOrder, order) : new Map();
+  lastOrder = order;
+  settles.value++;
 });
 const abbreviationOf = (player: number) =>
   props.window.rows.find((r) => r.player === player)?.abbreviation ?? "unknown";
@@ -1013,6 +1035,26 @@ const plotTitle = computed(() =>
                     :size="20"
                   />
                   {{ label(r.player) }}
+                  <small
+                    v-if="moves.get(r.player)"
+                    :key="settles"
+                    class="move"
+                    :class="(moves.get(r.player) ?? 0) > 0 ? 'up' : 'down'"
+                    ><span aria-hidden="true"
+                      >{{ (moves.get(r.player) ?? 0) > 0 ? "↑" : "↓" }}{{
+                        Math.abs(moves.get(r.player) ?? 0)
+                      }}</span
+                    ><span class="visually-hidden">{{
+                      t(
+                        (moves.get(r.player) ?? 0) > 0
+                          ? "timeline.rankUp"
+                          : "timeline.rankDown",
+                        {
+                          n: Math.abs(moves.get(r.player) ?? 0),
+                        },
+                      )
+                    }}</span></small
+                  >
                 </span>
               </th>
               <td class="num"><b>{{ number(r.dps) }}</b></td>
@@ -1396,6 +1438,24 @@ h2:focus {
 }
 .last {
   color: var(--muted);
+}
+/* A member's rank change since the last settled range; with motion its tint fades in once. */
+.move {
+  font-weight: 700;
+  &.up {
+    color: var(--good);
+  }
+  &.down {
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    animation: move-in var(--motion-base) var(--ease-out);
+  }
+}
+@keyframes move-in {
+  from {
+    opacity: 0;
+  }
 }
 .stats {
   display: grid;

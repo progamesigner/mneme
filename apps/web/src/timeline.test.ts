@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { RecapReport } from "./report";
-import { hpSteps, isTap, panRange, zoomRange } from "./timeline";
+import { hpSteps, isTap, panRange, rankMoves, zoomRange } from "./timeline";
 
 const entry = (offsetMs: number, hp?: number, maxHp = 100) =>
   ({ offsetMs, hp, maxHp }) as unknown as RecapReport;
@@ -74,4 +74,15 @@ test("a tap is a short touch that barely moved", () => {
   expect(isTap(2, 3, 120)).toBe(true);
   expect(isTap(12, 0, 120)).toBe(false);
   expect(isTap(0, 0, 700)).toBe(false);
+});
+
+test("rankMoves gives each moved player's places up (positive) or down", () => {
+  expect([...rankMoves([1, 2, 3], [3, 1, 2])]).toEqual([
+    [3, 2],
+    [1, -1],
+    [2, -1],
+  ]);
+  expect(rankMoves([1, 2, 3], [1, 2, 3]).size).toBe(0);
+  // A player only in one order has no move.
+  expect([...rankMoves([1, 2], [3, 2, 1])]).toEqual([[1, -2]]);
 });

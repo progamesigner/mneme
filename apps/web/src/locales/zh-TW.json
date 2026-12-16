@@ -405,6 +405,8 @@
     "legendHp": "白線是 Boss 的 HP（0–100%）。",
     "cursorLabel": "時間游標（方向鍵移動，Shift 一次 10 秒；[ 和 ] 設定區間起點與終點）",
     "returnTo": "回到剛才的位置",
+    "rankUp": "名次上升 {n}",
+    "rankDown": "名次下降 {n}",
     "noCursor": "未放置游標",
     "plotTitle": "{who}的每秒傷害",
     "deathMarker": "{player} 在 {at} 死亡，查看死前經過",

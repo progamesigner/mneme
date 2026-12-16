@@ -33,6 +33,21 @@ export function mergeCasts(casts: readonly EnemyCast[], withinMs = 500) {
   return groups.map((g) => Object.freeze(g));
 }
 
+// How far each player moved in a ranking between two orders (player numbers, best first): positive is up.
+// Players missing from either order, and those in the same place, are left out.
+export function rankMoves(
+  before: readonly number[],
+  after: readonly number[],
+): ReadonlyMap<number, number> {
+  const was = new Map(before.map((p, i) => [p, i]));
+  const moves = new Map<number, number>();
+  after.forEach((p, i) => {
+    const old = was.get(p);
+    if (old !== undefined && old !== i) moves.set(p, old - i);
+  });
+  return moves;
+}
+
 // Damage per player between two bucket edges [from, to), with DPS over the range's own length; the last bucket
 // may be cut short by the window end, so the length is capped at durationMs. Most damage first, then player number.
 export function rangeStats(
