@@ -22,10 +22,15 @@ const death = (player: number, afterEnd = false) =>
 const raid = (offsetMs: number, unmitigated: boolean) =>
   ({ offsetMs, unmitigated }) as unknown as RaidwideReport;
 
-test("GCD uptime is the rolling share of the span between the first and last GCD", () => {
+test("GCD uptime is the rolling share of the active time between the first and last GCD", () => {
   expect(gcdUptime(undefined)).toBeUndefined();
-  expect(gcdUptime({ idleMs: 0, spanMs: 0 } as never)).toBeUndefined();
-  expect(gcdUptime({ idleMs: 5000, spanMs: 100000 } as never)).toBe(0.95);
+  expect(
+    gcdUptime({ idleMs: 0, spanMs: 0, activeMs: 0 } as never),
+  ).toBeUndefined();
+  // Downtime and dead time are out of activeMs, as they are out of idleMs.
+  expect(
+    gcdUptime({ idleMs: 5000, spanMs: 130000, activeMs: 100000 } as never),
+  ).toBe(0.95);
 });
 
 test("missed burst windows add up over statuses", () => {

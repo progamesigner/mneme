@@ -8,10 +8,11 @@ import type { FightTrend } from "./trends";
 export const GCD_UPTIME_WARN = 0.95;
 export const MAX_FINDINGS = 4;
 
-// Share of the time between a player's first and last GCD that a GCD was rolling; undefined without two GCDs.
+// Share of the active time between a player's first and last GCD (no downtime, no pairs around a death) that a GCD
+// was rolling; undefined without two GCDs.
 export const gcdUptime = (idle: GcdIdle | undefined) =>
-  idle && idle.spanMs > 0
-    ? Math.max(0, 1 - idle.idleMs / idle.spanMs)
+  idle && idle.activeMs > 0
+    ? Math.max(0, 1 - idle.idleMs / idle.activeMs)
     : undefined;
 
 // Party buff windows a player's burst statuses missed, summed over statuses.

@@ -76,7 +76,8 @@ export type ActionEffect = Source &
 
 export type AddCombatant = Source &
   Readonly<{
-    type: "add-combatant";
+    // 04 RemoveCombatant has the same layout.
+    type: "add-combatant" | "remove-combatant";
     id: string;
     name: string;
     // Job byte as a number; 0 for anything that is not a player job (NPCs, pets).
@@ -179,6 +180,30 @@ export type Targetable = Source &
     checksum: string;
   }>;
 
+// 23 NetworkCancelAbility: a cast bar stopped before it finished; reason is the logged text (for example Cancelled).
+export type Cancel = Source &
+  Readonly<{
+    type: "cancel";
+    sourceId: string;
+    sourceName: string;
+    actionId: number;
+    actionName: string;
+    reason: string;
+    checksum: string;
+  }>;
+
+// 261 CombatantMemory (OverlayPlugin): a combatant's changed properties. Only ModelStatus (decimal) and
+// BNpcNameID (hex) are read; undefined when the line does not carry them.
+export type CombatantMemory = Source &
+  Readonly<{
+    type: "combatant-memory";
+    op: "add" | "change" | "remove";
+    id: string;
+    modelStatus: number | undefined;
+    bNpcNameId: number | undefined;
+    checksum: string;
+  }>;
+
 export type RawEvent = Readonly<{ type: "raw"; record: ActRecord }>;
 
 export type ActEvent =
@@ -193,6 +218,8 @@ export type ActEvent =
   | Director
   | CastStart
   | Targetable
+  | Cancel
+  | CombatantMemory
   | RawEvent;
 
 export type ActEventItem =
@@ -202,6 +229,9 @@ export type ActEventItem =
 const typedKinds = new Set([
   "01",
   "03",
+  "04",
+  "23",
+  "261",
   "11",
   "20",
   "21",
@@ -349,7 +379,10 @@ function interpretPeriodic(record: ActRecord): ActEvent | undefined {
 }
 
 // Field layout: LogGuide line 03 minus type and timestamp (20 fields); only id, name, job, level, owner are read.
-function interpretCombatant(record: ActRecord): ActEvent | undefined {
+function interpretCombatant(
+  record: ActRecord,
+  type: "add-combatant" | "remove-combatant",
+): ActEvent | undefined {
   const { lineNumber, byteOffset, timestamp, fields } = record;
   if (fields.length !== 20) return undefined;
   const [id, name, job, level, owner] = fields as [
@@ -362,7 +395,7 @@ function interpretCombatant(record: ActRecord): ActEvent | undefined {
   if (!hex.test(id) || !/^[0-9A-Fa-f]{1,2}$/.test(job)) return undefined;
   if (owner !== "" && !hex.test(owner)) return undefined;
   return Object.freeze({
-    type: "add-combatant",
+    type,
     lineNumber,
     byteOffset,
     timestamp,
@@ -547,6 +580,62 @@ function interpretTargetable(record: ActRecord): ActEvent | undefined {
   });
 }
 
+function interpretCancel(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  if (fields.length !== 6) return undefined;
+  const [sourceId, sourceName, actionId, actionName, reason, checksum] =
+    fields as [string, string, string, string, string, string];
+  if (!hex.test(sourceId) || !hex.test(actionId)) return undefined;
+  return Object.freeze({
+    type: "cancel",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    sourceId,
+    sourceName,
+    actionId: Number.parseInt(actionId, 16),
+    actionName,
+    reason,
+    checksum,
+  });
+}
+
+const memoryOps = { Add: "add", Change: "change", Remove: "remove" } as const;
+
+// op, id, key/value pairs, checksum.
+function interpretMemory(record: ActRecord): ActEvent | undefined {
+  const { lineNumber, byteOffset, timestamp, fields } = record;
+  const op = memoryOps[fields[0] as keyof typeof memoryOps];
+  const id = fields[1] ?? "";
+  if (op === undefined || !hex.test(id) || fields.length % 2 === 0)
+    return undefined;
+  let modelStatus: number | undefined;
+  let bNpcNameId: number | undefined;
+  for (let i = 2; i < fields.length - 1; i += 2) {
+    const value = fields[i + 1] as string;
+    if (fields[i] === "ModelStatus") {
+      // A 32-bit field: up to ten digits (1073743872 is logged).
+      if (!/^(?:0|[1-9][0-9]{0,9})$/.test(value) || Number(value) > 0xffffffff)
+        return undefined;
+      modelStatus = Number(value);
+    } else if (fields[i] === "BNpcNameID") {
+      if (!hex.test(value)) return undefined;
+      bNpcNameId = Number.parseInt(value, 16);
+    }
+  }
+  return Object.freeze({
+    type: "combatant-memory",
+    lineNumber,
+    byteOffset,
+    timestamp,
+    op,
+    id,
+    modelStatus,
+    bNpcNameId,
+    checksum: fields.at(-1) as string,
+  });
+}
+
 function interpret(record: ActRecord): ActEvent | undefined {
   if (record.kind === "34") return interpretTargetable(record);
   if (record.kind === "33") return interpretDirector(record);
@@ -557,7 +646,11 @@ function interpret(record: ActRecord): ActEvent | undefined {
   if (record.kind === "26" || record.kind === "30") {
     return interpretStatus(record);
   }
-  if (record.kind === "03") return interpretCombatant(record);
+  if (record.kind === "03") return interpretCombatant(record, "add-combatant");
+  if (record.kind === "04")
+    return interpretCombatant(record, "remove-combatant");
+  if (record.kind === "23") return interpretCancel(record);
+  if (record.kind === "261") return interpretMemory(record);
   if (record.kind === "21" || record.kind === "22") {
     return interpretAction(record);
   }

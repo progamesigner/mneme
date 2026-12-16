@@ -191,8 +191,14 @@ export type WindowReport = Readonly<{
   enemyCasts: readonly EnemyCast[];
   // Per merged party buff column, in that order: when any player had it, as [from, to) ms from the window start.
   buffBands: readonly BuffBand[];
-  // When none of the enemies players hit could be targeted (34 lines; downtimeSpans), from the window start.
+  // When none of the enemies players hit could be hit (34, 03, 25, 04 lines; downtimeSpans), from the window start.
   downtime: readonly (readonly [number, number])[];
+  // The downtime spans that are not proven: never-hit enemies (open, by name) could be targeted in them.
+  downtimeLikely: readonly Readonly<{
+    fromMs: number;
+    toMs: number;
+    open: readonly string[];
+  }>[];
   // Enemy actions that hit most members, with the mitigation then (raidwides.ts).
   raidwides: readonly RaidwideReport[];
 }>;
@@ -703,6 +709,16 @@ export function buildReport(
     if (item.progress) progress.set(windowId, item.progress);
     if (item.revives) revives.set(windowId, item.revives);
     const summary = skills.status === "summary" ? skills.summary : undefined;
+    const down =
+      endMs === undefined
+        ? []
+        : downtimeSpans(
+            targetable?.toggles ?? [],
+            targetable?.lifecycle ?? [],
+            progress.get(windowId)?.enemies ?? [],
+            startMs,
+            endMs,
+          );
     const effects = (summary?.rows ?? []).map((row) =>
       effectsOf(uptime, row.actor),
     );
@@ -783,19 +799,22 @@ export function buildReport(
         startMs,
         new Set((summary?.rows ?? []).map((r) => r.actor)),
       ),
-      downtime:
-        endMs === undefined
-          ? Object.freeze([])
-          : Object.freeze(
-              downtimeSpans(
-                targetable?.toggles ?? [],
-                progress.get(windowId)?.enemies ?? [],
-                startMs,
-                endMs,
-              ).map(([a, b]) =>
-                Object.freeze([a - startMs, b - startMs] as const),
-              ),
-            ),
+      downtime: Object.freeze(
+        down.map((d) =>
+          Object.freeze([d.fromMs - startMs, d.toMs - startMs] as const),
+        ),
+      ),
+      downtimeLikely: Object.freeze(
+        down
+          .filter((d) => !d.proven)
+          .map((d) =>
+            Object.freeze({
+              fromMs: d.fromMs - startMs,
+              toMs: d.toMs - startMs,
+              open: d.open,
+            }),
+          ),
+      ),
       enemyCasts: Object.freeze(
         (bars?.bars ?? [])
           .filter((b) => b.sourceId.startsWith("40"))

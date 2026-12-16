@@ -899,6 +899,8 @@ test("gcdIdle sums time past each GCD's lock, skips pairs around a death and lis
     gcds: 8,
     idleMs: 20000,
     spanMs: 51500,
+    // The span minus the skipped 31 → 50 s pair.
+    activeMs: 32500,
     gaps: [{ offsetMs: 11500, idleMs: 18500, long: true }],
     skipped: 1,
     downtimeMs: 0,
@@ -906,6 +908,7 @@ test("gcdIdle sums time past each GCD's lock, skips pairs around a death and lis
   // Downtime 15–25 s takes 10 s out of the 9 → 30 s gap (idle 11.5–30 s).
   expect(gcdIdle(skills, [40000], [[15000, 25000]])).toMatchObject({
     idleMs: 10000,
+    activeMs: 22500,
     gaps: [{ offsetMs: 11500, idleMs: 8500, long: false }],
     downtimeMs: 10000,
   });

@@ -350,8 +350,14 @@ for all 21 jobs; plan, regression case (1211 pull at line 354836, 649.5 s) and w
 The user picked these ports: missing Tinctures (DRG/PCT/SAM/SCH, plus BLM/DNC/RDM/SMN, which the audit missed), DRG/SAM/VPR Buffs
 (DRG also counts bad Life Surge consumers), WAR SurgingTempest. Not started: they wait for the Finding contract.
 User confirmed the architecture, the active-time denominator (full-length figure shown beside it) and decoding 23/04/261.
-Next step: decode 23, 04 and 261 (ModelStatus, BNpcNameID) and add a failing test for the
-downtime that 青龍's 雲蒸龍變 phase (159.4-186.3 s in that pull) should give. v1.4.0 waits until the plan is done.
+Done: decodeActEvents types 04 remove-combatant, 23 cancel, 261 combatant-memory (ModelStatus, BNpcNameID only);
+private/review/run-lifecycle.sh: 0 mismatches and 0 invalid-fields on the three logs at 64 KiB and 4097 B. The fast path does not read them yet.
+ModelStatus = RenderFlags, not targetability (private/review/modelstatus-research.md); 261 stays out of the fast path (user).
+Lifecycle downtime done (targetable.ts: 03/25/04 + 34, pets skipped, proven/likely): run-downtime.sh and every downstream
+private check (web, rotation, combos, procs, BLM, MNK, DRK) give 0 mismatches at 64 KiB and 4097 B; 青龍 pull 9: 66.0-93.1, 153.5-186.3 s.
+Next step: shared active-time denominator. Failing test first: GCD uptime (team.ts, 1 - idle/span) must leave downtime and dead
+spans out of the span as gcdIdle already does for idle; then cooldown opportunities, 23 cancels, Finding contract, job analysis.
+v1.4.0 waits until the plan is done.
 Later versions: mobile 1.5, motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr

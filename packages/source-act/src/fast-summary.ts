@@ -46,7 +46,7 @@ const PERIODIC_FIELDS = 29;
 const STATUS_FIELDS = 11;
 
 // summaryKinds plus the status lines (26, 30) that uptime reads, the deaths (25) with their DoT/HoT ticks (24) and the
-// director lines (33) that outcomes read, the cast bar lines (20) and the targetable lines (34).
+// director lines (33) that outcomes read, the cast bar lines (20), the targetable lines (34) and enemy removals (04).
 export const reportKinds: ReadonlySet<string> = new Set([
   ...summaryKinds,
   "24",
@@ -56,6 +56,7 @@ export const reportKinds: ReadonlySet<string> = new Set([
   "33",
   "20",
   "34",
+  "04",
 ]);
 
 export type DeathItem = Readonly<{ type: "death"; death: PlayerDeath }>;
@@ -272,12 +273,16 @@ function* inputs(
       const { event } = item;
       if (event.type === "raw") continue;
       remember(event.timestamp);
-      if (event.type === "add-combatant") {
+      if (event.type === "remove-combatant") {
+        targets.enemy(event, scanner.window?.lineNumber);
+      } else if (event.type === "add-combatant") {
+        targets.enemy(event, scanner.window?.lineNumber);
         shares.job(Number.parseInt(event.id, 16), event.jobId);
         out.push(Object.freeze({ type: "combatant", event }));
         const name = playerName(event);
         if (name) stream.push(Object.freeze({ type: "name", name }));
       } else if (event.type === "death") {
+        targets.enemy(event, scanner.window?.lineNumber);
         revives.death(Number.parseInt(event.targetId, 16));
         const death = deaths.observe(event, scanner.window);
         if (death) stream.push(Object.freeze({ type: "death", death }));

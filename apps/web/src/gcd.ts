@@ -79,6 +79,8 @@ export type GcdIdle = Readonly<{
   idleMs: number;
   // From the first to the last GCD.
   spanMs: number;
+  // The span without pairs skipped for a death and without downtime: the denominator of GCD uptime.
+  activeMs: number;
   // Gaps of at least GAP_LIST_MS, in time order.
   gaps: readonly GcdGap[];
   // Pairs with a death of the player between them; not counted.
@@ -109,6 +111,7 @@ export function gcdIdle(
   let idleMs = 0;
   let skipped = 0;
   let downtimeMs = 0;
+  let activeMs = 0;
   const gaps: GcdGap[] = [];
   for (let i = 1; i < casts.length; i++) {
     const [from, lock] = casts[i - 1] as readonly [number, number];
@@ -117,6 +120,10 @@ export function gcdIdle(
       skipped++;
       continue;
     }
+    activeMs += outside(from, to, downtime).reduce(
+      (sum, [a, b]) => sum + b - a,
+      0,
+    );
     const raw = Math.max(0, to - from - lock);
     const idle =
       raw === 0
@@ -140,6 +147,7 @@ export function gcdIdle(
     gcds: casts.length,
     idleMs,
     spanMs: (casts.at(-1)?.[0] ?? 0) - (casts[0]?.[0] ?? 0),
+    activeMs,
     gaps: Object.freeze(gaps),
     skipped,
     downtimeMs,

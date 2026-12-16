@@ -6,10 +6,12 @@ const knownKinds = new Set([
   "00",
   "01",
   "03",
+  "04",
   "11",
   "20",
   "21",
   "22",
+  "23",
   "24",
   "25",
   "26",
@@ -17,6 +19,7 @@ const knownKinds = new Set([
   "33",
   "34",
   "260",
+  "261",
 ]);
 
 // Time part of zod's iso.datetime({ offset: true }); the date part is the first 10 characters.

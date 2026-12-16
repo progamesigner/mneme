@@ -209,7 +209,9 @@ function line(r: Random, second: number): string {
     const job = r.pick(["0", "13", "18", "2B", "2C", "7F"]);
     // The name follows the job, so names change without another draw; "" is skipped.
     const name = job === "0" ? "" : job === "2B" || job === "13" ? "名" : "N";
-    return `03|${at}|${id}|${name}|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
+    // Job 7F lines are 04 removals (same layout), which downtime reads for enemies; no extra draw.
+    const kind = job === "7F" ? "04" : "03";
+    return `${kind}|${at}|${id}|${name}|${job}|64|0000|FBF|W|0|0|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
   }
   if (kind < 0.26) {
     const ids = Array.from({ length: r.int(5) }, () =>
@@ -376,6 +378,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let petCasts = 0;
   let barCount = 0;
   let toggles = 0;
+  const lifecycle = { add: 0, death: 0, remove: 0 };
   let nameRows = 0;
   let revived = 0;
   let credited = 0;
@@ -397,7 +400,10 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
     for (const o of expected.outcomes) decided[o.outcome]++;
     progressed += expected.progress.length;
     for (const w of expected.bars) barCount += w.bars.length;
-    for (const w of expected.targetable) toggles += w.toggles.length;
+    for (const w of expected.targetable) {
+      toggles += w.toggles.length;
+      for (const e of w.lifecycle) lifecycle[e.kind]++;
+    }
     nameRows += expected.names.length;
     for (const w of expected.revives)
       for (const v of w.revives) {
@@ -453,6 +459,9 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   // 20 lines always go through the decoder, so a few windows with bars cover the routing.
   expect(barCount).toBeGreaterThan(10);
   expect(toggles).toBeGreaterThan(10);
+  // Enemy deaths rarely land in closed windows here; targetable.test.ts covers them through summarizeLog.
+  expect(lifecycle.add).toBeGreaterThan(10);
+  expect(lifecycle.remove).toBeGreaterThan(0);
   expect(nameRows).toBeGreaterThan(100);
   expect(revived).toBeGreaterThan(20);
   expect(credited).toBeGreaterThan(10);

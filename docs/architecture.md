@@ -855,6 +855,31 @@
 5. 呈現層：個人頁列出職業的目標清單與達成率，按嚴重度與影響排序的具體建議，次要問題可以切換顯示；每條建議都附時間、依據、影響、下次怎麼做，
    並能跳回時間軸。時間軸要補完整技能順序、GCD 延遲明細、23 取消、資源與狀態軌道、技能圖示與局部放大。現有 playerAdvice（死亡、空轉、傷害冷卻）併入 Finding。
 
+已完成（事實層第一步）：decodeActEvents 解碼 04（remove-combatant，與 03 同格式）、23（cancel：來源、十六進位技能編號、名稱、紀錄的原因）
+與 261（combatant-memory：Add／Change／Remove、id，只讀 ModelStatus（十進位，32 位元，紀錄裡有 1073743872）與 BNpcNameID（十六進位））；
+三種不再算未知種類。驗證：private/lifecycle-expect.py（自己的切欄與規則）與 lifecycle-check.mjs（private/review/run-lifecycle.sh）：
+三份紀錄 64 KiB 與 4097 B 都 0 筆不一致、0 個 invalid-fields（07：307／452026／3214 行，10：599／43894／1629，11：653／33122／788，依 23／261／04）；
+改壞一列報 1 筆。快速路徑還沒有讀這三種紀錄。
+
+- ModelStatus（查證：private/review/modelstatus-research.md）：是遊戲物件的 RenderFlags（0x118，FFXIVClientStructs；OverlayPlugin 稱 0 可見、2048 未載入、16384 隱藏），
+  只表示模型與名牌有沒有畫，不代表可選取。OverlayPlugin 自己算的 IsTargetable 與 ObjectStatus 不寫進 261。三份紀錄約 68,000 下玩家命中，目標的 ModelStatus 全是 0；
+  沒有命中落在敵人 25 之後或最後一次 34 為 00 時；有 17 下落在 04 之後（07 的 TEA 大量移除後又加回）。BNpcNameID 在 1211 的 335 次變化都在 44 HP 的輔助物件上，
+  雲蒸龍變是輔助物件 4000ABD8 詠唱的，不是青龍 4000ABBA。
+- 停機規則候選（研究結果，尚未實作）：被打過的敵人都「尚未出現（03／Add 之前）、已死（25）、已移除（04 且之後沒有加回）或最後的 34 是 00」時算停機。
+  青龍那場得到 66.0–93.1 與 153.5–186.3 秒，所有 21 場青龍都有約 32.7 秒的第二段；三份紀錄 82 個視窗內都沒有命中落在這些區段裡。
+  被打過的敵人之外，凡是曾經 34 = 01 的敵人也都不在時標「已證實」，否則標「可能」（例：07 的英雄的掠影、后型自走人偶可選取卻沒人打）。
+  ModelStatus 只把區段開頭提早約 0.8 秒，所以停機不需要 261。
+- 停機（已實作）：targetableTracker 另收 40 開頭的 03（出現）、25（死亡）、04（移除；之後同一 id 又有 03 的不算）；03／04 帶主人的 40 id 是玩家寵物
+  （卡邦庫爾、小仙女），從那一行起 34 與生命週期都略過。downtimeSpans：被打過的敵人都「還沒出現、已死、已移除或最後的 34 是 00」時算停機，
+  同一毫秒的行一起套用；區段內若有沒人打過、但曾經 34 = 01 的敵人可被選取，標「可能」並列名稱（WindowReport.downtimeLikely），否則已證實。
+  快速路徑解碼 04，03 與 25 原本就經過解碼器；23 等取消分析用到時再接；261 不進快速路徑（使用者決定）。
+  驗證：private/downtime-expect.py（自己的規則與寵物判斷）與 downtime-check.mjs（private/review/run-downtime.sh），三份紀錄 64 KiB 與 4097 B
+  都 0 筆不一致：07／10／11 為 22／22／18 段、218.8／636.9／537.5 秒，全部已證實（先前標「可能」的都是寵物）；改壞一列報 1 筆。
+  青龍第 9 場得到 66.0–93.1 與 153.5–186.3 秒。下游比對（gcd-idle、cooldown、defensive、rotation、combos、procs、BLM、MNK、DRK）改讀新停機後都 0 筆不一致；
+  各 runner 改用 $TMPDIR，不再讀 /tmp 裡舊規則的停機檔。運轉率的分母（第一個到最後一個 GCD）還沒有扣停機，留給共用分母那一步。
+- 瀏覽器檢查（使用者在 garchomp 開的分頁，1211 第 8 次通關，舊版 dist）：頁面各區都有內容。可疑數字列入回歸線索：WHM DoT 27.1%、BLM DoT 69.5%、
+  WAR 猛攻「轉好後閒置 307.5 秒」、RPR「靈魂有 20 的使用找不到來源」、PLD 戰逃少 6 GCD。
+
 工作順序：(1) 統計正確（停機模型、23 取消、共用分母、冷卻機會），以回歸案例為驗收；(2) Finding 契約、建議排序與介面；
 (3) PLD、BLM 照上面的案例完成；(4) 其他有 100 級實際紀錄的職業（MCH、SGE、RPR、WHM、SAM、DRG、WAR、RDM），
 再做只有合成資料的職業（GNB、DRK、MNK、NIN、PCT、SMN、VPR、AST、DNC、BRD、SCH）。
