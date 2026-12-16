@@ -31,6 +31,8 @@ export type WorkerMessage =
       type: "error";
       file: number;
       message: string;
+      // A RangeError: an allocation failed, so reading fewer files at once may help.
+      memory: boolean;
       players: [number, number][];
     };
 
@@ -118,6 +120,7 @@ export function readBatch<F extends BatchFile>(
         type: "error",
         file: index,
         message: String(error),
+        memory: error instanceof RangeError,
         players: kept,
       });
     }

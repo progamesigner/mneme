@@ -38,6 +38,7 @@ import { type FightTrend, listFights } from "./trends";
 import BrandMark from "./ui/BrandMark.vue";
 import ProgressRing from "./ui/ProgressRing.vue";
 import { APP_VERSION } from "./version";
+import { markLost, SILENCE_MS, watchdog } from "./worker-watch";
 
 const { t, locale } = useI18n();
 const { remaining } = useFormat();
@@ -163,9 +164,20 @@ const patch = (index: number, change: Partial<Entry>) => {
     i === index ? Object.freeze({ ...e, ...change }) : e,
   );
 };
+let dog: ReturnType<typeof watchdog> | undefined;
 function stop() {
+  dog?.stop();
+  dog = undefined;
   worker?.terminate();
   worker = undefined;
+}
+// The worker died, failed to send, or went silent: the file being read fails, the rest goes on in a new one.
+function lost() {
+  if (entries.value.some((e) => e.state === "reading" && e.report))
+    players = partialPlayers;
+  entries.value = markLost(entries.value, "lost");
+  stop();
+  pump();
 }
 // Starts a worker for the waiting files; files added meanwhile wait for the next run.
 function pump() {
@@ -180,8 +192,16 @@ function pump() {
   });
   worker = own;
   patch(first, { state: "reading" });
+  dog = watchdog(SILENCE_MS, lost);
+  const died = (event: Event) => {
+    event.preventDefault();
+    if (worker === own) lost();
+  };
+  own.addEventListener("error", died);
+  own.addEventListener("messageerror", died);
   own.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
     if (worker !== own) return;
+    dog?.kick();
     const index = batch[data.file] as number;
     if (data.type === "progress") return patch(index, { read: data.bytes });
     if (data.type === "partial") {
@@ -191,7 +211,11 @@ function pump() {
     }
     if (data.type === "error") {
       players = data.players;
-      patch(index, { state: "error", failure: data.message });
+      patch(index, {
+        state: "error",
+        failure: data.message,
+        failureKind: data.memory ? "memory" : undefined,
+      });
     } else {
       players = data.players;
       patch(index, {
@@ -247,6 +271,7 @@ function open(list: FileList | null | undefined) {
         report: undefined,
         partial: false,
         failure: undefined,
+        failureKind: undefined,
         region: "",
         version: "",
       }),

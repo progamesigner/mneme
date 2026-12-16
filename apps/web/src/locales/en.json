@@ -56,6 +56,8 @@
     "waiting": "Waiting",
     "reading": "Reading {p}% · {n} fight found | Reading {p}% · {n} fights found",
     "error": "Could not read: {reason}",
+    "lost": "The browser stopped reading (it may have run out of memory). Fights already shown from this file are kept. Choose fewer files at once and continue",
+    "memory": "Out of memory, so this file could not be read to the end. Fights already shown are kept. Choose fewer files at once and continue",
     "notAct": "Not an ACT network log; skipped",
     "stopped": "Stopped · {n} fight | Stopped · {n} fights",
     "noPlugin": "ACT log (no plugin version line)",

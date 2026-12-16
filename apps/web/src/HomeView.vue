@@ -78,7 +78,10 @@ const statusText = (e: Entry) => {
       { p: Math.floor((e.read / (e.file.size || 1)) * 100), n },
       n,
     );
-  if (e.state === "error") return t("file.error", { reason: e.failure });
+  if (e.state === "error")
+    return e.failureKind
+      ? t(`file.${e.failureKind}`)
+      : t("file.error", { reason: e.failure });
   if (e.report === undefined) return t("file.notAct");
   if (e.partial) return t("file.stopped", { n }, n);
   return t("file.fights", { n }, n);

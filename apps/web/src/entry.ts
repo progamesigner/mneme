@@ -11,6 +11,8 @@ export type Entry = Readonly<{
   // True while report holds only the windows read so far, and after reading was stopped part way.
   partial: boolean;
   failure: string | undefined;
+  // lost: the worker stopped answering or was killed; memory: it ran out of memory (RangeError).
+  failureKind: "lost" | "memory" | undefined;
   // Manual corrections kept for this visit only; the analysis does not use them yet.
   region: string;
   version: string;

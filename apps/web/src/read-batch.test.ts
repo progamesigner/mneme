@@ -63,3 +63,22 @@ test("a read error before any partial report keeps the numbers the file started 
   const done = messages.find((m) => m.type === "done");
   expect(done?.report?.windows[0]?.rows.map((r) => r.player)).toEqual([1]);
 });
+
+test("a RangeError (allocation failed) is reported as running out of memory", () => {
+  const a = combatant("10000001") + fight(1, "10000001");
+  const messages: WorkerMessage[] = [];
+  const bytes = new TextEncoder().encode(a);
+  readBatch(
+    { files: [{ size: bytes.length }], players: [] },
+    () => {
+      throw new RangeError("Array buffer allocation failed");
+    },
+    (m) => messages.push(m),
+    32,
+  );
+  expect(messages[0]).toMatchObject({ type: "error", memory: true });
+  const other = run([a], 0);
+  expect(other.find((m) => m.type === "error")).toMatchObject({
+    memory: false,
+  });
+});
