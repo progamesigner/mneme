@@ -151,7 +151,7 @@ const meta = computed(() => [
 }
 .ring-text small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
 }
 .text {

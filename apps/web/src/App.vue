@@ -441,6 +441,7 @@ onBeforeUnmount(() => {
         :fights="fights"
         :label="label"
         @select="select"
+        @overview="view = 'session'"
       />
       <p v-else-if="current.status === 'no-skill-data'" class="note">
         {{ t("noSkillData") }}

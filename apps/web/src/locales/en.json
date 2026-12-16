@@ -9,7 +9,8 @@
     "parch": "Parchment",
     "language": "Language",
     "auto": "Browser ({name})",
-    "names": "Character names"
+    "names": "Character names",
+    "open": "Settings"
   },
   "update": {
     "ready": "A new version is available.",
@@ -1609,5 +1610,14 @@
         "next": "Keep the combo going when possible; use a ranged GCD when you must leave melee range. Boss untargetable time is excluded."
       }
     }
+  },
+  "bottom": {
+    "label": "Quick actions",
+    "team": "Team",
+    "pulls": "Pulls",
+    "prev": "Prev",
+    "next": "Next",
+    "members": "Members",
+    "sections": "Sections"
   }
 }

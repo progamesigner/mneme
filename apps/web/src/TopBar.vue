@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { HTML_LANG, LOCALES, type Locale, type LocaleChoice } from "./i18n";
 import type { Scheme } from "./theme";
@@ -17,6 +18,22 @@ const LANGUAGE_NAMES = {
   en: "English",
   ja: "日本語",
 } as const;
+// Narrow screens keep the settings in a popover behind one button; the same element is inline when wide.
+const narrow = matchMedia("(width < 720px)");
+const compact = ref(narrow.matches);
+const panel = ref<HTMLElement>();
+const sync = () => {
+  compact.value = narrow.matches;
+  const el = panel.value;
+  if (!el) return;
+  if (compact.value) el.setAttribute("popover", "auto");
+  else el.removeAttribute("popover");
+};
+onMounted(() => {
+  sync();
+  narrow.addEventListener("change", sync);
+});
+onBeforeUnmount(() => narrow.removeEventListener("change", sync));
 </script>
 
 <template>
@@ -32,8 +49,19 @@ const LANGUAGE_NAMES = {
     </button>
     <span v-else class="home"><BrandMark /></span>
     <slot />
-    <div class="settings">
+    <div class="end">
       <slot name="end" />
+      <button
+        v-if="compact"
+        type="button"
+        class="btn small"
+        popovertarget="settings"
+        aria-controls="settings"
+      >
+        {{ t("settings.open") }}
+      </button>
+    </div>
+    <div id="settings" ref="panel" class="settings">
       <label class="switch">
         <input
           v-model="showNames"
@@ -90,8 +118,8 @@ const LANGUAGE_NAMES = {
   background: var(--panel);
   border-bottom: var(--bw) solid var(--line);
 }
-/* On narrow screens the wrapped bar would cover too much, so it scrolls away with the page. */
-@media (width < 720px) {
+/* On narrow or short screens (a phone on its side) the bar would cover too much, so it scrolls away. */
+@media (width < 720px), (height < 500px) {
   .bar {
     position: static;
   }
@@ -102,12 +130,17 @@ const LANGUAGE_NAMES = {
   min-height: 36px;
   margin-inline-end: 8px;
 }
+.end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
 .settings {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-inline-start: auto;
   color: var(--muted);
   font-size: 13px;
 }
@@ -116,5 +149,29 @@ const LANGUAGE_NAMES = {
   align-items: center;
   gap: 6px;
   min-height: 32px;
+}
+/* The popover form: a panel under the bar's end, one setting per row. */
+.settings[popover] {
+  position: fixed;
+  inset: auto;
+  inset-block-start: 64px;
+  inset-inline-end: 12px;
+  inline-size: min(320px, calc(100dvw - 24px));
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: 16px;
+  border: var(--bw) solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 0.18));
+}
+.settings[popover]:not(:popover-open) {
+  display: none;
+}
+.settings[popover] label:not(.switch) {
+  justify-content: space-between;
 }
 </style>

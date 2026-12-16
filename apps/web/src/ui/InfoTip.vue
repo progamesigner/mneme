@@ -35,8 +35,17 @@ const id = useId();
   border: 1px solid var(--line);
   border-radius: 50%;
   color: var(--muted);
-  font: 700 11px / 1 var(--font);
+  font: 700 12px / 1 var(--font);
   vertical-align: middle;
+  position: relative;
+}
+/* On touch screens the hit area grows to 44 px around the circle without changing its look. */
+@media (pointer: coarse) {
+  .ib::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
 }
 .ib:hover {
   color: var(--text);

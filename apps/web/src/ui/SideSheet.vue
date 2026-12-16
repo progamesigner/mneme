@@ -2,7 +2,12 @@
 import { onMounted, ref, watch } from "vue";
 
 // A modal sheet on the inline end; Escape or a click outside closes it, and focus returns to the opener.
-const props = defineProps<{ open: boolean; labelledby: string }>();
+const props = defineProps<{
+  open: boolean;
+  labelledby: string;
+  // "bottom" slides up from the bottom edge, within thumb reach on phones.
+  edge?: "end" | "bottom";
+}>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const sync = () => {
@@ -28,6 +33,7 @@ const outside = (event: MouseEvent) => {
   <dialog
     ref="dialog"
     class="sheet"
+    :class="`edge-${edge ?? 'end'}`"
     closedby="any"
     :aria-labelledby="labelledby"
     @close="emit('close')"
@@ -53,6 +59,16 @@ const outside = (event: MouseEvent) => {
   color: var(--text);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.sheet.edge-bottom {
+  width: 100vw;
+  height: fit-content;
+  max-height: min(80dvh, 640px);
+  margin: auto 0 0;
+  border-inline-start: 0;
+  border-block-start: var(--bw) solid var(--line);
+  border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .sheet::backdrop {
   background: var(--overlay);

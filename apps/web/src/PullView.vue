@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import DamageTimeline from "./DamageTimeline.vue";
 import { personalAnalysis } from "./personal";
 import AdviceCards from "./pull/AdviceCards.vue";
+import BottomBar from "./pull/BottomBar.vue";
 import BurstPanel from "./pull/BurstPanel.vue";
 import CooldownPanel from "./pull/CooldownPanel.vue";
 import { PULL, type Span } from "./pull/context";
@@ -36,7 +37,7 @@ const props = defineProps<{
   label: (player: number) => string;
 }>();
 const person = defineModel<number | undefined>("person");
-const emit = defineEmits<{ select: [key: string] }>();
+const emit = defineEmits<{ select: [key: string]; overview: [] }>();
 const { t } = useI18n();
 const current = computed(() => props.window);
 const timeline = ref<InstanceType<typeof DamageTimeline>>();
@@ -240,6 +241,15 @@ const canSplit = computed(
         </div>
       </ContentCard>
     </div>
+    <BottomBar
+      :window="current"
+      :fight="fight"
+      :person="person"
+      :label="label"
+      @back="person === undefined ? emit('overview') : closePerson()"
+      @select="emit('select', $event)"
+      @person="openPerson"
+    />
     <DeathSheet
       :index="openDeath"
       @show="showDeath"
@@ -286,13 +296,18 @@ const canSplit = computed(
 .padded {
   padding: 4px 16px 12px;
 }
-/* Narrow screens choose fights and pulls from the bar's selects. */
+/* Narrow screens choose fights in the top bar and move between pulls from the bottom bar. */
 @media (width < 760px) {
   .pull {
     grid-template-columns: minmax(0, 1fr);
+    padding-block-end: calc(56px + env(safe-area-inset-bottom, 0px));
   }
   .rail {
     display: none;
+  }
+  /* Focused elements scroll clear of the fixed bar. */
+  :global(html:has(nav.bottom)) {
+    scroll-padding-block-end: calc(64px + env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

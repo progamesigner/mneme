@@ -428,7 +428,7 @@ h2 {
 }
 .bars small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .bars button.unknown .bar {
   background: var(--muted);
