@@ -115,8 +115,13 @@ export const aoeUsage: JobModule = (input) => {
   if (!actions || (input.row.level ?? 0) < 100)
     return { goals: [], findings: [] };
   const source = `${job.toLowerCase()}/modules/${SOURCES[job]}`;
-  const findings: Finding[] = [];
+  // One finding per action: its short casts as evidence, so a panel lists each skill once.
+  const bad = new Map<
+    number,
+    { times: number[]; maxTargets: number; minTargets: number }
+  >();
   let total = 0;
+  let misses = 0;
   for (const skill of input.row.skills) {
     const minTargets = actions.find(([id]) => id === skill.actionId)?.[1];
     if (skill.pet || minTargets === undefined) continue;
@@ -131,28 +136,44 @@ export const aoeUsage: JobModule = (input) => {
         continue;
       total++;
       if (targets >= minTargets) continue;
-      findings.push({
-        job,
-        key: "common.aoe.usage",
-        severity: "minor",
-        confidence: "verified",
-        fromMs: at,
-        toMs: at,
-        evidence: [at],
-        impact: 0,
-        params: { actionId: skill.actionId, targets, minTargets },
-        source,
-      });
+      misses++;
+      const entry = bad.get(skill.actionId) ?? {
+        times: [],
+        maxTargets: 0,
+        minTargets,
+      };
+      entry.times.push(at);
+      entry.maxTargets = Math.max(entry.maxTargets, targets);
+      bad.set(skill.actionId, entry);
     }
   }
-  const severity =
-    findings.length >= 7 ? "major" : findings.length >= 4 ? "medium" : "minor";
+  const severity = misses >= 7 ? "major" : misses >= 4 ? "medium" : "minor";
+  const findings: Finding[] = [...bad].map(([actionId, e]) => {
+    const times = e.times.sort((x, y) => x - y);
+    return {
+      job,
+      key: "common.aoe.usage",
+      severity,
+      confidence: "verified",
+      fromMs: times[0] ?? 0,
+      toMs: times[times.length - 1] ?? 0,
+      evidence: times,
+      impact: times.length,
+      params: {
+        actionId,
+        count: times.length,
+        maxTargets: e.maxTargets,
+        minTargets: e.minTargets,
+      },
+      source,
+    };
+  });
   return {
     goals: [
       {
         job,
         key: "common.aoe.usage",
-        actual: total - findings.length,
+        actual: total - misses,
         target: total,
         unit: "count",
         higherIsBetter: true,
@@ -160,9 +181,7 @@ export const aoeUsage: JobModule = (input) => {
         source,
       },
     ],
-    findings: findings
-      .sort((a, b) => a.fromMs - b.fromMs)
-      .map((f) => ({ ...f, severity })),
+    findings,
   };
 };
 

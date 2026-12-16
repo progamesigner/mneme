@@ -787,8 +787,14 @@
 - 支援：CastTime、Fuka、Swiftscaled、GreasedLightning、IncreaseAttackSpeed（GCD 長度由 estimateGcdMs 從紀錄推算）、BLM Elements、
   PetTimeline（MCH QueenTimeline、SCH Pets）、AST ArcanaTracking、MNK MasterfulBlitzStatistics、RiddleOfWind 模組本身、PCT Inspiration、
   RDM Embolden、SAM Hagakure、VPR Snaps、AST Lightspeed（這幾個沒有建議或評估輸出）。
-- 未移植：AoEUsages、AoE、AoEChecker、MultiHitSkills（要每次施放的目標數；`PlayerCast.enemies` 已有資料）、Swiftcast、Utilities、Interrupts、
-  Positionals（要傷害行的加成百分比位元組，尚未解碼）、Overheal（治療已算估計溢補，但沒有照模組的建議門檻）、DisengageGcds（GNB LightningShot、WAR Tomahawk）。
+- 已移植（1.4 共用規則，apps/web/src/jobs/common/，鍵 `common.<規則>.*`，私有檢查 `common:<規則>`，三份紀錄 64 KiB 與 4097 B 皆 0 筆不一致）：
+  AoEUsages、AoE、AoEChecker、MultiHitSkills（aoe.ts，14 個職業、60 個技能的目標數門檻；青龍那場 BLM 的單體 Flare 與兩體 Freeze 重現）；
+  Swiftcast（swiftcast.ts，RDM 短詠唱與 PCT Rainbow Bright 例外；死亡或停機中沒用不算）；Utilities 與 DisengageGcds（utilities.ts，
+  GNB、WAR 之外也算 PLD 投盾與 DRK 傷殘，只看可行動時間；不設目標，只給 minor 估計）；Interrupts（interrupts.ts：23 行配對 20 行，
+  ReportRow.cancels；目標至多 1 次，2 次 medium、5 次 major，同 xivanalysis 門檻）；Positionals（positionals.ts：21/22 旗標最高位元組是
+  傷害加成百分比，和 00 行文字逐筆相符；判定 miss 時排除基礎加成不同的情況，因此 RPR 打對方向但未強化的 10% 不算 miss，與 xivanalysis 不同）；
+  Overheal（overheal.ts：清單目標有效治療 65%，即溢補 ≤ 35%；HoT 無法歸屬來源時標為缺資料；護盾新上與覆蓋由狀態區間估計）。
+  細節與證據：private/jobs/common-*-report.md。
 
 各職業（只列共通類別以外的模組）：
 

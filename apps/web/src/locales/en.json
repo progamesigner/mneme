@@ -1425,5 +1425,189 @@
     "percent": "{actual}% / target {target}%",
     "count": "{actual} / {target}",
     "observed": "{actual} use(s) (recorded only, not rated)"
+  },
+  "common": {
+    "aoe": {
+      "usage": {
+        "title": "Too few AoE targets",
+        "text": "{actionId} hit fewer than {minTargets} enemies {count} time(s) (at most {maxTargets}).",
+        "next": "Use the single-target action that shares its resource or cooldown when there are too few enemies."
+      }
+    },
+    "interrupts": {
+      "cancels": {
+        "title": "Cancelled casts",
+        "text": "{actual} cast(s) were cancelled during active time (allowance: {target}).",
+        "next": "Position ahead of time or slidecast (move just before the cast finishes). When movement is unavoidable, save an instant cast to keep the GCD rolling."
+      },
+      "cancelled": {
+        "title": "Cast cancelled",
+        "text": "{count} cast(s) were cancelled during active time, stopping partway through and losing about {missedMs} s of cast time.",
+        "next": "Position ahead of time or slidecast (move just before the cast finishes). When movement is unavoidable, save an instant cast to keep the GCD rolling."
+      },
+      "cancelledWHM": {
+        "title": "Cast cancelled",
+        "text": "{count} cast(s) were cancelled during active time, stopping partway through and losing about {missedMs} s of cast time.",
+        "next": "Position ahead of time or slidecast. A normally timed Dia refresh gives you a head start on movement; use Afflatus Solace or Afflatus Rapture to heal while moving when needed. Refreshing Dia early is a last resort."
+      },
+      "cancelledSGE": {
+        "title": "Cast cancelled",
+        "text": "{count} cast(s) were cancelled during active time, stopping partway through and losing about {missedMs} s of cast time.",
+        "next": "Position ahead of time or slidecast. A normally timed Eukrasian Dosis III refresh gives you a head start on movement; use Toxikon II or Eukrasian healing spells to keep the GCD rolling. Refreshing Eukrasian Dosis III early is a last resort."
+      },
+      "cancelledRDM": {
+        "title": "Cast cancelled",
+        "text": "{count} cast(s) were cancelled during active time, stopping partway through and losing about {missedMs} s of cast time.",
+        "next": "Position ahead of time or slidecast. Save Swiftcast or Acceleration for movement; if neither is available, save mana for a melee combo or use Reprise."
+      },
+      "cancelledSAM": {
+        "title": "Cast cancelled",
+        "text": "{count} cast(s) were cancelled during active time, stopping partway through and losing about {missedMs} s of cast time.",
+        "next": "Avoid interrupting Iaijutsu. Even its short cast can be cancelled by moving too early, costing time to cast again; wait until the action goes off before moving."
+      }
+    },
+    "overheal": {
+      "gcd": {
+        "title": "GCD healing overheal",
+        "text": "GCD healing has an estimated overheal rate of {percent}%, with a target of at most {target}%. Only direct healing with known target HP is included.",
+        "next": "Review incoming damage and healing from allies, and plan healing resources with your co-healer; do not delay necessary healing just to lower this percentage."
+      },
+      "abilities": {
+        "title": "Direct healing abilities overheal",
+        "text": "Direct healing abilities has an estimated overheal rate of {percent}%, with a target of at most {target}%. Only direct healing with known target HP is included.",
+        "next": "Review incoming damage and healing from allies, and plan healing resources with your co-healer; do not delay necessary healing just to lower this percentage."
+      },
+      "afflatus": {
+        "title": "Lily healing overheal",
+        "text": "Lily healing overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "hot": {
+        "title": "Healing over time overheal",
+        "text": "Healing over time overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "bell": {
+        "title": "Liturgy of the Bell overheal",
+        "text": "Liturgy of the Bell overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "other": {
+        "title": "Other healing abilities overheal",
+        "text": "Other healing abilities overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "neutral": {
+        "title": "Fresh shields under Neutral Sect overheal",
+        "text": "Fresh shields under Neutral Sect overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "cards": {
+        "title": "Card healing overheal",
+        "text": "Card healing overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "delayed": {
+        "title": "Delayed healing overheal",
+        "text": "Delayed healing overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "aetherflow": {
+        "title": "Aetherflow healing overheal",
+        "text": "Aetherflow healing has an estimated overheal rate of {percent}%, with a target of at most {target}%. Only direct healing with known target HP is included.",
+        "next": "Review incoming damage and healing from allies, and plan healing resources with your co-healer; do not delay necessary healing just to lower this percentage."
+      },
+      "shieldOverwrite": {
+        "title": "GCD healing that overwrites existing shields overheal",
+        "text": "GCD healing that overwrites existing shields has an estimated overheal rate of {percent}%, with a target of at most {target}%. Only direct healing with known target HP is included.",
+        "next": "Review incoming damage and healing from allies, and plan healing resources with your co-healer; do not delay necessary healing just to lower this percentage."
+      },
+      "shieldFresh": {
+        "title": "GCD healing with fresh shields overheal",
+        "text": "GCD healing with fresh shields overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "fairy": {
+        "title": "Fairy healing overheal",
+        "text": "Fairy healing overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "addersgall": {
+        "title": "Addersgall healing overheal",
+        "text": "Addersgall healing overheal is shown for observation only and is not included in the overheal target.",
+        "next": ""
+      },
+      "uncategorized": {
+        "title": "Uncategorized healing overheal",
+        "text": "Uncategorized healing has an estimated overheal rate of {percent}%, with a target of at most {target}%. Only direct healing with known target HP is included.",
+        "next": "Review incoming damage and healing from allies, and plan healing resources with your co-healer; do not delay necessary healing just to lower this percentage."
+      },
+      "overall": {
+        "title": "Total direct healing included in the target overheal",
+        "text": "Total direct healing included in the target has an estimated overheal rate of {percent}%, with a target of at most {target}%. Only direct healing with known target HP is included.",
+        "next": "Review incoming damage and healing from allies, and plan healing resources with your co-healer; do not delay necessary healing just to lower this percentage."
+      },
+      "hp": {
+        "title": "Missing healing target HP",
+        "text": "{reason}",
+        "next": ""
+      },
+      "shields": {
+        "title": "Missing shield target statuses",
+        "text": "{reason}",
+        "next": ""
+      },
+      "periodic": {
+        "title": "Periodic and triggered healing cannot be attributed",
+        "text": "{reason}",
+        "next": ""
+      }
+    },
+    "positionals": {
+      "hit": {
+        "title": "Positional success rate",
+        "text": "Success rate of damaging positional actions during active time.",
+        "next": "Attack from the required flank or rear; use True North when you cannot get into position."
+      },
+      "missed": {
+        "title": "Missed positional bonus",
+        "text": "Of {total} hit(s) with {actionId}, {missed} missed the positional bonus.",
+        "next": "Review the marked casts; attack from the required flank or rear, or use True North when you cannot get into position."
+      },
+      "missing": {
+        "title": "Missing positional data",
+        "text": "{count} hit(s) have no readable damage bonus percentage and are excluded from the success rate.",
+        "next": ""
+      }
+    },
+    "swiftcast": {
+      "use": {
+        "title": "Swiftcast used on spells with a cast time",
+        "text": "{actual}% of Swiftcast uses made a spell with a cast time instant.",
+        "next": "Only spells with a cast time consume Swiftcast; use it before the effect expires."
+      },
+      "unused": {
+        "title": "Swiftcast not consumed",
+        "text": "Swiftcast expired without being consumed by a spell with a cast time, wasting this cooldown.",
+        "next": "Follow Swiftcast with a spell that has a cast time before it expires, for movement, uptime or a raise."
+      },
+      "badSpell": {
+        "title": "Swiftcast used on a short cast",
+        "text": "The first spell after this Swiftcast was {action}, with a short cast time and little time saved.",
+        "next": "Save Swiftcast for long casts such as Verthunder III, Veraero III, Impact or Verraise; short casts do not need it."
+      }
+    },
+    "utilities": {
+      "unused": {
+        "title": "More utility uses available",
+        "text": "{action} was used {uses} time(s); its cooldown suggests {extra} more use(s) were possible without delaying the next use.",
+        "next": "Utility actions do not directly add damage, but using openings can help with movement, uptime or MP recovery; keep your rotation and burst alignment intact."
+      },
+      "disengage": {
+        "title": "Ranged GCD used",
+        "text": "Used {action} instead of a melee combo {count} time(s); this GCD deals less damage and generates no job resources.",
+        "next": "Keep the combo going when possible; use a ranged GCD when you must leave melee range. Boss untargetable time is excluded."
+      }
+    }
   }
 }

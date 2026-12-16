@@ -358,15 +358,19 @@ private check (web, rotation, combos, procs, BLM, MNK, DRK) give 0 mismatches at
 Done since: GCD uptime over active time (GcdIdle.activeMs). Job analysis layer apps/web/src/jobs/: finding.ts (Finding, Goal,
 JobInput with active spans), one file per job registered in jobs/index.ts (jobResult), shared uptime.ts (opener grace),
 tincture.ts (potions overlapping the pull, observation only), view.ts. All 21 jobs have modules (six parallel agents; reports in
-private/jobs/*-report.md). RPR Soul +10 on a Death's Design target's death (designSoulGains; WindowReport.enemyDeaths).
+`private/jobs/*-report.md`). RPR Soul +10 on a Death's Design target's death (designSoulGains; WindowReport.enemyDeaths).
 Real-log checks: private/review/checks.py runs every private check in parallel with cached expectations (--quick, --worktree,
 names or groups report/analysis/jobs); jobs/<job>-expect.py (jobctx.py) vs jobs/job-check.mjs: 331 runs, 0 mismatches.
 GNB, AST, NIN, BRD, DNC, VPR, SMN have no level-100 player in the logs (synthetic only). Page: 職業分析 panel (pull/JobFindingsPanel.vue)
 first in the personal view; messages under locale key job.<JOB>.<rule> (zh-TW source, zh-CN/en/ja by an agent, drafts).
 Footer shows v<apps/web package.json version>+<short commit> (SemVer build metadata; version.ts, vite.config.ts).
-Next step: the user tests the panel on the funnel (test/findings-synthetic.log); then push main. Later: common modules (AoE,
-Swiftcast, role actions, interrupts, positionals, overheal), 23 cancels, cooldown opportunities from the first possible use.
-v1.4.0 waits until the plan is done.
+Panel tested by the user and pushed (main 26ab107, deployed). 1.4 done criteria (user): the shared rules below, then tag v1.4.0;
+jobs without level-100 real logs (GNB, AST, NIN, BRD, DNC, VPR, SMN) are fixed when such a log turns up; data gaps (DRK Darkside
+and Dark Arts lines, GNB Sonic Break and NIN Doton ticks, SGE pre-pull Kardia target) are known limits, not blockers.
+Shared rules done (apps/web/src/jobs/common/, keys `common.<rule>.*`, checks common:<rule>; audit in docs/architecture.md):
+aoe, swiftcast, utilities (with DisengageGcds), interrupts (23 cancels, ReportRow.cancels), positionals (21/22 flags high byte =
+bonus percent, PlayerCast/SkillRow bonusPercent), overheal (per direct heal rows). checks.py all: 367 runs, 0 bad; npm run check passes.
+Next step: the user tests the shared findings on a synthetic or real log; then merge common-1.4 to main, push, and tag v1.4.0 on request.
 Later versions: mobile 1.5, motion 1.6.
 Deployment: wrangler.jsonc (assets only), apps/web/public/_headers, .github/workflows/deploy.yaml (main deploys, branches upload previews).
 Remote browser: AGENT_BROWSER_CDP, run agent-browser outside the sandbox, serve vite preview on the host's eth0 address (check with ip -4 addr

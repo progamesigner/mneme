@@ -32,8 +32,13 @@ describe("AoE target thresholds", () => {
             fromMs: 1000,
             toMs: 1000,
             evidence: [1000],
-            impact: 0,
-            params: { actionId, targets: minTargets - 1, minTargets },
+            impact: 1,
+            params: {
+              actionId,
+              count: 1,
+              maxTargets: minTargets - 1,
+              minTargets,
+            },
             source: expect.any(String),
           },
         ]);
@@ -57,8 +62,14 @@ test("BLM Seiryu regression: Flare at 39.190 s and Freeze at 134.742 s", () => {
     }),
   );
   expect(r.findings.map(({ fromMs, params }) => ({ fromMs, params }))).toEqual([
-    { fromMs: 39190, params: { actionId: 162, targets: 1, minTargets: 2 } },
-    { fromMs: 134742, params: { actionId: 159, targets: 2, minTargets: 3 } },
+    {
+      fromMs: 39190,
+      params: { actionId: 162, count: 1, maxTargets: 1, minTargets: 2 },
+    },
+    {
+      fromMs: 134742,
+      params: { actionId: 159, count: 1, maxTargets: 2, minTargets: 3 },
+    },
   ]);
   expect(r.goals[0]).toMatchObject({ actual: 14, target: 16 });
 });
@@ -95,7 +106,7 @@ test("only active casts count, with inclusive start and exclusive end", () => {
       ),
     }),
   );
-  expect(r.findings.map((f) => f.fromMs)).toEqual([0, 4000, 8000]);
+  expect(r.findings.map((f) => f.evidence)).toEqual([[0, 4000, 8000]]);
   expect(r.goals[0]?.target).toBe(3);
 });
 
@@ -114,8 +125,35 @@ test.each([
       ).flat(),
     }),
   );
-  expect(r.findings).toHaveLength(Number(n));
-  expect(r.findings.every((f) => f.severity === severity)).toBe(true);
+  // One finding per action, carrying every short cast.
+  expect(r.findings).toHaveLength(1);
+  expect(r.findings[0]).toMatchObject({ severity, impact: Number(n) });
+  expect(r.findings[0]?.evidence).toHaveLength(Number(n));
+});
+
+test("short casts of two actions give one finding each, spanning their casts", () => {
+  const r = aoeUsage(
+    jobInputOf({
+      job: "BLM",
+      skills: [
+        ...cast(162, 1, 5000),
+        ...cast(7422, 1, 2000),
+        ...cast(162, 1, 9000),
+      ],
+    }),
+  );
+  expect(
+    r.findings.map(({ fromMs, toMs, params }) => [
+      params["actionId"],
+      fromMs,
+      toMs,
+      params["count"],
+    ]),
+  ).toEqual([
+    [162, 5000, 9000, 2],
+    [7422, 2000, 2000, 1],
+  ]);
+  expect(r.findings.every((f) => f.severity === "minor")).toBe(true);
 });
 
 test("unsupported jobs and level sync produce no result", () => {
