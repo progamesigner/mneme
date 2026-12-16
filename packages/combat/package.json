@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "true-myth": "^9",
-    "type-fest": "^5"
+    "type-fest": "^6.0.3"
   }
 }
