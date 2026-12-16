@@ -1,44 +1,84 @@
 # Mneme
 
-讓 FFXIV 玩家在自己的瀏覽器打開 ACT 紀錄，從團隊表現找到值得回看的時間點，再查看個人操作建議。
+English · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-紀錄只在瀏覽器內讀取，不會上傳。第一次開啟後可離線使用。介面有繁中、簡中、英文與日文（簡中、英文、日文是待審的譯文），技能名稱跟著語言切換。目前只驗證過繁中伺服器 7.3、ACT 外掛 3.0.3.7 的紀錄（見 [docs/support.md](docs/support.md)）。
+Mneme is a fight review tool for FINAL FANTASY XIV. You open an ACT log in your browser and it shows what happened to the party, what you could change yourself, and the exact moment in the fight each answer comes from.
 
-## 本機開發
+Live site: https://mneme.0x148.com
 
-在包含本檔和 package-lock.json 的工作樹執行。已用 Node 24、npm 11 驗證。
+## Why it is built this way
+
+After a pull, a player wants answers to three questions: why the pull failed, what they can do better, and where in the fight to look. Four facts about the problem decide the design.
+
+1. Combat logs are personal and large. One night of raiding is a few hundred MB. Mneme reads the file inside your browser, in a background worker, a slice at a time. Nothing is uploaded, there is no account or server, and after the first visit the site works offline.
+2. A wrong number is worse than no number. Every analysis was compared line by line with separately written scripts on real logs, and both had to agree exactly. When a value is an estimate, the page says so. When the log lacks the data, the page says what is missing.
+3. Game data changes with every patch and region. Recast times, job gauges and buff ids differ between versions. Every data table records the version it came from, and the page only marks a log as verified when its region, game version and ACT plugin version have been checked against real logs.
+4. Advice has to be checkable. Each finding says when it happened, what it is based on, and how sure it is, and it links back to that moment on the timeline. Mneme gives no overall score, assigns no blame, and does not claim damage gains it cannot show.
+
+## What you get
+
+- Files and sessions. Open one or more logs. Pulls are grouped by duty and visit, with clear or wipe, the boss HP left at a wipe, and your best attempt so far.
+- Pull overview. DPS (with aDPS, nDPS and rDPS for party buffs), damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
+- Timeline. Party or personal damage per second, boss HP, enemy casts, buff windows, deaths and raises, and downtime. Drag across it to recompute stats for a time range.
+- Death recap. The hits and heals before each death, HP before each hit, and the statuses the player had.
+- Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.
+- Trends. The same boss compared across pulls and files.
+
+The interface is in Traditional Chinese, Simplified Chinese, English and Japanese (all but Traditional Chinese are reviewed drafts), with light, dark and two retro themes. Players show as numbers by default. Character names are one switch away.
+
+## How to use it
+
+1. In ACT, find your network logs. The FFXIV plugin writes them as `Network_*.log`, by default under `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`.
+2. Open https://mneme.0x148.com and drop one or more files on the page.
+3. Set the region and game version for each file. The log does not record the game version, and the page needs it to tell whether the results are verified.
+4. Pick a fight, then a pull. Open a member to see their personal analysis.
+
+## Current status
+
+Versions 1.0 to 1.5 are released. 1.5 made the site work on phones and tablets. The next version, 1.6, focuses on UI flow and motion ([plan](docs/product.md)).
+
+Only one combination is verified so far: the Traditional Chinese server, game version 7.3, ACT FFXIV plugin 3.0.3.7. Logs from other regions and versions open and are analysed, but the page marks them unverified. Seven jobs (GNB, AST, NIN, BRD, DNC, VPR, SMN) have no level 100 player in the sample logs, so their job checks are tested on synthetic logs only. See [docs/support.md](docs/support.md) for the full list of limits.
+
+## How it works
+
+```
+file → byte slices → lines → typed events → fight windows → trackers → report → page
+```
+
+- `packages/source-act` decodes ACT network log lines into typed events, splits them into fight windows, and runs every analysis in one pass (`summarizeLog`).
+- `packages/combat` holds the format-independent statistics.
+- `apps/web` is a Vue 3 app. A Web Worker reads the files and builds the report; the page only renders it.
+
+The core packages are plain TypeScript with no DOM, network or clock access, so each layer can be tested without the others.
+
+## Development
+
+Requires Node 24 and npm 11.
 
 ```sh
 npm ci
-npm run dev
+npm run dev      # local dev server
+npm run check    # lint, type checks, tests and production build
 ```
 
-技能名稱檔（`apps/web/public/names`）由 `scripts/gen-name-data.mjs` 產生，用法寫在檔案開頭。
+| Document                                     | Read it for                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| [docs/product.md](docs/product.md)           | Scope, user flow, release order and what each release must pass            |
+| [docs/architecture.md](docs/architecture.md) | Data flow, contracts, and every rule and data source with its reason       |
+| [docs/support.md](docs/support.md)           | Verified combinations, known limits, how to verify a new region or version |
+| [docs/verification.md](docs/verification.md) | Results of the real-log comparisons, per analysis                          |
+| [docs/development.md](docs/development.md)   | Repository layout, commands, checks and deployment                         |
+| [AGENTS.md](AGENTS.md)                       | Rules for coding agents working in this repository                         |
 
-執行 `npm run check` 會依序檢查 Biome、TypeScript、各工作區測試和正式建置。執行 `npm run format` 可套用格式。網站輸出在 `apps/web/dist`。
+The documents under `docs/` are written in Traditional Chinese.
 
-## 部署
+## License
 
-網站跑在 Cloudflare Workers 上，只提供靜態檔案，沒有 Worker 程式。`wrangler.jsonc` 上傳 `apps/web/dist`；`apps/web/public/_headers` 讓 `/assets/*` 快取一年，頁面和 `sw.js` 每次重新確認，新版部署後頁面才會出現更新提示。
+Mneme's own code is under the [MIT License](LICENSE). Third-party content keeps its own license:
 
-```sh
-npm run build
-npm run deploy         # 上傳 apps/web/dist（需要先 npx wrangler login）
-```
+- cactbot, [Apache-2.0](third-party/cactbot/LICENSE): the [job abbreviation table](packages/source-act/src/job-abbreviations.ts) and the [party buff table](packages/source-act/src/party-buffs.ts). Their file headers keep the copyright notice, the source and the changes made.
+- xivanalysis, [MIT](third-party/xivanalysis/LICENSE): cooldown, gauge and job rule data.
 
-GitHub Actions 用 `.github/workflows/deploy.yaml` 部署：每次 push 都會跑 `npm run check`，push 到 `main` 部署正式版，其他分支上傳以分支命名的預覽版本，網址寫在該次執行的摘要裡。workflow 需要 repository secrets `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`；網站本身不需要任何執行期變數或 secret。自訂網域 `mneme.0x148.com` 由 `wrangler.jsonc` 的 routes 設定；正式版的 `workers.dev` 網址關閉，預覽網址保留。
-
-- [接手入口與下一項工作](AGENTS.md)
-- [使用流程、版本與驗收](docs/product.md)
-- [資料流、技術選型與測試](docs/architecture.md)
-
-## 授權
-
-本專案的 [MIT 授權](LICENSE) 只適用於 Mneme 的原創程式碼。第三方內容沿用各自的授權。
-
-- cactbot 採用 [Apache-2.0](third-party/cactbot/LICENSE)。[職業縮寫表](packages/source-act/src/job-abbreviations.ts)和[團隊增益表](packages/source-act/src/party-buffs.ts)的檔頭保留了著作權聲明，並列出來源和 Mneme 做的修改。
-- xivanalysis 採用 [MIT 授權](third-party/xivanalysis/LICENSE)。
-
-《FINAL FANTASY XIV》的遊戲資料與素材（包括技能名稱、圖示、冷卻時間和充能次數）不在本專案的 MIT 授權範圍內。詳見[資料來源與素材使用規範](third-party/xivapi/README.md)。
+FINAL FANTASY XIV game data and assets, including action names, icons, recast times and charges, are not covered by the MIT License. See [data sources and asset use](third-party/xivapi/README.md).
 
 © SQUARE ENIX

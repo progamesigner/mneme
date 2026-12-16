@@ -1,6 +1,6 @@
 # 架構決策
 
-以下為目標架構。已實作範圍見 [AGENTS.md](../AGENTS.md)。採 npm workspaces、Vue 3、Vite、嚴格 TypeScript、Biome lint 與 format。Biome 的 Vue 全檔支援屬實驗功能，另以 vue-tsc 檢查模板型別。按功能引入相依套件，增加編譯邊界時再加 TypeScript project references。
+以下為目標架構與各切片的決策。已發布的範圍見 [product.md](product.md) 的發布順序，真實紀錄的驗證結果見 [verification.md](verification.md)。採 npm workspaces、Vue 3、Vite、嚴格 TypeScript、Biome lint 與 format。Biome 的 Vue 全檔支援屬實驗功能，另以 vue-tsc 檢查模板型別。按功能引入相依套件，增加編譯邊界時再加 TypeScript project references。
 
 ## 資料與依賴
 
@@ -64,7 +64,7 @@
 格式依據為 [cactbot 的 ACT network log 說明](https://github.com/OverlayPlugin/cactbot/blob/main/docs/LogGuide.md#network-log-lines)：
 以 `|` 分隔，首欄是十進位類型，第 2 欄是含時區的時間戳。這個切片只驗證共通欄位，
 不驗證各類型的欄位數量、內容或尾端 checksum，也不接受以冒號分隔的 parsed log。
-這一層辨識的類型見 `lines.ts` 的 `knownKinds`（AGENTS.md 有清單），欄位在這一層皆原樣保留。
+這一層辨識的類型見 `lines.ts` 的 `knownKinds`，欄位在這一層皆原樣保留。
 其他十進位類型也保留，但附上 `unknown-record-type`，表示 adapter 尚未辨識該類型。
 這不代表已能解讀戰鬥事件或支援任何地區、遊戲版本。
 
@@ -80,7 +80,7 @@
   未知類型的有效行同時出現在紀錄與 diagnostics 中。
 
 測試只使用合成資料，涵蓋每個單一位元組切點、每種固定區塊大小、重用讀取 buffer、
-無效輸入後恢復與不可變結果。三份實際 ACT 3.0.3.7 紀錄（共 483 萬行）已與獨立逐行腳本逐筆比對，行號、位置、類型、時間戳及欄位內容皆一致，型別化的 `01` 與 `260` 另以獨立 Python 腳本逐筆比對（見 AGENTS.md），`21`／`22` 的傷害事件另見下節；`summarize` 已在「場次彙總」一節接上 ACT 資料，Vue 頁面的讀取方式見「瀏覽器報表」一節。
+無效輸入後恢復與不可變結果。三份實際 ACT 3.0.3.7 紀錄（共 483 萬行）已與獨立逐行腳本逐筆比對，行號、位置、類型、時間戳及欄位內容皆一致，型別化的 `01` 與 `260` 另以獨立 Python 腳本逐筆比對（見 verification.md），`21`／`22` 的傷害事件另見下節；`summarize` 已在「場次彙總」一節接上 ACT 資料，Vue 頁面的讀取方式見「瀏覽器報表」一節。
 
 ### 型別化解碼
 
@@ -114,7 +114,7 @@
 - 無效的 `01`／`260` 在上游已成為 `raw` 並附 `invalid-fields`，本層不處理它們，視窗不因此改變。
 - 位置只含行號、位元組位置與時間戳字串，不轉為 `Date`，也不計算時長。
 
-三份 3.0.3.7 紀錄（61／12／9 場）已與獨立 Python 腳本逐筆比對（見 AGENTS.md）。這些紀錄沒有換區中斷或未結束的場次，
+三份 3.0.3.7 紀錄（61／12／9 場）已與獨立 Python 腳本逐筆比對（見 verification.md）。這些紀錄沒有換區中斷或未結束的場次，
 這兩種行為只由合成測試涵蓋。
 
 ### 技能效果（21／22）
@@ -198,7 +198,7 @@
 - 傷害列的視窗 ID 沒有對應視窗列（輸入截斷）時不產生結果。
 - 玩家 ID 轉成數值（最大 `0x10FFFFFF`，在安全整數內）；視窗內的玩家依傷害由大到小排序，同值依首次出現順序。
 
-三份 3.0.3.7 紀錄與獨立 Python 腳本逐筆比對：每場的 `[start,end+500]` 毫秒範圍、每位玩家的傷害與 DPS、每場總量與 DPS，皆 0 mismatch（見 AGENTS.md）。
+三份 3.0.3.7 紀錄與獨立 Python 腳本逐筆比對：每場的 `[start,end+500]` 毫秒範圍、每位玩家的傷害與 DPS、每場總量與 DPS，皆 0 mismatch（見 verification.md）。
 
 ### 隊伍成員（11）與零傷害玩家
 
@@ -236,7 +236,7 @@
 - 43 BST 只在 cactbot 表中，三份紀錄沒有出現，未獨立驗證；表整份跟隨 cactbot。
 - 職業取視窗收尾時的最後一筆 03；若玩家在戰鬥中換職業（遊戲內不可能），標記仍是最後一筆。diagnostics 與 `combatInput` 相同（`invalid-timestamp`），在下一筆結果前輸出。
 
-三份 3.0.3.7 紀錄與獨立 Python regex 腳本逐筆比對：每場每位有傷害的玩家，職業代碼與縮寫與 TS 輸出一致，0 mismatch，三份共出現 20 種職業代碼，全部對得到縮寫、0 筆 `unknown-job-code`（見 AGENTS.md）。
+三份 3.0.3.7 紀錄與獨立 Python regex 腳本逐筆比對：每場每位有傷害的玩家，職業代碼與縮寫與 TS 輸出一致，0 mismatch，三份共出現 20 種職業代碼，全部對得到縮寫、0 筆 `unknown-job-code`（見 verification.md）。
 
 ### 狀態效果（26／30）
 
