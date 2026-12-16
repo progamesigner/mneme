@@ -3,7 +3,6 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import { type WindowEvent, windowEvents } from "../timeline";
-import InfoTip from "../ui/InfoTip.vue";
 import { usePull, usePullText } from "./context";
 
 // The pull's main events in time order: phases, downtime and deaths (with who raised them and when).
@@ -91,13 +90,6 @@ const afterEnd = (e: WindowEvent) =>
         </button>
       </li>
     </ol>
-    <p
-      v-if="player === undefined && events.some((e) => e.kind === 'phase')"
-      class="note"
-    >
-      {{ t("events.phasesLead") }}
-      <InfoTip :label="t('events.phasesTip')">{{ t("events.phases") }}</InfoTip>
-    </p>
   </div>
 </template>
 

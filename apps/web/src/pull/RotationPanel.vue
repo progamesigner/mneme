@@ -116,65 +116,67 @@ const jump = (fromMs: number, toMs: number) =>
           "
         />
       </div>
-      <ScrollRegion v-if="idle.gaps.length" :label="t('person.longestGaps')">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">{{ t("person.longestGaps") }}</th>
-              <th scope="col" class="num">{{ t("person.length") }}</th>
-              <th scope="col">{{ t("person.during") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="g in idle.gaps" :key="g.offsetMs">
-              <td>
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(g.offsetMs) })"
-                  @click="jump(g.offsetMs, g.offsetMs + g.idleMs)"
-                >
-                  {{ elapsed(g.offsetMs) }}
-                </button>
-              </td>
-              <td class="num">{{ seconds(g.idleMs) }}</td>
-              <td class="muted wrap">
-                {{
-                  during(g.offsetMs, g.idleMs) ||
-                  (g.long ? t("person.maybeMechanic") : "—")
-                }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </ScrollRegion>
-      <ScrollRegion v-if="weaves.bad.length" :label="t('weave.title')">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">{{ t("person.weaveAt") }}</th>
-              <th scope="col" class="num">{{ t("person.weaves") }}</th>
-              <th scope="col" class="num">{{ t("person.delay") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="b in weaves.bad" :key="b.fromMs">
-              <td>
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(b.fromMs) })"
-                  @click="jump(b.fromMs, b.fromMs + b.delayMs)"
-                >
-                  {{ elapsed(b.fromMs) }}
-                </button>
-              </td>
-              <td class="num">{{ b.weaves }} / {{ b.allowed }}</td>
-              <td class="num">{{ seconds(b.delayMs) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </ScrollRegion>
+      <div class="pair">
+        <ScrollRegion v-if="idle.gaps.length" :label="t('person.longestGaps')">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">{{ t("person.longestGaps") }}</th>
+                <th scope="col" class="num">{{ t("person.length") }}</th>
+                <th scope="col">{{ t("person.during") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="g in idle.gaps" :key="g.offsetMs">
+                <td>
+                  <button
+                    type="button"
+                    class="time"
+                    :aria-label="t('events.jump', { at: elapsed(g.offsetMs) })"
+                    @click="jump(g.offsetMs, g.offsetMs + g.idleMs)"
+                  >
+                    {{ elapsed(g.offsetMs) }}
+                  </button>
+                </td>
+                <td class="num">{{ seconds(g.idleMs) }}</td>
+                <td class="muted wrap">
+                  {{
+                    during(g.offsetMs, g.idleMs) ||
+                    (g.long ? t("person.maybeMechanic") : "—")
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </ScrollRegion>
+        <ScrollRegion v-if="weaves.bad.length" :label="t('weave.title')">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">{{ t("person.weaveAt") }}</th>
+                <th scope="col" class="num">{{ t("person.weaves") }}</th>
+                <th scope="col" class="num">{{ t("person.delay") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in weaves.bad" :key="b.fromMs">
+                <td>
+                  <button
+                    type="button"
+                    class="time"
+                    :aria-label="t('events.jump', { at: elapsed(b.fromMs) })"
+                    @click="jump(b.fromMs, b.fromMs + b.delayMs)"
+                  >
+                    {{ elapsed(b.fromMs) }}
+                  </button>
+                </td>
+                <td class="num">{{ b.weaves }} / {{ b.allowed }}</td>
+                <td class="num">{{ seconds(b.delayMs) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </ScrollRegion>
+      </div>
       <p v-if="weaves.long" class="note">
         {{ t("weave.long", { n: weaves.long }, weaves.long) }}
       </p>
@@ -187,6 +189,13 @@ const jump = (fromMs: number, toMs: number) =>
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: 8px;
+}
+/* The two tables sit side by side when the card is wide enough. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 12px 24px;
 }
 .wrap {
   white-space: normal;

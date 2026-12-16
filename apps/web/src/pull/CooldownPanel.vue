@@ -48,10 +48,10 @@ const cooldowns = computed(() =>
           u.charges > 1
             ? t("cooldown.chargeCount", { n: u.charges }, u.charges)
             : "",
-          u.dealsDamage ? "" : t("cooldown.role"),
         ]
           .filter(Boolean)
           .join("・"),
+        support: !u.dealsDamage,
         uncertain: u.early > 0 || !u.levelCap,
         early: u.early,
       };
@@ -64,104 +64,122 @@ const cooldowns = computed(() =>
     <template #tip>
       <InfoTip :label="t('person.cooldownTip')">
         {{ t("cooldown.basis") }} {{ t("cooldown.data") }}
-        {{ t("cooldown.next") }}
+        {{ t("cooldown.next") }} {{ t("cooldown.role") }}
       </InfoTip>
     </template>
-    <p v-if="cooldowns.length === 0" class="note">{{ t("cooldown.none") }}</p>
-    <ScrollRegion v-else :label="t('cooldown.title')">
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">{{ t("person.skill") }}</th>
-            <th scope="col" class="num">{{ t("person.usedOf") }}</th>
-            <th scope="col">{{ t("person.held") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="c in cooldowns" :key="c.key">
-            <th scope="row">
-              <span class="skill">
-                <GameIcon :src="actionIcon(c.actionId)" :size="22" />
-                <span>
-                  {{ c.name }}
-                  <small>{{ c.notes }}</small>
-                </span>
-              </span>
-            </th>
-            <td class="num">
-              {{ c.uses }} / {{ c.possible }}
-              <InfoTip
-                v-if="c.uncertain"
-                :label="t('person.uncertainOf', { name: c.name })"
-              >
-                <template v-if="c.early">{{
-                  t("cooldown.early", { n: c.early }, c.early)
-                }}</template>
-                {{ t("cooldown.base") }}
-              </InfoTip>
-            </td>
-            <td>
-              <ShareMeter :value="c.share" :tone="tone(c.share)" width="64px">
-                <button
-                  type="button"
-                  class="link"
-                  :aria-label="
-                    t('person.longestAt', {
-                      at: elapsed(c.longest[0]),
-                      s: seconds(c.longest[1] - c.longest[0]),
-                    })
-                  "
-                  @click="
-                    review(analysis.row.player, {
-                      fromMs: c.longest[0] - 5000,
-                      toMs: c.longest[1] + 5000,
-                    })
-                  "
-                >
-                  {{ seconds(c.heldMs) }}
-                </button>
-              </ShareMeter>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </ScrollRegion>
-    <h3 class="sub-title">
-      {{ t("person.defensiveTitle") }}
-      <InfoTip :label="t('person.defensiveTip')">
-        {{ t("person.defensiveBasis") }} {{ t("person.defensiveNext") }}
-      </InfoTip>
-    </h3>
-    <p v-if="analysis.defensives.length === 0" class="note">
-      {{ t("person.noDefensive") }}
-    </p>
-    <ScrollRegion v-else :label="t('person.defensiveTitle')">
-      <table class="data">
-        <thead>
-          <tr>
-            <th scope="col">{{ t("person.skill") }}</th>
-            <th scope="col" class="num">{{ t("person.usedOf") }}</th>
-            <th scope="col">{{ t("person.useTimes") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="d in analysis.defensives" :key="d.actionId">
-            <th scope="row">
-              <span class="skill">
-                <GameIcon :src="actionIcon(d.actionId)" :size="22" />
-                {{ skillName(d.actionId, d.name) }}
-              </span>
-            </th>
-            <td class="num" :class="{ muted: d.uses === 0 }">
-              {{ d.uses }} / {{ d.possible ?? "—" }}
-            </td>
-            <td class="muted wrap">
-              {{ list(d.times.map((at) => elapsed(at))) || "—" }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </ScrollRegion>
+    <div class="pair">
+      <section aria-labelledby="cooldown-held">
+        <h3 id="cooldown-held" class="sub-title">{{ t("cooldown.title") }}</h3>
+        <p v-if="cooldowns.length === 0" class="note">
+          {{ t("cooldown.none") }}
+        </p>
+        <ScrollRegion v-else :label="t('cooldown.title')">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">{{ t("person.skill") }}</th>
+                <th scope="col" class="num">{{ t("person.usedOf") }}</th>
+                <th scope="col">{{ t("person.held") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in cooldowns" :key="c.key">
+                <th scope="row">
+                  <span class="skill">
+                    <GameIcon :src="actionIcon(c.actionId)" :size="22" />
+                    <span>
+                      {{ c.name }}
+                      <small
+                        >{{ c.notes
+                        }}<span v-if="c.support" class="tag">{{
+                          t("cooldown.supportTag")
+                        }}</span></small
+                      >
+                    </span>
+                  </span>
+                </th>
+                <td class="num">
+                  {{ c.uses }} / {{ c.possible }}
+                  <InfoTip
+                    v-if="c.uncertain"
+                    :label="t('person.uncertainOf', { name: c.name })"
+                  >
+                    <template v-if="c.early">{{
+                      t("cooldown.early", { n: c.early }, c.early)
+                    }}</template>
+                    {{ t("cooldown.base") }}
+                  </InfoTip>
+                </td>
+                <td>
+                  <ShareMeter
+                    :value="c.share"
+                    :tone="tone(c.share)"
+                    width="64px"
+                  >
+                    <button
+                      type="button"
+                      class="link"
+                      :aria-label="
+                        t('person.longestAt', {
+                          at: elapsed(c.longest[0]),
+                          s: seconds(c.longest[1] - c.longest[0]),
+                        })
+                      "
+                      @click="
+                        review(analysis.row.player, {
+                          fromMs: c.longest[0] - 5000,
+                          toMs: c.longest[1] + 5000,
+                        })
+                      "
+                    >
+                      {{ seconds(c.heldMs) }}
+                    </button>
+                  </ShareMeter>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </ScrollRegion>
+      </section>
+      <section aria-labelledby="defensive-title">
+        <h3 id="defensive-title" class="sub-title">
+          {{ t("person.defensiveTitle") }}
+          <InfoTip :label="t('person.defensiveTip')">
+            {{ t("person.defensiveBasis") }} {{ t("person.defensiveNext") }}
+          </InfoTip>
+        </h3>
+        <p v-if="analysis.defensives.length === 0" class="note">
+          {{ t("person.noDefensive") }}
+        </p>
+        <ScrollRegion v-else :label="t('person.defensiveTitle')">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">{{ t("person.skill") }}</th>
+                <th scope="col" class="num">{{ t("person.usedOf") }}</th>
+                <th scope="col">{{ t("person.useTimes") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="d in analysis.defensives" :key="d.actionId">
+                <th scope="row">
+                  <span class="skill">
+                    <GameIcon :src="actionIcon(d.actionId)" :size="22" />
+                    {{ skillName(d.actionId, d.name) }}
+                  </span>
+                </th>
+                <td class="num" :class="{ muted: d.uses === 0 }">
+                  {{ d.uses }} / {{ d.possible ?? "—" }}
+                </td>
+                <td class="muted wrap">
+                  {{ list(d.times.map((at) => elapsed(at))) || "—" }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </ScrollRegion>
+      </section>
+    </div>
   </ContentCard>
 </template>
 
@@ -171,6 +189,20 @@ const cooldowns = computed(() =>
   align-items: center;
   gap: 8px;
   font-weight: 500;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: start;
+  gap: 12px 24px;
+}
+section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+small .tag {
+  margin-inline-start: 6px;
 }
 .sub-title {
   display: flex;

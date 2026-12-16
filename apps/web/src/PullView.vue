@@ -20,6 +20,7 @@ import SourcesPanel from "./pull/SourcesPanel.vue";
 import TeamFindings from "./pull/TeamFindings.vue";
 import type { FileWindow } from "./report";
 import { gcdUptime, missedBursts, teamFindings } from "./team";
+import { windowPhases } from "./timeline";
 import type { FightTrend } from "./trends";
 import ContentCard from "./ui/ContentCard.vue";
 import InfoTip from "./ui/InfoTip.vue";
@@ -123,6 +124,11 @@ const showRaidwides = async () => {
 // Party buff uptime columns are extra detail, shown on request; split shows one column per status id.
 const showBuffs = ref(false);
 const splitIds = ref(false);
+// The P1, P2 labels only appear on the timeline when downtime splits the pull.
+const phased = computed(() => windowPhases(current.value).length > 1);
+const canSplit = computed(
+  () => current.value.partyBuffs.length !== current.value.mergedBuffs.length,
+);
 </script>
 
 <template>
@@ -153,13 +159,14 @@ const splitIds = ref(false);
         @death="showDeath"
       />
       <div v-if="analysis" class="panels">
-        <RotationPanel :analysis="analysis" />
-        <BurstPanel :analysis="analysis" />
+        <!-- Tables that need width span both columns; the two short panels share a row. -->
+        <RotationPanel :analysis="analysis" class="wide" />
+        <BurstPanel :analysis="analysis" class="wide" />
         <GaugePanel :analysis="analysis" />
-        <CooldownPanel :analysis="analysis" />
         <ContentCard :title="t('person.deaths')" heading-id="person-deaths">
           <EventList :player="analysis.row.player" />
         </ContentCard>
+        <CooldownPanel :analysis="analysis" class="wide" />
         <SourcesPanel :analysis="analysis" class="wide" />
       </div>
       <ContentCard v-else flush tag="section" :aria-label="t('pull.details')">
@@ -181,12 +188,13 @@ const splitIds = ref(false);
                 >
                 {{ t("members.buffs") }}
               </label>
+              <!-- Always offered; disabled when no merged column holds more than one id. -->
               <label
-                v-if="
-                  showBuffs &&
-                  current.partyBuffs.length !== current.mergedBuffs.length
-                "
+                v-if="showBuffs"
                 class="switch"
+                :title="
+                  t(canSplit ? 'members.splitTip' : 'members.nothingToSplit')
+                "
               >
                 <input
                   v-model="splitIds"
@@ -194,6 +202,7 @@ const splitIds = ref(false);
                   switch
                   role="switch"
                   :aria-checked="splitIds"
+                  :disabled="!canSplit"
                 >
                 {{ t("members.splitIds") }}
               </label>
@@ -201,6 +210,12 @@ const splitIds = ref(false);
             <InfoTip v-else-if="tab === 'raid'" :label="t('raidwide.tip')">{{
               t("raidwide.note")
             }}</InfoTip>
+            <span v-else-if="tab === 'events' && phased" class="tool-note">
+              {{ t("events.phasesLead") }}
+              <InfoTip :label="t('events.phasesTip')">{{
+                t("events.phases")
+              }}</InfoTip>
+            </span>
           </template>
         </TabStrip>
         <div
@@ -250,12 +265,19 @@ const splitIds = ref(false);
 }
 .panels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: stretch;
   gap: 16px;
 }
 .wide {
   grid-column: 1 / -1;
+}
+.tool-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .padded {
   padding: 4px 16px 12px;

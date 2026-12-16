@@ -131,7 +131,8 @@
     "basis": "Basis: every skill is assumed ready with full charges at the start; time after a cooldown is ready (charges full) until the skill is used counts as delay, except between death and revival and when no enemy can be targeted. Possible uses are the charges plus the window length divided by the cooldown. A delay is not the same as a lost use; read them together.",
     "data": "Cooldowns and charges are level-cap values compiled by xivanalysis, with game data used where the two differ; skills sharing charges are counted together. Cooldown reductions stated in game tooltips (such as Machinist's Blazing Shot and Warrior's Fell Cleave) are included; other reductions not yet included make a skill look \"used earlier than the data\", and such skills are marked uncertain.",
     "next": "Next time, try: spend a charge as soon as it is ready, or plan it into a fixed burst window instead of waiting for the next burst.",
-    "chargeCount": "{n} charge | {n} charges"
+    "chargeCount": "{n} charge | {n} charges",
+    "supportTag": "No damage"
   },
   "burst": {
     "title": "Burst alignment",
@@ -296,7 +297,7 @@
     "weaveFine": "no GCD delayed"
   },
   "members": {
-    "splitIds": "Split party buff columns by raw ID (self and party separate)",
+    "splitIds": "Split by ID",
     "member": "Member",
     "taken": "Damage taken",
     "healing": "Healing",
@@ -317,7 +318,9 @@
     "player": "Member",
     "sorted": "Sorted by {column}, {direction}",
     "ascending": "ascending",
-    "descending": "descending"
+    "descending": "descending",
+    "nothingToSplit": "No buff column in this pull merges more than one ID.",
+    "splitTip": "Self and party versions of a buff get their own columns"
   },
   "events": {
     "none": "No deaths, revivals or untargetable stretches in this window; there is only one phase.",

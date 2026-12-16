@@ -224,7 +224,7 @@ h1:focus {
 .stats {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px 28px;
 }
 .vitals {
