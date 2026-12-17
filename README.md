@@ -35,7 +35,7 @@ The interface is in Traditional Chinese, Simplified Chinese, English and Japanes
 
 ## Current status
 
-Versions 1.0 to 1.5 are released. 1.5 made the site work on phones and tablets. The next version, 1.6, focuses on UI flow and motion ([plan](docs/product.md)).
+Versions 1.0 to 1.6 are released. 1.6 keeps the Back button inside the site, marks where a jump lands with a way back, and shows rank changes when you pick a time range. Later versions are not scheduled yet ([plan](docs/product.md)).
 
 Only one combination is verified so far: the Traditional Chinese server, game version 7.3, ACT FFXIV plugin 3.0.3.7. Logs from other regions and versions open and are analysed, but the page marks them unverified. Seven jobs (GNB, AST, NIN, BRD, DNC, VPR, SMN) have no level 100 player in the sample logs, so their job checks are tested on synthetic logs only. See [docs/support.md](docs/support.md) for the full list of limits.
 
