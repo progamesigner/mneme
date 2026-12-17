@@ -1,0 +1,185 @@
+# How Mneme works
+
+This page explains how Mneme turns an ACT network log into the report you see, and why it makes the choices it does. It is written for players who want to know where a number comes from and for people who want to change the code. Exact field positions and function names are left to the code and its tests.
+
+## The promise
+
+Mneme reads your log inside your browser. The file is never uploaded, there is no account, and after the first visit the site works offline. Everything below follows from that: all analysis runs in the page, so it has to be fast enough on a phone, and it can only use what the log itself records.
+
+## From file to page
+
+```
+file → byte slices → lines → events → fights → analyses → report → page
+```
+
+1. Reading: A background worker reads the file 4 MiB at a time, so the page stays responsive and memory does not grow with the file size. The first 64 KiB decide whether the file is an ACT network log at all: if more lines parse than fail, Mneme reads the rest; otherwise it skips the file and says so. The same header gives the ACT plugin version and the region setting.
+2. Lines: Lines are split on line feeds and decoded as strict UTF-8, so a character or a line break cut across two slices still reads correctly. A line that cannot be read is reported by its position only. Mneme never copies a log line into an error message.
+3. Events: Each line type Mneme uses (abilities, statuses, deaths, casts, zone changes, combat state and so on) is checked field by field. A line whose fields do not match the expected layout is kept as unknown and counted, never guessed at.
+4. One pass: Every analysis reads the same stream of events in a single pass, and finished fights are sent to the page while reading goes on: the first one right away, then at most once a second. You can open the first pulls while the rest of a large file is still loading.
+5. Report: The worker sends plain data to the page. The page draws it and recomputes only small things, such as the stats for a time range you select.
+
+There are two ways to read a line: a general decoder that builds full event objects, and a fast path that reads the few fields an analysis needs straight from the bytes. Tests run both on 300 random logs, including broken lines, and require identical results. The fast path falls back to the general decoder whenever a check fails.
+
+## Principles that shape the numbers
+
+- **No guessing.** When the log lacks something, the page says what is missing instead of showing zero. A fight without any player damage is marked "no damage", not "0 DPS".
+- **Estimates are labelled.** Overheal, cooldown values for synced levels, and inferred buff windows are shown as estimates.
+- **Checked twice.** Every analysis was compared with separately written Python scripts on real logs, at two slice sizes, and both had to agree exactly. The results are in [verification.md](verification.md).
+- **No score, no blame.** Mneme lists what happened and when. It does not rank players or claim damage gains it cannot show.
+
+## Fights
+
+### Where a fight starts and ends
+
+A fight is the time the game reports you as in combat. It starts when the game's combat flag turns on and ends when it turns off. A zone change also ends it. A fight still open when the file ends is shown as unfinished, without DPS.
+
+### Clear or wipe
+
+The game writes a victory signal on a clear and a fade-out on a wipe. These signals often arrive slightly after the combat flag turns off, so Mneme waits up to 10 seconds after the end of a fight for one. Without a signal the result is "unknown".
+
+### Grouping
+
+Pulls are grouped by visit: every pull between two zone changes belongs to the same visit. Across visits and files, pulls with the same zone and the same main target count as the same fight, which is how trends and "best wipe" are built. The zone alone is not enough, because one duty can have several bosses.
+
+### Boss HP and progress
+
+The main target is the enemy with the highest maximum HP that players hit. Its HP after the last hit gives the progress of a wipe, and its HP every second draws the white line on the timeline. The log records HP before each hit, so the remaining HP is slightly too high, by about one hit.
+
+### Downtime
+
+Downtime is when no enemy can be attacked: every enemy that players hit has not appeared yet, has died, has been removed, or has its nameplate hidden. If an enemy nobody attacked was targetable during that time, the period is marked "likely" rather than proven. Downtime is taken out of GCD idle time, cooldown drift and buff window checks, and it splits the fight into phases (P1, P2 and so on).
+
+## Damage and DPS
+
+- Player damage comes from ability lines. Players are the objects whose hexadecimal id starts with `10`. Damage from pets and summons counts for their owner, using the owner field on the same line, which is also how ACT combines pets by default.
+- Damage to other players does not count.
+- **The fight window has a 500 ms grace period.** The game timestamps the end of combat a little early: in the sample logs, up to 486 ms earlier than hits that belong to the fight. Hits up to 500 ms after the end still count, but the time used for DPS is still from start to end. A hit can only ever belong to one fight, so two pulls 91 ms apart do not share damage.
+- Timestamps are cut to whole milliseconds, never rounded, so a hit at .9996 seconds cannot slip into the next second.
+- Party members with no damage are still listed, with 0 DPS, because their deaths and statuses still matter.
+
+**aDPS, nDPS and rDPS** answer the question of who caused the damage when party buffs are active.
+
+- Buff values come from the game's own action tooltips (7.3), for example Divination 6%, Embolden 5%, Arcane Circle 3%.
+- When a hit lands under several buffs, the extra damage is split between the buff owners in proportion to `ln(1 + bonus)`, so the order buffs were applied does not matter.
+- Critical and direct hit rate buffs (Battle Litany, Battle Voice) only take a share of hits that actually crit or direct hit. Each player's own crit rate is estimated from their hits in the same fight. Hits that always crit (such as Inner Release) are excluded from that estimate.
+- **nDPS** removes damage that other players' buffs added. **rDPS** removes it too, then adds the damage your buffs gave others. **aDPS** removes only single-target buffs (Astrologian cards, Dance Partner, Devilment), following FF Logs.
+- Check: across every fight in the sample logs, the split damage adds back up to the total within rounding error.
+
+## Statuses and party buffs
+
+- A status starts with a gain line and ends with a loss line. If no loss line arrives, it ends when its stated duration runs out. Some statuses in the sample logs never got a loss line, and one got it 184 seconds late.
+- Coverage is counted per player and status, merging every source, so two copies of the same buff do not add up to more than 100%.
+- The party buff columns use cactbot's list of party buffs. Embolden has two ids (one for the party, one for the Red Mage) and is shown as one column, with an option to split it.
+- **Mitigation** statuses are recognised from the game's own status descriptions ("damage taken is reduced", "nullifying damage", and so on).
+
+## Deaths and recovery
+
+- A death is the game's death line for a player. It arrives 2 to 4 seconds after the killing blow, and on a wipe often after the fight has ended, so deaths up to 5 seconds after the end belong to that fight.
+- **The death recap** shows every hit and heal on that player in the 15 seconds before the death line, up to 30 entries, with HP before each hit. The killing blow is the last hit at least as large as the HP left. HP is recorded before each hit, so two hits in the same instant can both be marked.
+- A **raise** is when the player gets the Transcendent status after getting up. The raiser is the last player who cast Raise on them since they died. A Limit Break raise has no raiser.
+
+## Healing and damage taken
+
+- Damage taken is the damage enemies dealt to a player, plus damage over time on that player.
+- Healing counts heals cast by a player or their pet, on anyone, including overheal.
+- Heal over time cannot be credited to anyone, because the game writes one total tick for all heals over time on a target. It is shown as one total for the fight.
+- **Overheal is an estimate.** Mneme subtracts the HP the target was missing before the heal. Compared with the actual HP after the heal, the estimate is close: effective healing came out at 45–47% of all healing, while the real figure was 42–45%. The gap comes from shields, damage in the same instant, and heals over time.
+- Raidwide damage: an enemy attack that hits at least three players is grouped by the game's sequence number, and it is listed when it hits at least 75% of the party. Each one shows which mitigation statuses covered how many players, and "no mitigation" when none covered at least half.
+
+## Abilities and the GCD
+
+### Game data
+
+Whether an action is a GCD or an off-GCD ability, and its base recast, come from the game's action table through XIVAPI (7.3 data). Cooldowns and charges at level 100 come from xivanalysis, which already includes most traits and patch changes. Actions that traits change use the trait values from the game data at every level: Aurora has 2 charges at level 100, and in synced content Lightspeed is 90 seconds before level 68 and 60 seconds after. Two actions use the game data instead of xivanalysis, because the sample logs used them more often than xivanalysis allows: Thin Air (60 seconds, 2 charges) and Subtractive Palette (a 1 second recast, so it is not treated as a long cooldown).
+
+### One cast, several lines
+
+An area attack writes one line per target. Lines with the same sequence number from the same source are merged into one cast.
+
+### When a GCD starts
+
+For a spell with a cast bar, the GCD starts when the cast bar starts, not when the spell lands.
+
+### GCD length
+
+Each player's actual GCD, including speed buffs, is estimated from the time between their GCDs, the same way xivanalysis does it. With fewer than 10 gaps between GCDs to measure, 2.5 seconds is used.
+
+### GCD idle
+
+This is the time between GCDs beyond the GCD itself:
+
+- Gaps of 2 seconds or more are listed.
+- Gaps of 10 seconds or more are marked uncertain, because they are often mechanics the log cannot show.
+- Gaps across the player's own death, and downtime, are not counted.
+
+### Weaving
+
+Weaving follows xivanalysis. Too many off-GCD abilities between two GCDs counts as a problem only when it actually delayed the next GCD.
+
+### Cooldown drift
+
+For every action with a recast of 20 seconds or more, Mneme simulates charges and measures how long the action sat ready but unused.
+
+- Time while the player was dead does not count, and neither does downtime.
+- Actions that reduce another action's recast are included (for example, Blazing Shot on Double Check and Checkmate).
+- If the log shows an action used before it should be ready, the page marks that action uncertain instead of trusting the data.
+
+### Defensives
+
+For each defensive action from xivanalysis's lists, the page shows how many times it was used and the most it could have been used. It does not judge whether that was right.
+
+### "Look at these first"
+
+The personal page picks up to three moments: the longest time spent dead, the longest GCD gap under 10 seconds, and the longest time a damage cooldown sat ready (at least 10 seconds). They are ordered by how certain they are, not by length. A held cooldown may have been held on purpose for a party buff, so it comes last.
+
+## Burst alignment
+
+Each party buff window is checked for whether the player used their own burst in it. A burst status counts as used in a window when the two overlap. Windows that start in the last 10 seconds of the fight, or while the player was dead, are left out.
+
+Mneme first checked each burst use against party buffs, but 60-second cooldowns (Blood Weapon, Fight or Flight, Lance Charge) fall outside every other party buff by design, which flagged half of them falsely. So the check now asks of each party buff window whether it was used.
+
+Potions are checked on their own, because a 270-second cooldown cannot match every window.
+
+## Job gauges and job checks
+
+### Gauges
+
+The log does not record job gauges. Mneme replays each player's casts, statuses and deaths through rules taken from xivanalysis's gauge modules, and shows gains, spending and overcap.
+
+- The replay was checked against the gauge-change markers the game writes on ability lines. On a level 100 log, every gauge gain for WAR, MCH, RDM, RPR, BLM, SGE and WHM matched, except one Reaper cast and 3 of 1,966 Red Mage gains.
+- Gauges that depend on random procs or shield breaks (Bard, Dancer, Monk's Chakra, Sage's Addersting) are not rebuilt.
+
+**Job checks** follow xivanalysis rule by rule:
+
+- Buff windows: how many GCDs and key actions landed inside No Mercy, Battle Litany, Starry Muse and similar buffs.
+- Combos, procs and damage-over-time uptime.
+- Job-specific systems: the Black Mage fire phase and Triplecast, Astrologian cards, Monk forms and Perfect Balance, Dancer steps, Dark Knight Esteem.
+- Rules shared by all jobs: area attacks on too few targets, Swiftcast, interrupted casts, positionals, overheal.
+
+Mneme differs from xivanalysis on purpose in a few places:
+
+- Downtime inside a buff window lowers the expected GCD count.
+- A window cut short by the player's death or the end of the fight is listed but not scored.
+- A Black Mage opener cast that started before the fight began is assumed, because otherwise most openers would be reported as wrong.
+
+Checks need level 100. In synced content, gauges, burst alignment and job checks are skipped, and the page says why. Seven jobs have no level 100 player in the sample logs yet: GNB, AST, NIN, BRD, DNC, VPR and SMN. Their checks are tested only on synthetic logs and marked as not verified on real logs. See [support.md](support.md).
+
+## Names, icons and languages
+
+- Players are shown by character name by default. A switch replaces names with stable numbers (tank, healer, then damage dealers, the same number for the same person in every pull of a fight), and the page remembers only that you turned names off.
+- Action names come from the game data files for each language. Status and enemy names are shown as the log wrote them.
+- Icons are linked from XIVAPI, not bundled, because Square Enix's materials policy does not clearly allow redistributing images taken from the game client, while XIVAPI encourages linking. The browser asks XIVAPI for the icon path only; no log content is sent. Icons you have seen are cached for offline use. Without them, the text still shows. Details: [third-party/xivapi/README.md](../third-party/xivapi/README.md).
+- The interface is in Traditional Chinese, Simplified Chinese, English and Japanese. Traditional Chinese is the source text. Changing the language or theme only changes the text; the report is not recomputed.
+
+## Offline and updates
+
+The site is a set of static files. A service worker caches the whole app on the first visit, so the page, the reading worker and all analyses work without a network. When a new version is ready, the page shows a prompt and waits for you to reload, so a file you are reading is never cut off by an update.
+
+## Navigation
+
+Back and Forward move between files, sessions, pulls, members and the death recap without leaving the site. The address never changes, so no log data ends up in a URL. Going back restores the scroll position and the focused button. Mneme does not use a router, because there is nothing to put in a URL.
+
+## Where the detail lives
+
+- The rules themselves are in the code, with a test for each normal case, each mistake, and each case that should not warn.
+- The numbers from the real-log comparisons are in [verification.md](verification.md).

@@ -1,101 +1,84 @@
-# 驗證紀錄
+# Verification results
 
-Mneme 算出來的數字要能信，所以每一項分析都有兩道檢查：
+A number Mneme shows has to be right, so every analysis is checked in two ways:
 
-1. 合成測試：`npm run check` 會跑。用自己寫的小紀錄測規則的每個分支，包括格式錯誤的行、任意位置切開的位元組，以及 300 份隨機紀錄的 snapshot。
-2. 真實紀錄比對：用另外寫的 Python 腳本（不共用任何程式碼，自己解析、自己切場次）從真實紀錄算出期望值，再和 Mneme 的輸出逐筆比對。
-   每項都在 64 KiB 和 4097 B 兩種切塊大小下跑，結果都要 0 筆不一致。腳本還要能抓到錯：故意改壞一列期望值，要報出 1 筆不一致。
+1. **Synthetic tests**, run by `npm run check`. Small hand-written logs cover each branch of a rule, including broken lines, files cut at every byte, and snapshots of 300 random logs.
+2. **Real-log comparison.** A separate Python script, sharing no code with Mneme, reads the real logs, splits the fights and computes the expected values itself. Mneme's output is compared with it entry by entry, with the file read in 64 KiB slices and again in 4097-byte slices. Both runs must show zero mismatches. Each script must also catch mistakes: changing one expected value must produce exactly one mismatch.
 
-真實紀錄和腳本放在被 git 忽略的 `private/`，不在 repo 裡。這份文件記錄跑出來的結果，規則本身寫在 [architecture.md](architecture.md)。
+This page records the results; [how-it-works.md](how-it-works.md) explains the rules.
 
-比對證明的是 Mneme 照著文件寫的規則算，不證明數字等於遊戲內的實際傷害。
+A match proves Mneme follows its rules. It does not prove the numbers equal what the game showed.
 
-## 樣本
+## Sample logs
 
-三份繁中伺服器 7.3、ACT 外掛 3.0.3.7 的紀錄，合計 517 MB、4.83M 行，CRLF、無 BOM、UTF-8 都合法。地區與版本由使用者提供，紀錄裡沒有遊戲版本。
-下文的「三份」依序是 1207、1210、1211 三份檔案。1207 是同步等級（50／60 級），1210、1211 是 100 級。
+Three logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 517 MB and 4.83 million lines in total. Below, "a / b / c" means the three files in date order (12-07, 12-10, 12-11). The 12-07 log is mostly synced content at level 50 and 60; the other two are level 100.
 
-## 解碼與場次
+## Reading and fights
 
-| 項目                                                     | 結果                                                                                    |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 每一行的行號、位元組位置、類型、時間戳、欄位數、欄位 CRC | 每行都解出一筆紀錄，串流解碼 0 筆不一致。尖峰 RSS 320／245／197 MB（一次讀完要 2.6 GB） |
-| 01 換區、260 戰鬥狀態                                    | 34+12+9 個區域、138+99+73 行戰鬥狀態，0 筆不一致，0 invalid-fields                      |
-| 場次視窗                                                 | 61／12／9 場，都由戰鬥結束關閉。換區中斷、讀到結尾還沒結束的場次只有合成測試            |
-| 1207 的 50 場空場次                                      | 不是切分錯誤：這三個區域整份紀錄都沒有 21／22 行，ACT 自己的戰鬥旗標也一直是 0          |
-| 03、04、23、261 生命週期行                               | 0 筆不一致，0 invalid-fields                                                            |
+| Check                                               | Result                                                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Line number, byte position, type, timestamp, fields | Every line read, 0 mismatches. Peak memory 320 / 245 / 197 MB (reading all at once needs 2.6 GB)     |
+| Zone changes and combat state                       | 34 / 12 / 9 zones, 138 / 99 / 73 combat state lines, 0 mismatches, 0 rejected lines                  |
+| Fights                                              | 61 / 12 / 9, all ended by combat ending. Zone-change endings and unfinished fights: synthetic only   |
+| 50 empty fights in the first log                    | Not a splitting error: those zones have no ability lines at all, and ACT's own combat flag stays off |
+| Add, remove and change lines for combatants         | 0 mismatches, 0 rejected lines                                                                       |
 
-## 傷害與歸屬
+## Damage
 
-| 項目                         | 結果                                                                                                                              |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 21／22 技能效果              | 21,305／52,457／45,823 次命中，0 invalid-fields；1,178／618／250 次落在場次外                                                     |
-| 玩家與寵物歸屬               | 13,103／30,294／25,710 筆計入傷害（102／506／547 筆經由主人），32／8／8 位玩家；21／22 第 45 欄與 03 的 ownerId 在 2,058 行上一致 |
-| 場次彙總（傷害、DPS）        | 200／96／72 列玩家。場次結束的 260 時間戳會往前補記（最多 486 ms），所以結束後 500 ms 內的傷害仍算這場，分母仍是 end−start        |
-| 職業與等級                   | 每位計入的玩家都有職業；1207 有 192／200 列是同步等級                                                                             |
-| 每秒傷害序列、區間統計       | 每秒加總等於彙總列                                                                                                                |
-| nDPS、rDPS、aDPS（增益分攤） | 0 筆不一致；只有 1207 有占卜卡和連環計                                                                                            |
+| Check                          | Result                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Ability lines                  | 21,305 / 52,457 / 45,823 hits, 0 rejected; 1,178 / 618 / 250 outside any fight                   |
+| Player and pet attribution     | 13,103 / 30,294 / 25,710 hits counted (102 / 506 / 547 through an owner) from 32 / 8 / 8 players |
+| Fight totals and DPS           | 200 / 96 / 72 player rows                                                                        |
+| Jobs and levels                | Every counted player has a job; 192 of 200 rows in the first log are synced                      |
+| Damage per second, range stats | Per-second totals add up to the fight totals                                                     |
+| aDPS, nDPS, rDPS               | 0 mismatches; only the first log has cards and Chain Stratagem                                   |
 
-## 狀態、死亡與治療
+## Statuses, deaths and healing
 
-| 項目             | 結果                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| 26／30 狀態      | 49,660／46,731／20,295 行，0 invalid-fields                                                                 |
-| 狀態覆蓋率       | 2,365／4,505／3,301 列；三個故意改錯的程式版本分別報出 1,002、11、4,516 筆不一致                            |
-| 死亡             | 場次內 27／86／46 次，結束後 5 秒內 7／42／36 次，場次外 1／1／0 次；寬限 4–60 秒結果相同                   |
-| 死前回放         | 199／838／614 筆；30／34、113／128、73／82 次死亡有一擊超過剩餘 HP                                          |
-| 承傷、治療、溢補 | 185／96／72 列。溢補是估計值：用效果前的 HP 算，和 37 行（效果後 HP）對照，估計有效治療 45–47%，實際 42–45% |
-| 復活             | 19／33／26 次復活，其中 14／33／23 次找得到施放者                                                           |
+| Check                           | Result                                                                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Status lines                    | 49,660 / 46,731 / 20,295 lines, 0 rejected                                                                                            |
+| Status coverage                 | 2,365 / 4,505 / 3,301 rows. Three deliberately broken versions of the code gave 1,002, 11 and 4,516 mismatches                        |
+| Deaths                          | 27 / 86 / 46 in a fight, 7 / 42 / 36 within 5 seconds after, 1 / 1 / 0 outside. Grace periods of 4 to 60 seconds give the same result |
+| Death recap                     | 199 / 838 / 614 entries                                                                                                               |
+| Damage taken, healing, overheal | 185 / 96 / 72 rows. Estimated effective healing 45–47%, measured 42–45%                                                               |
+| Raises                          | 19 / 33 / 26 raises, 14 / 33 / 23 with a known raiser                                                                                 |
 
-## 場次結果與時間軸
+## Results and timeline
 
-| 項目                     | 結果                                                 |
-| ------------------------ | ---------------------------------------------------- |
-| 通關／滅團               | 3 通關、2 滅團、56 未知／12 滅團／7 滅團、2 通關     |
-| 滅團進度（Boss 剩餘 HP） | 11／12／9 場，13,058 秒的 HP 曲線                    |
-| 敵方詠唱、無法選取時段   | 0 筆不一致；無法選取時段 6／12／9 段                 |
-| 多場趨勢                 | 583 打 3 次、1302 打 21 次，和另寫的 Python 分組一致 |
-| 角色名稱                 | 0 筆不一致                                           |
+| Check                        | Result                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| Clear or wipe                | 3 clears, 2 wipes, 56 unknown / 12 wipes / 7 wipes, 2 clears                         |
+| Wipe progress (boss HP left) | 11 / 12 / 9 fights, 13,058 seconds of HP curve                                       |
+| Enemy casts, downtime        | 0 mismatches; downtime 22 / 22 / 18 periods                                          |
+| Trends                       | One fight pulled 3 times and one pulled 21 times, same as a separate Python grouping |
+| Character names              | 0 mismatches                                                                         |
 
-## 技能與循環
+## Abilities and jobs
 
-| 項目                            | 結果                                                                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 施放與技能來源                  | 每位玩家的施放傷害等於彙總列；連擊旗標 1,498／3,229／2,023 次                                                                             |
-| 技能資料（GCD、能力技、冷卻）   | 7.3 全部 46,501 個 id 0 筆不一致；滿等冷卻和 xivanalysis 一致，只有 Aurora 依特性是 2 次充能                                              |
-| GCD 空轉、插入能力技、GCD 長度  | 200／96／72 列；808 次插入延遲，72 次超過 10 秒。GCD 長度中位數 MNK 2.05、NIN 1.95、SAM 2.16 秒                                           |
-| 冷卻延遲                        | 584／987／757 列                                                                                                                          |
-| 防禦技能、減傷                  | 0 筆不一致                                                                                                                                |
-| 職業量譜                        | 和遊戲的 3E 效果對照：1211 上 WAR、MCH、RDM、RPR、BLM、SGE、WHM 的每次增加都對得上，只差 1 次施放；1,966 次 RDM 增加裡模型有 3 次算成一半 |
-| 職業檢查、連擊、觸發、DoT       | 0 筆不一致                                                                                                                                |
-| BLM 循環、三連詠唱              | 1211 有 9 場、118 個循環、47 個三連詠唱窗口                                                                                               |
-| MNK、DRK                        | 各只有 1 場（MNK 07、DRK 07），0 筆不一致                                                                                                 |
-| 各職業模組（apps/web/src/jobs） | 331 次比對，0 筆不一致；加上共用規則後全部 367 次 0 筆不一致                                                                              |
+| Check                                | Result                                                                                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Casts and damage sources             | Each player's cast damage equals the fight totals; 1,498 / 3,229 / 2,023 combo hits                                                                                                         |
+| Action data (GCD, ability, recast)   | All 46,501 action ids in 7.3, 0 mismatches. Level 100 cooldowns match xivanalysis, apart from the Thin Air and Subtractive Palette corrections and Aurora, which has 2 charges from a trait |
+| GCD idle, weaving, GCD length        | 200 / 96 / 72 rows; 808 delayed weaves, 72 of them over 10 seconds. Median GCD: MNK 2.05, NIN 1.95, SAM 2.16 seconds                                                                        |
+| Cooldown drift                       | 584 / 987 / 757 rows                                                                                                                                                                        |
+| Defensives, raidwides and mitigation | 0 mismatches                                                                                                                                                                                |
+| Job gauges                           | Compared with the game's gauge markers on the last log: every gain for WAR, MCH, RDM, RPR, BLM, SGE, WHM matches except one cast, and 3 of 1,966 Red Mage gains are halved by the model     |
+| Job checks, combos, procs, DoTs      | 0 mismatches                                                                                                                                                                                |
+| Black Mage rotation and Triplecast   | Last log: 9 fights, 118 rotations, 47 Triplecast windows                                                                                                                                    |
+| Monk and Dark Knight                 | One fight each in the first log, 0 mismatches                                                                                                                                               |
+| Job modules in `apps/web/src/jobs`   | 331 comparisons, 0 mismatches; 367 with the shared rules, 0 mismatches                                                                                                                      |
 
-GNB、AST、NIN、BRD、DNC、VPR、SMN 在三份紀錄裡沒有 100 級玩家，只有合成測試。
+GNB, AST, NIN, BRD, DNC, VPR and SMN have no level 100 player in these logs and are covered by synthetic tests only.
 
-## 瀏覽器
+## In the browser
 
-- 三份紀錄的報表 JSON 在瀏覽器和 Node 算出的雜湊相同。重構前後、多檔串接、讀到一半的報表也都比對過雜湊。
-- 遠端瀏覽器中位數：0.74、0.63、1.62 秒讀完 86、75、356 MB。Node 約每 100 MB 0.3 秒，後來加上各項分析後慢了 10–30%。
-- 離線：第一次造訪後 service worker 接管頁面；斷網後重開，能讀兩份檔案，也能開第二份檔案從沒看過的報表和個人頁。
-- 320 px 寬度沒有橫向捲動；四種配色、鍵盤 Tab 順序、側欄的 Escape 與焦點返回都在遠端 Chrome 用合成紀錄檢查過。
+- The report JSON for all three logs has the same hash in the browser as in Node. Refactors, several files read together, and partial reports were compared the same way.
+- Median reading time in the browser: 0.74, 0.63 and 1.62 seconds for 86, 75 and 356 MB.
+- Offline: after the first visit, the site reloads without a network, reads two new files, and opens a report and personal page it had never shown.
+- At 320 px there is no sideways scrolling. The four themes, keyboard tab order, Escape on side panels and focus return were checked with synthetic logs.
 
-## 導覽與動態（1.6）
+## Adding a new sample
 
-合成紀錄（private/browser/gen-pulls.py），遠端 Chrome，1440×900 與 390×844，1.5 與 1.6 跑同一組任務：
-
-| 項目                            | 1.5                | 1.6                                                                 |
-| ------------------------------- | ------------------ | ------------------------------------------------------------------- |
-| 成員頁按返回                    | 離開網站           | 回到團隊頁，焦點回到成員按鈕                                        |
-| 死亡側欄 → Esc → 返回 → 返回    | 不適用             | 成員頁 → 團隊頁 → 場次總覽，前進回到單場                            |
-| 從建議跳到時間軸                | 沒有標示、沒有返回 | 區間標示（減少動態時只加粗）；返回後捲動位置差 0 px，焦點回到原按鈕 |
-| 手機快速切換場次                | 焦點掉到 body      | 焦點留在「下一次」                                                  |
-| 載入的版面位移（CLS）           | 0.023／0.050       | 0.003／0.0001                                                       |
-| 游標移動時時間軸以外的 DOM 變動 | 0                  | 0                                                                   |
-
-快速連續切換五次都停在最後一次點的場次。按返回、前進時換掉的畫面會被瀏覽器算成版面位移（返回鍵不算使用者輸入），那是換頁本身，不列入上表。
-
-## 新增一組樣本時
-
-照 [support.md](support.md) 的「新增一個已驗證組合」跑一遍，然後把結果寫進這份文件。
+Follow "Adding a verified combination" in [support.md](support.md), then add the results here.

@@ -1,58 +1,61 @@
-# 支援矩陣
+# What is supported
 
-只有實際紀錄驗證過的組合才標示「已驗證」。頁面上的判斷來自 `apps/web/src/support.ts` 的 `VERIFIED`，這份文件是它的說明與紀錄。
+Mneme opens logs from any region and game version, but it only calls a result verified when the same region, game version and ACT plugin version have been checked against real logs. The page decides this from `VERIFIED` in `apps/web/src/support.ts`; this file explains that list.
 
-## 已驗證
+## Verified
 
-| 地區                       | 遊戲版本 | ACT 外掛 | 樣本                                 | 驗證                                                                                          |
-| -------------------------- | -------- | -------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| 繁中（TraditionalChinese） | 7.3      | 3.0.3.7  | 3 份，517 MB，4.83M 行，CRLF，無 BOM | private/ 下各項獨立 Python 腳本，64 KiB 與 4097 B 切塊都 0 筆不一致（細節見 verification.md） |
+| Region              | Game version | ACT FFXIV plugin | Sample logs                         |
+| ------------------- | ------------ | ---------------- | ----------------------------------- |
+| Traditional Chinese | 7.3          | 3.0.3.7          | 3 files, 517 MB, 4.83 million lines |
 
-- 樣本的地區與版本由使用者提供；其中一份開頭的外掛設定是 Global，實際是繁中伺服器，所以地區以手動更正為準。
-- 紀錄裡沒有遊戲版本，使用者填了版本才可能顯示「已驗證」。
+Every analysis matched the independent scripts exactly on these logs. The numbers are in [verification.md](verification.md).
 
-## 待驗證
+- The log does not record the game version, so you enter it on the page. Without it, nothing shows as verified.
+- The plugin's region setting can differ from the server you played on. One sample log says Global but came from a Traditional Chinese server, so the region you set on the page wins.
 
-國際、中國兩區與繁中的其他版本都沒有樣本，頁面顯示「未驗證」並說明缺什麼。可以讀，但下列結果不保證正確。
+The Global and Chinese regions, and other Traditional Chinese versions, have no samples yet. Their logs open and are analysed, and the page marks the results unverified.
 
-## 已知限制
+## Jobs
 
-即使在已驗證的組合裡，下列結果也只有合成測試、是估計值，或還沒做：
+Job checks need a level 100 player in a real fight to be verified. In the sample logs:
 
-- GNB、AST、NIN、BRD、DNC、VPR、SMN 的職業檢查只有合成測試，樣本裡沒有這些職業的 100 級玩家。MNK、DRK 各只有一場。
-- 同步等級（低於 100 級）的場次不重建職業量譜，也不做爆發對齊，頁面會說明原因。BRD、DNC 和 MNK 查克拉這類隨機或護盾型量譜不重建。
-- 紀錄裡缺資料而判斷不了的：DRK 的 Darkside 與 Dark Arts 行、GNB 音速破與 NIN 土遁的每跳傷害、SGE 開打前的心關對象。
-- 溢補用效果前的 HP 估計；滅團進度取 Boss 最後一次被打之前的 HP，多 Boss 或換 id 的階段可能選到已死的目標（樣本沒出現過）。
-- 護盾、MP 和非傷害的狀態效果不計入；37 行（效果後 HP）只拿來私下對照。
-- id 開頭 40 的目標一律當成敵人；區域 id 沒有對應到副本名稱。
+| Real level 100 samples | Jobs                                   |
+| ---------------------- | -------------------------------------- |
+| None                   | GNB, AST, NIN, BRD, DNC, VPR, SMN      |
+| One player             | BLM, DRG, DRK, MNK, PCT, RDM, SCH, WAR |
+| Two or more players    | PLD, WHM, SGE, SAM, RPR, MCH           |
 
-## 哪些結果依賴地區、版本或外掛
+Jobs without samples are tested on synthetic logs only, and their panels say so.
 
-| 部分                                       | 依賴               | 現況                                                                 | 換版本時的風險                               |
-| ------------------------------------------ | ------------------ | -------------------------------------------------------------------- | -------------------------------------------- |
-| 行格式（各行欄位數與欄位位置）             | ACT 外掛版本       | 依 LogGuide 與 3.0.3.7 實測；欄位不符時保留原始行並記 invalid-fields | 欄位移動時該行不分析，不會誤讀               |
-| 玩家／寵物判定（id 前綴 10/40）            | 外掛版本           | LogGuide 3.0.2.7 與 3.0.3.7 實測                                     | 低                                           |
-| 職業代碼與縮寫                             | 遊戲版本（新職業） | cactbot 代碼 1–43                                                    | 新職業顯示「未知」                           |
-| 團隊增益 id                                | 遊戲版本           | cactbot buff_tracker                                                 | 增益改 id 時漏欄                             |
-| GCD／能力技分類、基礎冷卻、充能            | 遊戲版本           | XIVAPI 全球版 7.3 資料（game data 994cabd497f33d52）                 | 繁中、中國版本落後全球時，調整過的技能會算錯 |
-| 滿等冷卻、充能、共用冷卻組                 | 遊戲版本           | xivanalysis 9ff56fb                                                  | 同上                                         |
-| 插入能力技、GCD 長度估計                   | 上兩列             | 規則照 xivanalysis                                                   | 同上                                         |
-| 副本通關／滅團（33 行）、可否選取（34 行） | 外掛版本           | LogGuide 與實測                                                      | 低                                           |
-| 技能、狀態、敵人名稱                       | 地區（語言）       | 原樣顯示紀錄裡的名稱                                                 | 只影響文字                                   |
-| 遊戲圖示                                   | 遊戲版本           | XIVAPI 全球版                                                        | 新技能沒有圖示，文字照常                     |
+## Known limits
 
-## 多版本的設計
+These apply even to the verified combination:
 
-- 每份依版本的資料表（action-data、cooldown-data、party-buffs、job-abbreviations、icon-data）都記錄來源版本。要支援另一個版本時，
-  用同一支產生腳本對該版本的資料再產生一份，依「遊戲版本」選用；沒有對應版本時用最接近的較新版本，並標示「未驗證」。
-- 地區只決定兩件事：名稱的語言（不影響計算），以及該區目前在哪個遊戲版本。各區版本不同步，所以選資料表一律看遊戲版本，不看地區。
-- 紀錄沒有遊戲版本，由使用者填寫；之後可以從紀錄裡出現的技能 id 推測範圍（例如某版本才有的技能），但推測只用來提示，不自動標成已驗證。
-- 外掛版本決定行格式。新的外掛版本先跑 `npm test -w @review/source-act` 的合成測試與 private/ 的獨立腳本，invalid-fields 為 0 才算格式相容。
+- **Synced content.** Below level 100, job gauges, burst alignment and job checks are skipped, and the page says why. Gauges that depend on random procs or shield breaks (Bard, Dancer, Monk's Chakra, Sage's Addersting) are never rebuilt.
+- **Missing data.** The log does not contain enough to check Dark Knight's Darkside and Dark Arts, the damage of each Sonic Break and Doton tick, or who a Sage's Kardia was on before the pull.
+- **Estimates.** Overheal uses the HP before the heal. Wipe progress uses the boss HP before the last hit, and in a fight with several bosses or a boss that changes id it could pick one already dead (this has not happened in the samples).
+- **Not counted.** Shields, MP and statuses that do not deal damage are not counted in damage or healing.
+- **Enemies and zones.** Every non-player object whose hexadecimal id starts with `40` is treated as an enemy, except pets, which are recognised by their owner. Zone ids are not mapped to duty names.
 
-## 新增一個已驗證組合
+## What depends on the version
 
-1. 取得該地區、版本的實際紀錄（至少一場通關、一場滅團），放在被 git 忽略的 private/。
-2. 對每份紀錄跑 private/ 下的獨立腳本（解碼、場次、傷害歸屬、摘要、職業、狀態、死亡、治療、時間序列、結果、進度、施放、詠唱、名稱、復活、
-   技能資料、GCD 空轉與插入能力技、冷卻、停機），64 KiB 與 4097 B 切塊都要 0 筆不一致，並記下 invalid-fields 數。
-3. 若該版本的技能資料與目前不同，先產生對應版本的資料表，再跑第 2 步。
-4. 在 `VERIFIED` 加一列，在上面的表格寫下樣本與結果，並把各項比對數字寫進 [verification.md](verification.md)。
+| Part                                        | Depends on              | Source                                      | Risk when it changes                                     |
+| ------------------------------------------- | ----------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| Line layout (field count and positions)     | ACT plugin version      | cactbot LogGuide, checked on 3.0.3.7        | A line with moved fields is skipped, never misread       |
+| Player and pet ids (`10` and `40` prefixes) | ACT plugin version      | LogGuide 3.0.2.7, checked on 3.0.3.7        | Low                                                      |
+| Job codes and abbreviations                 | Game version (new jobs) | cactbot, codes 1–43                         | A new job shows as unknown                               |
+| Party buff ids                              | Game version            | cactbot buff tracker                        | A buff with a new id is missing from the columns         |
+| GCD or ability, base recast, charges        | Game version            | XIVAPI, global 7.3 data                     | Changed actions are wrong if a region lags behind global |
+| Level 100 cooldowns, charges, shared groups | Game version            | xivanalysis (commit 9ff56fb)                | Same as above                                            |
+| Weaving and GCD length estimate             | The two rows above      | Rules from xivanalysis                      | Same as above                                            |
+| Clear or wipe, targetability                | ACT plugin version      | LogGuide, checked on real logs              | Low                                                      |
+| Action names                                | Game version            | Game data files for each interface language | New actions fall back to the name in the log             |
+| Status and enemy names                      | Region (language)       | Shown as written in the log                 | Text only                                                |
+| Game icons                                  | Game version            | XIVAPI, global data                         | New actions have no icon; the text still shows           |
+
+## Adding a verified combination
+
+1. Get real logs from that region and version, with at least one clear and one wipe.
+2. If that version's game data differs, generate the matching data tables first.
+3. Compare every analysis with an independent script, as in [development.md](development.md). Every comparison must show zero mismatches at both slice sizes, and no lines may be rejected for bad fields.
+4. Add a row to `VERIFIED`, to the table above, and the numbers to [verification.md](verification.md).

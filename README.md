@@ -4,7 +4,7 @@ English · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) ·
 
 Mneme is a fight review tool for FINAL FANTASY XIV. You open an ACT log in your browser and it shows what happened to the party, what you could change yourself, and the exact moment in the fight each answer comes from.
 
-Live site: https://mneme.0x148.com
+Live site: [mneme.0x148.com](https://mneme.0x148.com)
 
 ## Why it is built this way
 
@@ -24,25 +24,19 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 - Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.
 - Trends. The same boss compared across pulls and files.
 
-The interface is in Traditional Chinese, Simplified Chinese, English and Japanese (all but Traditional Chinese are reviewed drafts), with light, dark and two retro themes. Players show as numbers by default. Character names are one switch away.
+The interface is in Traditional Chinese, Simplified Chinese, English and Japanese, with light, dark and two retro themes. Players show by character name. One switch replaces names with numbers, for screenshots you want to share.
 
 ## How to use it
 
 1. In ACT, find your network logs. The FFXIV plugin writes them as `Network_*.log`, by default under `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`.
-2. Open https://mneme.0x148.com and drop one or more files on the page.
+2. Open [mneme.0x148.com](https://mneme.0x148.com) and drop one or more files on the page.
 3. Set the region and game version for each file. The log does not record the game version, and the page needs it to tell whether the results are verified.
 4. Pick a fight, then a pull. Open a member to see their personal analysis.
-
-## Current status
-
-Versions 1.0 to 1.6 are released. 1.6 keeps the Back button inside the site, marks where a jump lands with a way back, and shows rank changes when you pick a time range. Later versions are not scheduled yet ([plan](docs/product.md)).
-
-Only one combination is verified so far: the Traditional Chinese server, game version 7.3, ACT FFXIV plugin 3.0.3.7. Logs from other regions and versions open and are analysed, but the page marks them unverified. Seven jobs (GNB, AST, NIN, BRD, DNC, VPR, SMN) have no level 100 player in the sample logs, so their job checks are tested on synthetic logs only. See [docs/support.md](docs/support.md) for the full list of limits.
 
 ## How it works
 
 ```
-file → byte slices → lines → typed events → fight windows → trackers → report → page
+file → byte slices → lines → typed events → fight windows → analyses → report → page
 ```
 
 - `packages/source-act` decodes ACT network log lines into typed events, splits them into fight windows, and runs every analysis in one pass (`summarizeLog`).
@@ -63,14 +57,11 @@ npm run check    # lint, type checks, tests and production build
 
 | Document                                     | Read it for                                                                |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
-| [docs/product.md](docs/product.md)           | Scope, user flow, release order and what each release must pass            |
-| [docs/architecture.md](docs/architecture.md) | Data flow, contracts, and every rule and data source with its reason       |
+| [docs/how-it-works.md](docs/how-it-works.md) | How a log becomes the report, and why each number is computed that way     |
 | [docs/support.md](docs/support.md)           | Verified combinations, known limits, how to verify a new region or version |
 | [docs/verification.md](docs/verification.md) | Results of the real-log comparisons, per analysis                          |
 | [docs/development.md](docs/development.md)   | Repository layout, commands, checks and deployment                         |
-| [AGENTS.md](AGENTS.md)                       | Rules for coding agents working in this repository                         |
-
-The documents under `docs/` are written in Traditional Chinese.
+| [AGENTS.md](AGENTS.md)                       | What coding agents need to know before changing the code                   |
 
 ## License
 

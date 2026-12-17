@@ -1,63 +1,77 @@
-# 開發與部署
+# Development
 
-## 目錄
+## Layout
 
-| 路徑                  | 內容                                                                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/source-act` | 讀 ACT network log：切行、解碼成型別化事件、切場次，以及各項分析的追蹤器。入口是 `fast-summary.ts` 的 `summarizeLog`，一趟讀完整份紀錄 |
-| `packages/combat`     | 和紀錄格式無關的統計：每場傷害彙總（`summarize`）、每秒序列                                                                            |
-| `apps/web`            | Vue 3 網站。Web Worker 讀檔（`report.worker.ts`），`report.ts` 組報表，`jobs/` 是各職業的檢查，`locales/` 是四種語言                   |
-| `scripts`             | 遊戲資料的產生腳本（XIVAPI、xivanalysis、datamining CSV），用法寫在各檔開頭                                                            |
-| `third-party`         | 第三方授權與素材使用說明                                                                                                               |
-| `private/`            | 被 git 忽略：真實紀錄、獨立的 Python 驗證腳本、合成紀錄產生器                                                                          |
+| Path                  | What it holds                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/source-act` | Reads ACT network logs: splits lines, decodes events, finds fights and runs every analysis. Entry point: `summarizeLog` in `fast-summary.ts`           |
+| `packages/combat`     | Statistics that do not depend on the log format: fight totals and per-second series                                                                    |
+| `apps/web`            | The Vue 3 site. `report.worker.ts` reads files in a worker, `report.ts` builds the report, `jobs/` holds the job checks, `locales/` the four languages |
+| `scripts`             | Generators for game data tables (XIVAPI, xivanalysis, datamining CSVs). Usage is at the top of each file                                               |
+| `third-party`         | Licences and notes on using third-party data and assets                                                                                                |
 
-依賴方向是 `apps/web` → `source-act` → `combat`。核心套件只用純 TypeScript，不碰 DOM、Vue、網路或系統時間。
+Dependencies point one way: `apps/web` → `source-act` → `combat`. The two packages are plain TypeScript with no DOM, Vue, network or clock access, so each layer can be tested on its own.
 
-## 本機開發
+## Running it
 
-需要 Node 24、npm 11，在 repo 根目錄用 npm workspaces 和根目錄的 lockfile：
+Requires Node 24 and npm 11. Use npm workspaces and the lockfile at the repository root.
 
 ```sh
 npm ci
-npm run dev        # Vite 開發伺服器
-npm run check      # Biome、三個工作區的型別檢查、全部測試、正式建置
-npm run format     # 套用 Biome 格式
+npm run dev        # Vite dev server
+npm run check      # Biome, type checks for all three workspaces, all tests, production build
+npm run format     # apply Biome formatting
 ```
 
-只測解碼器可以用 `npm test -w @review/source-act`。建置結果在 `apps/web/dist`。
+`npm test -w @review/source-act` runs only the `source-act` package tests (decoding, fight splitting and the core analyses). The build goes to `apps/web/dist`.
 
-技能名稱檔（`apps/web/public/names`）和各份遊戲資料表（`action-data.ts`、`cooldown-data.ts` 等）由 `scripts/` 產生，不要手改。資料來源與版本見 [support.md](support.md)。
+Generated files are not edited by hand: the action name files in `apps/web/public/names` and the game data tables (`action-data.ts`, `cooldown-data.ts` and the rest). Their sources and versions are listed in [support.md](support.md).
 
-## 修改時的規則
+## Rules for changes
 
-- 修錯誤先寫一個會失敗的測試。
-- 分析改動要讓 `summarizeLog` 的一般模式（`decodeOnly`）和快速路徑給出相同結果；`test-log.ts` 在每個分析測試裡都會比對兩者。
-- 不改分析的改動（介面、文字），三份真實紀錄的報表 JSON 雜湊要和改動前相同。
-- 規則與資料來源的決定寫進 [architecture.md](architecture.md)，真實紀錄的比對結果寫進 [verification.md](verification.md)。
+- Start a bug fix with a test that fails.
+- An analysis change must give the same result on the fast path and on the general decoder. `test-log.ts` compares both in every analysis test.
+- An analysis change needs zero mismatches against real logs (see below), and the new numbers go in [verification.md](verification.md).
+- A change that does not touch analysis (layout, text) must leave the report JSON of the same log unchanged.
+- Explain a rule or data source in [how-it-works.md](how-it-works.md) when a reader would otherwise ask why.
 
-## 真實紀錄檢查
+## Checking against real logs
 
-`private/` 只在主 checkout 裡，不會跟著 git 走。`python3 private/review/checks.py` 會平行跑全部比對（可加 `--quick`、`--worktree <path>`，或指定 report／analysis／jobs 群組）。
-期望值腳本用 `python3 -I` 執行；對照的 `.mjs` 先用 esbuild 打包再用 node 跑。
+Synthetic tests show that a rule does what its author meant. Real logs show whether that was the right rule. To check an analysis on your own logs:
 
-## 瀏覽器檢查
+1. Write the expected values with a separate script that shares no code with Mneme. Mneme's tests used Python; run such scripts with `python3 -I`.
+2. Compare Mneme's output with the script entry by entry, reading the file in 64 KiB slices and again in 4097-byte slices. Both runs must show zero mismatches.
+3. Change one expected value on purpose and confirm the comparison reports exactly one mismatch, so you know the script can catch a mistake.
 
-合成紀錄產生器在 `private/browser/`，只有這些可以放進要給別人看的預覽，真實紀錄不能。介面改動要在 320 px 和桌面寬度、四種配色、鍵盤操作下看過。
+Logs contain other players' names and actions, so keep them out of the repository.
 
-## 部署
+## Browser checks
 
-網站是 Cloudflare Workers 上的純靜態檔案，沒有 Worker 程式，也沒有執行期變數或 secret。
-`wrangler.jsonc` 上傳 `apps/web/dist`，自訂網域 `mneme.0x148.com` 也設在那裡；正式版的 `workers.dev` 網址關閉，預覽網址保留。
-`apps/web/public/_headers` 讓 `/assets/*` 快取一年，頁面和 `sw.js` 每次重新確認，所以新版上線後頁面會出現更新提示。
+Previews and screenshots that others will see use synthetic logs, never real ones. Check interface changes at 320 px and desktop width, in all four themes, and with the keyboard alone.
 
-GitHub Actions（`.github/workflows/deploy.yaml`）每次 push 都跑 `npm run check`。push 到 `main` 部署正式版；其他分支上傳以分支命名的預覽版本，網址寫在該次執行的摘要裡。
-workflow 需要 repository secrets `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。
+## Deployment
 
-手動部署：
+The site is static files on Cloudflare Workers, with no Worker code, runtime variables or secrets. `wrangler.jsonc` uploads `apps/web/dist` and sets the custom domain; in a fork, change `name` and the domain in `routes` to your own. The production `workers.dev` address is off; preview addresses stay on. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release.
+
+GitHub Actions (`.github/workflows/deploy.yaml`) runs `npm run check` on every push. A push to `main` deploys production. Any other branch uploads a preview named after the branch, with the address in the run summary. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+To deploy by hand:
 
 ```sh
 npm run build
-npm run deploy     # 需要先 npx wrangler login
+npm run deploy     # run npx wrangler login first
 ```
 
-版本號在 `apps/web/package.json`，頁尾顯示 `v<版本>+<短 commit>`。發布時打 `v<版本>` tag。
+## Versions
+
+The version is in `apps/web/package.json`, and the footer shows `v<version>+<short commit>`. A release is tagged `v<version>`.
+
+People always get the latest version when they open the site, so a version number does not tell them whether to upgrade. It tells them whether what the site promises them has changed.
+
+- **Major** (1 → 2): the promise changes, and people need to understand the site again before they trust it. Version 1 promises that a log is read only in your browser, with no server, account, AI or remote data.
+- **Minor** (1.6 → 1.7): new abilities under the same promise.
+- **Patch** (1.6.0 → 1.6.1): fixes. What people expect from the site does not change.
+
+Once a link format is public, such as a shared link, breaking old links is also a major change.
+
+The size of a feature or the time it took does not decide the number.
