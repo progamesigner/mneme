@@ -1052,6 +1052,7 @@ const plotTitle = computed(() =>
                         {
                           n: Math.abs(moves.get(r.player) ?? 0),
                         },
+                        Math.abs(moves.get(r.player) ?? 0),
                       )
                     }}</span></small
                   >
