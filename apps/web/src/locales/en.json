@@ -394,7 +394,6 @@
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
-    "draft": " (translation awaiting review)",
     "privacy": "Logs are analyzed in this browser and never uploaded.",
     "sources": "Data:"
   },

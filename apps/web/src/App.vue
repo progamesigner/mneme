@@ -43,7 +43,7 @@ import ProgressRing from "./ui/ProgressRing.vue";
 import { APP_VERSION } from "./version";
 import { markLost, SILENCE_MS, watchdog } from "./worker-watch";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { remaining } = useFormat();
 type Fight = FightTrend<import("./report").FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
@@ -543,7 +543,6 @@ onBeforeUnmount(() => {
           >xivanalysis</a
         ></span
       >
-      <span v-if="locale !== 'zh-TW'">{{ t("footer.draft") }}</span>
       <span lang="en" class="version">{{ APP_VERSION }}</span>
     </p>
     <p lang="en" class="legal">
