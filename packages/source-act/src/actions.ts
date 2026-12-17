@@ -24,7 +24,7 @@ export type ActionInfo = Readonly<{
 const BASE_GCD_MS = 2500;
 const MAX_LEVEL = 100;
 // Where xivanalysis's level-cap values are older than the game data: XIVAPI's recast and charges win. Each one
-// had uses the xivanalysis values could not allow in the three TC 7.3 logs (docs/architecture.md); the rest
+// had uses the xivanalysis values could not allow in the three TC 7.3 logs; the rest
 // (Ley Lines, Lightspeed, Draw) are right once xivanalysis's patch layers are applied.
 const XIVAPI_WINS = new Set([
   7430, // Thin Air: 60 s, 2 charges

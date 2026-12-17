@@ -560,7 +560,7 @@ export function playerGauges(
   const row = window.rows.find((r) => r.player === player);
   const job = row && JOB_GAUGES[row.abbreviation];
   if (!row || !job || window.durationMs === undefined) return undefined;
-  // The rules are xivanalysis's level-100 ones; synced duties use other skills and amounts (1207 has WAR at 50).
+  // The rules are xivanalysis's level-100 ones; synced duties use other skills and amounts.
   if (row.level !== undefined && row.level < MAX_LEVEL)
     return {
       tracks: [],

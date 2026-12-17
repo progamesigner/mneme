@@ -52,7 +52,7 @@ const goal = (
   source: `blm/modules/${source}`,
 });
 
-// Keep every measurable loss; the old watchdog's highest-priority error hid other problems.
+// Report every measurable loss, not only the highest-priority cycle error, which would hide the others.
 export const rotation: JobModule = (i) => {
   const cycles = blmCycles(
     i.row.skills,

@@ -1,6 +1,6 @@
 // Writes apps/web/src/icon-data.ts: the game version and, per player action, its game icon id.
 // Source: XIVAPI v2 (https://v2.xivapi.com), Action sheet field Icon, at a pinned game version. The page links each icon
-// from XIVAPI's asset endpoint at that version (icons.ts); no image is downloaded or bundled (third-party/xivapi/README.md).
+// from XIVAPI's asset endpoint at that version (icons.ts); no image is downloaded or bundled.
 // Uses curl, which follows the shell's proxy settings. Usage: node scripts/gen-icons.mjs <game version> YYYY-MM-DD
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";

@@ -838,7 +838,6 @@ function* inputs(
     )
       return false;
     const dot = b[w] === 68;
-    // As healingTracker.periodic.
     if (dot) healing.taken(windowId, target, timeMs, amount);
     else healing.hot(windowId, timeMs, amount);
     deaths.remember(nameOf(ids, target, b.subarray(at[0], at[1])), {

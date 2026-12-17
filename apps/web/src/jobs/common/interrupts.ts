@@ -1,7 +1,7 @@
 import type { Finding, JobInput, JobResult, JobRules } from "../finding";
 
 // Shared rule for every job (xivanalysis core modules), keys common.interrupts.*; each module returns nothing for jobs it
-// does not apply to. See docs/architecture.md "xivanalysis 模組盤點" 共通類別.
+// does not apply to.
 
 const SOURCE = "core/modules/AlwaysBeCasting/Interrupts.tsx";
 // xivanalysis severity tiers: 2 cancelled casts are medium, 5 major; one is tolerated.

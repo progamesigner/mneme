@@ -4,7 +4,7 @@
 // zh-CN: thewakingsands/ffxiv-datamining-cn ver 2026.11.25.0000.0000, 45490 names.
 // en: XIVAPI v2 Action (en), game data a6763f1ad063eb10, 45518 names.
 // ja: XIVAPI v2 Action (ja), game data a6763f1ad063eb10, 45482 names.
-// FINAL FANTASY XIV game data © SQUARE ENIX; see third-party/xivapi/README.md.
+// FINAL FANTASY XIV game data © SQUARE ENIX.
 export const NAME_FILES = {
   "zh-TW": "names/zh-TW-0ec132f1.json",
   "zh-CN": "names/zh-CN-3c51a9f0.json",

@@ -1,7 +1,7 @@
 import type { AdjustInput, Group, WindowRule } from "./windows";
 
 // Buff window rules per job abbreviation, transcribed from xivanalysis job modules (MIT,
-// third-party/xivanalysis/LICENSE; private/xiv/xa-src). Ids are xivanalysis ACTIONS and STATUSES ids.
+// third-party/xivanalysis/LICENSE). Ids are xivanalysis ACTIONS and STATUSES ids.
 
 // PLD: Fight or Flight (pld/modules/FightOrFlight.tsx) and Requiescat (pld/modules/Requiescat.tsx).
 const PLD_FIGHT_OR_FLIGHT = 76;

@@ -36,7 +36,7 @@ export type WorkerMessage =
       players: [number, number][];
     };
 
-// 4 MiB slices read about 30% faster than 1 MiB in the remote browser.
+// 4 MiB slices read about 30% faster than 1 MiB in browser measurements.
 const CHUNK = 4 << 20;
 const HEAD = 64 << 10;
 // Each progress message repaints the page, which slows parsing in a CPU-starved browser (200 ms: 2x; 500 ms is less).

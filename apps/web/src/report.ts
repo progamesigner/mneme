@@ -135,7 +135,7 @@ export type DeathSource =
   | Readonly<{ kind: "player"; player: number }>
   | Readonly<{ kind: "none" }>;
 
-// One line that hit or healed the player before a death; see RecapEntry in source-act.
+// One line that hit or healed the player before a death.
 export type RecapReport = Readonly<{
   // From the death; negative.
   offsetMs: number;

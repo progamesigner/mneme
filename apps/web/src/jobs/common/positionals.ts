@@ -9,7 +9,7 @@ const ACTIONS: Readonly<
   SAM: { 7481: [0, 56], 7482: [0, 56] },
   MNK: { 66: [0], 56: [0], 36947: [0] },
   NIN: { 3563: [0, 47], 2258: [0], 2255: [0, 47] },
-  // Base modifiers are not bonuses: unenhanced RPR 10% hits occur under True North in log 1211.
+  // Base modifiers are not bonuses: unenhanced RPR 10% hits occur even under True North.
   RPR: { 24382: [0], 24383: [0], 36970: [0], 36971: [0] },
   // Venom changes the base: 120/340 without it, 200/440 with it (7.05 layer).
   VPR: {

@@ -88,7 +88,7 @@ defineExpose({
   },
 });
 
-// An enemy cast as "source：action" (the separator is the language's).
+// An enemy cast as source and action, joined by the locale's colon.
 const castName = (c: { source: string; actionId: number; action: string }) =>
   `${c.source}${t("nameColon")}${skillName(c.actionId, c.action)}`;
 const clock = (ms: number) =>

@@ -174,7 +174,7 @@ export function mnkCheck(
         if (away === 0) skipped++;
       } else if (!has.has(PB_STATUS) && !has.has(FORMLESS)) {
         if (form === OPO_FORM) {
-          // nothing to check
+          // In Opo-opo form no GCD counts as a form mistake.
         } else if (form !== 0) {
           if (OPO.includes(id)) reset++;
         } else if (fresh !== undefined) fresh = undefined;

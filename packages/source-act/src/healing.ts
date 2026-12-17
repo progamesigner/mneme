@@ -37,7 +37,7 @@ export type HealingWindow = Readonly<{
 
 // LogGuide "Object ID": player ids start with byte 10.
 // The heal figures of one line above maxHp - hp, both logged before the effect; 0 when either is unknown or maxHp
-// is 0. Several heals on one line share the room. Checked against 37 lines: docs/architecture.md.
+// is 0. Several heals on one line share the room. Close to the HP after the heal in 37 lines, so kept as an estimate.
 export function overhealOf(
   heal: number,
   hp: number | undefined,

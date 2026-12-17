@@ -13,7 +13,7 @@ export type Entry = Readonly<{
   failure: string | undefined;
   // lost: the worker stopped answering or was killed; memory: it ran out of memory (RangeError).
   failureKind: "lost" | "memory" | undefined;
-  // Manual corrections kept for this visit only; the analysis does not use them yet.
+  // Set by the user for this visit only; they decide whether results show as verified, not the numbers.
   region: string;
   version: string;
 }>;

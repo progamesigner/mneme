@@ -215,10 +215,8 @@ export const reassemble: JobModule = (input) => {
 
 // Wildfire: 10 s after each own cast. A hit is a weaponskill cast after it that landed on the Wildfire target within
 // the 10 s; the 26 stack count (status 861, one more per hit) is the other witness, and the larger of the two counts
-// (the log's 26 for the last hit can come after the status ended: 8 of 76 real windows). xivanalysis expects six,
-// real logs reach 5 at most (see the constant). Without
-// Hypercharge the target is what fits in 10 s at the player's GCD, and a finding is only an estimate. A fizzled
-// Wildfire needs the damage row, which the report does not carry: not judged.
+// (the log's 26 for the last hit can come after the status ended: 8 of 76 real windows). Without Hypercharge the target is
+// what fits in 10 s at the player's GCD, and a finding is only an estimate. A fizzled Wildfire needs the damage row, which the report does not carry: not judged.
 const WILDFIRE_MS = 10000;
 const WILDFIRE_STACK_LAG_MS = 1000;
 // xivanalysis expects 6; of 76 real windows (all under Hypercharge) 0 reached 6, 49 reached 5, so the target is 5.

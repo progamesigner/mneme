@@ -23,7 +23,7 @@ type Random = ReturnType<typeof random>;
 
 // cyrb53 of the JSON (undefined kept apart from a missing key): a short, stable digest for the golden outputs.
 function digest(value: unknown): string {
-  // Keep the old golden outputs; full fast/general comparisons also cover direct heals and the bonus byte.
+  // Heals and bonusPercent stay out of the digest; the fast/general comparisons check them directly.
   const text = JSON.stringify(value, (key, v) =>
     key === "heals" || key === "bonusPercent"
       ? undefined
@@ -59,7 +59,7 @@ const general = (bytes: Uint8Array) =>
   unpack([...summarizeLog([bytes], groups, true)]);
 const fast = (chunks: Iterable<Uint8Array>) =>
   unpack([...summarizeLog(chunks, groups)]);
-// Per kind, in order, as the general pipelines once gave them; kept so the golden digests stay comparable.
+// Items grouped by kind in stream order, so the golden digests stay stable.
 function unpack(items: LogItem[]) {
   const windows = items.flatMap((i) => (i.type === "window" ? [i] : []));
   const parts = <K extends keyof WindowParts>(key: K) =>
@@ -387,7 +387,7 @@ test("summarizeLog yields what the general pipelines yield on random logs and sp
   let nameRows = 0;
   let revived = 0;
   let credited = 0;
-  // Frozen outputs per seed (vitest snapshot): they stay the reference when the general pipelines go.
+  // Frozen digest per seed (vitest snapshot), to catch any change in summarizeLog output.
   const golden: string[] = [];
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed);

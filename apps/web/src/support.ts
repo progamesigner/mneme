@@ -1,6 +1,6 @@
 import type { LogHeader } from "@review/source-act";
 
-// Combinations checked end to end against real logs with the independent scripts in private/ (docs/support.md).
+// Combinations checked end to end against real logs with independent scripts.
 // Add a row only with samples and passing checks; anything else is shown as unverified.
 export const VERIFIED = Object.freeze([
   Object.freeze({

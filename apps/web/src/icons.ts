@@ -2,7 +2,7 @@ import { jobAbbreviations } from "@review/source-act";
 import { ICON_ROWS, ICON_VERSION } from "./icon-data";
 
 // Game icons are linked from XIVAPI's asset endpoint at the game version icon-data.ts was made from, not bundled
-// (Square Enix art; see third-party/xivapi/README.md). The service worker caches each one on first use.
+// (Square Enix art, and XIVAPI encourages linking). The service worker caches each one on first use.
 const actionIcons = new Map(
   ICON_ROWS.trim()
     .split("\n")

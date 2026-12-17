@@ -127,9 +127,9 @@ describe("downtimeSpans", () => {
 });
 
 describe("downtimeSpans with enemy lifecycle (03 appears, 25 dies, 04 removed)", () => {
-  // 1211 log, pull at line 354836 (649.5 s), offsets in ms: 青龍 hides at 66.0 s and comes back at 186.3 s; two 泥之式鬼
-  // appear at 88.9 s, become targetable at 93.1 s and die at 152.3 and 153.5 s (removed 7.5 s later); four 青之大蛇
-  // appear at 71.6 s, are never hit and never toggled. Players hit nothing from 149.5 to 192 s.
+  // Modelled on a real Seiryu pull, offsets in ms: the boss hides at 66.0 s and comes back at 186.3 s; two adds
+  // appear at 88.9 s, become targetable at 93.1 s and die at 152.3 and 153.5 s (removed 7.5 s later); four
+  // other adds appear at 71.6 s, are never hit and never toggled. Players hit nothing from 149.5 to 192 s.
   const BOSS = "4000ABBA";
   const MUD = ["4000AE57", "4000AE59"];
   const SNAKE = "4000ADAC";

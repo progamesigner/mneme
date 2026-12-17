@@ -68,7 +68,7 @@ ${Object.entries(sources)
       `// ${lang}: ${source}, ${Object.keys(names).length} names.`,
   )
   .join("\n")}
-// FINAL FANTASY XIV game data © SQUARE ENIX; see third-party/xivapi/README.md.
+// FINAL FANTASY XIV game data © SQUARE ENIX.
 export const NAME_FILES = ${JSON.stringify(files, null, 2)} as const;
 `,
 );

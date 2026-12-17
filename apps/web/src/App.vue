@@ -348,7 +348,7 @@ watch(scheme, (value) => {
   );
   if (meta) applyScheme(value, meta, document.documentElement, localStore);
 });
-// Back and Forward move between the places of this page (see nav.ts).
+// Back and Forward move between the places of this page.
 const place = computed<Place>(() =>
   view.value === "pull"
     ? {
