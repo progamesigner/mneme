@@ -43,6 +43,9 @@ const HEAD = 64 << 10;
 const PROGRESS_MS = 500;
 // A snapshot is rebuilt and copied to the page as a whole, so it is sent at most once a second.
 const PARTIAL_MS = 1000;
+// The page decodes a snapshot in about the time the worker took to build and send it, so the next
+// one waits ten times that (a 358 MiB log: up to 450 ms each on a CPU slowed 4x).
+const PARTIAL_SPACING = 10;
 type Read<F> = (file: F, start: number, end: number) => Uint8Array;
 type Post = (message: WorkerMessage) => void;
 
@@ -82,8 +85,9 @@ export function readBatch<F extends BatchFile>(
       const head = read(file, 0, Math.min(HEAD, file.size));
       const header = readHeader(head, file.size <= HEAD);
       // A few broken lines can occur in a real log; a file of mostly non-ACT lines is not read further.
-      // The first finished window is shown at once, later ones at most every PARTIAL_MS.
+      // The first finished window is shown at once, later ones at most every PARTIAL_MS or slower.
       let shown = Number.NEGATIVE_INFINITY;
+      let wait = PARTIAL_MS;
       const report =
         header.records > header.invalid
           ? buildReport(
@@ -91,7 +95,7 @@ export function readBatch<F extends BatchFile>(
               players,
               (snapshot) => {
                 const now = performance.now();
-                if (now - shown < PARTIAL_MS) return;
+                if (now - shown < wait) return;
                 shown = now;
                 const { report, players } = snapshot();
                 kept = [...players];
@@ -102,6 +106,10 @@ export function readBatch<F extends BatchFile>(
                   report,
                   players: kept,
                 });
+                wait = Math.max(
+                  PARTIAL_MS,
+                  PARTIAL_SPACING * (performance.now() - now),
+                );
               },
             )
           : undefined;

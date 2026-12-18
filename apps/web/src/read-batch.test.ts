@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { type BatchFile, readBatch, type WorkerMessage } from "./read-batch";
 
 const T = (s: number) =>
@@ -81,4 +81,34 @@ test("a RangeError (allocation failed) is reported as running out of memory", ()
   expect(other.find((m) => m.type === "error")).toMatchObject({
     memory: false,
   });
+});
+
+test("a partial report that took long to send waits ten times as long before the next one", () => {
+  // Reading a slice takes 200 ms here and sending a partial report 300 ms.
+  let clock = 0;
+  const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+  const text =
+    combatant("10000001") +
+    Array.from({ length: 30 }, (_, i) => fight(1 + i, "10000001")).join("");
+  const bytes = new TextEncoder().encode(text);
+  const sent: number[] = [];
+  readBatch(
+    { files: [{ size: bytes.length }], players: [] },
+    (_, start, end) => {
+      clock += 200;
+      return bytes.slice(start, end);
+    },
+    (m) => {
+      if (m.type !== "partial") return;
+      sent.push(clock);
+      clock += 300;
+    },
+    64,
+  );
+  now.mockRestore();
+  expect(sent.length).toBeGreaterThan(1);
+  for (let i = 1; i < sent.length; i++)
+    expect(
+      (sent[i] as number) - (sent[i - 1] as number),
+    ).toBeGreaterThanOrEqual(3000);
 });
