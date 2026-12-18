@@ -162,7 +162,7 @@ Mneme differs from xivanalysis on purpose in a few places:
 - A window cut short by the player's death or the end of the fight is listed but not scored.
 - A Black Mage opener cast that started before the fight began is assumed, because otherwise most openers would be reported as wrong.
 
-Checks need level 100. In synced content, gauges, burst alignment and job checks are skipped, and the page says why. Seven jobs have no level 100 player in the sample logs yet: GNB, AST, NIN, BRD, DNC, VPR and SMN. Their checks are tested only on synthetic logs and marked as not verified on real logs. See [support.md](support.md).
+Checks need level 100. In synced content, gauges, burst alignment and job checks are skipped, and the page says why. Seven jobs have no level 100 player in a PvE fight in the sample logs yet: GNB, AST, NIN, BRD, DNC, VPR and SMN. Their checks are tested only on synthetic logs and marked as not verified on real logs. See [support.md](support.md).
 
 ## Names, icons and languages
 

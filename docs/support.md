@@ -6,7 +6,7 @@ Mneme opens logs from any region and game version, but it only calls a result ve
 
 | Region              | Game version | ACT FFXIV plugin | Sample logs                         |
 | ------------------- | ------------ | ---------------- | ----------------------------------- |
-| Traditional Chinese | 7.3          | 3.0.3.7          | 3 files, 517 MB, 4.83 million lines |
+| Traditional Chinese | 7.3          | 3.0.3.7          | 5 files, 640 MB, 5.54 million lines |
 
 Every analysis matched the independent scripts exactly on these logs. The numbers are in [verification.md](verification.md).
 
@@ -17,20 +17,21 @@ The Global and Chinese regions, and other Traditional Chinese versions, have no 
 
 ## Jobs
 
-Job checks need a level 100 player in a real fight to be verified. In the sample logs:
+Job checks need a level 100 player in a real PvE fight to be verified. A player counts once, however many fights or files they appear in. In the sample logs:
 
 | Real level 100 samples | Jobs                                   |
 | ---------------------- | -------------------------------------- |
 | None                   | GNB, AST, NIN, BRD, DNC, VPR, SMN      |
-| One player             | BLM, DRG, DRK, MNK, PCT, RDM, SCH, WAR |
-| Two or more players    | PLD, WHM, SGE, SAM, RPR, MCH           |
+| One player             | BLM, DRG, DRK, MNK, PCT, RDM, RPR, SCH |
+| Two or more players    | PLD, WHM, SGE, SAM, MCH, WAR           |
 
-Jobs without samples are tested on synthetic logs only, and their panels say so.
+Jobs without samples are tested on synthetic logs only, and their panels say so. Level 100 players in PvP do not count, because PvP has its own actions, which the job checks were not written for.
 
 ## Known limits
 
 These apply even to the verified combination:
 
+- **PvP.** Mneme does not recognise PvP. A level 100 player in a PvP match gets the same job checks as in PvE, although PvP has its own actions.
 - **Synced content.** Below level 100, job gauges, burst alignment and job checks are skipped, and the page says why. Gauges that depend on random procs or shield breaks (Bard, Dancer, Monk's Chakra, Sage's Addersting) are never rebuilt.
 - **Missing data.** The log does not contain enough to check Dark Knight's Darkside and Dark Arts, the damage of each Sonic Break and Doton tick, or who a Sage's Kardia was on before the pull.
 - **Estimates.** Overheal uses the HP before the heal. Wipe progress uses the boss HP before the last hit, and in a fight with several bosses or a boss that changes id it could pick one already dead (this has not happened in the samples).
