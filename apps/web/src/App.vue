@@ -10,7 +10,7 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Entry } from "./entry";
+import { addFiles, type Entry } from "./entry";
 import { useFormat } from "./format";
 import HomeView from "./HomeView.vue";
 import {
@@ -254,35 +254,10 @@ function selectFirst() {
     windows.find((w) => w.status === "summary") ?? windows[0]
   )?.key;
 }
-// Adds files not chosen before (same name, size and time), in name order: ACT names files by date.
 function open(list: FileList | null | undefined) {
-  const known = new Set(
-    entries.value.map(
-      (e) => `${e.file.name}|${e.file.size}|${e.file.lastModified}`,
-    ),
-  );
-  const picked = [...(list ?? [])];
-  const fresh = picked.filter(
-    (f) => !known.has(`${f.name}|${f.size}|${f.lastModified}`),
-  );
-  duplicates.value = picked.length - fresh.length;
-  const added = fresh
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((file) =>
-      Object.freeze({
-        file,
-        state: "waiting" as const,
-        read: 0,
-        header: undefined,
-        report: undefined,
-        partial: false,
-        failure: undefined,
-        failureKind: undefined,
-        region: "",
-        version: "",
-      }),
-    );
-  entries.value = [...entries.value, ...added];
+  const next = addFiles(entries.value, [...(list ?? [])]);
+  duplicates.value = next.duplicates;
+  entries.value = next.entries;
   pump();
 }
 // Stops reading; files already read stay, and so do the windows already shown of the file being read.

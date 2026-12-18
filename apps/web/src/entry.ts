@@ -20,3 +20,50 @@ export type Entry = Readonly<{
 
 // The plugin's region setting names; others are shown as written.
 export const REGIONS = ["Global", "TraditionalChinese", "Chinese", "Korean"];
+
+// Adds files not chosen before (same name, size and time), in name order: ACT names files by date.
+// A file stopped or failed part way is read again in its place; duplicates counts files skipped.
+export function addFiles(entries: readonly Entry[], picked: readonly File[]) {
+  const key = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
+  const chosen = new Map(picked.map((f) => [key(f), f]));
+  let again = 0;
+  const kept = entries.map((e) => {
+    const file = chosen.get(key(e.file));
+    if (!file || !(e.state === "error" || (e.state === "done" && e.partial)))
+      return e;
+    again++;
+    return Object.freeze({
+      ...e,
+      file,
+      state: "waiting" as const,
+      read: 0,
+      header: undefined,
+      report: undefined,
+      partial: false,
+      failure: undefined,
+      failureKind: undefined,
+    });
+  });
+  const known = new Set(entries.map((e) => key(e.file)));
+  const fresh = picked.filter((f) => !known.has(key(f)));
+  const added = fresh
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((file) =>
+      Object.freeze({
+        file,
+        state: "waiting" as const,
+        read: 0,
+        header: undefined,
+        report: undefined,
+        partial: false,
+        failure: undefined,
+        failureKind: undefined,
+        region: "",
+        version: "",
+      }),
+    );
+  return {
+    entries: [...kept, ...added],
+    duplicates: picked.length - fresh.length - again,
+  };
+}
