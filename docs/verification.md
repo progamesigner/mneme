@@ -76,6 +76,7 @@ GNB, AST, NIN, BRD, DNC, VPR and SMN have no level 100 player in these logs and 
 
 - The report JSON for all three logs has the same hash in the browser as in Node. Refactors, several files read together, and partial reports were compared the same way.
 - Median reading time in the browser: 0.74, 0.63 and 1.62 seconds for 86, 75 and 356 MB.
+- Large files, with synthetic logs of 358 MiB (4.66 million lines, 60 fights): the page heap stayed under 60 MB and the worker heap under 45 MB, also with three such logs and two 80 MiB logs read together. Clearing the files brought the page heap back to within about 1 MB of an empty page. Stopping made the page idle within 0.25 seconds and kept the fights already read.
 - Offline: after the first visit, the site reloads without a network, reads two new files, and opens a report and personal page it had never shown.
 - At 320 px there is no sideways scrolling. The four themes, keyboard tab order, Escape on side panels and focus return were checked with synthetic logs.
 
