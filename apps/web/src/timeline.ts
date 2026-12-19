@@ -311,10 +311,12 @@ export function timelineGaps(w: WindowReport, player?: number): string[] {
 const AXIS_STEPS = [5000, 15000, 30000, 60000, 120000, 300000, 600000];
 
 // Time axis labels: multiples of the smallest round step that gives at most `max` labels from 0 to the span.
+// Past the longest step, the step grows in whole multiples of it, as a shared report's span can be anything.
 export function axisTicks(spanMs: number, max: number): readonly number[] {
+  const longest = AXIS_STEPS.at(-1) as number;
   const step =
     AXIS_STEPS.find((s) => Math.floor(spanMs / s) + 1 <= max) ??
-    (AXIS_STEPS.at(-1) as number);
+    Math.ceil(spanMs / Math.max(1, max - 1) / longest) * longest;
   return Array.from(
     { length: Math.floor(spanMs / step) + 1 },
     (_, i) => i * step,

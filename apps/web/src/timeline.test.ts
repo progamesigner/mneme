@@ -42,6 +42,18 @@ test("axis ticks use the smallest round step that keeps at most the given count"
   expect(axisTicks(0, 6)).toEqual([0]);
 });
 
+// A shared report's times come from whoever made the link, so the span can be anything.
+test("axis ticks stay within the count for any span", async () => {
+  const { axisTicks } = await import("./timeline");
+  expect(axisTicks(5_400_000, 8)).toEqual([
+    0, 1200000, 2400000, 3600000, 4800000,
+  ]);
+  for (const span of [1e9, 1e15, Number.MAX_VALUE])
+    expect(axisTicks(span, 8).length).toBeLessThanOrEqual(8);
+  for (const span of [-1, Number.NaN, Number.POSITIVE_INFINITY])
+    expect(axisTicks(span, 8).length).toBeLessThanOrEqual(1);
+});
+
 test("pinching in shrinks the range around the pinch center and keeps that moment under the fingers", () => {
   // No range yet: the whole 100 s window; 2x in around 50 s gives 25-75 s.
   expect(zoomRange(undefined, 100000, 50000, 2)).toEqual([25000, 75000]);
