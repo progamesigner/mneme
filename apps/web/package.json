@@ -15,13 +15,13 @@
     "@oddbird/popover-polyfill": "^0.7.3",
     "@review/source-act": "*",
     "vue": "^3.5",
-    "vue-i18n": "^11.5.0"
+    "vue-i18n": "^11.5.2"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6",
-    "vite": "^8",
+    "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
-    "vue-tsc": "^3",
+    "vue-tsc": "^3.4.2",
     "workbox-window": "^7.4.1"
   }
 }
