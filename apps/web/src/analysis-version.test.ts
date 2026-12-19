@@ -41,7 +41,7 @@ test("the logs reach every part of the report", () => {
   const rows = windows.flatMap((w) => w.rows);
   const count = (n: number, what: string) =>
     expect(n, `no ${what} in the pinned logs`).toBeGreaterThan(0);
-  count(all.filter((r) => r.diagnostics > 0).length, "diagnostics");
+  count(all.filter((r) => (r.diagnostics ?? 0) > 0).length, "diagnostics");
   count(all.filter((r) => Object.keys(r.names).length > 0).length, "names");
   for (const status of ["summary", "no-skill-data", "invalid"])
     count(windows.filter((w) => w.status === status).length, status);

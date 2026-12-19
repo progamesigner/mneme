@@ -373,19 +373,20 @@ const PULL2 = [PLD, WAR, WHM, SCH, MNK, DRG, SMN, BLM] as const;
 const PULL3 = [PLD, WAR, WHM, SCH, MNK, BRD, SMN, BLM] as const;
 
 // The whole log as text, lines ending in CRLF as ACT writes them.
+const zone = (
+  s: number,
+  id: number,
+  name: string,
+  members: readonly Member[],
+  level: number,
+) => [
+  `01|${at(s)}|${id.toString(16).toUpperCase()}|${name}|c`,
+  ...members.map((m) => combatant(s, m.id, m.name, m.job, level)),
+  combatant(s, BOSS, "Boss", 0, level),
+];
+
 export function syntheticLog(): string {
   sequence = 0;
-  const zone = (
-    s: number,
-    id: number,
-    name: string,
-    members: readonly Member[],
-    level: number,
-  ) => [
-    `01|${at(s)}|${id.toString(16).toUpperCase()}|${name}|c`,
-    ...members.map((m) => combatant(s, m.id, m.name, m.job, level)),
-    combatant(s, BOSS, "Boss", 0, level),
-  ];
   const lines = [
     `253|${at(0)}|FFXIV_ACT_Plugin Version: 2.7.0.0 (A1B2C3D4E5F60718)|c`,
     ...zone(0, 0x4ff, "Test Arena", [...PULL1, DRG, AST], 100),
@@ -413,6 +414,27 @@ export function syntheticLog(): string {
       to: 0,
       outcome: "clear",
       level: 90,
+    }),
+  ];
+  return lines.map((line) => `${line}\r\n`).join("");
+}
+
+// A later log of the same players: everyone stands in a town (03 lines), then only PLD and WAR fight. Read after
+// syntheticLog with the same player map, it names players who are in none of its windows.
+export function syntheticTownLog(): string {
+  sequence = 0;
+  const everyone = [...PULL1, DRG, AST];
+  const lines = [
+    `253|${at(0)}|FFXIV_ACT_Plugin Version: 2.7.0.0 (A1B2C3D4E5F60718)|c`,
+    ...zone(0, 0x84, "Test Town", everyone, 100),
+    ...zone(10, 0x4ff, "Test Arena", [PLD, WAR], 100),
+    ...pull({
+      start: 20,
+      members: [PLD, WAR],
+      from: 1,
+      to: 0,
+      outcome: "clear",
+      level: 100,
     }),
   ];
   return lines.map((line) => `${line}\r\n`).join("");

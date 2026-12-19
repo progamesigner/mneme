@@ -22,7 +22,7 @@ import {
   storeLocale,
 } from "./i18n";
 import { keepAnchorOnResize } from "./keep-anchor";
-import { memberNumbers } from "./members";
+import { fightMemberNumbers } from "./members";
 import { createNav, type Place, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
@@ -78,7 +78,10 @@ const labelIn = (fight: Fight | undefined) => (player: number) => {
   if (!fight) return t("player", { n: player });
   let map = numbers.get(fight);
   if (!map) {
-    map = memberNumbers(fight.pulls.map((p) => p.window.rows));
+    map = fightMemberNumbers(
+      fight.pulls.map((p) => p.window.rows),
+      entries.value[fight.pulls[0]?.window.file ?? -1]?.report?.fightNumbers,
+    );
     numbers.set(fight, map);
   }
   return t("player", { n: map.get(player) ?? player });

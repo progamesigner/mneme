@@ -19,3 +19,13 @@ export function memberNumbers(
   );
   return new Map(order.map(([player], i) => [player, i + 1]));
 }
+
+// The numbers for a fight on the page: a fight of one pull from a slice keeps the numbers its fight had in the full
+// report (Report.fightNumbers); otherwise the fight's own pulls number its members.
+export function fightMemberNumbers(
+  pulls: readonly (readonly { player: number; abbreviation: string }[])[],
+  carried: Readonly<Record<number, number>> | undefined,
+): ReadonlyMap<number, number> {
+  if (carried === undefined || pulls.length !== 1) return memberNumbers(pulls);
+  return new Map(Object.entries(carried).map(([p, n]) => [Number(p), n]));
+}

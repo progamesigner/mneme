@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { playerGauges } from "./job-gauges";
 import { jobResult } from "./jobs";
-import { memberNumbers } from "./members";
+import { fightMemberNumbers, memberNumbers } from "./members";
 import { personalAnalysis } from "./personal";
 import {
   buildReport,
@@ -11,7 +11,7 @@ import {
 } from "./report";
 import { sliceReport, windowPlayers } from "./report-slice";
 import { mitigationNames } from "./statuses";
-import { syntheticLog } from "./synthetic-log";
+import { syntheticLog, syntheticTownLog } from "./synthetic-log";
 import { gcdUptime, missedBursts, pullDps, teamFindings } from "./team";
 import {
   binSeries,
@@ -36,7 +36,19 @@ const shown = (report: Report, windowId: number) =>
     .flatMap((g) => g.windows)
     .find((w) => w.windowId === windowId) as FileWindow;
 
-// What the pull page and its personal views derive from one window, with labels by character name.
+// Labels with names off, as App.vue gives them: the member number in the fight, else the player number.
+function numberLabels(window: FileWindow, report: Report) {
+  const fight = listFights(groupFiles([report])).find((f) =>
+    f.pulls.some((p) => p.window.windowId === window.windowId),
+  );
+  const numbers = fightMemberNumbers(
+    fight?.pulls.map((p) => p.window.rows) ?? [],
+    report.fightNumbers,
+  );
+  return [...windowPlayers(window)].map((p) => numbers.get(p) ?? p);
+}
+
+// What the pull page and its personal views derive from one window, with labels by character name and by number.
 function views(window: FileWindow, report: Report) {
   const label = (player: number) => report.names[player] ?? `#${player}`;
   const names = mitigationNames(window.rows);
@@ -55,6 +67,7 @@ function views(window: FileWindow, report: Report) {
     // index, the window's place in its file, is shown nowhere; in a slice it is always 1.
     window: { ...window, index: undefined },
     labels: [...windowPlayers(window)].map(label),
+    numbers: numberLabels(window, report),
     overview: {
       findings: teamFindings(window, checks),
       sources: window.deaths.map((d) => [
@@ -107,8 +120,30 @@ function views(window: FileWindow, report: Report) {
   };
 }
 
-test("the file scope returns the report itself", () => {
-  expect(sliceReport(full, { kind: "file" })).toBe(full);
+// The town log read after the synthetic log, with the same player map: it names everyone, but only two fight.
+const players = new Map<number, number>();
+const first = buildReport([new TextEncoder().encode(syntheticLog())], players);
+const town = buildReport(
+  [new TextEncoder().encode(syntheticTownLog())],
+  players,
+);
+
+test("the file scope keeps every window and the names of players in them", () => {
+  for (const report of [full, first, town]) {
+    const slice = sliceReport(report, { kind: "file" });
+    const copy = structuredClone(slice);
+    expect(copy.windows).toEqual(report.windows);
+    expect(copy.diagnostics).toBe(report.diagnostics);
+    for (const w of report.windows.filter((w) => w.status === "summary"))
+      expect(views(shown(copy, w.windowId), copy)).toEqual(
+        views(shown(report, w.windowId), report),
+      );
+  }
+  expect(sliceReport(full, { kind: "file" }).names).toEqual(full.names);
+  expect(Object.values(town.names)).toHaveLength(10);
+  expect(
+    Object.values(sliceReport(town, { kind: "file" }).names).sort(),
+  ).toEqual(["Aster Pld", "Brin War"]);
 });
 
 test("the synthetic log reaches every part a pull view reads", () => {
@@ -164,6 +199,7 @@ test("a pull slice gives every view of that pull the same data as the full repor
     // A saved slice is a copy: the page derives everything again from it.
     const copy = structuredClone(slice);
     expect(copy.windows).toHaveLength(1);
+    expect("diagnostics" in copy).toBe(false);
     expect(views(shown(copy, pull.windowId), copy)).toEqual(
       views(shown(full, pull.windowId), full),
     );
@@ -210,17 +246,20 @@ test("a pull slice has no other pulls to compare with, so it shows no trend", ()
   expect(pullDps(sliceFights[0], player)).toEqual([first.rows[0]?.dps]);
 });
 
-// With names off, a member's number comes from the order of the fight's members over every pull the page has. The
-// first pull's party differs from the second's (a bard, then a dragoon), so its numbers differ without the second.
-test("with names off, member numbers count only the pulls the page has", () => {
-  const [first] = pulls as [FileWindow];
-  const slice = sliceReport(full, { kind: "window", windowId: first.windowId });
-  const numbers = (report: Report) =>
-    memberNumbers(
-      listFights(groupFiles([report]))[0]?.pulls.map((p) => p.window.rows) ??
-        [],
+// With names off, a member's number comes from the order of the fight's members over all its pulls. The first
+// pull's party differs from the second's (a bard, then a dragoon), so the slice carries the fight's numbers.
+test("with names off, a pull slice labels members as the full report does", () => {
+  const [one] = pulls as [FileWindow];
+  const slice = sliceReport(full, { kind: "window", windowId: one.windowId });
+  const monk = one.rows.find((r) => r.abbreviation === "MNK")?.player ?? 0;
+  expect(slice.fightNumbers?.[monk]).toBe(8);
+  expect(memberNumbers([one.rows]).get(monk)).toBe(7);
+  for (const pull of pulls) {
+    const copy = structuredClone(
+      sliceReport(full, { kind: "window", windowId: pull.windowId }),
     );
-  const monk = first.rows.find((r) => r.abbreviation === "MNK")?.player ?? 0;
-  expect(numbers(full).get(monk)).toBe(8);
-  expect(numbers(slice).get(monk)).toBe(7);
+    expect(numberLabels(shown(copy, pull.windowId), copy)).toEqual(
+      numberLabels(shown(full, pull.windowId), full),
+    );
+  }
 });

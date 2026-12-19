@@ -1,4 +1,11 @@
-import type { DeathSource, Report, WindowReport } from "./report";
+import { memberNumbers } from "./members";
+import {
+  type DeathSource,
+  groupFiles,
+  type Report,
+  type WindowReport,
+} from "./report";
+import { listFights } from "./trends";
 
 // What part of a file's report to keep: one window (a pull) by its windowId, or the whole file.
 export type SliceScope =
@@ -28,21 +35,40 @@ export function windowPlayers(window: WindowReport): ReadonlySet<number> {
   return found;
 }
 
-// The report a scope needs. A window keeps its object and player numbers unchanged, so every view of that pull gets
-// the same data; names keep only that window's players. diagnostics stays the file's count: it is not per window.
-// The whole file is the report itself.
-export function sliceReport(report: Report, scope: SliceScope): Report {
-  if (scope.kind === "file") return report;
-  const window = report.windows.find((w) => w.windowId === scope.windowId);
-  if (window === undefined)
-    throw new RangeError(`No window ${scope.windowId} in the report`);
-  const players = windowPlayers(window);
+const namesOf = (report: Report, players: ReadonlySet<number>) => {
   const names: Record<number, string> = {};
   for (const [player, name] of Object.entries(report.names))
     if (players.has(Number(player))) names[Number(player)] = name;
+  return Object.freeze(names);
+};
+
+// The report a scope needs, with names only for players its windows show: a file's report can name players who
+// are in no window (bystanders in town, kept by the player map shared across files). Windows keep their objects and
+// player numbers, so every view of them gets the same data.
+// A window also gets the member numbers of its fight in this report (fightNumbers), as labels show them with names
+// off, and leaves out diagnostics: unreadable lines are not tied to windows and no view reads the count.
+export function sliceReport(report: Report, scope: SliceScope): Report {
+  if (scope.kind === "file") {
+    const players = new Set(
+      report.windows.flatMap((w) => [...windowPlayers(w)]),
+    );
+    return Object.freeze({ ...report, names: namesOf(report, players) });
+  }
+  const window = report.windows.find((w) => w.windowId === scope.windowId);
+  if (window === undefined)
+    throw new RangeError(`No window ${scope.windowId} in the report`);
+  const fight = listFights(groupFiles([report])).find((f) =>
+    f.pulls.some((p) => p.window.windowId === scope.windowId),
+  );
+  const numbers = memberNumbers(fight?.pulls.map((p) => p.window.rows) ?? []);
+  const fightNumbers: Record<number, number> = {};
+  for (const row of window.rows) {
+    const n = numbers.get(row.player);
+    if (n !== undefined) fightNumbers[row.player] = n;
+  }
   return Object.freeze({
     windows: Object.freeze([window]),
-    diagnostics: report.diagnostics,
-    names: Object.freeze(names),
+    names: namesOf(report, windowPlayers(window)),
+    fightNumbers: Object.freeze(fightNumbers),
   });
 }

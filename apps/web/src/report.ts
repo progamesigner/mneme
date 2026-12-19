@@ -306,10 +306,14 @@ export function groupWindows<
 
 export type Report = Readonly<{
   windows: readonly WindowReport[];
-  diagnostics: number;
+  // Lines that could not be read, in the whole file; a slice of one window leaves it out (report-slice.ts).
+  diagnostics?: number;
   // Character name per player number, from the latest 03 line; shown only when the user asks.
-  // A slice of one window keeps the names of the players windowPlayers (report-slice.ts) finds in it.
+  // A slice keeps the names of the players windowPlayers (report-slice.ts) finds in its windows.
   names: Readonly<Record<number, string>>;
+  // Only in a slice of one window: player number to the member number its whole fight gave (memberNumbers), so
+  // labels with names off match the full report. buildReport never sets it.
+  fightNumbers?: Readonly<Record<number, number>>;
 }>;
 
 // A window of one of several files: file is the file's position, index its 1-based place in that file.
