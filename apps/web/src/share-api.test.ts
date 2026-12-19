@@ -1,6 +1,10 @@
 import { MAX_BLOB_BYTES } from "@review/api/protocol";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
-import { apiServer } from "../../api/test/harness";
+import {
+  apiServer,
+  freshRateWindow,
+  RATE_TEST_TIMEOUT,
+} from "../../api/test/harness";
 import { buildReport } from "./report";
 import {
   decodeShare,
@@ -181,10 +185,11 @@ test(
     const { blob } = await encodeShare(
       sharePayload(report, { kind: "file" }, false),
     );
+    await freshRateWindow();
     for (let i = 0; i < 5; i++) await uploadShare(blob, 30);
     expect(await kindOf(uploadShare(blob, 30))).toBe("rate-limited");
   },
-  SLOW,
+  RATE_TEST_TIMEOUT,
 );
 
 test(

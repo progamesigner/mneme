@@ -63,7 +63,7 @@ The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answ
 - `DELETE /api/share/<id>` with `Authorization: Bearer <deleteToken>` deletes it. Only a SHA-256 hash of the token is stored.
 - Errors are JSON `{"error": "<code>"}`; the codes are in `apps/api/src/protocol.ts`.
 - An id is the retention in days and 128 random bits, such as `30-AbC…`. The blob is stored under the folder of its retention (`7d/`, `30d/`, `90d/`) with its expiry time in the object's metadata. An R2 lifecycle rule per folder deletes old objects, and the Worker refuses to serve one past its expiry, because lifecycle deletion can run a day late.
-- Uploads are limited to 5 a minute per client IP by a Workers rate limiting binding. It counts in each Cloudflare location separately, so it slows abuse rather than stopping it.
+- Uploads are limited to 5 a minute per client by a Workers rate limiting binding: per address for IPv4, and per /64 network for IPv6, because one IPv6 client usually holds a whole /64. It counts in each Cloudflare location separately, so it slows abuse rather than stopping it.
 - The page talks to it through `apps/web/src/share-api.ts`.
 
 ### Setting up a fork

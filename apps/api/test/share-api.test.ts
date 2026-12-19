@@ -7,7 +7,7 @@ import {
   SHARE_ID,
   type UploadResult,
 } from "../src/protocol";
-import { apiServer } from "./harness";
+import { apiServer, freshRateWindow, RATE_TEST_TIMEOUT } from "./harness";
 
 const server = apiServer();
 
@@ -309,24 +309,68 @@ test("uploads must be sent as application/octet-stream", async () => {
   }
 });
 
-test("each client IP may upload five times a minute; reads and other IPs are not held back", async () => {
-  const ip = nextIp();
-  const ids: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    const response = await upload(shareBlob(), { ip });
-    expect(response.status).toBe(201);
-    ids.push(((await response.json()) as UploadResult).id);
-  }
-  await expectError(await upload(shareBlob(), { ip }), 429, "rate-limited");
-  // Refused uploads count too, so bad requests cannot be sent without limit.
-  await expectError(
-    await upload(new Uint8Array(0), { ip }),
-    429,
-    "rate-limited",
-  );
-  expect((await upload(shareBlob(), { ip: nextIp() })).status).toBe(201);
-  for (const id of ids) expect((await read(id)).status).toBe(200);
-});
+test(
+  "each client IP may upload five times a minute; reads and other IPs are not held back",
+  async () => {
+    await freshRateWindow();
+    const ip = nextIp();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const response = await upload(shareBlob(), { ip });
+      expect(response.status).toBe(201);
+      ids.push(((await response.json()) as UploadResult).id);
+    }
+    await expectError(await upload(shareBlob(), { ip }), 429, "rate-limited");
+    // Refused uploads count too, so bad requests cannot be sent without limit.
+    await expectError(
+      await upload(new Uint8Array(0), { ip }),
+      429,
+      "rate-limited",
+    );
+    expect((await upload(shareBlob(), { ip: nextIp() })).status).toBe(201);
+    for (const id of ids) expect((await read(id)).status).toBe(200);
+  },
+  RATE_TEST_TIMEOUT,
+);
+
+const fillLimit = async (ip: string) => {
+  for (let i = 0; i < 5; i++)
+    expect((await upload(shareBlob(), { ip })).status).toBe(201);
+};
+
+test(
+  "IPv6 clients share one limit per /64 network, however the address is written",
+  async () => {
+    await freshRateWindow();
+    await fillLimit("2001:db8:a:1::1");
+    for (const ip of [
+      "2001:db8:a:1::1",
+      "2001:db8:a:1:ffff:ffff:ffff:ffff",
+      "2001:0DB8:000A:0001:0:0:0:2",
+      "2001:db8:a:1:0:0:0:0",
+    ])
+      await expectError(await upload(shareBlob(), { ip }), 429, "rate-limited");
+    for (const ip of ["2001:db8:a:2::1", "2001:db8:a::", "2001:db8:b:1::1"])
+      expect((await upload(shareBlob(), { ip })).status).toBe(201);
+  },
+  RATE_TEST_TIMEOUT,
+);
+
+test(
+  "IPv4 clients are limited per address, even next to each other",
+  async () => {
+    await freshRateWindow();
+    await fillLimit("198.51.100.10");
+    await expectError(
+      await upload(shareBlob(), { ip: "198.51.100.10" }),
+      429,
+      "rate-limited",
+    );
+    for (const ip of ["198.51.100.11", "198.51.100.9"])
+      expect((await upload(shareBlob(), { ip })).status).toBe(201);
+  },
+  RATE_TEST_TIMEOUT,
+);
 
 test("other methods are refused and CORS is never granted", async () => {
   const result = await uploaded();

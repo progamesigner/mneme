@@ -128,10 +128,32 @@ const isShareBlob = (blob: Uint8Array) =>
   MAGIC.every((b, i) => blob[i] === b) &&
   FORMATS.has(blob[MAGIC.length] ?? 0);
 
+// One IPv6 client usually holds a whole /64, so it is keyed by that prefix; IPv4 by the address.
+// Addresses with an embedded IPv4 part stay whole, so mapped IPv4 clients are not lumped together.
+export const rateLimitKey = (ip: string) => {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head = "", tail, extra] = ip.split("%")[0]?.split("::") ?? [];
+  if (extra !== undefined) return ip;
+  const front = head ? head.split(":") : [];
+  const back = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined
+      ? front
+      : [
+          ...front,
+          ...Array(Math.max(0, 8 - front.length - back.length)).fill("0"),
+          ...back,
+        ];
+  const prefix = groups.slice(0, 4);
+  if (groups.length !== 8 || !prefix.every((g) => /^[0-9a-f]{1,4}$/i.test(g)))
+    return ip;
+  return `${prefix.map((g) => Number.parseInt(g, 16).toString(16)).join(":")}::/64`;
+};
+
 async function upload(request: Request, env: Env, url: URL) {
   // Every attempt counts, so refused requests cannot be sent without limit either. The IP is used only as the key.
   const ip = request.headers.get("CF-Connecting-IP") ?? "";
-  if (!(await env.UPLOADS.limit({ key: ip })).success)
+  if (!(await env.UPLOADS.limit({ key: rateLimitKey(ip) })).success)
     return failure("rate-limited");
   const type = request.headers.get("Content-Type") ?? "";
   if (type.split(";")[0]?.trim().toLowerCase() !== "application/octet-stream")
