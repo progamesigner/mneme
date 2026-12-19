@@ -40,7 +40,7 @@ import ShareDialog, {
   type ShareResult,
 } from "./ShareDialog.vue";
 import ShareHome, { type ViewerState } from "./ShareHome.vue";
-import { addSample, sampleFile } from "./sample";
+import { addSample, overviewFile, sampleFile } from "./sample";
 import { freshness, headOf, openSaved } from "./saved";
 import { entryOf, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
@@ -490,7 +490,8 @@ function pump() {
         partial: false,
       });
       // The sample is made-up data: it opens on its overview and is not saved.
-      if (entries.value[index]?.sample) showReport(index);
+      if (entries.value[index]?.sample)
+        showReport(overviewFile(entries.value, index));
       else void keep(index, data.actors);
       selectFirst();
     }
@@ -526,7 +527,8 @@ function open(list: FileList | null | undefined) {
 async function openSample() {
   const at = entries.value.findIndex((e) => e.sample);
   if (at >= 0) {
-    if (entries.value[at]?.state === "done") showReport(at);
+    if (entries.value[at]?.state === "done")
+      showReport(overviewFile(entries.value, at));
     return;
   }
   const file = await sampleFile();

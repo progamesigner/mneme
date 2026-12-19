@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { OTHER_ORIGINS } from "./csp";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const SOURCES = [
@@ -27,8 +28,8 @@ const strip = (text: string) =>
     .replace(/\bhref="[^"]*"/g, "");
 
 // The page promises no tracking and no requests to other sites except XIVAPI's icons (icons.ts). An address of any
-// other site in the page's code would be a new kind of request and needs that promise changed first.
-test("the page's code names no other site than XIVAPI's icon server", () => {
+// other site in the page's code would be a new kind of request and needs that promise, and csp.ts, changed first.
+test("the page's code names no other site than the ones its policy allows", () => {
   const origins = new Map<string, string>();
   for (const path of [
     ...SOURCES.flatMap((d) => [...files(d)]),
@@ -38,5 +39,5 @@ test("the page's code names no other site than XIVAPI's icon server", () => {
       /\b(?:https?:|wss?:)?\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi,
     ))
       origins.set(m[0].replace(/^\/\//, "https://"), path);
-  expect([...origins.keys()]).toEqual(["https://v2.xivapi.com"]);
+  expect([...origins.keys()]).toEqual([...OTHER_ORIGINS]);
 });

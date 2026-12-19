@@ -10,7 +10,7 @@
     "dev": "npm run dev -w @review/web",
     "build": "npm run build -w @review/web",
     "deploy": "wrangler deploy --env \"\"",
-    "check": "biome check . --error-on-warnings && npm run typecheck --workspaces && npm test && npm run build",
+    "check": "biome check . --error-on-warnings && npm run typecheck --workspaces && npm test && npm run build && npm run test:built -w @review/web",
     "format": "biome format --write .",
     "test": "npm test --workspaces"
   },

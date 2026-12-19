@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
+import { withPolicy } from "./src/csp";
 
 // The service worker precaches every built file (page, styles, scripts and the report worker) so the page opens and
 // reads logs offline after one visit. A new version waits until the user reloads from the page's prompt, so an open
@@ -55,6 +57,24 @@ export const workbox: VitePWAOptions["workbox"] = {
   ],
 };
 
+// Writes the content security policy into the built _headers, hashing index.html's inline scripts as built, so the
+// policy and the page cannot drift apart.
+function contentSecurityPolicy(): Plugin {
+  let outDir = "";
+  return {
+    name: "mneme-content-security-policy",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const html = readFileSync(resolve(outDir, "index.html"), "utf8");
+      const headers = resolve(outDir, "_headers");
+      writeFileSync(headers, withPolicy(readFileSync(headers, "utf8"), html));
+    },
+  };
+}
+
 export default defineConfig({
   // vue-i18n build flags: Composition API only, no devtools in production.
   define: {
@@ -66,6 +86,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    contentSecurityPolicy(),
     VitePWA({
       registerType: "prompt",
       injectRegister: false,

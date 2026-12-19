@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run",
-    "typecheck": "vue-tsc --noEmit"
+    "test": "vitest run --exclude \"**/*.built.test.ts\"",
+    "typecheck": "vue-tsc --noEmit",
+    "test:built": "vitest run built.test"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",

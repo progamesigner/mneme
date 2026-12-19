@@ -1,16 +1,29 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { contentSecurityPolicy, withPolicy } from "../../web/src/csp";
 import { apiServer } from "./harness";
 
-// The built site's routing files (apps/web/public), served by the real wrangler.jsonc beside a stand-in page.
+// The built site's routing files (apps/web/public), served by the real wrangler.jsonc beside a stand-in page. The build
+// writes the page's policy into _headers; withPolicy does the same here.
 const site = mkdtempSync(join(tmpdir(), "mneme-site-"));
-const PAGE = "<!doctype html><title>stand-in app</title>";
+const PAGE =
+  "<!doctype html><title>stand-in app</title><script>document.title += '';</script>";
 writeFileSync(join(site, "index.html"), PAGE);
 const publicDir = new URL("../../web/public/", import.meta.url).pathname;
-for (const file of ["_headers", "_redirects"])
-  cpSync(join(publicDir, file), join(site, file));
+cpSync(join(publicDir, "_redirects"), join(site, "_redirects"));
+writeFileSync(
+  join(site, "_headers"),
+  withPolicy(readFileSync(join(publicDir, "_headers"), "utf8"), PAGE),
+);
+const POLICY = contentSecurityPolicy(PAGE);
 const server = apiServer(site);
 
 let origin = "";
@@ -47,6 +60,14 @@ test("the home page sends no referrer either, and other unknown paths stay not f
   const missing = await get("/no-such-page");
   expect(missing.status).toBe(404);
   await missing.arrayBuffer();
+});
+
+test("the page, its file name and a share link's page all carry the content security policy", async () => {
+  for (const path of ["/", "/index.html", "/s/30-AbCdEfGhIjKlMnOpQrStUv"]) {
+    const page = await get(path);
+    expect(page.headers.get("Content-Security-Policy"), path).toBe(POLICY);
+    await page.arrayBuffer();
+  }
 });
 
 test("the share API is still answered by the Worker, not by the page", async () => {

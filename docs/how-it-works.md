@@ -23,7 +23,7 @@ What is sent, and when:
 - **Opening a share link** sends only the share's id. **Deleting a share** sends its id and its delete token.
 - **A question to an AI model** sends only the part of the report that the question needs, and only when you press Ask.
 
-Nothing else leaves the page. Mneme has no tracking, analytics or ads, and loads no scripts, fonts or styles from other sites. The address bar never holds log data; the one address with more in it is a share link, which you make on purpose. Sending data in any other way would change this promise, and Mneme would get a new major version for it.
+Nothing else leaves the page. Mneme has no tracking, analytics or ads, and loads no scripts, fonts or styles from other sites. The site also sends the browser a content security policy that allows only Mneme's own server, plus XIVAPI for icons, so the browser itself blocks the page from loading or sending anything to another site. The address bar never holds log data; the one address with more in it is a share link, which you make on purpose. Sending data in any other way would change this promise, and Mneme would get a new major version for it.
 
 ## From file to page
 

@@ -1,4 +1,5 @@
 # Every page: no Referer to other sites, so a share page's address (its id) is not sent along with requests.
+# The build adds a Content-Security-Policy here (src/csp.ts), with the hash of index.html's inline script.
 /*
   Referrer-Policy: no-referrer
 # Vite file names under /assets/ are content-hashed.

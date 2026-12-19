@@ -20,7 +20,8 @@ Requires Node 24 and npm 11. Use npm workspaces and the lockfile at the reposito
 ```sh
 npm ci
 npm run dev        # Vite dev server
-npm run check      # Biome, type checks for every workspace, all tests (the Worker's too), production build
+npm run check      # Biome, type checks for every workspace, all tests (the Worker's too), production build,
+                   # then npm run test:built -w @review/web on the built files
 npm run format     # apply Biome formatting
 ```
 
@@ -54,7 +55,7 @@ Previews and screenshots that others will see use synthetic logs, never real one
 
 ## Deployment
 
-The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answers only `/api/*`, because `run_worker_first` in `wrangler.jsonc` lists only that path; every other request is a static file and never runs Worker code. The Worker stores share blobs, which the page has already encrypted with a key that stays in the link's fragment, so it never holds anything it can read. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release. The service worker never answers `/api/*` from its cache.
+The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answers only `/api/*`, because `run_worker_first` in `wrangler.jsonc` lists only that path; every other request is a static file and never runs Worker code. The Worker stores share blobs, which the page has already encrypted with a key that stays in the link's fragment, so it never holds anything it can read. The build adds a content security policy to the `/*` rule of `_headers` (`csp.ts`): Mneme's own files, XIVAPI's icons, and index.html's inline theme script by the hash of the page as built, so editing that script needs no other change. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release. The service worker never answers `/api/*` from its cache.
 
 ### The share API
 
@@ -106,7 +107,7 @@ Version 1 promised that a log is read only in your browser, with no server, acco
 - The log file never leaves the browser; reading and analysis run in the page.
 - Finished reports stay in the browser until the person deletes them. There is no account.
 - Data leaves the browser only when the person presses a button that says it sends data. Share uploads one report, encrypted in the browser with a key that exists only in the link, by default with player numbers instead of names and dates without the time of day, kept for 7, 30 or 90 days and deletable sooner; anyone with the full link can read it. A question to an AI model sends only the part of the report that the question needs, and only when the person presses Ask.
-- No tracking or analytics. The only other site the page contacts is XIVAPI, for game icons, and it gets only the icon's path. `requests.test.ts` fails when the page's code names any other site.
+- No tracking or analytics. The only other site the page contacts is XIVAPI, for game icons, and it gets only the icon's path. `requests.test.ts` fails when the page's code names any other site, and the content security policy (`apps/web/src/csp.ts`) lets the browser reach no other site either.
 
 Sending data on any other path, such as without a button press, to another site, or more than a question needs, is a major change. So is breaking a public link format, such as a share link. A new feature that sends data the way the promise already describes, such as one that asks an AI model, is a minor change.
 
