@@ -663,7 +663,6 @@ export const VERIFIED: ReadonlySet<string> = new Set([
   "RPR.enshroud",
   "SAM.meikyoShisui",
   "SGE.zoe",
-  "SGE.tincture",
   "RDM.manafication",
   "WHM.tincture",
   "WAR.tincture",
