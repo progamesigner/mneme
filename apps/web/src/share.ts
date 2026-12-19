@@ -58,6 +58,16 @@ const TAG_BYTES = 16;
 // A whole-file report is a few MB of JSON; a blob that unpacks to more than this is refused, not read into memory.
 const MAX_PLAIN_BYTES = 64 * 1024 * 1024;
 const CHECK_LABEL = new TextEncoder().encode("mneme share key check");
+// Times within a pull (keys ending in Ms, except the clock time startMs, and the lists below) stay within 30 days of
+// its start: pages step through a pull's time, so a link claiming years would hang them. Real pulls last minutes.
+const MAX_SPAN_MS = 30 * 86_400_000;
+const SPAN_KEYS: ReadonlySet<string> = new Set([
+  "at",
+  "times",
+  "starts",
+  "spans",
+  "downtime",
+]);
 
 // 00:00 UTC of the day this machine's clock shows at a time.
 const dayOf = (ms: number) => {
@@ -226,6 +236,20 @@ function restore(value: unknown): unknown {
   return object;
 }
 
+// Whether every number under a time key, at any depth below it, is within MAX_SPAN_MS of zero.
+function spansFit(value: unknown, time = false): boolean {
+  if (typeof value === "number")
+    return !time || !(Math.abs(value) > MAX_SPAN_MS);
+  if (Array.isArray(value)) return value.every((v) => spansFit(v, time));
+  if (value === null || typeof value !== "object") return true;
+  return Object.entries(value).every(([key, v]) =>
+    spansFit(
+      v,
+      time || (key !== "startMs" && (key.endsWith("Ms") || SPAN_KEYS.has(key))),
+    ),
+  );
+}
+
 // The payload from its text, checked as far as a viewer needs to trust it is a share report.
 export function parsePayload(text: string): SharePayload {
   let value: unknown;
@@ -256,7 +280,8 @@ export function parsePayload(text: string): SharePayload {
         (p.pullNumber as number) < 1)) ||
     !Array.isArray(report?.windows) ||
     report.names === null ||
-    typeof report.names !== "object"
+    typeof report.names !== "object" ||
+    !spansFit(report.windows)
   )
     throw damaged("its data is not a report");
   return p as SharePayload;

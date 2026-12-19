@@ -518,6 +518,29 @@ test("data inside a share that is not a format 1 report is refused as damaged", 
   }
 });
 
+// Pages step through a pull's time (gauge ticks, axis labels), so a link with a pull lasting years would hang them.
+test("a share with times beyond 30 days is refused as damaged", () => {
+  const limit = 30 * 86_400_000;
+  const set = (key: string, value: number) =>
+    fileText.replace(new RegExp(`"${key}":-?[\\d.e+]+`), `"${key}":${value}`);
+  for (const key of ["durationMs", "offsetMs", "at", "castMs", "recastMs"]) {
+    expect(fileText).toMatch(new RegExp(`"${key}":`));
+    expect(() => parsePayload(set(key, limit))).not.toThrow();
+    expect(() => parsePayload(set(key, -limit))).not.toThrow();
+    for (const bad of [limit + 1, -limit - 1, 1e15])
+      expect(() => parsePayload(set(key, bad)), `${key} ${bad}`).toThrowError(
+        expect.objectContaining({ kind: "damaged" }),
+      );
+  }
+  const times = fileText.replace(/"times":\[[\d.]+/, `"times":[${limit + 1}`);
+  expect(times).not.toBe(fileText);
+  expect(() => parsePayload(times)).toThrowError(
+    expect.objectContaining({ kind: "damaged" }),
+  );
+  // Window starts are clock times, not spans.
+  expect(fileText).toMatch(/"startMs":\d{13}/);
+});
+
 test("a blob that unpacks to more than any report is refused before it fills memory", async () => {
   const payload = sharePayload(full, { kind: "file" }, false);
   const huge = {
