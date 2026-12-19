@@ -6,12 +6,12 @@ import { freshness, readable, type SavedMeta } from "./saved";
 import ContentCard from "./ui/ContentCard.vue";
 import ScrollRegion from "./ui/ScrollRegion.vue";
 
-// Reports kept in this browser: open one without its log, delete one or all. A report from another analysis
-// version is listed but cannot be opened, so it is never shown as if current.
+// Reports kept in this browser: open one without its log, delete one or all. A report from an earlier analysis
+// version opens with a warning on every view of it; one from a newer version waits for this page to reload.
 const props = defineProps<{
   saved: readonly SavedMeta[];
   status: "loading" | "ready" | "unavailable" | "blocked" | "closed";
-  problem: "numbers" | "failed" | undefined;
+  problem: "failed" | undefined;
   // Reading is going on; a saved report waits until the player numbers of the files being read are final.
   busy: boolean;
 }>();
@@ -27,6 +27,9 @@ const askAll = () => confirm.value?.showModal();
 const onConfirm = () => {
   if (confirm.value?.returnValue === "delete") emit("deleteAll");
 };
+// An earlier analysis version's report opens with a warning; a newer one or an unknown shape does not.
+const openable = (m: SavedMeta) =>
+  freshness(m) === "current" || freshness(m) === "older";
 const stateText = (m: SavedMeta) => {
   const fresh = freshness(m);
   return fresh === "current"
@@ -110,9 +113,7 @@ const stateText = (m: SavedMeta) => {
                   <button
                     type="button"
                     class="btn small primary"
-                    :disabled="
-                      busy || freshness(m) !== 'current' || status !== 'ready'
-                    "
+                    :disabled="busy || !openable(m) || status !== 'ready'"
                     :aria-label="t('saved.openOf', { file: m.name })"
                     @click="emit('open', m.id)"
                   >

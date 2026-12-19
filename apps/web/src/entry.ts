@@ -28,6 +28,8 @@ export type Entry = Readonly<{
   kept: Kept | undefined;
   // When the log was read, for a report opened from this browser instead of read from its log now.
   savedAt: number | undefined;
+  // The analysis version that computed a saved report, when it is not the current one: its numbers may differ.
+  stale: number | undefined;
 }>;
 
 // The plugin's region setting names; others are shown as written.
@@ -78,6 +80,7 @@ export function addFiles(entries: readonly Entry[], picked: readonly File[]) {
         version: "",
         kept: undefined,
         savedAt: undefined,
+        stale: undefined,
       }),
     );
   return {

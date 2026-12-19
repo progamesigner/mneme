@@ -1,5 +1,10 @@
 import { type LogHeader, readHeader } from "@review/source-act";
-import { buildReport } from "./report";
+import {
+  type ActorReport,
+  buildActorReport,
+  numberReport,
+  type Report,
+} from "./report";
 
 // Files are read in order; players carries actor id to number pairs so numbers stay the same across files.
 // File in the worker; the tests pass plain sizes with their own read.
@@ -15,15 +20,17 @@ export type WorkerMessage =
       type: "partial";
       file: number;
       header: LogHeader;
-      report: ReturnType<typeof buildReport>;
+      report: Report;
       players: [number, number][];
     }
   // report is undefined when the header does not look like an ACT log; the rest of that file is not read.
+  // actors is the same report by actor id, which does not depend on the files before it; the page saves it.
   | {
       type: "done";
       file: number;
       header: LogHeader;
-      report: ReturnType<typeof buildReport> | undefined;
+      report: Report | undefined;
+      actors: ActorReport | undefined;
       players: [number, number][];
     }
   // players numbers the partial report kept on the page (or the batch's numbers before this file when none was sent).
@@ -88,17 +95,18 @@ export function readBatch<F extends BatchFile>(
       // The first finished window is shown at once, later ones at most every PARTIAL_MS or slower.
       let shown = Number.NEGATIVE_INFINITY;
       let wait = PARTIAL_MS;
-      const report =
+      const actors =
         header.records > header.invalid
-          ? buildReport(
+          ? buildActorReport(
               slices(file, index, read, post, chunk),
-              players,
               (snapshot) => {
                 const now = performance.now();
                 if (now - shown < wait) return;
                 shown = now;
-                const { report, players } = snapshot();
-                kept = [...players];
+                // A copy keeps the numbers the final report gives players seen only in deaths or revives.
+                const copy = new Map(players);
+                const report = numberReport(snapshot(), copy);
+                kept = [...copy];
                 post({
                   type: "partial",
                   file: index,
@@ -113,11 +121,13 @@ export function readBatch<F extends BatchFile>(
               },
             )
           : undefined;
+      const report = actors && numberReport(actors, players);
       post({
         type: "done",
         file: index,
         header,
         report,
+        actors,
         players: [...players],
       });
     } catch (error) {

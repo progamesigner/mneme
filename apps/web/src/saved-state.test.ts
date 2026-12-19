@@ -2,7 +2,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { expect, test } from "vitest";
 import { addFiles, type Entry } from "./entry";
 import { type BatchFile, readBatch, type WorkerMessage } from "./read-batch";
-import { openSaved, type SavedStore } from "./saved";
+import { numberReport } from "./report";
+import { headOf, openSaved, type SavedStore } from "./saved";
 import { entryOf, useSaved } from "./saved-state";
 
 const T = (s: number) =>
@@ -38,13 +39,15 @@ function read() {
     32,
   );
   const done = messages.find((m) => m.type === "done");
-  if (done?.type !== "done" || !done.report) throw Error("no report");
-  return done;
+  if (done?.type !== "done" || !done.report || !done.actors)
+    throw Error("no report");
+  return { ...done, actors: done.actors };
 }
+const LOG_FILE = new File([LOG], "Network_1.log", { lastModified: 7 });
+const head = headOf(LOG_FILE);
 const finished = (done: ReturnType<typeof read>, change: Partial<Entry> = {}) =>
   Object.freeze({
-    ...addFiles([], [new File([LOG], "Network_1.log", { lastModified: 7 })])
-      .entries[0],
+    ...addFiles([], [LOG_FILE]).entries[0],
     state: "done",
     read: LOG.length,
     header: done.header,
@@ -61,7 +64,7 @@ test("opening a saved report gives the same report and player numbers as reading
   );
   await settle();
   const done = read();
-  expect(await saved.keep(finished(done), done.players)).toBe("saved");
+  expect(await saved.keep(finished(done), done.actors, head)).toBe("saved");
   const [meta] = saved.list.value;
   expect(meta).toMatchObject({
     name: "Network_1.log",
@@ -71,9 +74,12 @@ test("opening a saved report gives the same report and player numbers as reading
   });
   const body = meta && (await saved.load(meta.id));
   if (!meta || !body || typeof body === "string") throw Error("not loaded");
-  expect(body.report).toStrictEqual(done.report);
-  expect(body.players).toEqual(done.players);
-  const entry = entryOf(meta, body);
+  expect(body.actors).toStrictEqual(done.actors);
+  const players = new Map<number, number>();
+  const report = numberReport(body.actors, players);
+  expect(report).toStrictEqual(done.report);
+  expect([...players]).toEqual(done.players);
+  const entry = entryOf(meta, report);
   expect(entry).toMatchObject({
     file: { name: "Network_1.log", lastModified: 7 },
     state: "done",
@@ -82,8 +88,61 @@ test("opening a saved report gives the same report and player numbers as reading
     region: "Global",
     kept: "saved",
     savedAt: 1000,
+    stale: undefined,
   });
   expect(entry.report).toStrictEqual(done.report);
+  expect(entryOf({ ...meta, analysis: 0 }, report).stale).toBe(0);
+});
+
+test("reading a log that grew replaces its earlier saved report; another log of the same name stays", async () => {
+  const saved = useSaved(
+    () => openSaved(new IDBFactory()),
+    () => 1,
+  );
+  await settle();
+  const done = read();
+  const at = (text: string, lastModified: number) =>
+    new File([text], "Network_1.log", { lastModified });
+  const save = (file: File) =>
+    saved.keep(
+      finished(done, { file, read: file.size }),
+      done.actors,
+      headOf(file),
+    );
+  await save(at(LOG, 7));
+  await save(at(`${LOG}more lines\n`, 8));
+  expect(saved.list.value.map((m) => m.size)).toEqual([LOG.length + 11]);
+  await save(at(`other ${LOG}more lines\n`, 9));
+  expect(saved.list.value.map((m) => m.size).sort()).toEqual([
+    LOG.length + 11,
+    LOG.length + 17,
+  ]);
+});
+
+test("a page that cannot hash (plain HTTP has no crypto.subtle) still saves, replacing nothing", async () => {
+  const saved = useSaved(
+    () => openSaved(new IDBFactory()),
+    () => 1,
+  );
+  await settle();
+  const done = read();
+  const none = () => Promise.reject(new TypeError("no crypto.subtle"));
+  expect(await saved.keep(finished(done), done.actors, head)).toBe("saved");
+  const grown = new File([`${LOG}more lines\n`], "Network_1.log", {
+    lastModified: 8,
+  });
+  expect(
+    await saved.keep(
+      finished(done, { file: grown, read: grown.size }),
+      done.actors,
+      none,
+    ),
+  ).toBe("saved");
+  const heads = Object.fromEntries(
+    saved.list.value.map((m) => [m.lastModified, m.head]),
+  );
+  expect(heads[7]).not.toBe("");
+  expect(heads[8]).toBe("");
 });
 
 test("a partial or stopped report is not saved", async () => {
@@ -93,9 +152,9 @@ test("a partial or stopped report is not saved", async () => {
   );
   await settle();
   const done = read();
-  expect(await saved.keep(finished(done, { partial: true }), [])).toBe(
-    undefined,
-  );
+  expect(
+    await saved.keep(finished(done, { partial: true }), done.actors, head),
+  ).toBe(undefined);
   expect(saved.list.value).toEqual([]);
 });
 
@@ -112,7 +171,7 @@ test("a failed save says why and never throws", async () => {
   );
   await settle();
   const done = read();
-  expect(await saved.keep(finished(done), [])).toBe("quota");
+  expect(await saved.keep(finished(done), done.actors, head)).toBe("quota");
 
   const off = useSaved(
     async () => {
@@ -122,7 +181,7 @@ test("a failed save says why and never throws", async () => {
   );
   await settle();
   expect(off.status.value).toBe("unavailable");
-  expect(await off.keep(finished(done), [])).toBe("unavailable");
+  expect(await off.keep(finished(done), done.actors, head)).toBe("unavailable");
   expect(await off.load("x")).toBe("unavailable");
   expect(await off.remove("x")).toBe(false);
 });
@@ -139,7 +198,7 @@ test("another tab's change shows in this tab's list", async () => {
   );
   await settle();
   const done = read();
-  await one.keep(finished(done), done.players);
+  await one.keep(finished(done), done.actors, head);
   // BroadcastChannel delivers asynchronously.
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(two.list.value.map((m) => m.name)).toEqual(["Network_1.log"]);

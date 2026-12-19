@@ -13,6 +13,7 @@ import InfoTip from "./ui/InfoTip.vue";
 import ProgressRing from "./ui/ProgressRing.vue";
 import ScrollRegion from "./ui/ScrollRegion.vue";
 import SectionTitle from "./ui/SectionTitle.vue";
+import StaleMark from "./ui/StaleMark.vue";
 
 // The home page: brand, drop zone and the chosen logs in the first screen; what Mneme does, what is verified and
 // how the numbers are made below it.
@@ -23,7 +24,7 @@ defineProps<{
   windows: number;
   saved: readonly SavedMeta[];
   savedStatus: "loading" | "ready" | "unavailable" | "blocked" | "closed";
-  savedProblem: "numbers" | "failed" | undefined;
+  savedProblem: "failed" | undefined;
 }>();
 const emit = defineEmits<{
   open: [files: FileList | null];
@@ -208,6 +209,7 @@ const change = (i: number, key: "region" | "version", event: Event) =>
                       {{ statusText(e) }}
                     </span>
                     <small class="kept" role="status">{{ keptText(e) }}</small>
+                    <StaleMark :file="i" />
                   </td>
                   <td>
                     <select

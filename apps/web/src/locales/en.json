@@ -1647,7 +1647,7 @@
     "readAt": "Read",
     "analysis": "Analysis version",
     "current": "Current",
-    "older": "Made by analysis version {v}. Open the log again to update it",
+    "older": "Made by analysis version {v}. It opens with a warning; open the log again to update it",
     "newer": "Made by a newer Mneme (analysis version {v}). Reload this page to open it",
     "unknown": "Saved by another version of Mneme in a form this page cannot read. Open the log again, or delete it",
     "open": "Open",
@@ -1657,7 +1657,6 @@
     "deleteAll": "Delete all",
     "confirmAll": "Delete {n} saved report from this browser? Log files on your computer are not touched. | Delete all {n} saved reports from this browser? Log files on your computer are not touched.",
     "cancel": "Cancel",
-    "numbers": "This report numbers players differently from the files already open, so they cannot be shown together. Choose Clear all, then open it.",
     "failed": "This saved report could not be opened."
   },
   "kept": {
@@ -1667,5 +1666,11 @@
     "unavailable": "Not saved: this browser is not keeping reports",
     "failed": "Not saved: the browser refused to store it",
     "opened": "Opened from this browser · read {when}"
+  },
+  "stale": {
+    "banner": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}). Open its log again to update it.",
+    "mixed": "Pulls marked with an analysis version were computed by an older version, so their numbers may differ from the current version ({now}). Open their logs again to update them.",
+    "mark": "Analysis v{v}",
+    "history": "Striped pulls were computed by an older analysis version."
   }
 }

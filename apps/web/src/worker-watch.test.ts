@@ -39,6 +39,7 @@ const entry = (state: Entry["state"], over: Partial<Entry> = {}): Entry => ({
   version: "",
   kept: undefined,
   savedAt: undefined,
+  stale: undefined,
   ...over,
 });
 

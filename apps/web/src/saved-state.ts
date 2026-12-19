@@ -1,8 +1,12 @@
 import { ref, shallowRef } from "vue";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { type Entry, fileKey, type Kept } from "./entry";
+import type { ActorReport, Report } from "./report";
 import {
   failureOf,
+  grownFrom,
+  HEAD_BYTES,
+  readable,
   type SavedBody,
   type SavedMeta,
   type SavedStore,
@@ -60,15 +64,22 @@ export function useSaved(
   void refresh();
 
   // Saves a finished report; a partial one (reading stopped or still going) is not saved and gives undefined.
+  // head hashes the log's first bytes (HEAD_BYTES in saved.ts) so an earlier read of the same growing log is replaced.
   async function keep(
     entry: Entry,
-    players: readonly (readonly [number, number])[],
+    actors: ActorReport,
+    head: (bytes: number) => Promise<string>,
   ): Promise<Kept | undefined> {
     const { report, header } = entry;
     if (entry.state !== "done" || entry.partial || !report || !header)
       return undefined;
     const s = await store;
     if (!s) return "unavailable";
+    // Hashing needs a secure page (HTTPS or localhost); without it the report is saved with no fingerprint
+    // and replaces nothing.
+    const fingerprint = await head(Math.min(entry.file.size, HEAD_BYTES)).catch(
+      () => "",
+    );
     const meta: SavedMeta = {
       id: fileKey(entry.file),
       name: entry.file.name,
@@ -81,9 +92,13 @@ export function useSaved(
       app: APP_VERSION,
       analysis: ANALYSIS_VERSION,
       fights: report.windows.filter((w) => w.status === "summary").length,
+      head: fingerprint,
     };
     try {
-      await s.save(meta, { report, players });
+      const replaces = fingerprint
+        ? await grownFrom(meta, (await s.list()).filter(readable), head)
+        : [];
+      await s.save(meta, { actors }, replaces);
     } catch (error) {
       return failureOf(error);
     }
@@ -95,7 +110,10 @@ export function useSaved(
     const s = await store;
     if (!s) return "unavailable";
     try {
-      return await s.load(id);
+      const body = await s.load(id);
+      // A body from another version of the page, which this one cannot number.
+      if (body && body.actors?.kind !== "actors") return "failed";
+      return body;
     } catch (error) {
       return failureOf(error);
     }
@@ -124,8 +142,9 @@ export function useSaved(
   };
 }
 
-// A file list entry for a saved report: finished, with the region and version the player set.
-export const entryOf = (meta: SavedMeta, body: SavedBody): Entry =>
+// A file list entry for a saved report, numbered for the open files (numberReport): finished, with the region and
+// version the player set, and the analysis version that made it when that is not the current one.
+export const entryOf = (meta: SavedMeta, report: Report): Entry =>
   Object.freeze({
     file: Object.freeze({
       name: meta.name,
@@ -135,7 +154,7 @@ export const entryOf = (meta: SavedMeta, body: SavedBody): Entry =>
     state: "done",
     read: meta.size,
     header: meta.header,
-    report: body.report,
+    report,
     partial: false,
     failure: undefined,
     failureKind: undefined,
@@ -143,4 +162,5 @@ export const entryOf = (meta: SavedMeta, body: SavedBody): Entry =>
     version: meta.version,
     kept: "saved",
     savedAt: meta.readAt,
+    stale: meta.analysis === ANALYSIS_VERSION ? undefined : meta.analysis,
   });

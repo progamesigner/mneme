@@ -1,6 +1,6 @@
 import type { LogHeader } from "@review/source-act";
 import { ANALYSIS_VERSION } from "./analysis-version";
-import type { Report } from "./report";
+import type { ActorReport } from "./report";
 
 // Finished reports kept in this browser's IndexedDB; never the log itself, and nothing leaves the browser.
 // The list reads only the small details; a report (several MB) is read when it is opened.
@@ -23,17 +23,23 @@ export type SavedMeta = Readonly<{
   app: string;
   analysis: number;
   fights: number;
+  // SHA-256 (hex) of the file's first HEAD_BYTES bytes, or all of it when shorter; tells a grown log from another.
+  head: string;
 }>;
-// players maps actor ids to the numbers the report uses, so later files and other saved reports can match them.
-export type SavedBody = Readonly<{
-  report: Report;
-  players: readonly (readonly [number, number])[];
-}>;
+// The report by actor id, so it can be numbered after whatever files are open (numberReport).
+export type SavedBody = Readonly<{ actors: ActorReport }>;
+
+export const HEAD_BYTES = 64 << 10;
 
 export type SavedStore = Readonly<{
   list(): Promise<SavedMeta[]>;
   load(id: string): Promise<SavedBody | undefined>;
-  save(meta: SavedMeta, body: SavedBody): Promise<void>;
+  // Saves the report and deletes the saved reports in replaces, together.
+  save(
+    meta: SavedMeta,
+    body: SavedBody,
+    replaces?: readonly string[],
+  ): Promise<void>;
   update(
     id: string,
     change: Partial<Pick<SavedMeta, "region" | "version">>,
@@ -53,7 +59,7 @@ export function readable(meta: unknown): meta is SavedMeta {
   return (
     typeof m === "object" &&
     m !== null &&
-    (["id", "name", "region", "version", "app"] as const).every((k) =>
+    (["id", "name", "region", "version", "app", "head"] as const).every((k) =>
       isText(m[k]),
     ) &&
     (["size", "lastModified", "readAt", "analysis", "fights"] as const).every(
@@ -83,23 +89,34 @@ export const freshness = (
         ? "older"
         : "newer";
 
-// The open files' player map with a saved report's added, or undefined when a player would get two numbers.
-export function joinPlayers(
-  open: readonly (readonly [number, number])[],
-  saved: readonly (readonly [number, number])[],
-): [number, number][] | undefined {
-  const byActor = new Map(open);
-  const byNumber = new Map(open.map(([actor, n]) => [n, actor]));
-  for (const [actor, n] of saved) {
-    const number = byActor.get(actor);
-    const holder = byNumber.get(n);
-    if (number !== undefined && number !== n) return undefined;
-    if (holder !== undefined && holder !== actor) return undefined;
-    byActor.set(actor, n);
-    byNumber.set(n, actor);
+// The saved reports a new read replaces as earlier reads of the same log that has grown since: the same name, not
+// larger, and the same first bytes. head gives the new file's hash over its first n bytes (n up to HEAD_BYTES).
+export async function grownFrom(
+  meta: Pick<SavedMeta, "id" | "name" | "size">,
+  saved: readonly SavedMeta[],
+  head: (bytes: number) => Promise<string>,
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const old of saved) {
+    if (old.id === meta.id || old.name !== meta.name || old.size > meta.size)
+      continue;
+    if (old.head === (await head(Math.min(old.size, HEAD_BYTES))))
+      out.push(old.id);
   }
-  return [...byActor];
+  return out;
 }
+
+// SHA-256 (hex) of a file's first bytes.
+export const headOf = (file: Blob) => async (bytes: number) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        await file.slice(0, bytes).arrayBuffer(),
+      ),
+    ),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
 
 // quota: the browser's storage for this site is full. unavailable: storage is off (private window, blocked
 // site data, or another tab upgraded the store).
@@ -181,8 +198,12 @@ export function openSaved(
             | SavedBody
             | undefined;
         },
-        async save(meta, body) {
+        async save(meta, body, replaces = []) {
           const t = tx("readwrite");
+          for (const id of replaces) {
+            t.objectStore(META).delete(id);
+            t.objectStore(REPORTS).delete(id);
+          }
           t.objectStore(REPORTS).put(body, meta.id);
           t.objectStore(META).put(meta);
           await done(t);
