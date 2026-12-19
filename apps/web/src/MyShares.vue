@@ -18,7 +18,7 @@ const props = defineProps<{
   clear: () => Promise<{ failed: number; problem: SharingProblem | undefined }>;
 }>();
 const { t } = useI18n();
-const { date } = useFormat();
+const { date, clock } = useFormat();
 const busy = ref(false);
 // Why the last delete did not happen, by share id, or for delete all.
 const problems = ref<Record<string, SharingProblem>>({});
@@ -27,6 +27,9 @@ const allProblem = ref<{
   problem: SharingProblem | undefined;
 }>();
 const link = (s: MyShare) => shareLink(location.origin, s.id, s.key);
+// Button names: one pull can be shared several times a day, so each also names when its share was made.
+const named = (key: string, s: MyShare) =>
+  t(key, { label: s.label, date: date(s.createdAt), time: clock(s.createdAt) });
 const confirm = ref<HTMLDialogElement>();
 const section = ref<HTMLElement>();
 
@@ -146,18 +149,16 @@ async function onConfirm() {
                   <CopyButton
                     v-if="!expired(s)"
                     :text="link(s)"
-                    :label="t('myShares.copyOf', { label: s.label })"
+                    :label="named('myShares.copyOf', s)"
                   />
                   <button
                     type="button"
                     class="btn small delete"
                     :disabled="busy || status !== 'ready'"
                     :aria-label="
-                      t(
+                      named(
                         expired(s) ? 'myShares.removeOf' : 'myShares.deleteOf',
-                        {
-                          label: s.label,
-                        },
+                        s,
                       )
                     "
                     @click="removeOne(s)"
