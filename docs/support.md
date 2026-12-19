@@ -15,18 +15,6 @@ Every analysis matched the independent scripts exactly on these logs. The number
 
 The Global and Chinese regions, and other Traditional Chinese versions, have no samples yet. Their logs open and are analysed, and the page marks the results unverified.
 
-## Jobs
-
-Job checks need a level 100 player in a real PvE fight to be verified. A player counts once, however many fights or files they appear in. In the sample logs:
-
-| Real level 100 samples | Jobs                                   |
-| ---------------------- | -------------------------------------- |
-| None                   | GNB, AST, NIN, BRD, DNC, VPR, SMN      |
-| One player             | BLM, DRG, DRK, MNK, PCT, RDM, RPR, SCH |
-| Two or more players    | PLD, WHM, SGE, SAM, MCH, WAR           |
-
-Jobs without samples are tested on synthetic logs only, and their panels say so.
-
 ## Known limits
 
 These apply even to the verified combination:
