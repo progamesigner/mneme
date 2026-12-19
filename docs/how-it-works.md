@@ -13,7 +13,7 @@ What is kept, and where:
 - **The list under "My shares"** (each share's link, key and delete token) is in this browser's IndexedDB storage too (`mneme-shares`), and nowhere else.
 - **Your settings** (language, color theme, names or numbers) are in this browser's local storage.
 - **The site itself**, the action name files and the icons you have seen are in the browser's cache, so the page works offline after one visit.
-- **Mneme's server** holds only the shares you made: each one encrypted, with its expiry time and a hash of its delete token. It cannot read them.
+- **Mneme's server** holds only the shares you made: each one encrypted, with its size, when it was stored, when it expires and a hash of its delete token. It cannot read them.
 
 What is sent, and when:
 
