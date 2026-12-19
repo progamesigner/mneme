@@ -192,6 +192,17 @@ When a file has been read to the end, the page keeps its report in this browser'
 - **Several tabs.** All tabs of the site share the saved reports, and a change in one tab shows in the others.
 - **No request for persistent storage.** The browser may clear saved reports when the device runs short of space. Mneme does not ask for persistent storage: Firefox would show a permission prompt for it, and a lost report can always be read again from its log.
 
+## Shared reports
+
+A shared report is one pull or a whole file's report, locked in your browser before it leaves the page. The page does the locking with a new random key for each share, and the key goes only into the share link, after the `#`. Browsers do not send that part of a link to any server, so the server stores locked data it cannot read.
+
+- **What a share contains.** The report that the page shows for that pull or file: every number, chart and finding comes from it, so the person who opens it sees what you see. A one-pull share also carries the members' numbers from the whole fight, so "Member 8" stays member 8. It also records which versions of Mneme and of the analysis made it. The file's name is never included, since it can contain anything you typed. The log itself is never uploaded.
+- **Numbers or names.** A share shows players by number unless you tick the box to include names. With numbers, the share holds no character names at all: they are removed before locking, not hidden. Mneme takes character names only from the log lines that introduce a player, and other places in the report name players by number. With names, the share holds the names of players who appear in the shared pulls, and no bystanders.
+- **Character IDs are replaced.** The log gives each character an ID that stays the same from day to day. A share replaces each one with a stand-in that means nothing outside that share, in both modes.
+- **What can still point to a player.** The report keeps what its pages show: when each pull started, the zone, each member's job, level and numbers, and the names of enemies, pets and other non-player helpers as the log gives them. Someone who also has another record of the same pull could match it by time and party, as with a screenshot. A chocobo companion's name is something its owner typed. Mneme cannot tell it from an NPC's name, so it stays if the companion is in a death's recap.
+- **Anyone with the full link can read it.** The key is part of the link, so anyone you send the link to, and anyone they pass it on to, can open the share. Without the key, nobody can read it, including the server. A link that is cut short or changed does not open, and the page says whether the key or the stored data is at fault.
+- **It needs HTTPS.** Locking and unlocking use the browser's built-in encryption and compression, which browsers allow only on HTTPS pages and on localhost. On a plain-HTTP copy of the site, sharing says so instead.
+
 ## Navigation
 
 Back and Forward move between files, sessions, pulls, members and the death recap without leaving the site. The address never changes, so no log data ends up in a URL. Going back restores the scroll position and the focused button. Mneme does not use a router, because there is nothing to put in a URL.

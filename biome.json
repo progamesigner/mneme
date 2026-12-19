@@ -10,7 +10,8 @@
       "!.vscode",
       "!!**/node_modules",
       "!!**/package-lock.json",
-      "!!apps/web/public/names"
+      "!!apps/web/public/names",
+      "!!apps/web/src/share-fixtures"
     ]
   },
   "html": {
