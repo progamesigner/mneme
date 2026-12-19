@@ -308,6 +308,7 @@ export type Report = Readonly<{
   windows: readonly WindowReport[];
   diagnostics: number;
   // Character name per player number, from the latest 03 line; shown only when the user asks.
+  // A slice of one window keeps the names of the players windowPlayers (report-slice.ts) finds in it.
   names: Readonly<Record<number, string>>;
 }>;
 
