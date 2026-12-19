@@ -108,8 +108,14 @@ test(
 
     const uploaded = await uploadShare(blob, 7);
     expect(uploaded.id.startsWith("7-")).toBe(true);
-    const fetched = await fetchShare(uploaded.id);
+    const {
+      blob: fetched,
+      createdAt,
+      expiresAt,
+    } = await fetchShare(uploaded.id);
     expect(fetched).toEqual(blob);
+    expect(expiresAt).toBe(Date.parse(uploaded.expiresAt));
+    expect(Math.abs((createdAt ?? 0) - Date.now())).toBeLessThan(60_000);
     expect(await decodeShare(fetched, await importShareKey(key))).toStrictEqual(
       payload,
     );

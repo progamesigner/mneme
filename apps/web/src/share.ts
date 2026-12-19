@@ -143,14 +143,16 @@ export function shareSlice(
   });
 }
 
+// analysisVersion is the one that computed the report: an earlier one for a saved report from an older version.
 export function sharePayload(
   report: Report,
   scope: SliceScope,
   names: boolean,
+  analysisVersion = ANALYSIS_VERSION,
 ): SharePayload {
   return Object.freeze({
     format: SHARE_FORMAT,
-    analysisVersion: ANALYSIS_VERSION,
+    analysisVersion,
     appVersion: APP_VERSION,
     scope,
     names,

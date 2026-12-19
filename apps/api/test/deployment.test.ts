@@ -15,6 +15,15 @@ test("navigations to /api/ are not answered with the cached page", () => {
   expect(denylist.some((pattern) => pattern.test("/"))).toBe(false);
 });
 
+test("a share link's page opens offline too: the cached page answers /s/ navigations", () => {
+  const path = "/s/30-AAAAAAAAAAAAAAAAAAAAAA";
+  expect(
+    (workbox?.navigateFallbackDenylist ?? []).some((p) => p.test(path)),
+  ).toBe(false);
+  const allow = workbox?.navigateFallbackAllowlist;
+  expect(allow === undefined || allow.some((p) => p.test(path))).toBe(true);
+});
+
 test("no runtime cache route matches /api/", () => {
   const routes = workbox?.runtimeCaching ?? [];
   expect(routes.length).toBeGreaterThan(0);

@@ -24,7 +24,8 @@ const props = defineProps<{
 const file = defineModel<number | undefined>("file");
 const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
-const { number, day, clock, duration, elapsed, remaining } = useFormat();
+const { number, startDay, startClock, duration, elapsed, remaining } =
+  useFormat();
 const staleOf = useStale();
 
 type Fight = FightTrend<FileWindow>;
@@ -43,8 +44,8 @@ const others = computed(() =>
 const pulls = computed(() => shown.value.flatMap((f) => f.pulls));
 const totals = computed(() => {
   const starts = pulls.value.map((p) => p.window.startMs);
-  const from = day(Math.min(...starts));
-  const to = day(Math.max(...starts));
+  const from = startDay(Math.min(...starts));
+  const to = startDay(Math.max(...starts));
   return {
     title: from === to ? from : t("session.range", { from, to }),
     fights: shown.value.length,
@@ -61,7 +62,7 @@ const fightName = (f: Fight) =>
     .join(t("nameColon"));
 const fightSub = (f: Fight) =>
   [
-    day(f.pulls[0]?.window.startMs ?? 0),
+    startDay(f.pulls[0]?.window.startMs ?? 0),
     f.firstClear
       ? t("session.cleared", { n: f.firstClear })
       : f.bestWipe !== undefined
@@ -268,7 +269,7 @@ const expand = (f: Fight) => {
                   }}</span
                 >
               </td>
-              <td class="muted">{{ clock(p.window.startMs) }}</td>
+              <td class="muted">{{ startClock(p.window.startMs) }}</td>
               <td>{{ duration(p.window.durationMs) }}</td>
               <td class="num">{{ number(p.window.dps) }}</td>
               <td class="num" :class="{ dead: p.window.deaths.length }">
@@ -295,7 +296,7 @@ const expand = (f: Fight) => {
         >
           <span class="other-head">
             <strong>{{ fightName(f) }}</strong>
-            <small>{{ clock(f.pulls[0]?.window.startMs ?? 0) }}</small>
+            <small>{{ startClock(f.pulls[0]?.window.startMs ?? 0) }}</small>
           </span>
           <span class="muted">
             {{ duration(f.pulls[0]?.window.durationMs) }} ·

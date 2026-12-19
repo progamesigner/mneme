@@ -6,6 +6,10 @@ import type { NpcOwner, SkillRow } from "./report";
 // Whether the page shows character names (the names switch); App provides it, and names show without it.
 export const SHOW_NAMES: InjectionKey<() => boolean> = Symbol("showNames");
 
+// Whether pull start times keep their time of day. A share without names keeps only each pull's date (shareSlice in
+// share.ts moves every start to 00:00 UTC of the sharer's day), so its starts show as dates in UTC and no clock time.
+export const TIME_OF_DAY: InjectionKey<() => boolean> = Symbol("timeOfDay");
+
 // The NPC name to show, or undefined for a name a player typed for their own NPC (a chocobo companion) when the
 // page hides names or a share without names left it out; pets keep the game's names.
 export const shownNpcName = (
@@ -18,6 +22,7 @@ export const shownNpcName = (
 export function useFormat() {
   const { t, te, locale } = useI18n();
   const showNames = inject(SHOW_NAMES, () => true);
+  const timeOfDay = inject(TIME_OF_DAY, () => true);
   const formats = computed(() => ({
     number: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
     clock: new Intl.DateTimeFormat(locale.value, {
@@ -29,6 +34,12 @@ export function useFormat() {
     day: new Intl.DateTimeFormat(locale.value, {
       month: "long",
       day: "numeric",
+    }),
+    date: new Intl.DateTimeFormat(locale.value, { dateStyle: "long" }),
+    utcDay: new Intl.DateTimeFormat(locale.value, {
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
     }),
     when: new Intl.DateTimeFormat(locale.value, {
       month: "long",
@@ -46,6 +57,13 @@ export function useFormat() {
   const clock = (ms: number) => formats.value.clock.format(ms);
   const day = (ms: number) => formats.value.day.format(ms);
   const when = (ms: number) => formats.value.when.format(ms);
+  // A calendar date with its year, in this device's time zone: when a share was made or expires.
+  const date = (ms: number) => formats.value.date.format(ms);
+  // A pull's start: its day, its clock time, or both; only the date when the time of day is not known.
+  const dateOnly = (ms: number) => formats.value.utcDay.format(ms);
+  const startDay = (ms: number) => (timeOfDay() ? day(ms) : dateOnly(ms));
+  const startClock = (ms: number) => (timeOfDay() ? clock(ms) : dateOnly(ms));
+  const startWhen = (ms: number) => (timeOfDay() ? when(ms) : dateOnly(ms));
   // Large totals (damage taken, healing) in three significant digits: 2.41M.
   const compact = (n: number) => formats.value.compact.format(n);
   const list = (items: readonly string[]) => items.join(t("listSep"));
@@ -90,6 +108,10 @@ export function useFormat() {
     clock,
     day,
     when,
+    date,
+    startDay,
+    startClock,
+    startWhen,
     compact,
     list,
     skillName,

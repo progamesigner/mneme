@@ -14,6 +14,10 @@ export const SHARE_ID = /^(7|30|90)-[A-Za-z0-9_-]{22}$/;
 // 32 random bytes in base64url; sent back as "Authorization: Bearer <token>" to delete the share.
 export const DELETE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
+// A read answers with the blob and these two headers, ISO 8601 times: when the share was stored and when it expires.
+export const SHARE_CREATED_HEADER = "Mneme-Share-Created";
+export const SHARE_EXPIRES_HEADER = "Mneme-Share-Expires";
+
 export type UploadResult = Readonly<{
   id: string;
   deleteToken: string;

@@ -4,6 +4,8 @@ import {
   DELETE_TOKEN,
   MAX_BLOB_BYTES,
   type RetentionDays,
+  SHARE_CREATED_HEADER,
+  SHARE_EXPIRES_HEADER,
   SHARE_ID,
   type UploadResult,
 } from "@review/api/protocol";
@@ -101,10 +103,26 @@ export async function uploadShare(
   };
 }
 
-export async function fetchShare(id: string): Promise<Uint8Array<ArrayBuffer>> {
+// A stored share: its blob, and when it was stored and when it expires (epoch ms), when the server says.
+export type FetchedShare = Readonly<{
+  blob: Uint8Array<ArrayBuffer>;
+  createdAt: number | undefined;
+  expiresAt: number | undefined;
+}>;
+
+const timeOf = (text: string | null) => {
+  const ms = Date.parse(text ?? "");
+  return Number.isNaN(ms) ? undefined : ms;
+};
+
+export async function fetchShare(id: string): Promise<FetchedShare> {
   const response = await send(sharePath(id), { method: "GET" });
   try {
-    return new Uint8Array(await response.arrayBuffer());
+    return {
+      blob: new Uint8Array(await response.arrayBuffer()),
+      createdAt: timeOf(response.headers.get(SHARE_CREATED_HEADER)),
+      expiresAt: timeOf(response.headers.get(SHARE_EXPIRES_HEADER)),
+    };
   } catch (cause) {
     throw new ShareApiError("offline", "the share download broke off", {
       cause,

@@ -3,8 +3,13 @@ import { playerGauges } from "./job-gauges";
 import { jobResult } from "./jobs";
 import { fightMemberNumbers } from "./members";
 import { personalAnalysis } from "./personal";
-import { type FileWindow, groupFiles, type Report } from "./report";
-import { windowPlayers } from "./report-slice";
+import {
+  type DeathSource,
+  type FileWindow,
+  groupFiles,
+  type Report,
+} from "./report";
+import { type SliceScope, sliceReport, windowPlayers } from "./report-slice";
 import { mitigationNames } from "./statuses";
 import { gcdUptime, missedBursts, teamFindings } from "./team";
 import {
@@ -110,3 +115,80 @@ export function views(window: FileWindow, report: Report) {
     })),
   };
 }
+
+// Strings swapped for their stand-ins, anywhere in a value.
+export function swap(
+  value: unknown,
+  ids: ReadonlyMap<string, string>,
+): unknown {
+  if (typeof value === "string") return ids.get(value) ?? value;
+  if (Array.isArray(value)) return value.map((v) => swap(v, ids));
+  if (value instanceof Map)
+    return new Map([...value].map(([k, v]) => [swap(k, ids), swap(v, ids)]));
+  if (value !== null && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, swap(v, ids)]),
+    );
+  return value;
+}
+
+// 00:00 UTC of the day this machine's clock shows at a time.
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
+// The views of every pull a share of report holds, as the local page shows that scope: names as the share keeps
+// them (none without names, with typed companion names left out), and player ids as the share's stand-ins. Without
+// names, starts move to 00:00 UTC of the first pull's day, the only change a share makes to what the page shows.
+export function localViews(
+  report: Report,
+  scope: SliceScope,
+  names: boolean,
+  shared: Report,
+) {
+  const slice = sliceReport(report, scope);
+  const ids = new Map<string, string>();
+  for (const [i, w] of slice.windows.entries())
+    for (const [j, r] of w.rows.entries())
+      for (const [k, s] of r.statusEvents.entries()) {
+        const to = shared.windows[i]?.rows[j]?.statusEvents[k]?.targetId;
+        if (to !== undefined) ids.set(s.targetId, to);
+      }
+  const first = Math.min(...slice.windows.map((w) => w.startMs));
+  const local: Report = names
+    ? slice
+    : {
+        ...slice,
+        names: {},
+        windows: slice.windows.map((w) => ({
+          ...w,
+          startMs: w.startMs - first + dayOf(first),
+          deaths: w.deaths.map((d) => ({
+            ...d,
+            source: unnamed(d.source),
+            recap: d.recap.map((e) => ({ ...e, source: unnamed(e.source) })),
+          })),
+          enemyCasts: w.enemyCasts.map((c) =>
+            c.owner?.custom ? { ...c, source: "" } : c,
+          ),
+        })),
+      };
+  return swap(
+    local.windows
+      .filter((w) => w.status === "summary")
+      .map((w) => views(shown(local, w.windowId), local)),
+    ids,
+  );
+}
+
+const unnamed = (source: DeathSource): DeathSource =>
+  source.kind === "enemy" && source.owner?.custom
+    ? { ...source, name: "" }
+    : source;
+
+// The views of every pull in a report the page shows, as a viewer of a share sees them.
+export const reportViews = (report: Report) =>
+  report.windows
+    .filter((w) => w.status === "summary")
+    .map((w) => views(shown(report, w.windowId), report));

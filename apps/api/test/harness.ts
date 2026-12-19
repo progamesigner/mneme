@@ -1,8 +1,8 @@
 import { createTestHarness, experimental_readRawConfig } from "wrangler";
 
 // Runs the Worker locally with the real wrangler.jsonc: its bindings, rate limit and /api/* routing. A stand-in page
-// replaces the built site, so the tests do not need `npm run build` first.
-export function apiServer() {
+// replaces the built site, so the tests do not need `npm run build` first; site is another folder to serve instead.
+export function apiServer(site = "apps/api/test/site") {
   const root = new URL("../../..", import.meta.url).pathname;
   const { rawConfig } = experimental_readRawConfig({
     config: `${root}wrangler.jsonc`,
@@ -14,7 +14,7 @@ export function apiServer() {
       {
         config: {
           ...config,
-          assets: { ...assets, directory: "apps/api/test/site" },
+          assets: { ...assets, directory: site },
         },
       },
     ],

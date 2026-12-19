@@ -21,7 +21,7 @@ import fileKey from "./share-fixtures/v1-file.key.txt?raw";
 import windowBlob from "./share-fixtures/v1-window.blob.txt?raw";
 import windowText from "./share-fixtures/v1-window.json?raw";
 import windowKey from "./share-fixtures/v1-window.key.txt?raw";
-import { shown, views } from "./slice-views";
+import { shown, swap, views } from "./slice-views";
 import { syntheticLog, syntheticTownLog } from "./synthetic-log";
 import { APP_VERSION } from "./version";
 
@@ -248,19 +248,6 @@ test("without names, the shared data holds no character name or player id from t
     }
   }
 });
-
-// Strings swapped for their stand-ins, anywhere in a value.
-function swap(value: unknown, ids: ReadonlyMap<string, string>): unknown {
-  if (typeof value === "string") return ids.get(value) ?? value;
-  if (Array.isArray(value)) return value.map((v) => swap(v, ids));
-  if (value instanceof Map)
-    return new Map([...value].map(([k, v]) => [swap(k, ids), swap(v, ids)]));
-  if (value !== null && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k, swap(v, ids)]),
-    );
-  return value;
-}
 
 test("player ids become stand-ins, and every view of a pull stays as the page shows it", async () => {
   for (const pull of pulls)
@@ -591,4 +578,15 @@ test("committed format 1 shares keep decoding to the same reports", async () => 
     );
     expect(skills.some((s) => s.mp.includes(undefined))).toBe(true);
   }
+});
+
+test("a share of a report made by an earlier analysis version records that version", () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  expect(sharePayload(report, { kind: "file" }, false).analysisVersion).toBe(
+    ANALYSIS_VERSION,
+  );
+  expect(
+    sharePayload(report, { kind: "file" }, false, ANALYSIS_VERSION - 1)
+      .analysisVersion,
+  ).toBe(ANALYSIS_VERSION - 1);
 });

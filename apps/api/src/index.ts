@@ -5,6 +5,8 @@ import {
   MAX_BLOB_BYTES,
   RETENTION_DAYS,
   type RetentionDays,
+  SHARE_CREATED_HEADER,
+  SHARE_EXPIRES_HEADER,
   SHARE_ID,
   type UploadResult,
 } from "./protocol";
@@ -193,6 +195,10 @@ async function read(env: Env, id: string) {
       ...API_HEADERS,
       "Content-Type": "application/octet-stream",
       "Content-Length": String(object.size),
+      [SHARE_CREATED_HEADER]: object.uploaded.toISOString(),
+      [SHARE_EXPIRES_HEADER]: new Date(
+        Number(object.customMetadata?.["expires"]),
+      ).toISOString(),
     },
   });
 }

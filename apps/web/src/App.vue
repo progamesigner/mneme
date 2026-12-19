@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { registerSW } from "virtual:pwa-register";
+import type { RetentionDays } from "@review/api/protocol";
 import {
   computed,
   nextTick,
@@ -13,7 +14,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { addFiles, type Entry, fileKey, type Kept } from "./entry";
-import { SHOW_NAMES, useFormat } from "./format";
+import { SHOW_NAMES, TIME_OF_DAY, useFormat } from "./format";
 import HomeView from "./HomeView.vue";
 import {
   LOCALE_KEY,
@@ -24,15 +25,31 @@ import {
   storeLocale,
 } from "./i18n";
 import { keepAnchorOnResize } from "./keep-anchor";
+import MyShares from "./MyShares.vue";
 import { fightMemberNumbers } from "./members";
+import { openShares, useMyShares } from "./my-shares";
 import { createNav, type Place, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import { type ActorReport, groupFiles, numberReport } from "./report";
+import type { SliceScope } from "./report-slice";
 import SessionView from "./SessionView.vue";
+import ShareDialog, {
+  type ShareChoice,
+  type ShareResult,
+} from "./ShareDialog.vue";
+import ShareHome, { type ViewerState } from "./ShareHome.vue";
 import { freshness, headOf, openSaved } from "./saved";
 import { entryOf, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
+import { deleteShare } from "./share-api";
+import {
+  afterPaint,
+  createShare,
+  openShare,
+  shareEntry,
+  shareLocation,
+} from "./share-flow";
 import { STALE, staleNotice } from "./stale";
 import TopBar from "./TopBar.vue";
 import {
@@ -93,7 +110,46 @@ const labelIn = (fight: Fight | undefined) => (player: number) => {
   return t("player", { n: map.get(player) ?? player });
 };
 let worker: Worker | undefined;
-// A newer version is downloaded and waits; the bar offers to switch to it.
+// A share link (/s/<id>#<key>) opens one shared report, read-only; every other address is the page for your own logs.
+const link = shareLocation(location);
+const viewing = link !== undefined;
+const viewer = shallowRef<ViewerState>({ status: "loading" });
+// A share without names keeps each pull's date and not its time of day.
+provide(
+  TIME_OF_DAY,
+  () => !(viewer.value.status === "ready" && !viewer.value.share.payload.names),
+);
+async function openLink() {
+  if (!link) return;
+  viewer.value = { status: "loading" };
+  const opened = await openShare(link.id, link.key);
+  if (!opened.ok) {
+    viewer.value = { status: "error", problem: opened.problem };
+    return;
+  }
+  const { ok: _, ...share } = opened;
+  viewer.value = { status: "ready", share };
+  entries.value = [shareEntry(share.payload)];
+  selectFirst();
+}
+// A shared pull opens on its pull page, a shared file on its overview.
+const viewShared = () => {
+  const ready =
+    viewer.value.status === "ready" ? viewer.value.share : undefined;
+  if (ready?.payload.scope.kind === "window" && selected.value)
+    select(selected.value);
+  else showReport();
+};
+// The shares made in this browser; a page opened from a share link neither makes nor lists them.
+const myShares = viewing
+  ? undefined
+  : useMyShares(
+      () =>
+        openShares(typeof indexedDB === "undefined" ? undefined : indexedDB),
+      { deleteShare },
+    );
+const shareDialog = ref<InstanceType<typeof ShareDialog>>();
+// A new version is downloaded and waits; the bar offers to switch to it.
 const updateReady = ref(false);
 const updateSW = registerSW({
   onNeedRefresh() {
@@ -168,6 +224,69 @@ const pullName = (p: NonNullable<typeof fight.value>["pulls"][number]) =>
   ]
     .filter(Boolean)
     .join(" ");
+// What the share button offers: the pull on screen, and the whole file it comes from, or on the overview each file
+// shown. Only a file read to the end can be shared.
+const finished = (file: number) => {
+  const e = entries.value[file];
+  return (e?.state === "done" && !e.partial && e.report) || undefined;
+};
+type Choice = ShareChoice & { file: number; scope: SliceScope };
+const shareChoices = computed(() => {
+  const out: Choice[] = [];
+  const w = current.value;
+  const onPull = view.value === "pull" && w !== undefined;
+  if (onPull && w.status === "summary" && finished(w.file) && fight.value) {
+    const n = fight.value.pulls.find((p) => p.window.key === w.key)?.number;
+    out.push({
+      id: "pull",
+      kind: "window",
+      label: [fightName(fight.value), t("session.pull", { n })].join(
+        t("partSep"),
+      ),
+      file: w.file,
+      scope: { kind: "window", windowId: w.windowId },
+    });
+  }
+  entries.value.forEach((e, i) => {
+    const only = onPull ? w.file : fileFilter.value;
+    if (only !== undefined && only !== i) return;
+    if (!finished(i)?.windows.some((x) => x.status === "summary")) return;
+    out.push({
+      id: `file-${i}`,
+      kind: "file",
+      label: e.file.name,
+      file: i,
+      scope: { kind: "file" },
+    });
+  });
+  return out;
+});
+async function makeShare(
+  id: string,
+  names: boolean,
+  retention: RetentionDays,
+): Promise<ShareResult> {
+  const choice = shareChoices.value.find((c) => c.id === id);
+  const entry = choice && entries.value[choice.file];
+  if (!choice || !entry?.report || !myShares)
+    return { ok: false, problem: "failed" };
+  const made = await createShare(
+    {
+      report: entry.report,
+      scope: choice.scope,
+      names,
+      retention,
+      analysisVersion: entry.stale ?? ANALYSIS_VERSION,
+      label: choice.label,
+      origin: location.origin,
+    },
+    { paint: afterPaint },
+  );
+  if (!made.ok) return made;
+  return { ...made, kept: await myShares.add(made.share) };
+}
+const removeShare = (id: string) =>
+  myShares ? myShares.remove(id) : Promise.resolve("storage" as const);
 // Choosing a fight opens its latest pull.
 const fightKey = computed({
   get: () => fight.value?.pulls[0]?.window.key,
@@ -475,6 +594,7 @@ const onPop = async (event: PopStateEvent) => {
   target?.focus({ preventScroll: true });
 };
 let releaseAnchor = () => {};
+if (viewing) void openLink();
 onMounted(() => {
   releaseAnchor = keepAnchorOnResize();
   const bar = document.querySelector<HTMLElement>("header.bar");
@@ -485,8 +605,10 @@ onMounted(() => {
     barObserver.observe(bar);
   }
   addEventListener("popstate", onPop);
-  addEventListener("dragover", allow);
-  addEventListener("drop", drop);
+  if (!viewing) {
+    addEventListener("dragover", allow);
+    addEventListener("drop", drop);
+  }
   addEventListener("storage", onStorage);
   addEventListener("languagechange", onLanguages);
   darkQuery.addEventListener("change", onSystem);
@@ -495,6 +617,7 @@ onBeforeUnmount(() => {
   stop();
   barObserver?.disconnect();
   saved.dispose();
+  myShares?.dispose();
   releaseAnchor();
   removeEventListener("popstate", onPop);
   removeEventListener("dragover", allow);
@@ -555,7 +678,23 @@ onBeforeUnmount(() => {
     </nav>
     <template #end>
       <button
-        v-if="entries.length > 0 && view !== 'files'"
+        v-if="!viewing && view !== 'files' && shareChoices.length > 0"
+        type="button"
+        class="btn small"
+        @click="shareDialog?.open()"
+      >
+        {{ t("share.button") }}
+      </button>
+      <button
+        v-if="viewing && view !== 'files'"
+        type="button"
+        class="btn small"
+        @click="home"
+      >
+        {{ t("viewer.about") }}
+      </button>
+      <button
+        v-else-if="entries.length > 0 && view !== 'files'"
         type="button"
         class="btn small"
         @click="home"
@@ -590,13 +729,22 @@ onBeforeUnmount(() => {
   >
     {{
       staleShown.kind === "banner"
-        ? t("stale.banner", { v: staleShown.v, now: ANALYSIS_VERSION })
+        ? t(viewing ? "stale.shared" : "stale.banner", {
+            v: staleShown.v,
+            now: ANALYSIS_VERSION,
+          })
         : t("stale.mixed", { now: ANALYSIS_VERSION })
     }}
   </p>
   <main :class="view" tabindex="-1">
+    <ShareHome
+      v-if="viewing && (view === 'files' || fights.length === 0)"
+      :state="viewer"
+      @view="viewShared"
+      @retry="openLink"
+    />
     <HomeView
-      v-if="view === 'files' || fights.length === 0"
+      v-else-if="view === 'files' || fights.length === 0"
       :entries="entries"
       :busy="busy"
       :duplicates="duplicates"
@@ -612,7 +760,17 @@ onBeforeUnmount(() => {
       @cancel="cancel"
       @clear="clear"
       @report="showReport"
-    />
+    >
+      <template v-if="myShares" #shares>
+        <MyShares
+          :shares="myShares.list.value"
+          :status="myShares.status.value"
+          :expired="myShares.expired"
+          :remove="myShares.remove"
+          :clear="myShares.clear"
+        />
+      </template>
+    </HomeView>
     <SessionView
       v-else-if="view === 'session'"
       v-model:file="fileFilter"
@@ -640,6 +798,13 @@ onBeforeUnmount(() => {
       <p v-else class="note">{{ t("invalid") }}</p>
     </template>
   </main>
+  <ShareDialog
+    v-if="myShares"
+    ref="shareDialog"
+    :choices="shareChoices"
+    :share="makeShare"
+    :remove="removeShare"
+  />
   <footer class="foot">
     <p class="line">
       <BrandMark />

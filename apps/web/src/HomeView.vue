@@ -298,6 +298,7 @@ const change = (i: number, key: "region" | "version", event: Event) =>
         @delete="emit('deleteSaved', $event)"
         @delete-all="emit('deleteAllSaved')"
       />
+      <slot name="shares" />
     </section>
 
     <section class="block" aria-labelledby="features-title">

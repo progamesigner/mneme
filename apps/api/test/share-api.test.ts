@@ -4,6 +4,8 @@ import {
   DELETE_TOKEN,
   MAX_BLOB_BYTES,
   RETENTION_DAYS,
+  SHARE_CREATED_HEADER,
+  SHARE_EXPIRES_HEADER,
   SHARE_ID,
   type UploadResult,
 } from "../src/protocol";
@@ -149,6 +151,11 @@ test.each(RETENTION_DAYS)(
     expectApiHeaders(got);
     expect(got.headers.get("Content-Type")).toBe("application/octet-stream");
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(blob);
+    // The viewer shows when the share was made and until when it can be read.
+    expect(got.headers.get(SHARE_EXPIRES_HEADER)).toBe(result.expiresAt);
+    const created = Date.parse(got.headers.get(SHARE_CREATED_HEADER) ?? "");
+    expect(created).toBeGreaterThanOrEqual(before - 1000);
+    expect(created).toBeLessThanOrEqual(after + 1000);
   },
 );
 

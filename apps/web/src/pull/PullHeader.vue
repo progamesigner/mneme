@@ -14,7 +14,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
-const { number, remaining, duration, when } = useFormat();
+const { number, remaining, duration, startWhen } = useFormat();
 const index = computed(
   () =>
     props.fight?.pulls.findIndex((p) => p.window.key === props.window.key) ??
@@ -43,7 +43,7 @@ const title = computed(() => {
   return pull.value ? t("pull.title", { boss, n: pull.value.number }) : boss;
 });
 const meta = computed(() => [
-  { key: "at", value: when(props.window.startMs) },
+  { key: "at", value: startWhen(props.window.startMs) },
   { key: "time", value: duration(props.window.durationMs) },
   {
     key: "dps",
