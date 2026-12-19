@@ -17,6 +17,7 @@ const site = mkdtempSync(join(tmpdir(), "mneme-site-"));
 const PAGE =
   "<!doctype html><title>stand-in app</title><script>document.title += '';</script>";
 writeFileSync(join(site, "index.html"), PAGE);
+writeFileSync(join(site, "sw.js"), "// stand-in service worker\n");
 const publicDir = new URL("../../web/public/", import.meta.url).pathname;
 cpSync(join(publicDir, "_redirects"), join(site, "_redirects"));
 writeFileSync(
@@ -66,6 +67,15 @@ test("the page, its file name and a share link's page all carry the content secu
   for (const path of ["/", "/index.html", "/s/30-AbCdEfGhIjKlMnOpQrStUv"]) {
     const page = await get(path);
     expect(page.headers.get("Content-Security-Policy"), path).toBe(POLICY);
+    await page.arrayBuffer();
+  }
+});
+
+test("the page, a share link's page and the service worker forbid content-type sniffing", async () => {
+  for (const path of ["/", "/s/30-AbCdEfGhIjKlMnOpQrStUv", "/sw.js"]) {
+    const page = await get(path);
+    expect(page.status, path).toBe(200);
+    expect(page.headers.get("X-Content-Type-Options"), path).toBe("nosniff");
     await page.arrayBuffer();
   }
 });

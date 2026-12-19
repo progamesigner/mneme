@@ -28,4 +28,5 @@ test("the built site's policy names the hash of every inline script in its page"
     ),
   ]);
   expect(headers.match(/^ {2}Content-Security-Policy:/gm)?.length).toBe(1);
+  expect(every).toMatch(/^ {2}X-Content-Type-Options: nosniff$/m);
 });
