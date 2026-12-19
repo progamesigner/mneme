@@ -401,11 +401,7 @@ function mergedOf(found: readonly EffectUptime[][]): MergedColumn[] {
   return [...columns].map(([group, name]) => Object.freeze({ group, name }));
 }
 
-// Rows are numbered before this runs, so every actor with damage has a number.
-function seriesOf(
-  window: WindowSeries | undefined,
-  players: ReadonlyMap<number, number>,
-): ReportSeries | undefined {
+function seriesOf(window: WindowSeries | undefined): ReportSeries | undefined {
   if (window === undefined) return undefined;
   const length = window.actors[0]?.buckets.length ?? 0;
   const total = new Array<number>(length).fill(0);
@@ -413,11 +409,9 @@ function seriesOf(
     buckets.forEach((v, i) => {
       total[i] = (total[i] as number) + v;
     });
-  const list = window.actors
-    .map((a) =>
-      Object.freeze({ player: players.get(a.actor) ?? 0, buckets: a.buckets }),
-    )
-    .sort((a, b) => a.player - b.player);
+  const list = window.actors.map((a) =>
+    Object.freeze({ player: a.actor, buckets: a.buckets }),
+  );
   return Object.freeze({
     bucketMs: window.bucketMs,
     total: Object.freeze(total),
@@ -615,11 +609,7 @@ function sharesOf(window: BuffShareWindow | undefined, actor: number) {
   };
 }
 
-function figuresOf(
-  window: HealingWindow | undefined,
-  actor: number,
-  players: ReadonlyMap<number, number>,
-) {
+function figuresOf(window: HealingWindow | undefined, actor: number) {
   const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
   return {
     taken: row?.taken ?? 0,
@@ -632,7 +622,7 @@ function figuresOf(
           Object.freeze({
             offsetMs: h.timeMs - (window?.startMs ?? 0),
             actionId: h.actionId,
-            target: players.get(Number.parseInt(h.target, 16)) ?? 0,
+            target: Number.parseInt(h.target, 16),
             pet: h.pet,
             amount: h.amount,
             overheal: h.overheal,
@@ -643,10 +633,17 @@ function figuresOf(
   };
 }
 
+// A report whose player fields hold actor ids instead of numbers, and the 03 names of every actor in the file.
+// It does not depend on files read before it, so a saved report keeps this; numberReport gives the Report.
+export type ActorReport = Readonly<{
+  kind: "actors";
+  windows: readonly WindowReport[];
+  diagnostics: number;
+  names: Readonly<Record<number, string>>;
+}>;
+
 // Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
-// Reports built with one players map (actor id to number) keep each player's number across files.
-// onWindow runs after each summarized window with a way to build the report read so far; outcomes, deaths and
-// revives that come after a window's end may still be missing from it.
+// Reports numbered with one players map (actor id to number) keep each player's number across files.
 // A report of the windows so far and the player map its numbers come from (reading can stop and go on with it).
 export type Snapshot = Readonly<{
   report: Report;
@@ -659,11 +656,115 @@ export const pvpWindow = (window: Pick<WindowReport, "rows">): boolean =>
     row.skills.some((s) => !s.pet && isPvpAction(s.actionId)),
   );
 
+// Numbers an actor report; new players are added to the given map. Row players get numbers window by window, and
+// each window's heal targets and series look numbers up right after its rows; deaths and revives come last.
+// A heal target or series actor without a number gets 0. Reading files in order with one map and numbering their
+// actor reports in the same order with one map give the same reports.
+export function numberReport(
+  actors: ActorReport,
+  players: Map<number, number>,
+): Report {
+  const number = (actor: number) => {
+    if (!players.has(actor)) players.set(actor, players.size + 1);
+    return players.get(actor) ?? 0;
+  };
+  const look = (actor: number) => players.get(actor) ?? 0;
+  const source = (s: DeathSource): DeathSource =>
+    s.kind === "player"
+      ? Object.freeze({ kind: "player", player: number(s.player) })
+      : s;
+  const numbered = actors.windows.map((window) => {
+    for (const row of window.rows) number(row.player);
+    const rows = window.rows.map((row) =>
+      Object.freeze({
+        ...row,
+        player: look(row.player),
+        heals: Object.freeze(
+          row.heals.map((h) => Object.freeze({ ...h, target: look(h.target) })),
+        ),
+      }),
+    );
+    const series =
+      window.series &&
+      Object.freeze({
+        ...window.series,
+        players: Object.freeze(
+          window.series.players
+            .map((p) => Object.freeze({ ...p, player: look(p.player) }))
+            .sort((a, b) => a.player - b.player),
+        ),
+      });
+    return { window, rows, series };
+  });
+  const windows = numbered.map(({ window, rows, series }) =>
+    Object.freeze({
+      ...window,
+      rows: Object.freeze(rows),
+      series,
+      deaths: Object.freeze(
+        window.deaths.map((d) =>
+          Object.freeze({
+            ...d,
+            player: number(d.player),
+            source: source(d.source),
+            recap: Object.freeze(
+              d.recap.map((e) =>
+                Object.freeze({ ...e, source: source(e.source) }),
+              ),
+            ),
+          }),
+        ),
+      ),
+      revives: Object.freeze(
+        window.revives.map((r) =>
+          Object.freeze({
+            ...r,
+            player: number(r.player),
+            raiser: r.raiser === undefined ? undefined : number(r.raiser),
+          }),
+        ),
+      ),
+    }),
+  );
+  const named: Record<number, string> = {};
+  for (const [actor, player] of players) {
+    const name = actors.names[actor];
+    if (name !== undefined) named[player] = name;
+  }
+  return Object.freeze({
+    windows: Object.freeze(windows),
+    diagnostics: actors.diagnostics,
+    names: Object.freeze(named),
+  });
+}
+
 export function buildReport(
   chunks: Iterable<Uint8Array>,
   players = new Map<number, number>(),
   onWindow?: (snapshot: () => Snapshot) => void,
 ): Report {
+  const actors = buildActorReport(
+    chunks,
+    onWindow &&
+      ((snapshot) =>
+        onWindow(() => {
+          // A copy keeps the numbers the final report gives players seen only in deaths or revives.
+          const copy = new Map(players);
+          return Object.freeze({
+            report: numberReport(snapshot(), copy),
+            players: copy,
+          });
+        })),
+  );
+  return numberReport(actors, players);
+}
+
+// onWindow runs after each summarized window with a way to build the report read so far; outcomes, deaths and
+// revives that come after a window's end may still be missing from it.
+export function buildActorReport(
+  chunks: Iterable<Uint8Array>,
+  onWindow?: (snapshot: () => ActorReport) => void,
+): ActorReport {
   const windows: Omit<
     WindowReport,
     "deaths" | "revives" | "zone" | "visit" | "outcome" | "progress"
@@ -671,23 +772,17 @@ export function buildReport(
   const progress = new Map<number, BossProgress>();
   // A window's outcome can wait for lines after its summary, so outcomes are joined at the end too.
   const outcomes = new Map<number, EncounterOutcome>();
-  // Revives and the main target are numbered with the deaths, at the end.
+  // Revives and the main target are joined with the deaths, at the end.
   const revives = new Map<number, ReviveWindow>();
   const names = new Map<number, string>();
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
-  // Builds the report from what has been read; numbers for new players are added to the given map.
-  const assemble = (players: Map<number, number>): Report => {
-    const number = (id: string) => {
-      const actor = Number.parseInt(id, 16);
-      if (!players.has(actor)) players.set(actor, players.size + 1);
-      return players.get(actor) ?? 0;
-    };
+  // Builds the report from what has been read, with actor ids in the player fields.
+  const assemble = (): ActorReport => {
     const sourceOf = (sourceId: string, sourceName: string): DeathSource => {
       const id = Number.parseInt(sourceId, 16);
-      if (isPlayer(id))
-        return Object.freeze({ kind: "player", player: number(sourceId) });
+      if (isPlayer(id)) return Object.freeze({ kind: "player", player: id });
       if (id === 0xe0000000 || sourceName === "")
         return Object.freeze({ kind: "none" });
       return Object.freeze({ kind: "enemy", name: sourceName });
@@ -706,7 +801,7 @@ export function buildReport(
         deaths: Object.freeze(
           (deaths.get(window.windowId) ?? []).map((death) =>
             Object.freeze({
-              player: number(death.player),
+              player: Number.parseInt(death.player, 16),
               offsetMs: death.timeMs - window.startMs,
               source: sourceOf(death.sourceId, death.sourceName),
               afterEnd: death.afterEnd,
@@ -731,9 +826,12 @@ export function buildReport(
         revives: Object.freeze(
           (revives.get(window.windowId)?.revives ?? []).map((r) =>
             Object.freeze({
-              player: number(r.player),
+              player: Number.parseInt(r.player, 16),
               offsetMs: r.timeMs - window.startMs,
-              raiser: r.raiser === undefined ? undefined : number(r.raiser),
+              raiser:
+                r.raiser === undefined
+                  ? undefined
+                  : Number.parseInt(r.raiser, 16),
               raiseOffsetMs:
                 r.raiseMs === undefined
                   ? undefined
@@ -743,15 +841,11 @@ export function buildReport(
         ),
       }),
     );
-    const named: Record<number, string> = {};
-    for (const [actor, player] of players) {
-      const name = names.get(actor);
-      if (name !== undefined) named[player] = name;
-    }
     return Object.freeze({
+      kind: "actors" as const,
       windows: Object.freeze(reports),
       diagnostics,
-      names: Object.freeze(named),
+      names: Object.freeze(Object.fromEntries(names)),
     });
   };
   for (const item of summarizeLog(chunks, partyBuffs)) {
@@ -807,12 +901,10 @@ export function buildReport(
     const partyBuffs = columnsOf(effects);
     const mergedBuffs = mergedOf(effects);
     const groups = uptime?.groups ?? [];
-    for (const row of summary?.rows ?? [])
-      if (!players.has(row.actor)) players.set(row.actor, players.size + 1);
     const rows = (summary?.rows ?? []).map((row, i) => {
       const own = effects[i] ?? [];
       return Object.freeze({
-        player: players.get(row.actor) ?? 0,
+        player: row.actor,
         abbreviation: row.abbreviation,
         level: row.level,
         damage: row.damage,
@@ -834,7 +926,7 @@ export function buildReport(
           ),
         ),
         effects: Object.freeze(own),
-        ...figuresOf(healed, row.actor, players),
+        ...figuresOf(healed, row.actor),
         ...sharesOf(buffShares, row.actor),
         skills: skillsOf(casts, row.actor, bars?.bars, row.level),
         statusEvents: ownStatuses(statusEvents, row.actor),
@@ -875,8 +967,7 @@ export function buildReport(
             ),
         )
         .reduce((sum, r) => sum + r.given, 0),
-      series:
-        skills.status === "summary" ? seriesOf(series, players) : undefined,
+      series: skills.status === "summary" ? seriesOf(series) : undefined,
       buffBands: Object.freeze(buffBands),
       raidwides: raidwidesOf(
         raidwides,
@@ -923,11 +1014,7 @@ export function buildReport(
           ),
       ),
     });
-    // A copy keeps the numbers the final report gives players seen only in deaths or revives.
-    onWindow?.(() => {
-      const copy = new Map(players);
-      return Object.freeze({ report: assemble(copy), players: copy });
-    });
+    onWindow?.(assemble);
   }
-  return assemble(players);
+  return assemble();
 }

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import type { FileWindow, ReportRow } from "../report";
+import { useStale } from "../stale";
 import {
   GCD_UPTIME_WARN,
   type MemberCheck,
@@ -28,6 +29,7 @@ const { t } = useI18n();
 const { number, percent, compact } = useFormat();
 const { window, label, openPerson } = usePull();
 const { jobOf, perSecond, deathCount } = usePullText();
+const staleOf = useStale();
 
 const sortKey = ref<SortKey>("dps");
 const sortDir = ref<"ascending" | "descending">("descending");
@@ -110,16 +112,26 @@ const history = (player: number) => {
     own === undefined
       ? undefined
       : values.filter((v) => (v ?? 0) > own).length + 1;
-  return {
-    bars: values.map((v, i) => ({
+  // Pulls computed by an older analysis version are striped and named in the label.
+  const bars = values.map((v, i) => {
+    const file = props.fight?.pulls[i]?.window.file;
+    return {
       key: i,
       height: v === undefined ? 0 : Math.max(2, (v / top) * 100),
       now: i + 1 === shown,
-    })),
-    label:
+      stale: file !== undefined && staleOf(file) !== undefined,
+    };
+  });
+  return {
+    bars,
+    label: [
       rank === undefined
         ? t("members.historyNone")
         : t("members.historyRank", { n: values.length, rank }),
+      bars.some((b) => b.stale) ? t("stale.history") : "",
+    ]
+      .filter(Boolean)
+      .join(t("sentenceSep")),
   };
 };
 </script>
@@ -290,7 +302,7 @@ const history = (player: number) => {
                 <span
                   v-for="b in history(row.player).bars"
                   :key="b.key"
-                  :class="{ now: b.now }"
+                  :class="{ now: b.now, stale: b.stale }"
                   :style="{ height: `${b.height}%` }"
                 ></span>
               </span>
@@ -436,6 +448,16 @@ td small {
 }
 .history .now {
   background: var(--accent);
+}
+.history .stale {
+  background: repeating-linear-gradient(
+    180deg,
+    var(--warn) 0 2px,
+    transparent 2px 4px
+  );
+}
+.history .now.stale {
+  outline: 1px solid var(--accent);
 }
 .foot {
   padding: 8px 16px 12px;

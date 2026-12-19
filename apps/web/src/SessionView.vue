@@ -3,11 +3,13 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import type { FileWindow } from "./report";
+import { useStale } from "./stale";
 import { windowPhases } from "./timeline";
 import { type FightTrend, onlyFile } from "./trends";
 import ContentCard from "./ui/ContentCard.vue";
 import InfoTip from "./ui/InfoTip.vue";
 import ScrollRegion from "./ui/ScrollRegion.vue";
+import StaleMark from "./ui/StaleMark.vue";
 import StatValue from "./ui/StatValue.vue";
 
 // Everything read so far (or one file's part): totals, one card per fight with its pulls, then single fights.
@@ -23,6 +25,7 @@ const file = defineModel<number | undefined>("file");
 const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
 const { number, day, clock, duration, elapsed, remaining } = useFormat();
+const staleOf = useStale();
 
 type Fight = FightTrend<FileWindow>;
 type Pull = Fight["pulls"][number];
@@ -198,9 +201,19 @@ const expand = (f: Fight) => {
             v-for="p in f.pulls"
             :key="p.window.key"
             type="button"
-            :class="p.window.outcome"
+            :class="[
+              p.window.outcome,
+              { stale: staleOf(p.window.file) !== undefined },
+            ]"
             :aria-label="
-              t('session.openPull', { n: p.number, result: result(p) })
+              [
+                t('session.openPull', { n: p.number, result: result(p) }),
+                staleOf(p.window.file) === undefined
+                  ? ''
+                  : t('stale.mark', { v: staleOf(p.window.file) }),
+              ]
+                .filter(Boolean)
+                .join(' ')
             "
             @click="emit('select', p.window.key)"
           >
@@ -238,6 +251,7 @@ const expand = (f: Fight) => {
                 >
                   {{ t("session.pull", { n: p.number }) }}
                 </button>
+                <StaleMark :file="p.window.file" />
               </th>
               <td>
                 <span
@@ -439,6 +453,16 @@ h2 {
   opacity: 1;
 }
 .bars button:hover .bar {
+  opacity: 1;
+}
+/* A pull from an older analysis version: striped, and named in the button's label. */
+.bars button.stale .bar {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--warn) 0 4px,
+    transparent 4px 8px
+  );
+  outline: 1px solid var(--warn);
   opacity: 1;
 }
 .row-link {

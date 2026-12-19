@@ -3,6 +3,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import type { FileWindow } from "../report";
 import type { FightTrend } from "../trends";
+import StaleMark from "../ui/StaleMark.vue";
 
 // Every fight and its pulls, so the page has the same frame with one pull or many; the shown pull is marked.
 defineProps<{
@@ -56,6 +57,7 @@ const result = (p: Pull) =>
               ></span></span
             >
             <span class="r" :class="p.window.outcome">{{ result(p) }}</span>
+            <StaleMark :file="p.window.file" />
           </button>
         </li>
       </ul>
@@ -102,6 +104,12 @@ button {
   border-radius: 6px;
   font-size: 13px;
   text-align: start;
+}
+/* The older-analysis mark takes its own line under the pull. */
+button .stale {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 0 0 4px;
 }
 button:hover {
   background: var(--raise);

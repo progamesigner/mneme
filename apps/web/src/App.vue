@@ -5,12 +5,14 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   shallowRef,
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import { addFiles, type Entry } from "./entry";
+import { ANALYSIS_VERSION } from "./analysis-version";
+import { addFiles, type Entry, fileKey, type Kept } from "./entry";
 import { useFormat } from "./format";
 import HomeView from "./HomeView.vue";
 import {
@@ -26,9 +28,12 @@ import { fightMemberNumbers } from "./members";
 import { createNav, type Place, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
-import { groupFiles } from "./report";
+import { type ActorReport, groupFiles, numberReport } from "./report";
 import SessionView from "./SessionView.vue";
+import { freshness, headOf, openSaved } from "./saved";
+import { entryOf, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
+import { STALE, staleNotice } from "./stale";
 import TopBar from "./TopBar.vue";
 import {
   applyScheme,
@@ -131,9 +136,29 @@ const fightName = (f: (typeof fights.value)[number]) =>
   [f.zone?.name || t("groups.unknownZone"), f.target]
     .filter(Boolean)
     .join(t("nameColon"));
+// A file's analysis version when a saved report from an earlier version computed it.
+const staleOf = (file: number) => entries.value[file]?.stale;
+provide(STALE, staleOf);
+// What the page shows was computed by an older analysis version: the pull shown, or some pull in the overview.
+const staleShown = computed(() =>
+  staleNotice(
+    entries.value.map((e) => e.stale),
+    view.value === "pull"
+      ? { view: "pull", file: current.value?.file }
+      : view.value === "session"
+        ? { view: "session", file: fileFilter.value }
+        : { view: "files" },
+  ),
+);
+// On wide screens the bar stays at the top, so the warning sticks just below it.
+const barHeight = ref(0);
+let barObserver: ResizeObserver | undefined;
 const pullName = (p: NonNullable<typeof fight.value>["pulls"][number]) =>
   [
     t("session.pull", { n: p.number }),
+    staleOf(p.window.file) === undefined
+      ? ""
+      : t("stale.mark", { v: staleOf(p.window.file) }),
     p.window.outcome === "clear"
       ? t("groups.clear")
       : p.window.outcome === "wipe"
@@ -173,6 +198,83 @@ const patch = (index: number, change: Partial<Entry>) => {
     i === index ? Object.freeze({ ...e, ...change }) : e,
   );
 };
+// Finished reports kept in this browser. A failed save only changes the file's note; reading goes on.
+const saved = useSaved((closed, blocked) =>
+  openSaved(
+    typeof indexedDB === "undefined" ? undefined : indexedDB,
+    closed,
+    blocked,
+  ),
+);
+// Why the last saved report could not be opened, shown beside the saved list.
+const savedProblem = ref<"failed">();
+// Found by file, not position: Clear or Stop may change the list while a save runs.
+const markKept = (key: string, kept: Kept | undefined) => {
+  const index = entries.value.findIndex((e) => fileKey(e.file) === key);
+  if (index >= 0) patch(index, { kept });
+};
+async function keep(index: number, actors: ActorReport | undefined) {
+  const entry = entries.value[index];
+  if (!entry?.report || !actors || !(entry.file instanceof Blob)) return;
+  const key = fileKey(entry.file);
+  patch(index, { kept: "saving" });
+  markKept(key, await saved.keep(entry, actors, headOf(entry.file)));
+}
+// Region and version changes follow the file into its saved report.
+const change = (index: number, change: Partial<Entry>) => {
+  patch(index, change);
+  const entry = entries.value[index];
+  if (entry?.kept === "saved")
+    void saved.update(fileKey(entry.file), {
+      region: entry.region,
+      version: entry.version,
+    });
+};
+// A report deleted here or in another tab is no longer marked as saved on the file list, and a problem
+// opening one no longer applies.
+watch(saved.list, (list) => {
+  savedProblem.value = undefined;
+  const ids = new Set(list.map((m) => m.id));
+  if (
+    entries.value.some((e) => e.kept === "saved" && !ids.has(fileKey(e.file)))
+  )
+    entries.value = entries.value.map((e) =>
+      e.kept === "saved" && !ids.has(fileKey(e.file))
+        ? Object.freeze({ ...e, kept: undefined })
+        : e,
+    );
+});
+// Opens a saved report after the open files, numbered as if its log were read next. A report from an earlier
+// analysis version opens with a warning; one from a newer version, or in a shape this page does not know, does not.
+async function openKept(id: string) {
+  savedProblem.value = undefined;
+  const meta = saved.list.value.find((m) => m.id === id);
+  const fresh = meta && freshness(meta);
+  if (!meta || busy.value || (fresh !== "current" && fresh !== "older")) return;
+  if (entries.value.some((e) => fileKey(e.file) === id)) {
+    duplicates.value = 1;
+    return;
+  }
+  const body = await saved.load(id);
+  if (!body || typeof body === "string") {
+    savedProblem.value = "failed";
+    return;
+  }
+  // Reading may have started while the report loaded; its player numbers are then not final.
+  if (busy.value) return;
+  const map = new Map(players);
+  let report: ReturnType<typeof numberReport>;
+  try {
+    report = numberReport(body.actors, map);
+  } catch {
+    savedProblem.value = "failed";
+    return;
+  }
+  players = [...map];
+  duplicates.value = 0;
+  entries.value = [...entries.value, entryOf(meta, report)];
+  selectFirst();
+}
 let dog: ReturnType<typeof watchdog> | undefined;
 function stop() {
   dog?.stop();
@@ -234,6 +336,7 @@ function pump() {
         report: data.report,
         partial: false,
       });
+      void keep(index, data.actors);
       selectFirst();
     }
     const next = batch[data.file + 1];
@@ -242,7 +345,8 @@ function pump() {
     pump();
   };
   const request: WorkerRequest = {
-    files: batch.map((i) => (entries.value[i] as Entry).file),
+    // Only picked logs wait to be read; a saved report is added already done.
+    files: batch.map((i) => (entries.value[i] as Entry).file as File),
     players,
   };
   own.postMessage(request);
@@ -279,6 +383,7 @@ function cancel() {
 }
 function clear() {
   stop();
+  savedProblem.value = undefined;
   entries.value = [];
   duplicates.value = 0;
   players = [];
@@ -371,6 +476,13 @@ const onPop = async (event: PopStateEvent) => {
 let releaseAnchor = () => {};
 onMounted(() => {
   releaseAnchor = keepAnchorOnResize();
+  const bar = document.querySelector<HTMLElement>("header.bar");
+  if (bar && typeof ResizeObserver === "function") {
+    barObserver = new ResizeObserver(() => {
+      barHeight.value = bar.offsetHeight;
+    });
+    barObserver.observe(bar);
+  }
   addEventListener("popstate", onPop);
   addEventListener("dragover", allow);
   addEventListener("drop", drop);
@@ -380,6 +492,8 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stop();
+  barObserver?.disconnect();
+  saved.dispose();
   releaseAnchor();
   removeEventListener("popstate", onPop);
   removeEventListener("dragover", allow);
@@ -467,6 +581,18 @@ onBeforeUnmount(() => {
       {{ t("update.later") }}
     </button>
   </div>
+  <p
+    v-if="staleShown"
+    class="stale"
+    role="status"
+    :style="{ '--bar-h': `${barHeight}px` }"
+  >
+    {{
+      staleShown.kind === "banner"
+        ? t("stale.banner", { v: staleShown.v, now: ANALYSIS_VERSION })
+        : t("stale.mixed", { now: ANALYSIS_VERSION })
+    }}
+  </p>
   <main :class="view" tabindex="-1">
     <HomeView
       v-if="view === 'files' || fights.length === 0"
@@ -474,8 +600,14 @@ onBeforeUnmount(() => {
       :busy="busy"
       :duplicates="duplicates"
       :windows="fights.length"
+      :saved="saved.list.value"
+      :saved-status="saved.status.value"
+      :saved-problem="savedProblem"
       @open="open"
-      @patch="patch"
+      @patch="change"
+      @open-saved="openKept"
+      @delete-saved="saved.remove"
+      @delete-all-saved="saved.clear"
       @cancel="cancel"
       @clear="clear"
       @report="showReport"
@@ -570,6 +702,23 @@ main.files {
 }
 .sep {
   color: var(--line);
+}
+/* Stays in view while scrolling: below the bar where the bar stays, at the top where the bar scrolls away. */
+.stale {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  margin: 0;
+  padding: 8px clamp(12px, 3vw, 24px);
+  background: var(--soft);
+  border-bottom: 2px solid var(--warn);
+  font-size: 13px;
+  text-align: center;
+}
+@media (width >= 720px) and (height >= 500px) {
+  .stale {
+    top: var(--bar-h);
+  }
 }
 .update {
   display: flex;
