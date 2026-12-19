@@ -11,7 +11,7 @@ import {
 } from "../src/protocol";
 import { apiServer, freshRateWindow, RATE_TEST_TIMEOUT } from "./harness";
 
-const server = apiServer();
+const server = await apiServer();
 
 type StoredObject = {
   key: string;

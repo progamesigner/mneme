@@ -14,8 +14,8 @@ import { localViews, reportViews } from "./slice-views";
 import { syntheticLog } from "./synthetic-log";
 
 // The whole way a share travels: a report read here, the share button, the link, and the viewer page opening it,
-// against the real Worker (wrangler.jsonc run locally). Every request on the way is recorded.
-const server = apiServer();
+// against the real Worker (cloudflare.config.ts run locally). Every request on the way is recorded.
+const server = await apiServer();
 let origin = "";
 beforeAll(async () => {
   origin = (await server.listen()).url.origin;

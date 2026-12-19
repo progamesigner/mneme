@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "npm run dev -w @review/web",
     "build": "npm run build -w @review/web",
-    "deploy": "wrangler deploy --env \"\"",
+    "deploy": "npm run deploy -w @review/api",
     "check": "biome check . --error-on-warnings && npm run typecheck --workspaces && npm test && npm run build && npm run test:built -w @review/web",
     "format": "biome format --write .",
     "test": "npm test --workspaces"
@@ -19,8 +19,7 @@
     "csv-parse": "^7.0.3",
     "esbuild": "^0.28.2",
     "typescript": "^5.9",
-    "vitest": "^5",
-    "wrangler": "^4.173.1"
+    "vitest": "^5"
   },
   "overrides": {
     "workbox-build": {

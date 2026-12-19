@@ -11,7 +11,7 @@ import {
   type UploadResult,
 } from "./protocol";
 
-// The Worker runs only for /api/* (run_worker_first in wrangler.jsonc); every other path is a static file.
+// The Worker runs only for /api/* (runWorkerFirst in cloudflare.config.ts); every other path is a static file.
 // It stores share blobs, which the page encrypted with a key that stays in the link's fragment, so the server
 // never holds anything it can read. It logs nothing.
 

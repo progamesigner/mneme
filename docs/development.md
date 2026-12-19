@@ -55,7 +55,7 @@ Previews and screenshots that others will see use synthetic logs, never real one
 
 ## Deployment
 
-The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answers only `/api/*`, because `run_worker_first` in `wrangler.jsonc` lists only that path; every other request is a static file and never runs Worker code. The Worker stores share blobs, which the page has already encrypted with a key that stays in the link's fragment, so it never holds anything it can read. The build adds a content security policy to the `/*` rule of `_headers` (`csp.ts`): Mneme's own files, XIVAPI's icons, and index.html's inline theme script by the hash of the page as built, so editing that script needs no other change. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release. The service worker never answers `/api/*` from its cache.
+The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answers only `/api/*`, because `runWorkerFirst` in `apps/api/cloudflare.config.ts` lists only that path; every other request is a static file and never runs Worker code. The Worker stores share blobs, which the page has already encrypted with a key that stays in the link's fragment, so it never holds anything it can read. The build adds a content security policy to the `/*` rule of `_headers` (`csp.ts`): Mneme's own files, XIVAPI's icons, and index.html's inline theme script by the hash of the page as built, so editing that script needs no other change. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release. The service worker never answers `/api/*` from its cache.
 
 ### The share API
 
@@ -70,27 +70,40 @@ The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answ
 
 ### Setting up a fork
 
-In `wrangler.jsonc`, change `name` (in both places), the domain in `routes`, the two bucket names and, if another Worker on your account already uses them, the two rate limit `namespace_id`s. Then create the buckets and their lifecycle rules once:
+Deployment uses `cf`, the Cloudflare CLI, which the project installs. Run it from `apps/api`, where `cloudflare.config.ts` describes the Worker. `cf` builds the Worker with Wrangler, which stays installed for that and for the Worker's tests. `cf` and Wrangler send anonymous usage data unless `DO_NOT_TRACK=1` is set; the npm scripts and the workflow set it, so set it yourself when you run `cf` by hand, or turn it off once with `npx cf cli telemetry disable`.
+
+In `apps/api/cloudflare.config.ts`, change `name`, the domain in `domains`, the two bucket names and, if another Worker on your account already uses them, the two rate limit `namespace`s. Then sign in and create the buckets and their lifecycle rules once:
 
 ```sh
-npx wrangler r2 bucket create <bucket>
-npx wrangler r2 bucket lifecycle add <bucket> expire-7d 7d/ --expire-days 7
-npx wrangler r2 bucket lifecycle add <bucket> expire-30d 30d/ --expire-days 30
-npx wrangler r2 bucket lifecycle add <bucket> expire-90d 90d/ --expire-days 90
+cd apps/api
+npx cf auth login
+npx cf r2 buckets create --name <bucket>
+npx cf r2 buckets lifecycle replace <bucket> --rules '[
+  {"id": "Default Multipart Abort Rule", "enabled": true, "conditions": {"prefix": ""},
+   "abortMultipartUploadsTransition": {"condition": {"type": "Age", "maxAge": 604800}}},
+  {"id": "expire-7d", "enabled": true, "conditions": {"prefix": "7d/"},
+   "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 604800}}},
+  {"id": "expire-30d", "enabled": true, "conditions": {"prefix": "30d/"},
+   "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 2592000}}},
+  {"id": "expire-90d", "enabled": true, "conditions": {"prefix": "90d/"},
+   "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 7776000}}}
+]'
 ```
 
-Do this for the production bucket and for the preview bucket. Branch previews use the `preview` environment in `wrangler.jsonc`: the same Worker, with its own bucket and rate limit counters, so a preview never reads or writes real shares. Never deploy that environment with `wrangler deploy --env preview`, which would point production at the preview bucket.
+Do this for the production bucket and for the preview bucket. `lifecycle replace` sets the whole list, so it keeps the rule that R2 adds to every new bucket for unfinished uploads. The ages are in seconds: 7, 30 and 90 days.
 
-GitHub Actions (`.github/workflows/deploy.yaml`) runs `npm run check` on every push. A push to `main` deploys production. Any other branch uploads a preview named after the branch, with the address in the run summary. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the token needs permission to edit Workers and R2.
+`cloudflare.config.ts` has two modes. Without `--mode`, or with `--mode production`, it gives production: the production bucket and the custom domain. Branch previews use `--mode preview`: the same Worker, with its own bucket and rate limit counters and no domain, so a preview never reads or writes real shares. It refuses any other mode, so a mistyped one fails instead of falling back to the production bucket. Never deploy with `--mode preview`, which would point production at the preview bucket.
+
+GitHub Actions (`.github/workflows/deploy.yaml`) runs `npm run check` on every push. A push to `main` builds the Worker with `cf build --mode production` and deploys that build. Any other branch builds with `--mode preview` and uploads a version with a preview alias named after the branch, with the address in the run summary. A deploy or upload of a build made in another mode stops before it sends anything. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the token needs permission to edit Workers and R2.
 
 To deploy by hand:
 
 ```sh
 npm run build
-npm run deploy     # run npx wrangler login first
+npm run deploy     # run npx cf auth login in apps/api first
 ```
 
-The Worker's tests (`npm test -w @review/api`) run the real `wrangler.jsonc` locally with Wrangler's test harness, so they need no Cloudflare account. After changing a binding in `wrangler.jsonc`, run `npx wrangler types worker-configuration.d.ts --config ../../wrangler.jsonc` in `apps/api`; `npm run check` fails until the generated types match.
+The Worker's tests (`npm test -w @review/api`) run the real `cloudflare.config.ts` locally in Wrangler's test harness, so they need no Cloudflare account. The binding types in `apps/api/worker-configuration.d.ts` come from `cloudflare.config.ts` itself when TypeScript checks, so a binding change needs nothing else. The file also holds the Workers runtime types for the compatibility date; after changing that date or updating `cf`, run `npx cf workers types -o worker-configuration.d.ts` in `apps/api`.
 
 ## Versions
 

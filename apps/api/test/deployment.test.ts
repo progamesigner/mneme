@@ -1,5 +1,5 @@
+import { type ConfigContext, loadAndParseConfig } from "@cloudflare/config";
 import { expect, test } from "vitest";
-import { unstable_readConfig } from "wrangler";
 import { workbox } from "../../web/vite.config";
 
 // The page's service worker must leave the share API to the network: a cached or substituted answer could show a
@@ -43,31 +43,48 @@ test("no runtime cache route matches /api/", () => {
   }
 });
 
-const config = (env?: string) =>
-  unstable_readConfig({
-    config: new URL("../../../wrangler.jsonc", import.meta.url).pathname,
-    ...(env === undefined ? {} : { env }),
-  });
+const configPath = new URL("../cloudflare.config.ts", import.meta.url).pathname;
+const config = async (ctx: ConfigContext) =>
+  (await loadAndParseConfig(configPath, ctx)).config.worker;
+type Worker = NonNullable<Awaited<ReturnType<typeof config>>>;
+const binding = (w: Worker, name: string) =>
+  w.env?.[name] as { name?: string; namespace?: string } | undefined;
 
-test("branch previews use their own bucket and rate limit counters, and no route", () => {
-  const production = config();
-  const preview = config("preview");
+test("branch previews use their own bucket and rate limit counters, and no domain", async () => {
+  const production = await config({ isPreview: false, mode: undefined });
+  const preview = await config({ isPreview: false, mode: "preview" });
+  if (!production || !preview)
+    throw new Error("no Worker in cloudflare.config.ts");
   expect(preview.name).toBe(production.name);
-  const bucket = (c: typeof production) =>
-    c.r2_buckets.find((b) => b.binding === "SHARES")?.bucket_name;
-  const counters = (c: typeof production) =>
-    c.ratelimits.find((r) => r.name === "UPLOADS")?.namespace_id;
+  const bucket = (w: Worker) => binding(w, "SHARES")?.name;
+  const counters = (w: Worker) => binding(w, "UPLOADS")?.namespace;
   expect(bucket(production)).toBeTruthy();
   expect(bucket(preview)).toBeTruthy();
   expect(bucket(preview)).not.toBe(bucket(production));
   expect(counters(preview)).not.toBe(counters(production));
-  expect(preview.routes).toStrictEqual([]);
-  expect(preview.ratelimits).toStrictEqual(
-    production.ratelimits.map((r) => ({
-      ...r,
-      namespace_id: counters(preview),
-    })),
-  );
+  expect(preview.domains ?? []).toStrictEqual([]);
+  expect(binding(preview, "UPLOADS")).toStrictEqual({
+    ...binding(production, "UPLOADS"),
+    namespace: counters(preview),
+  });
   expect(preview.assets).toStrictEqual(production.assets);
-  expect(production.assets?.run_worker_first).toStrictEqual(["/api/*"]);
+  expect(production.assets?.runWorkerFirst).toStrictEqual(["/api/*"]);
+  // A plain hostname leaves previews on the domain to the API's default; say no outright.
+  for (const domain of production.domains ?? [])
+    expect(domain).toMatchObject({ production: true, previews: false });
+});
+
+test("a Worker Preview build without a mode still gets the preview bucket", async () => {
+  const preview = await config({ isPreview: false, mode: "preview" });
+  const workerPreview = await config({ isPreview: true, mode: undefined });
+  expect(workerPreview).toStrictEqual(preview);
+});
+
+test("production mode by name is production, and a mistyped mode is refused", async () => {
+  expect(await config({ isPreview: false, mode: "production" })).toStrictEqual(
+    await config({ isPreview: false, mode: undefined }),
+  );
+  await expect(config({ isPreview: false, mode: "previw" })).rejects.toThrow(
+    /Unknown mode "previw"/,
+  );
 });

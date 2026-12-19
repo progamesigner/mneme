@@ -6,7 +6,13 @@
     "./protocol": "./src/protocol.ts"
   },
   "scripts": {
-    "typecheck": "wrangler types worker-configuration.d.ts --config ../../wrangler.jsonc --check && tsc --noEmit && tsc --noEmit -p test",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run",
+    "deploy": "DO_NOT_TRACK=1 cf build --mode production && DO_NOT_TRACK=1 cf deploy --prebuilt --mode production"
+  },
+  "devDependencies": {
+    "@cloudflare/config": "^1.3.0",
+    "cf": "^1.2.0",
+    "wrangler": "^4.176.0"
   }
 }

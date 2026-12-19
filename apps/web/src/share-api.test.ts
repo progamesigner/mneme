@@ -23,8 +23,8 @@ import {
 } from "./share-api";
 import { syntheticLog } from "./synthetic-log";
 
-// The client runs against the real Worker and wrangler.jsonc, and every request it sends is recorded on the way.
-const server = apiServer();
+// The client runs against the real Worker and cloudflare.config.ts, and every request it sends is recorded on the way.
+const server = await apiServer();
 
 type Sent = Readonly<{
   url: string;

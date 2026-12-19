@@ -1,22 +1,23 @@
-import { createTestHarness, experimental_readRawConfig } from "wrangler";
+import {
+  convertToWranglerConfig,
+  loadAndParseConfig,
+} from "@cloudflare/config";
+import { createTestHarness } from "wrangler";
 
-// Runs the Worker locally with the real wrangler.jsonc: its bindings, rate limit and /api/* routing. A stand-in page
-// replaces the built site, so the tests do not need `npm run build` first; site is another folder to serve instead.
-export function apiServer(site = "apps/api/test/site") {
-  const root = new URL("../../..", import.meta.url).pathname;
-  const { rawConfig } = experimental_readRawConfig({
-    config: `${root}wrangler.jsonc`,
+// Runs the Worker locally with the real cloudflare.config.ts in production mode: its bindings, rate limit and /api/*
+// routing. cf has no test harness of its own, so Wrangler's runs the config converted the way cf's Wrangler build does.
+// A stand-in page replaces the built site, so the tests do not need `npm run build` first; site is another folder.
+export async function apiServer(site = "test/site") {
+  const root = new URL("..", import.meta.url).pathname;
+  const { config } = await loadAndParseConfig(`${root}cloudflare.config.ts`, {
+    isPreview: false,
+    mode: undefined,
   });
-  const { env: _environments, assets, ...config } = rawConfig;
+  const { assets, ...worker } = convertToWranglerConfig(config);
   const server = createTestHarness({
     root,
     workers: [
-      {
-        config: {
-          ...config,
-          assets: { ...assets, directory: site },
-        },
-      },
+      { config: { ...worker, assets: { ...assets, directory: site } } },
     ],
   });
   // The harness takes undici's fetch types; the tests use the standard ones, which describe the same objects.
