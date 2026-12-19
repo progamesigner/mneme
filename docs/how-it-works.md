@@ -170,7 +170,7 @@ A buff window check counts as verified when real level 100 PvE fights in the sam
 
 ## Names, icons and languages
 
-- Players are shown by character name by default. A switch replaces names with stable numbers (tank, healer, then damage dealers, the same number for the same person in every pull of a fight), and the page remembers only that you turned names off.
+- Players are shown by character name by default. A switch replaces names with stable numbers (tank, healer, then damage dealers, the same number for the same person in every pull of a fight), and the page remembers only that you turned names off. With names off, a chocobo companion's name is hidden too and shows as "Player's companion", because its owner typed it; pets keep the game's names (see "Names that players typed" below).
 - Action names come from the game data files for each language. Status and enemy names are shown as the log wrote them.
 - Icons are linked from XIVAPI, not bundled, because Square Enix's materials policy does not clearly allow redistributing images taken from the game client, while XIVAPI encourages linking. The browser asks XIVAPI for the icon path only; no log content is sent. Icons you have seen are cached for offline use. Without them, the text still shows. Details: [third-party/xivapi/README.md](../third-party/xivapi/README.md).
 - The interface is in Traditional Chinese, Simplified Chinese, English and Japanese. Traditional Chinese is the source text. Changing the language or theme only changes the text; the report is not recomputed.

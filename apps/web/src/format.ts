@@ -1,11 +1,23 @@
-import { computed } from "vue";
+import { computed, type InjectionKey, inject } from "vue";
 import { useI18n } from "vue-i18n";
 import { actionName } from "./i18n";
 import type { NpcOwner, SkillRow } from "./report";
 
+// Whether the page shows character names (the names switch); App provides it, and names show without it.
+export const SHOW_NAMES: InjectionKey<() => boolean> = Symbol("showNames");
+
+// The NPC name to show, or undefined for a name a player typed for their own NPC (a chocobo companion) when the
+// page hides names or a share without names left it out; pets keep the game's names.
+export const shownNpcName = (
+  name: string,
+  owner: NpcOwner | undefined,
+  showNames: boolean,
+) => (owner?.custom && (!showNames || name === "") ? undefined : name);
+
 // Number, time and name formats shared by the views; they follow the shown language.
 export function useFormat() {
   const { t, te, locale } = useI18n();
+  const showNames = inject(SHOW_NAMES, () => true);
   const formats = computed(() => ({
     number: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }),
     clock: new Intl.DateTimeFormat(locale.value, {
@@ -40,9 +52,8 @@ export function useFormat() {
   // Action names in the shown language; the logged name until that language's names arrive or when one is missing.
   const skillName = (id: number, logged: string) =>
     actionName(id, logged) || t("noName");
-  // An NPC's logged name; a share without names leaves out the name a player gave its own NPC (shareSlice).
   const npcName = (name: string, owner: NpcOwner | undefined) =>
-    name === "" && owner?.custom ? t("companion") : name;
+    shownNpcName(name, owner, showNames()) ?? t("companion");
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   // Boss HP keeps one decimal: wipes near the end differ by fractions of a percent.
   const remaining = (share: number) => `${(share * 100).toFixed(1)}%`;

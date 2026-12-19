@@ -13,7 +13,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { addFiles, type Entry, fileKey, type Kept } from "./entry";
-import { useFormat } from "./format";
+import { SHOW_NAMES, useFormat } from "./format";
 import HomeView from "./HomeView.vue";
 import {
   LOCALE_KEY,
@@ -68,6 +68,7 @@ const death = ref<number>();
 // Character names instead of player numbers; on unless turned off, and the choice is kept.
 const showNames = ref(readNames(localStore));
 watch(showNames, (show) => storeNames(show, localStore));
+provide(SHOW_NAMES, () => showNames.value);
 // A player by character name, or by number 1..n within the fight (tanks, healers, damage) when names are off.
 const nameOf = (player: number) => {
   for (const e of [...entries.value].reverse()) {
