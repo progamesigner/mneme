@@ -17,7 +17,7 @@
     "directory": "./apps/web/dist",
     "run_worker_first": ["/api/*"]
   },
-  "r2_buckets": [{ "binding": "SHARES", "bucket_name": "mneme-shares" }],
+  "r2_buckets": [{ "binding": "SHARES", "bucket_name": "mneme" }],
   // Five uploads per minute per client IP, counted in each Cloudflare location.
   "ratelimits": [
     {
@@ -32,9 +32,7 @@
     "preview": {
       "name": "mneme",
       "routes": [],
-      "r2_buckets": [
-        { "binding": "SHARES", "bucket_name": "mneme-shares-preview" }
-      ],
+      "r2_buckets": [{ "binding": "SHARES", "bucket_name": "mneme-preview" }],
       "ratelimits": [
         {
           "name": "UPLOADS",
