@@ -15,6 +15,9 @@ export type SharePayload = Readonly<{
   // Whether the report keeps character names; without them it holds none anywhere, nor the time of day: window
   // starts are moved so the date shows only in UTC (shareSlice).
   names: boolean;
+  // A pull share's number on the sharer's page, counted across every log they had open. Shares made before this
+  // field have none, and the viewer counts from 1.
+  pullNumber?: number;
   report: Report;
 }>;
 
@@ -149,6 +152,7 @@ export function sharePayload(
   scope: SliceScope,
   names: boolean,
   analysisVersion = ANALYSIS_VERSION,
+  pullNumber?: number,
 ): SharePayload {
   return Object.freeze({
     format: SHARE_FORMAT,
@@ -156,6 +160,9 @@ export function sharePayload(
     appVersion: APP_VERSION,
     scope,
     names,
+    ...(scope.kind === "window" && pullNumber !== undefined
+      ? { pullNumber }
+      : {}),
     report: shareSlice(report, scope, names),
   });
 }
@@ -243,6 +250,10 @@ export function parsePayload(text: string): SharePayload {
       scope?.kind === "file" ||
       (scope?.kind === "window" && Number.isInteger(scope.windowId))
     ) ||
+    (p.pullNumber !== undefined &&
+      (scope?.kind !== "window" ||
+        !Number.isInteger(p.pullNumber) ||
+        (p.pullNumber as number) < 1)) ||
     !Array.isArray(report?.windows) ||
     report.names === null ||
     typeof report.names !== "object"

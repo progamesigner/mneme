@@ -35,6 +35,7 @@ import { type ActorReport, groupFiles, numberReport } from "./report";
 import type { SliceScope } from "./report-slice";
 import SessionView from "./SessionView.vue";
 import ShareDialog, {
+  type ShareBlock,
   type ShareChoice,
   type ShareResult,
 } from "./ShareDialog.vue";
@@ -46,6 +47,7 @@ import { deleteShare } from "./share-api";
 import {
   afterPaint,
   createShare,
+  firstPullOf,
   openShare,
   shareEntry,
   shareLocation,
@@ -171,7 +173,14 @@ const progress = computed(() => {
   return total ? read / total : 0;
 });
 const groups = computed(() => groupFiles(entries.value.map((e) => e.report)));
-const fights = computed(() => listFights(groups.value));
+const fights = computed(() =>
+  listFights(
+    groups.value,
+    viewer.value.status === "ready"
+      ? firstPullOf(viewer.value.share.payload)
+      : 1,
+  ),
+);
 // Windows without damage data (towns, fields) have no page of their own; the overview counts them.
 const idle = computed(
   () =>
@@ -230,7 +239,26 @@ const finished = (file: number) => {
   const e = entries.value[file];
   return (e?.state === "done" && !e.partial && e.report) || undefined;
 };
-type Choice = ShareChoice & { file: number; scope: SliceScope };
+type Choice = ShareChoice & {
+  file: number;
+  scope: SliceScope;
+  pullNumber?: number;
+};
+// The logs in the share button's reach that it cannot offer, and why.
+const shareBlocked = computed(() => {
+  const w = current.value;
+  const only =
+    view.value === "pull" && w !== undefined ? w.file : fileFilter.value;
+  const out: ShareBlock[] = [];
+  entries.value.forEach((e, i) => {
+    if (only !== undefined && only !== i) return;
+    if (e.state === "waiting" || e.state === "reading")
+      out.push({ file: e.file.name, reason: "reading" });
+    else if (e.state === "error" || e.partial)
+      out.push({ file: e.file.name, reason: "incomplete" });
+  });
+  return out;
+});
 const shareChoices = computed(() => {
   const out: Choice[] = [];
   const w = current.value;
@@ -245,6 +273,7 @@ const shareChoices = computed(() => {
       ),
       file: w.file,
       scope: { kind: "window", windowId: w.windowId },
+      ...(n === undefined ? {} : { pullNumber: n }),
     });
   }
   entries.value.forEach((e, i) => {
@@ -277,6 +306,9 @@ async function makeShare(
       names,
       retention,
       analysisVersion: entry.stale ?? ANALYSIS_VERSION,
+      ...(choice.pullNumber === undefined
+        ? {}
+        : { pullNumber: choice.pullNumber }),
       label: choice.label,
       origin: location.origin,
     },
@@ -678,7 +710,11 @@ onBeforeUnmount(() => {
     </nav>
     <template #end>
       <button
-        v-if="!viewing && view !== 'files' && shareChoices.length > 0"
+        v-if="
+          !viewing &&
+          view !== 'files' &&
+          (shareChoices.length > 0 || shareBlocked.length > 0)
+        "
         type="button"
         class="btn small"
         @click="shareDialog?.open()"
@@ -802,6 +838,7 @@ onBeforeUnmount(() => {
     v-if="myShares"
     ref="shareDialog"
     :choices="shareChoices"
+    :blocked="shareBlocked"
     :share="makeShare"
     :remove="removeShare"
   />

@@ -1701,7 +1701,9 @@
     "kept": "This share is listed under \"My shares\" on the home page, where you can copy its link again or delete it.",
     "notKept": "This browser could not keep this share in its list, so you cannot delete it later from \"My shares\". To delete it, do so now.",
     "delete": "Delete this share",
-    "deleted": "Deleted. The link no longer opens."
+    "deleted": "Deleted. The link no longer opens.",
+    "blockedReading": "{file} is still being read; you can share it once reading finishes.",
+    "blockedIncomplete": "{file} was not read to the end (reading stopped or failed), so its report is incomplete and cannot be shared."
   },
   "shareError": {
     "missing-key": "This link is missing its key (the part after #). Ask the person who shared it for the full link.",

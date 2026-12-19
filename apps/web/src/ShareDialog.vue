@@ -18,12 +18,18 @@ export type ShareChoice = Readonly<{
   kind: "window" | "file";
   label: string;
 }>;
+// A log the page cannot share yet or at all: its report is still being read, or reading stopped or failed.
+export type ShareBlock = Readonly<{
+  file: string;
+  reason: "reading" | "incomplete";
+}>;
 export type ShareResult =
   | { ok: true; link: string; share: MyShare; kept: boolean }
   | { ok: false; problem: SharingProblem };
 
 const props = defineProps<{
   choices: readonly ShareChoice[];
+  blocked: readonly ShareBlock[];
   share: (
     choice: string,
     names: boolean,
@@ -99,47 +105,73 @@ const onCancel = (event: Event) => {
       class="form"
       @submit.prevent="submit"
     >
-      <fieldset :disabled="state === 'preparing'">
-        <legend>{{ t("share.scope") }}</legend>
-        <label v-for="c in choices" :key="c.id" class="option">
-          <input v-model="choice" type="radio" name="share-scope" :value="c.id">
-          <span>
-            {{
-              c.kind === "window" ? t("share.scopePull") : t("share.scopeFile")
-            }}
-            <small>{{ c.label }}</small>
-          </span>
-        </label>
-      </fieldset>
-      <fieldset :disabled="state === 'preparing'">
-        <legend>{{ t("share.namesLegend") }}</legend>
-        <label class="option">
-          <input
-            v-model="names"
-            type="checkbox"
-            aria-describedby="share-names-note"
-          >
-          <span>{{ t("share.names") }}</span>
-        </label>
-        <p id="share-names-note" class="hint">
-          {{ names ? t("share.namesOn") : t("share.namesOff") }}
+      <p v-for="b in blocked" :key="b.file" class="hint">
+        {{
+          b.reason === "reading"
+            ? t("share.blockedReading", { file: b.file })
+            : t("share.blockedIncomplete", { file: b.file })
+        }}
+      </p>
+      <template v-if="choices.length > 0">
+        <fieldset :disabled="state === 'preparing'">
+          <legend>{{ t("share.scope") }}</legend>
+          <label v-for="c in choices" :key="c.id" class="option">
+            <input
+              v-model="choice"
+              type="radio"
+              name="share-scope"
+              :value="c.id"
+            >
+            <span>
+              {{
+                c.kind === "window"
+                  ? t("share.scopePull")
+                  : t("share.scopeFile")
+              }}
+              <small>{{ c.label }}</small>
+            </span>
+          </label>
+        </fieldset>
+        <fieldset :disabled="state === 'preparing'">
+          <legend>{{ t("share.namesLegend") }}</legend>
+          <label class="option">
+            <input
+              v-model="names"
+              type="checkbox"
+              aria-describedby="share-names-note"
+            >
+            <span>{{ t("share.names") }}</span>
+          </label>
+          <p id="share-names-note" class="hint">
+            {{ names ? t("share.namesOn") : t("share.namesOff") }}
+          </p>
+        </fieldset>
+        <fieldset :disabled="state === 'preparing'" class="days">
+          <legend>{{ t("share.retention") }}</legend>
+          <label v-for="d in RETENTION_DAYS" :key="d" class="option">
+            <input
+              v-model="retention"
+              type="radio"
+              name="share-days"
+              :value="d"
+            >
+            {{ t("share.days", { n: d }, d) }}
+          </label>
+        </fieldset>
+        <p class="warning">{{ t("share.warning") }}</p>
+        <p v-if="problem" class="problem" role="alert">
+          {{ t(`shareError.${problem}`) }}
         </p>
-      </fieldset>
-      <fieldset :disabled="state === 'preparing'" class="days">
-        <legend>{{ t("share.retention") }}</legend>
-        <label v-for="d in RETENTION_DAYS" :key="d" class="option">
-          <input v-model="retention" type="radio" name="share-days" :value="d">
-          {{ t("share.days", { n: d }, d) }}
-        </label>
-      </fieldset>
-      <p class="warning">{{ t("share.warning") }}</p>
-      <p v-if="problem" class="problem" role="alert">
-        {{ t(`shareError.${problem}`) }}
-      </p>
-      <p class="status" role="status">
-        {{ state === "preparing" ? t("share.preparing") : "" }}
-      </p>
-      <div class="buttons">
+        <p class="status" role="status">
+          {{ state === "preparing" ? t("share.preparing") : "" }}
+        </p>
+      </template>
+      <div v-if="choices.length === 0" class="buttons">
+        <button type="button" class="btn" autofocus @click="dialog?.close()">
+          {{ t("share.close") }}
+        </button>
+      </div>
+      <div v-else class="buttons">
         <button
           type="button"
           class="btn"

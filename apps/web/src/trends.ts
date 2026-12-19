@@ -26,9 +26,10 @@ export type FightTrend<W> = Readonly<{
 
 // A fight is a zone and a main target; its pulls are summarized windows across files and visits.
 // Every fight with at least one pull, in the order of its first pull; a pull without a zone or main target
-// is its own fight (key from the window).
+// is its own fight (key from the window). Pulls are numbered from firstPull, which a shared pull sets to its number.
 export function listFights<W extends Pull>(
   groups: readonly WindowGroup<W>[],
+  firstPull = 1,
 ): readonly FightTrend<W>[] {
   const fights = new Map<string, W[]>();
   for (const window of groups.flatMap((g) => g.windows)) {
@@ -46,7 +47,7 @@ export function listFights<W extends Pull>(
       const pulls = windows.map((window, i) =>
         Object.freeze({
           window,
-          number: i + 1,
+          number: firstPull + i,
           remaining: window.progress
             ? window.progress.hp / window.progress.maxHp
             : 0,

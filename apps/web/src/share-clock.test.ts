@@ -12,8 +12,17 @@ import {
   type Report,
 } from "./report";
 import SessionView from "./SessionView.vue";
-import { sharePayload } from "./share";
-import { shareEntry } from "./share-flow";
+import {
+  decodeShare,
+  importShareKey,
+  parsePayload,
+  payloadText,
+  type SharePayload,
+  sharePayload,
+} from "./share";
+import windowBlob from "./share-fixtures/v1-window.blob.txt?raw";
+import windowKey from "./share-fixtures/v1-window.key.txt?raw";
+import { firstPullOf, shareEntry } from "./share-flow";
 import { syntheticLog } from "./synthetic-log";
 import { listFights } from "./trends";
 
@@ -27,8 +36,8 @@ vi.stubGlobal("matchMedia", () => ({
 const report = buildReport([new TextEncoder().encode(syntheticLog())]);
 
 // The text of the overview and every pull page of a shared report, as the viewer renders them.
-async function rendered(shared: Report, timeOfDay: boolean) {
-  const fights = listFights(groupFiles([shared]));
+async function rendered(shared: Report, timeOfDay: boolean, firstPull = 1) {
+  const fights = listFights(groupFiles([shared]), firstPull);
   const pulls = fights.flatMap((f) => f.pulls.map((p) => ({ f, p })));
   const app = createSSRApp({
     render: () => [
@@ -53,6 +62,7 @@ async function rendered(shared: Report, timeOfDay: boolean) {
   app.provide(SHOW_NAMES, () => true);
   const html = await renderToString(app);
   return {
+    html,
     text: html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " "),
     starts: shared.windows.map((w) => w.startMs),
   };
@@ -98,4 +108,34 @@ test("a share with names renders the time of each pull, as the local page does",
   if (!shared) throw new Error("no report");
   const { text } = await rendered(shared, true);
   expect(text.match(CLOCK)?.length).toBeGreaterThan(0);
+});
+
+// The viewer numbers a pull share's pull as the sharer's page did, and Pull 1 for shares made before the number.
+test("a pull share shows the pull's number from the sharer's page", async () => {
+  const fight = listFights(groupFiles([report])).find(
+    (f) => f.pulls.length > 1,
+  );
+  const second = fight?.pulls[1];
+  if (!second) throw new Error("no second pull");
+  const scope = { kind: "window" as const, windowId: second.window.windowId };
+  const sent = sharePayload(report, scope, false, undefined, second.number);
+  const payload = parsePayload(payloadText(sent));
+  expect(payload.pullNumber).toBe(2);
+  const shared = shareEntry(payload).report;
+  if (!shared) throw new Error("no report");
+  const { text, html } = await rendered(shared, false, firstPullOf(payload));
+  expect(text).toContain("Boss pull 2");
+  expect(text).not.toContain("Boss pull 1");
+  // The member table finds the shown pull by its place in the fight, not by its number.
+  expect(html).toContain("this pull ranks 1 of 1");
+
+  const old: SharePayload = await decodeShare(
+    Uint8Array.from(atob(windowBlob.trim()), (c) => c.charCodeAt(0)),
+    await importShareKey(windowKey.trim()),
+  );
+  expect(old.pullNumber).toBeUndefined();
+  const oldReport = shareEntry(old).report;
+  if (!oldReport) throw new Error("no report");
+  const before = await rendered(oldReport, false, firstPullOf(old));
+  expect(before.text).toMatch(/ pull 1\b/);
 });

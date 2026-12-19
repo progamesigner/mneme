@@ -80,6 +80,7 @@ test.each(
         names,
         retention: 7,
         analysisVersion: ANALYSIS_VERSION,
+        ...(scope.kind === "window" ? { pullNumber: 4 } : {}),
         label: "label",
         origin,
       },
@@ -98,6 +99,9 @@ test.each(
     if (!opened.ok) return;
     expect(opened.payload.names).toBe(names);
     expect(opened.payload.scope).toStrictEqual(scope);
+    expect(opened.payload.pullNumber).toBe(
+      scope.kind === "window" ? 4 : undefined,
+    );
     expect(opened.expiresAt).toBe(made.share.expiresAt);
     const shared = shareEntry(opened.payload).report;
     if (!shared) return;

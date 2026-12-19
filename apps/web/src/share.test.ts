@@ -8,6 +8,7 @@ import {
   encodeShare,
   importShareKey,
   parsePayload,
+  payloadText,
   ShareError,
   type ShareErrorKind,
   type SharePayload,
@@ -572,6 +573,7 @@ test("committed format 1 shares keep decoding to the same reports", async () => 
     expect(decoded.format).toBe(1);
     expect(decoded.scope.kind).toBe(f.scope);
     expect(decoded.names).toBe(f.names);
+    expect(decoded.pullNumber).toBeUndefined();
     expect(Object.keys(decoded.report.names).length > 0).toBe(f.names);
     const skills = decoded.report.windows.flatMap((w) =>
       w.rows.flatMap((r) => r.skills),
@@ -589,4 +591,32 @@ test("a share of a report made by an earlier analysis version records that versi
     sharePayload(report, { kind: "file" }, false, ANALYSIS_VERSION - 1)
       .analysisVersion,
   ).toBe(ANALYSIS_VERSION - 1);
+});
+
+test("a pull share may carry the pull's number; a file share or a bad number is damaged", () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const windowId = report.windows[0]?.windowId ?? 0;
+  const pull = sharePayload(
+    report,
+    { kind: "window", windowId },
+    false,
+    undefined,
+    3,
+  );
+  expect(pull.pullNumber).toBe(3);
+  expect(parsePayload(payloadText(pull)).pullNumber).toBe(3);
+  const file = sharePayload(report, { kind: "file" }, false);
+  expect("pullNumber" in file).toBe(false);
+  expect(parsePayload(payloadText(file)).pullNumber).toBeUndefined();
+  const text = payloadText(pull);
+  for (const bad of [0, -1, 1.5, "3", null])
+    expect(() =>
+      parsePayload(
+        text.replace('"pullNumber":3', `"pullNumber":${JSON.stringify(bad)}`),
+      ),
+    ).toThrow(ShareError);
+  const filed = JSON.parse(payloadText(file));
+  expect(() =>
+    parsePayload(JSON.stringify({ ...filed, pullNumber: 2 })),
+  ).toThrow(ShareError);
 });

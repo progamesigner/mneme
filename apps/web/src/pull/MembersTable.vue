@@ -104,10 +104,11 @@ const buffColumns = computed(() =>
 const history = (player: number) => {
   const values = pullDps(props.fight, player);
   const top = Math.max(...values.map((v) => v ?? 0), 1);
-  const shown = props.fight?.pulls.find(
-    (p) => p.window.key === window.value.key,
-  )?.number;
-  const own = values[(shown ?? 1) - 1];
+  // The place of the shown pull among the fight's pulls: a shared pull keeps its number but is the only one.
+  const shown =
+    props.fight?.pulls.findIndex((p) => p.window.key === window.value.key) ??
+    -1;
+  const own = values[shown === -1 ? 0 : shown];
   const rank =
     own === undefined
       ? undefined
@@ -118,7 +119,7 @@ const history = (player: number) => {
     return {
       key: i,
       height: v === undefined ? 0 : Math.max(2, (v / top) * 100),
-      now: i + 1 === shown,
+      now: i === shown,
       stale: file !== undefined && staleOf(file) !== undefined,
     };
   });

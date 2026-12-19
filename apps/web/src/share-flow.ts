@@ -74,6 +74,8 @@ export type ShareOptions = Readonly<{
   retention: RetentionDays;
   // The analysis version that computed report.
   analysisVersion: number;
+  // The pull's number on this page, for a pull share.
+  pullNumber?: number;
   label: string;
   origin: string;
 }>;
@@ -98,6 +100,7 @@ export async function createShare(
         options.scope,
         options.names,
         options.analysisVersion,
+        options.pullNumber,
       ),
     );
     const uploaded = await (deps.uploadShare ?? uploadShare)(
@@ -152,6 +155,9 @@ export async function openShare(
     return { ok: false, problem: sharingProblem(error) };
   }
 }
+
+// The number the viewer gives a shared report's first pull.
+export const firstPullOf = (payload: SharePayload) => payload.pullNumber ?? 1;
 
 // The file list entry a shared report shows as: one finished file without a name, marked with its analysis version
 // when an earlier one computed it.
