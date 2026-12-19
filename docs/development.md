@@ -33,6 +33,7 @@ Generated files are not edited by hand: the action name files in `apps/web/publi
 - An analysis change must give the same result on the fast path and on the general decoder. `test-log.ts` compares both in every analysis test.
 - An analysis change needs zero mismatches against real logs (see below), and the new numbers go in [verification.md](verification.md).
 - A change that does not touch analysis (layout, text) must leave the report JSON of the same log unchanged.
+- A change to the report JSON of the same log, even a new field or a game data table update, must raise `ANALYSIS_VERSION` in `apps/web/src/analysis-version.ts`. A saved report records the version that made it, and an older one is out of date. `analysis-version.test.ts` pins a digest of the report for fixed synthetic logs; when it fails, it gives the new version and digest to write in. A change only to what the page computes from a report (personal and job checks, findings, the timeline) needs no new version, because the page computes those again for every report it shows.
 - Explain a rule or data source in [how-it-works.md](how-it-works.md) when a reader would otherwise ask why.
 
 ## Checking against real logs
