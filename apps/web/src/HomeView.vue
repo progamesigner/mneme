@@ -4,6 +4,8 @@ import { useI18n } from "vue-i18n";
 import type { Entry } from "./entry";
 import { REGIONS } from "./entry";
 import { useFormat } from "./format";
+import SavedList from "./SavedList.vue";
+import type { SavedMeta } from "./saved";
 import { OTHER_VERSION, supportOf, VERIFIED, VERSIONS } from "./support";
 import BrandMark from "./ui/BrandMark.vue";
 import ContentCard from "./ui/ContentCard.vue";
@@ -19,6 +21,9 @@ defineProps<{
   busy: boolean;
   duplicates: number;
   windows: number;
+  saved: readonly SavedMeta[];
+  savedStatus: "loading" | "ready" | "unavailable" | "blocked" | "closed";
+  savedProblem: "numbers" | "failed" | undefined;
 }>();
 const emit = defineEmits<{
   open: [files: FileList | null];
@@ -26,9 +31,12 @@ const emit = defineEmits<{
   cancel: [];
   clear: [];
   report: [file?: number];
+  openSaved: [id: string];
+  deleteSaved: [id: string];
+  deleteAllSaved: [];
 }>();
 const { t } = useI18n();
-const { list, size } = useFormat();
+const { list, size, when } = useFormat();
 
 const FEATURES = [
   "group",
@@ -86,6 +94,13 @@ const statusText = (e: Entry) => {
   if (e.partial) return t("file.stopped", { n }, n);
   return t("file.fights", { n }, n);
 };
+// Whether the finished report is kept in this browser, or when it was read for one opened from it.
+const keptText = (e: Entry) =>
+  e.savedAt !== undefined
+    ? t("kept.opened", { when: when(e.savedAt) })
+    : e.kept
+      ? t(`kept.${e.kept}`)
+      : "";
 const tone = (e: Entry) =>
   e.state === "error" || (e.state === "done" && !e.report)
     ? "bad"
@@ -192,6 +207,7 @@ const change = (i: number, key: "region" | "version", event: Event) =>
                       />
                       {{ statusText(e) }}
                     </span>
+                    <small class="kept" role="status">{{ keptText(e) }}</small>
                   </td>
                   <td>
                     <select
@@ -271,6 +287,15 @@ const change = (i: number, key: "region" | "version", event: Event) =>
           {{ t("files.noWindows") }}
         </p>
       </template>
+      <SavedList
+        :saved="saved"
+        :status="savedStatus"
+        :problem="savedProblem"
+        :busy="busy"
+        @open="emit('openSaved', $event)"
+        @delete="emit('deleteSaved', $event)"
+        @delete-all="emit('deleteAllSaved')"
+      />
     </section>
 
     <section class="block" aria-labelledby="features-title">
@@ -438,6 +463,13 @@ input[type="file"] {
 .name {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+.kept {
+  display: block;
+  margin-top: 2px;
+}
+.kept:empty {
+  display: none;
 }
 .state {
   display: inline-flex;

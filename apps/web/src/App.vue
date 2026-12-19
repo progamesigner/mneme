@@ -10,7 +10,7 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import { addFiles, type Entry } from "./entry";
+import { addFiles, type Entry, fileKey, type Kept } from "./entry";
 import { useFormat } from "./format";
 import HomeView from "./HomeView.vue";
 import {
@@ -28,6 +28,8 @@ import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import { groupFiles } from "./report";
 import SessionView from "./SessionView.vue";
+import { freshness, joinPlayers, openSaved } from "./saved";
+import { entryOf, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
 import TopBar from "./TopBar.vue";
 import {
@@ -170,6 +172,78 @@ const patch = (index: number, change: Partial<Entry>) => {
     i === index ? Object.freeze({ ...e, ...change }) : e,
   );
 };
+// Finished reports kept in this browser. A failed save only changes the file's note; reading goes on.
+const saved = useSaved((closed, blocked) =>
+  openSaved(
+    typeof indexedDB === "undefined" ? undefined : indexedDB,
+    closed,
+    blocked,
+  ),
+);
+// Why the last saved report could not be opened, shown beside the saved list.
+const savedProblem = ref<"numbers" | "failed">();
+// Found by file, not position: Clear or Stop may change the list while a save runs.
+const markKept = (key: string, kept: Kept | undefined) => {
+  const index = entries.value.findIndex((e) => fileKey(e.file) === key);
+  if (index >= 0) patch(index, { kept });
+};
+async function keep(index: number, map: [number, number][]) {
+  const entry = entries.value[index];
+  if (!entry?.report) return;
+  const key = fileKey(entry.file);
+  patch(index, { kept: "saving" });
+  markKept(key, await saved.keep(entry, map));
+}
+// Region and version changes follow the file into its saved report.
+const change = (index: number, change: Partial<Entry>) => {
+  patch(index, change);
+  const entry = entries.value[index];
+  if (entry?.kept === "saved")
+    void saved.update(fileKey(entry.file), {
+      region: entry.region,
+      version: entry.version,
+    });
+};
+// A report deleted here or in another tab is no longer marked as saved on the file list, and a problem
+// opening one no longer applies.
+watch(saved.list, (list) => {
+  savedProblem.value = undefined;
+  const ids = new Set(list.map((m) => m.id));
+  if (
+    entries.value.some((e) => e.kept === "saved" && !ids.has(fileKey(e.file)))
+  )
+    entries.value = entries.value.map((e) =>
+      e.kept === "saved" && !ids.has(fileKey(e.file))
+        ? Object.freeze({ ...e, kept: undefined })
+        : e,
+    );
+});
+// Opens a saved report beside the open files when its player numbers agree with theirs.
+async function openKept(id: string) {
+  savedProblem.value = undefined;
+  const meta = saved.list.value.find((m) => m.id === id);
+  if (!meta || busy.value || freshness(meta) !== "current") return;
+  if (entries.value.some((e) => fileKey(e.file) === id)) {
+    duplicates.value = 1;
+    return;
+  }
+  const body = await saved.load(id);
+  if (!body || typeof body === "string") {
+    savedProblem.value = "failed";
+    return;
+  }
+  // Reading may have started while the report loaded; its player numbers are then not final.
+  if (busy.value) return;
+  const joined = joinPlayers(players, body.players);
+  if (!joined) {
+    savedProblem.value = "numbers";
+    return;
+  }
+  players = joined;
+  duplicates.value = 0;
+  entries.value = [...entries.value, entryOf(meta, body)];
+  selectFirst();
+}
 let dog: ReturnType<typeof watchdog> | undefined;
 function stop() {
   dog?.stop();
@@ -231,6 +305,7 @@ function pump() {
         report: data.report,
         partial: false,
       });
+      void keep(index, data.players);
       selectFirst();
     }
     const next = batch[data.file + 1];
@@ -239,7 +314,8 @@ function pump() {
     pump();
   };
   const request: WorkerRequest = {
-    files: batch.map((i) => (entries.value[i] as Entry).file),
+    // Only picked logs wait to be read; a saved report is added already done.
+    files: batch.map((i) => (entries.value[i] as Entry).file as File),
     players,
   };
   own.postMessage(request);
@@ -276,6 +352,7 @@ function cancel() {
 }
 function clear() {
   stop();
+  savedProblem.value = undefined;
   entries.value = [];
   duplicates.value = 0;
   players = [];
@@ -377,6 +454,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stop();
+  saved.dispose();
   releaseAnchor();
   removeEventListener("popstate", onPop);
   removeEventListener("dragover", allow);
@@ -471,8 +549,14 @@ onBeforeUnmount(() => {
       :busy="busy"
       :duplicates="duplicates"
       :windows="fights.length"
+      :saved="saved.list.value"
+      :saved-status="saved.status.value"
+      :saved-problem="savedProblem"
       @open="open"
-      @patch="patch"
+      @patch="change"
+      @open-saved="openKept"
+      @delete-saved="saved.remove"
+      @delete-all-saved="saved.clear"
       @cancel="cancel"
       @clear="clear"
       @report="showReport"

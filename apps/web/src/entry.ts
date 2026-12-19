@@ -1,9 +1,18 @@
 import type { LogHeader } from "@review/source-act";
 import type { Report } from "./report";
 
-// One entry per chosen file, in reading order; replaced as a whole on every change.
+// A chosen log, or the details of the log a saved report was read from.
+export type LogFile = Readonly<{
+  name: string;
+  size: number;
+  lastModified: number;
+}>;
+// Whether this browser kept the finished report: saving, saved, or why not (see failureOf in saved.ts).
+export type Kept = "saving" | "saved" | "quota" | "unavailable" | "failed";
+
+// One entry per chosen file or opened saved report, in reading order; replaced as a whole on every change.
 export type Entry = Readonly<{
-  file: File;
+  file: LogFile;
   state: "waiting" | "reading" | "done" | "error";
   read: number;
   header: LogHeader | undefined;
@@ -13,18 +22,24 @@ export type Entry = Readonly<{
   failure: string | undefined;
   // lost: the worker stopped answering or was killed; memory: it ran out of memory (RangeError).
   failureKind: "lost" | "memory" | undefined;
-  // Set by the user for this visit only; they decide whether results show as verified, not the numbers.
+  // Set by the user and kept with a saved report; they decide whether results show as verified, not the numbers.
   region: string;
   version: string;
+  kept: Kept | undefined;
+  // When the log was read, for a report opened from this browser instead of read from its log now.
+  savedAt: number | undefined;
 }>;
 
 // The plugin's region setting names; others are shown as written.
 export const REGIONS = ["Global", "TraditionalChinese", "Chinese", "Korean"];
 
+// The same name, size and modified time is taken as the same file.
+export const fileKey = (f: LogFile) => `${f.name}|${f.size}|${f.lastModified}`;
+
 // Adds files not chosen before (same name, size and time), in name order: ACT names files by date.
 // A file stopped or failed part way is read again in its place; duplicates counts files skipped.
 export function addFiles(entries: readonly Entry[], picked: readonly File[]) {
-  const key = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
+  const key = fileKey;
   const chosen = new Map(picked.map((f) => [key(f), f]));
   let again = 0;
   const kept = entries.map((e) => {
@@ -42,6 +57,7 @@ export function addFiles(entries: readonly Entry[], picked: readonly File[]) {
       partial: false,
       failure: undefined,
       failureKind: undefined,
+      kept: undefined,
     });
   });
   const known = new Set(entries.map((e) => key(e.file)));
@@ -60,6 +76,8 @@ export function addFiles(entries: readonly Entry[], picked: readonly File[]) {
         failureKind: undefined,
         region: "",
         version: "",
+        kept: undefined,
+        savedAt: undefined,
       }),
     );
   return {

@@ -179,6 +179,19 @@ A buff window check counts as verified when real level 100 PvE fights in the sam
 
 The site is a set of static files. A service worker caches the whole app on the first visit, so the page, the reading worker and all analyses work without a network. When a new version is ready, the page shows a prompt and waits for you to reload, so a file you are reading is never cut off by an update.
 
+## Saved reports
+
+When a file has been read to the end, the page keeps its report in this browser's IndexedDB storage, so you can open it again later without the log. Nothing is uploaded and there is no server: the saved report stays in this browser on this device, and another browser or device does not see it.
+
+- **What is kept.** The finished report (several MB for a night of raiding), the file's name, size and modified time, the region and game version you set, when it was read, and the versions of Mneme and of the analysis that made it. From the log's header it keeps the ACT plugin version, the language and region settings, and how many lines parsed or failed, because the verified mark needs them and they are not part of the report. The report is stored as the browser's own copy of the data, not as JSON, so values the log lacked stay missing instead of turning into zeros or blanks. The log itself is never kept. A report reading stopped part way through, or that failed, is not kept: it would look like a whole report in the list, and reading the file again replaces it anyway.
+- **Same file, same report.** A file is known by its name, size and modified time, as on the file list. Reading the same file again replaces its saved report. Opening a saved report gives exactly the report that reading the log gave.
+- **When it is stale.** Each report records the analysis version that computed it. When Mneme's analysis changes, older reports stay in the list, marked with the version that made them, and cannot be opened until you open the log again, so an old number is never shown as current. A report made by a newer version than the page you have open (an old tab) is marked the same way; reload the page to open it. A report whose details another version of Mneme stored in a form this page does not know is marked too and cannot be opened.
+- **Player numbers.** Players are numbered across the files you read together, and a saved report keeps the numbers it was read with. It can join the files already open only when no player would get two numbers. Otherwise the page asks you to clear the open files first. Open saved reports before reading new logs, and the new logs carry on their numbering.
+- **Deleting.** Delete one report or all of them under "Saved in this browser" on the home page. Clearing this site's data in the browser's settings also removes them. Clear all on the file list closes the open files but keeps saved reports.
+- **When the browser will not keep them.** In a private window, with site data blocked, or when the browser's storage for the site is full, the report is not saved and the file list says why. Reading and showing the log work as usual.
+- **Several tabs.** All tabs of the site share the saved reports, and a change in one tab shows in the others.
+- **No request for persistent storage.** The browser may clear saved reports when the device runs short of space. Mneme does not ask for persistent storage: Firefox would show a permission prompt for it, and a lost report can always be read again from its log.
+
 ## Navigation
 
 Back and Forward move between files, sessions, pulls, members and the death recap without leaving the site. The address never changes, so no log data ends up in a URL. Going back restores the scroll position and the focused button. Mneme does not use a router, because there is nothing to put in a URL.
