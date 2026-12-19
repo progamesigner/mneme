@@ -10,7 +10,7 @@ Live site: [mneme.0x148.com](https://mneme.0x148.com)
 
 After a pull, a player wants answers to three questions: why the pull failed, what they can do better, and where in the fight to look. Four facts about the problem decide the design.
 
-1. Combat logs are personal and large. One night of raiding is a few hundred MB. Mneme reads the file inside your browser, in a background worker, a slice at a time. Nothing is uploaded, there is no account or server, and after the first visit the site works offline.
+1. Combat logs are personal and large. One night of raiding is a few hundred MB, and the log records the other players too. Mneme reads the file inside your browser, in a background worker, a slice at a time, and the file never leaves your browser. Finished reports stay in this browser until you delete them, with no account, and after the first visit the site works offline. Data leaves your browser only when you press a button that says it sends data. Share uploads one report, encrypted in your browser with a key that exists only in the link, with player numbers instead of names unless you tick "Include character names". A question to an AI model sends only the part of the report that the question needs, and only when you press Ask. There is no tracking or analytics; the only other site the page contacts is XIVAPI, for game icons.
 2. A wrong number is worse than no number. Every analysis was compared line by line with separately written scripts on real logs, and both had to agree exactly. When a value is an estimate, the page says so. When the log lacks the data, the page says what is missing.
 3. Game data changes with every patch and region. Recast times, job gauges and buff ids differ between versions. Every data table records the version it came from, and the page only marks a log as verified when its region, game version and ACT plugin version have been checked against real logs.
 4. Advice has to be checkable. Each finding says when it happened, what it is based on, and how sure it is, and it links back to that moment on the timeline. Mneme gives no overall score, assigns no blame, and does not claim damage gains it cannot show.
@@ -23,6 +23,8 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 - Death recap. The hits and heals before each death, HP before each hit, and the statuses the player had.
 - Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.
 - Trends. The same boss compared across pulls and files.
+- Saved reports. A log read to the end is kept as a report in this browser, so you can open it again without the file.
+- Share links. Send one pull or a whole log as an encrypted link that expires after 7, 30 or 90 days. Whoever opens it sees the same pages, read-only. "My shares" lists the links you made, so you can delete them sooner.
 
 The interface is in Traditional Chinese, Simplified Chinese, English and Japanese, with light, dark and two retro themes. Players show by character name. One switch replaces names with numbers, for screenshots you want to share.
 
@@ -32,6 +34,9 @@ The interface is in Traditional Chinese, Simplified Chinese, English and Japanes
 2. Open [mneme.0x148.com](https://mneme.0x148.com) and drop one or more files on the page.
 3. Set the region and game version for each file. The log does not record the game version, and the page needs it to tell whether the results are verified.
 4. Pick a fight, then a pull. Open a member to see their personal analysis.
+5. To show a pull to someone, press Share, choose the pull or the whole log, and send the link. It shows player numbers unless you tick "Include character names".
+
+No log at hand? "See a sample report" on the home page opens the report of a made-up log.
 
 ## How it works
 
@@ -41,7 +46,8 @@ file → byte slices → lines → typed events → fight windows → analyses �
 
 - `packages/source-act` decodes ACT network log lines into typed events, splits them into fight windows, and runs every analysis in one pass (`summarizeLog`).
 - `packages/combat` holds the format-independent statistics.
-- `apps/web` is a Vue 3 app. A Web Worker reads the files and builds the report; the page only renders it.
+- `apps/web` is a Vue 3 app. A Web Worker reads the files and builds the report; the page only renders it, keeps finished reports in IndexedDB, and encrypts a report before sharing it.
+- `apps/api` is a small Cloudflare Worker that answers only `/api/`. It stores encrypted shares and deletes them when they expire; it never sees a key.
 
 The core packages are plain TypeScript with no DOM, network or clock access, so each layer can be tested without the others.
 

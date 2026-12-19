@@ -202,6 +202,8 @@
     "heading": "Combat logs",
     "add": "Add logs",
     "choose": "Choose files",
+    "sample": "See a sample report",
+    "sampleNote": "The sample is read from a made-up log, in this browser, the same way as your own.",
     "file": "Log",
     "state": "Status",
     "region": "Region",
@@ -399,7 +401,7 @@
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
-    "privacy": "Logs are analyzed in this browser and never uploaded.",
+    "privacy": "Your log never leaves this browser. Report data leaves it only when you press a button that says so, such as Share.",
     "sources": "Data:"
   },
   "timeline": {
@@ -593,8 +595,8 @@
       "text": "GCD idle, weaving, burst alignment, gauge overcap and idle cooldowns, each linked back to the moment."
     },
     "local": {
-      "title": "Offline and private",
-      "text": "Logs never leave this computer; after one visit it works offline, with no account."
+      "title": "Private and offline",
+      "text": "Your log never leaves this browser, and reports stay here until you delete them. No account; after one visit it works offline. Share sends one encrypted report, only when you press it."
     }
   },
   "method": {
@@ -1640,7 +1642,7 @@
   },
   "saved": {
     "heading": "Saved in this browser",
-    "note": "Mneme keeps each finished report in this browser only. It does not keep the log itself and uploads nothing. Delete reports here, or clear this site's data in your browser settings.",
+    "note": "Mneme keeps each finished report in this browser only. It does not keep the log itself, and a report leaves this browser only if you share it. Delete reports here, or clear this site's data in your browser settings.",
     "empty": "Reports of logs you read to the end appear here, so you can open them again without the log.",
     "unavailable": "This browser is not keeping reports, for example in a private window or with site data blocked. Reading logs still works.",
     "blocked": "An older Mneme page in another tab is holding the saved reports. Close or reload that tab to see them here.",
@@ -1666,7 +1668,8 @@
     "quota": "Not saved: this site's storage in the browser is full. Delete saved reports to make room",
     "unavailable": "Not saved: this browser is not keeping reports",
     "failed": "Not saved: the browser refused to store it",
-    "opened": "Opened from this browser · read {when}"
+    "opened": "Opened from this browser · read {when}",
+    "sample": "Made-up sample, not saved"
   },
   "stale": {
     "banner": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}). Open its log again to update it.",

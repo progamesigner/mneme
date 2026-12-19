@@ -30,6 +30,8 @@ export type Entry = Readonly<{
   savedAt: number | undefined;
   // The analysis version that computed a saved report, when it is not the current one: its numbers may differ.
   stale: number | undefined;
+  // The home page's sample, made from a made-up log: never saved in this browser.
+  sample?: true;
 }>;
 
 // The plugin's region setting names; others are shown as written.

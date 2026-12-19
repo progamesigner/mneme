@@ -35,6 +35,7 @@ const emit = defineEmits<{
   openSaved: [id: string];
   deleteSaved: [id: string];
   deleteAllSaved: [];
+  sample: [];
 }>();
 const { t } = useI18n();
 const { list, size, when } = useFormat();
@@ -97,11 +98,13 @@ const statusText = (e: Entry) => {
 };
 // Whether the finished report is kept in this browser, or when it was read for one opened from it.
 const keptText = (e: Entry) =>
-  e.savedAt !== undefined
-    ? t("kept.opened", { when: when(e.savedAt) })
-    : e.kept
-      ? t(`kept.${e.kept}`)
-      : "";
+  e.sample
+    ? t("kept.sample")
+    : e.savedAt !== undefined
+      ? t("kept.opened", { when: when(e.savedAt) })
+      : e.kept
+        ? t(`kept.${e.kept}`)
+        : "";
 const tone = (e: Entry) =>
   e.state === "error" || (e.state === "done" && !e.report)
     ? "bad"
@@ -139,10 +142,16 @@ const change = (i: number, key: "region" | "version", event: Event) =>
           </svg>
           {{ t("files.lock") }}
         </p>
-        <label class="btn primary pick">
-          {{ entries.length ? t("files.add") : t("files.choose") }}
-          <input type="file" accept=".log,.txt" multiple @change="pick">
-        </label>
+        <div class="actions">
+          <label class="btn primary pick">
+            {{ entries.length ? t("files.add") : t("files.choose") }}
+            <input type="file" accept=".log,.txt" multiple @change="pick">
+          </label>
+          <button type="button" class="btn pick" @click="emit('sample')">
+            {{ t("files.sample") }}
+          </button>
+        </div>
+        <p class="hint">{{ t("files.sampleNote") }}</p>
       </div>
       <p v-if="duplicates > 0" class="note" role="status">
         {{ t("files.duplicates", { n: duplicates }, duplicates) }}
@@ -425,8 +434,18 @@ const change = (i: number, key: "region" | "version", event: Event) =>
   color: var(--muted);
   font-size: 13px;
 }
-.pick {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
   margin-top: 4px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pick {
   min-height: 42px;
   padding-inline: 22px;
 }

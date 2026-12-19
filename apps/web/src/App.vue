@@ -40,6 +40,7 @@ import ShareDialog, {
   type ShareResult,
 } from "./ShareDialog.vue";
 import ShareHome, { type ViewerState } from "./ShareHome.vue";
+import { addSample, sampleFile } from "./sample";
 import { freshness, headOf, openSaved } from "./saved";
 import { entryOf, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
@@ -488,7 +489,9 @@ function pump() {
         report: data.report,
         partial: false,
       });
-      void keep(index, data.actors);
+      // The sample is made-up data: it opens on its overview and is not saved.
+      if (entries.value[index]?.sample) showReport(index);
+      else void keep(index, data.actors);
       selectFirst();
     }
     const next = batch[data.file + 1];
@@ -517,6 +520,18 @@ function open(list: FileList | null | undefined) {
   const next = addFiles(entries.value, [...(list ?? [])]);
   duplicates.value = next.duplicates;
   entries.value = next.entries;
+  pump();
+}
+// The sample is read like a chosen log; when it is on the list already, its overview opens.
+async function openSample() {
+  const at = entries.value.findIndex((e) => e.sample);
+  if (at >= 0) {
+    if (entries.value[at]?.state === "done") showReport(at);
+    return;
+  }
+  const file = await sampleFile();
+  duplicates.value = 0;
+  entries.value = addSample(entries.value, file);
   pump();
 }
 // Stops reading; files already read stay, and so do the windows already shown of the file being read.
@@ -796,6 +811,7 @@ onBeforeUnmount(() => {
       @cancel="cancel"
       @clear="clear"
       @report="showReport"
+      @sample="openSample"
     >
       <template v-if="myShares" #shares>
         <MyShares

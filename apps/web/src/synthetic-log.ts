@@ -1,6 +1,7 @@
-// A made-up ACT log for tests: no real player's data. Two pulls of one boss at level 100 (a wipe, then a clear with
-// one member swapped), then a level-synced pull in another zone. Each pull has party buffs, pets, heals, HoT and DoT
-// ticks, an enemy cast and raidwide, an add that dies, untargetable time, a cast cancel, deaths and a Raise.
+// A made-up ACT log for tests and the home page's sample report: no real player's data. Two pulls of one boss at
+// level 100 (a wipe, then a clear with one member swapped), then a level-synced pull in another zone. Each pull has
+// party buffs, pets, heals, HoT and DoT ticks, an enemy cast and raidwide, an add that dies, untargetable time, a cast
+// cancel, deaths and a Raise.
 
 type Member = Readonly<{ id: string; job: number; name: string }>;
 

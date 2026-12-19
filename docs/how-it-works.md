@@ -2,9 +2,28 @@
 
 This page explains how Mneme turns an ACT network log into the report you see, and why it makes the choices it does. It is written for players who want to know where a number comes from and for people who want to change the code. Exact field positions and function names are left to the code and its tests.
 
-## The promise
+## What stays in your browser and what is sent
 
-Mneme reads your log inside your browser. The file is never uploaded, there is no account, and after the first visit the site works offline. Everything below follows from that: all analysis runs in the page, so it has to be fast enough on a phone, and it can only use what the log itself records.
+Mneme reads your log inside your browser, and the log file itself never leaves it. Reading and every analysis run in the page, so they have to be fast enough on a phone, and they can only use what the log records. Data leaves your browser only when you press a button that says it sends data.
+
+What is kept, and where:
+
+- **The log file** is read from your disk while the page is open. Mneme never copies it into storage and never sends it anywhere.
+- **Finished reports** stay in this browser's IndexedDB storage (the `mneme` database) until you delete them or clear this site's data. There is no account, and another browser or device does not see them. See "Saved reports" below.
+- **The list under "My shares"** (each share's link, key and delete token) is in this browser's IndexedDB storage too (`mneme-shares`), and nowhere else.
+- **Your settings** (language, color theme, names or numbers) are in this browser's local storage.
+- **The site itself**, the action name files and the icons you have seen are in the browser's cache, so the page works offline after one visit.
+- **Mneme's server** holds only the shares you made: each one encrypted, with its expiry time and a hash of its delete token. It cannot read them.
+
+What is sent, and when:
+
+- **Opening the site** downloads the page from Mneme's server. Like any website, the server sees the network address the request comes from.
+- **Game icons** come from XIVAPI. The browser asks for the icon's path only, never anything from your log, and sends no `Referer`. This is the only other site the page contacts.
+- **Share** uploads one report, a pull or a whole log, after your browser encrypts it. The key exists only in the link, so the server stores data it cannot read. By default the report carries player numbers instead of names, and the date of each pull without the time of day. It expires after 7, 30 or 90 days, and you can delete it sooner. Anyone with the full link can read it. See "Shared reports" below. Uploads are counted per network address for a minute, to slow down abuse.
+- **Opening a share link** sends only the share's id. **Deleting a share** sends its id and its delete token.
+- **A question to an AI model** sends only the part of the report that the question needs, and only when you press Ask.
+
+Nothing else leaves the page. Mneme has no tracking, analytics or ads, and loads no scripts, fonts or styles from other sites. The address bar never holds log data; the one address with more in it is a share link, which you make on purpose. Sending data in any other way would change this promise, and Mneme would get a new major version for it.
 
 ## From file to page
 
@@ -179,9 +198,13 @@ A buff window check counts as verified when real level 100 PvE fights in the sam
 
 The site is a set of static files. A service worker caches the whole app on the first visit, so the page, the reading worker and all analyses work without a network. When a new version is ready, the page shows a prompt and waits for you to reload, so a file you are reading is never cut off by an update.
 
+## The sample report
+
+"See a sample report" on the home page opens a report of a made-up log, so you can look around before you have a log of your own. The log is part of the site (Mneme's tests use the same one), and the page reads it with the same code as a log you choose, so the sample always shows what the current version of Mneme makes of it. It needs no network, and it is not saved in this browser. Its players, zones and boss are invented.
+
 ## Saved reports
 
-When a file has been read to the end, the page keeps its report in this browser's IndexedDB storage, so you can open it again later without the log. Nothing is uploaded and there is no server: the saved report stays in this browser on this device, and another browser or device does not see it.
+When a file has been read to the end, the page keeps its report in this browser's IndexedDB storage, so you can open it again later without the log. Saving uploads nothing: the saved report stays in this browser on this device, and another browser or device does not see it. It leaves the browser only if you share it.
 
 - **What is kept.** The finished report (several MB for a night of raiding), the file's name, size and modified time, the region and game version you set, when it was read, and the versions of Mneme and of the analysis that made it, and a fingerprint (SHA-256) of the log's first 64 KiB. From the log's header it keeps the ACT plugin version, the language and region settings, and how many lines parsed or failed, because the verified mark needs them and they are not part of the report. The report is stored as the browser's own copy of the data, not as JSON, so values the log lacked stay missing instead of turning into zeros or blanks. The log itself is never kept. A report reading stopped part way through, or that failed, is not kept: it would look like a whole report in the list, and reading the file again replaces it anyway.
 - **Same file, same report.** A file is known by its name, size and modified time, as on the file list. Reading the same file again replaces its saved report. ACT keeps writing to the same log all day, so a later read of a log that grew replaces the earlier one too: same name, at least as large, and the same first bytes (up to 64 KiB) as the saved one. A different log that only shares the name is kept beside it. Opening a saved report gives exactly the report that reading the log gave.
