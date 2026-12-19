@@ -21,6 +21,7 @@ const uptime = computed(() => gcdUptime(props.analysis.idle));
 const burst = computed(() => burstAligned(props.analysis.burst));
 const sub = computed(() =>
   [
+    props.analysis.pvp ? t("person.pvp") : "",
     row.value.level === undefined
       ? ""
       : row.value.level < 100

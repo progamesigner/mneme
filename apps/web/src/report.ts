@@ -11,6 +11,7 @@ import {
   type EncounterOutcome,
   type HealingWindow,
   isPlayer,
+  isPvpAction,
   type PlayerDeath,
   partyBuffs,
   type ReviveWindow,
@@ -646,6 +647,12 @@ export type Snapshot = Readonly<{
   report: Report;
   players: ReadonlyMap<number, number>;
 }>;
+
+// A PvP match: some player cast an action the game data marks IsPvP, and those exist only in PvP.
+export const pvpWindow = (window: Pick<WindowReport, "rows">): boolean =>
+  window.rows.some((row) =>
+    row.skills.some((s) => !s.pet && isPvpAction(s.actionId)),
+  );
 
 export function buildReport(
   chunks: Iterable<Uint8Array>,

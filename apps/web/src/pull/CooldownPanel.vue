@@ -149,7 +149,9 @@ const cooldowns = computed(() =>
           </InfoTip>
         </h3>
         <p v-if="analysis.defensives.length === 0" class="note">
-          {{ t("person.noDefensive") }}
+          {{
+            analysis.pvp ? t("person.defensivePvp") : t("person.noDefensive")
+          }}
         </p>
         <ScrollRegion cards v-else :label="t('person.defensiveTitle')">
           <table class="data">

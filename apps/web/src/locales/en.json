@@ -110,7 +110,8 @@
     "chakra": "Chakra comes from chance procs on critical hits and the party's Brotherhood; the log does not show each gain, so it is not rebuilt.",
     "brd": "A bard's Soul Voice and Repertoire come from chance procs on DoT critical hits; the log has no gauge changes, so they are not rebuilt.",
     "dnc": "A dancer's Fourfold Feathers come from 50% procs and part of Esprit from party members' chance procs; the log has no gauge changes, so they are not rebuilt.",
-    "synced": "This window was synced to level {level}; the gauge rules are for level 100 (lower levels have different skills and gains), so gauges are not estimated."
+    "synced": "This window was synced to level {level}; the gauge rules are for level 100 (lower levels have different skills and gains), so gauges are not estimated.",
+    "pvp": "This is a PvP match; the gauge rules are for PvE skills, so gauges are not estimated."
   },
   "gaugeTable": {
     "down": "Broke {n} time, {s} s in all | Broke {n} times, {s} s in all",
@@ -146,6 +147,7 @@
   "burst": {
     "title": "Burst alignment",
     "synced": "This window was synced to level {level}; the burst list is for level 100 and some actions are not learned yet, so it is not checked.",
+    "pvp": "This is a PvP match; the burst list is for PvE skills, so it is not checked.",
     "none": "xivanalysis has no burst window module for this job, and no potion was used in this window.",
     "potionMiss": "{name} (from {at}): no party buff overlap; the nearest, {buff}, started at {buffAt}.",
     "potionAlone": "{name} (from {at}): no party buffs in this window to align with.",
@@ -239,6 +241,7 @@
   },
   "person": {
     "synced": "Synced to level {level}",
+    "pvp": "PvP match",
     "back": "Back to party overview",
     "gaugeTitle": "Job gauges",
     "gauge": "Gauge",
@@ -251,6 +254,7 @@
     "noGauge": "There are no gauge rules for this job (unknown job, or a base class before its job).",
     "defensiveTitle": "Mitigation and defensive skills",
     "noDefensive": "This job has no defensive skills on the list.",
+    "defensivePvp": "This is a PvP match; the defensive list is for PvE skills, so it is not checked.",
     "skill": "Skill",
     "useTimes": "Use times",
     "defensiveBasis": "Basis: the list follows xivanalysis's Defensives modules (job skills plus role actions); possible uses are the charges plus the window length divided by the level-cap cooldown. Skills sharing a cooldown are listed separately, so their counts overlap. Skill names come from game data; when a name is missing, the logged or English name is shown.",
@@ -661,6 +665,7 @@
     "basis": "Each job's buff window rules come from xivanalysis: the GCDs that fit in a window and the actions it should hold (actual / expected). Windows where the player died, or that the pull cut short, are listed but not counted; downtime inside a window lowers the expected GCD count. Combos follow xivanalysis action data: a starter mid-combo, a wrong step, a combo breaker, a later step with no combo, a miss, or more than 30 s since the last combo GCD (not counting downtime). Procs follow each job's xivanalysis setup: a proc that ends with fewer uses than stacks expired (not when it ends at a death, in downtime or at the pull end), and gaining it again while active overwrote it. Only procs xivanalysis reports are listed. DoTs follow xivanalysis: for each enemy it was put on, the time from apply to removal over the pull length, averaged over those enemies (adds pull it down). Reapplying before it runs out counts the time left as clipped, in seconds per minute. Black Mage fire-phase cycles follow xivanalysis: each switch into Umbral Ice by an ice spell or Transpose starts a cycle, and the MP and Paradox on entering Astral Fire set how many Fire IV, Despair and Flare Star it should hold. The last cycle, and one that ends in downtime, are not asked for Fire IV or Flare Star. The opening Fire III is logged before ACT's combat line, so a first cycle that starts with Fire IV counts as starting in Astral Fire III. Triplecast follows xivanalysis: from the status's gain to its removal (casts at that ms included), it lists the GCDs with a cast time it made instant; Fire III on Firestarter and casts under Swiftcast are left out. The window's first Blizzard III is no gain at Astral Fire III (already fast), neutral at Astral Fire I-II and a gain otherwise; using Triplecast again while it is up overwrites it. Astrologian draws follow xivanalysis: the prepull card counts, and Draw is taken as a 60 s cycle (its 55 s cooldown plus 5 s to line up with Divination). Fewer cards than the pull allowed, or holding Draw for a whole cycle, counts as a missed draw; drawing again while The Balance, The Spear or Lord of Crowns is unused overwrites it. Each Divination should hold 2 damage cards (played inside the window) and one Lightspeed. Monk follows xivanalysis Forms, PerfectBalance, Bookending and Revolution: wrong GCDs for the form, forms that time out and Form Shift outside downtime; form GCDs and Form Shift inside each Perfect Balance; nadi gained while already held and the Phantom Rush it costs; whether Formless Fist goes to an opo-opo GCD and Perfect Balance and Fire's Reply follow one. Dancer steps follow xivanalysis DirtyDancing: a dance runs from Standard or Technical Step to its finish, the next step or a death. A finish that hit nothing, a finish short of the full dance (2 steps for Standard, 4 for Technical) when there was time, more steps than the dance has, or a finish with no steps are listed. Dark Knight Living Shadow follows xivanalysis EsteemWindow: each Scorn starts a window that runs to the next one or the pull end; at level 100 it should hold Abyssal Drain, Shadowbringer, Edge of Shadow, Bloodspiller and Disesteem once each, and a missing Abyssal Drain, Edge of Shadow or Bloodspiller can be made up by an extra one of the others.",
     "none": "{job} has no buff window rules.",
     "synced": "Synced to level {level}; these rules apply at level 100 only.",
+    "pvp": "PvP match; these rules apply to PvE only.",
     "summary": "Windows: {n} · missed GCDs: {gcds} · missed actions: {actions}",
     "noWindow": "No {name} in this pull.",
     "window": "Window",
@@ -1423,6 +1428,7 @@
     "none": "No areas to improve were found in this fight.",
     "noRules": "No job analysis rules are available for {job} yet.",
     "synced": "Synced to level {level}; job analysis applies only at level 100.",
+    "pvp": "PvP match; job analysis applies to PvE only.",
     "severity": {
       "major": "Priority",
       "medium": "Attention",

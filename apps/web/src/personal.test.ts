@@ -71,3 +71,35 @@ test("gauges are simulated only when read, and once", () => {
   void [a?.gauges, a?.gauges];
   expect(playerGauges).toHaveBeenCalledTimes(1);
 });
+
+test("a PvP match skips job checks, burst, gauges and defensives, and says why", () => {
+  // Heavy Swing (PvP, 29074): an action the game data marks IsPvP.
+  const pvpHit = (s: number) =>
+    hit(s).replace("|34|Infuriate|", "|7192|Heavy Swing|");
+  const pvp = buildReport([
+    new TextEncoder().encode(
+      combatant("10000001", 21) +
+        combat(1, true) +
+        pvpHit(2) +
+        pvpHit(9) +
+        combat(20, false),
+    ),
+  ]).windows[0];
+  if (!pvp || !window) throw Error("no window");
+  const a = personalAnalysis(pvp, 1);
+  expect(a?.pvp).toBe(true);
+  expect(a?.jobWindows).toBe("pvp");
+  expect([a?.job, a?.burst, a?.burstRows, a?.procs, a?.dots]).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(a?.defensives).toEqual([]);
+  expect(a?.gauges).toEqual({ tracks: [], missing: { key: "pvp" } });
+  // Damage and deaths stay: they are read the same way in PvP.
+  expect(a?.row.damage).toBeGreaterThan(0);
+  // A PvE window of the same player is unchanged.
+  expect(personalAnalysis(window, 1)?.pvp).toBe(false);
+});

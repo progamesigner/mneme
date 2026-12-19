@@ -75,9 +75,13 @@ const level = computed(() => props.analysis.row.level ?? 100);
     </template>
     <p v-if="!result" class="note">
       {{
-        level < 100
-          ? t("jobResult.synced", { level })
-          : t("jobResult.noRules", { job: jobName(analysis.row.abbreviation) })
+        analysis.pvp
+          ? t("jobResult.pvp")
+          : level < 100
+            ? t("jobResult.synced", { level })
+            : t("jobResult.noRules", {
+                job: jobName(analysis.row.abbreviation),
+              })
       }}
     </p>
     <template v-else>

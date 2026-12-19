@@ -129,7 +129,13 @@ const titleOf = (r: RuleResult) =>
     <template #tip>
       <InfoTip :label="t('rotation.tip')">{{ t("rotation.basis") }}</InfoTip>
     </template>
-    <p v-if="checks === undefined && !blm && !triplecast" class="note">
+    <p
+      v-if="checks === 'pvp' || (analysis.pvp && checks === undefined)"
+      class="note"
+    >
+      {{ t("rotation.pvp") }}
+    </p>
+    <p v-else-if="checks === undefined && !blm && !triplecast" class="note">
       {{ t("rotation.none", { job: jobName(analysis.row.abbreviation) }) }}
     </p>
     <p v-else-if="checks === 'synced'" class="note">

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ACTION_ROWS } from "./action-data";
-import { actionInfo, actionKind, recastReductions } from "./actions";
+import {
+  actionInfo,
+  actionKind,
+  isPvpAction,
+  recastReductions,
+} from "./actions";
 import { COOLDOWN_ROWS } from "./cooldown-data";
 import { TRAIT_ROWS } from "./trait-data";
 
@@ -126,4 +131,11 @@ describe("actionInfo", () => {
     expect(recastReductions(52, 65)).toEqual([]); // Enhanced Infuriate comes at 66
     expect(recastReductions(36926, 84)).toHaveLength(1); // Enhanced Unmend at 84
   });
+});
+
+it("PvP actions come from the game data's IsPvP flag", () => {
+  // Heavy Swing: 31 is the PvE action, 29074 the PvP one.
+  expect(isPvpAction(29074)).toBe(true);
+  expect(isPvpAction(31)).toBe(false);
+  expect(isPvpAction(7)).toBe(false);
 });

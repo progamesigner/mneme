@@ -1,4 +1,4 @@
-import { ACTION_ROWS } from "./action-data";
+import { ACTION_ROWS, PVP_ACTION_IDS } from "./action-data";
 import { COOLDOWN_ROWS } from "./cooldown-data";
 import { TRAIT_ROWS } from "./trait-data";
 
@@ -60,6 +60,13 @@ function rows(text: string) {
     .split("\n")
     .map((line) => line.split(" "))
     .filter((cells) => cells.length > 3);
+}
+
+let pvp: ReadonlySet<number> | undefined;
+// Whether the game data marks the action IsPvP (usable only in PvP).
+export function isPvpAction(actionId: number): boolean {
+  pvp ??= new Set(PVP_ACTION_IDS.trim().split(" ").map(Number));
+  return pvp.has(actionId);
 }
 
 // The action at a player level (the level cap when not given). For an action a trait changes, recast and charges

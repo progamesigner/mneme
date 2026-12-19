@@ -12,8 +12,10 @@ if (!input || !/^\d{4}-\d\d-\d\d$/.test(retrieved ?? "")) {
 const { schema, version, rows } = JSON.parse(readFileSync(input, "utf8"));
 const GCD_GROUP = 58;
 const lines = [];
+const pvp = [];
 for (const { row_id: id, fields: a } of rows) {
   const category = a.ActionCategory.value;
+  if (a.IsPvP) pvp.push(id);
   if (a.IsPvP || ![2, 3, 4].includes(category)) continue;
   if (!(a.IsPlayerAction || a.ClassJobLevel > 0 || a.ClassJob.value >= 0))
     continue;
@@ -35,6 +37,10 @@ writeFileSync(
 export const ACTION_ROWS = \`
 ${lines.join("\n")}
 \`;
+// Every action with IsPvP: usable only in PvP, so one cast of these means a PvP match.
+export const PVP_ACTION_IDS = \`
+${pvp.join(" ")}
+\`;
 `,
 );
-console.log(`${lines.length} actions`);
+console.log(`${lines.length} actions, ${pvp.length} PvP`);

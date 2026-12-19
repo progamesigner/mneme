@@ -40,7 +40,11 @@ const cell = (c: BurstCell) => {
       <InfoTip :label="t('person.burstTip')">{{ t("burst.basis") }}</InfoTip>
     </template>
     <p v-if="!table" class="note">
-      {{ t("burst.synced", { level: analysis.row.level ?? 0 }) }}
+      {{
+        analysis.pvp
+          ? t("burst.pvp")
+          : t("burst.synced", { level: analysis.row.level ?? 0 })
+      }}
     </p>
     <p v-else-if="table.rows.length === 0" class="note">
       {{ t("burst.none") }}

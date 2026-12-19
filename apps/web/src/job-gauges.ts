@@ -7,7 +7,7 @@ import {
   type GaugeValues,
   simulateGauges,
 } from "./gauges";
-import type { OwnStatus, WindowReport } from "./report";
+import { type OwnStatus, pvpWindow, type WindowReport } from "./report";
 
 export type JobGauges = Readonly<{
   gauges: readonly GaugeSpec[];
@@ -560,6 +560,8 @@ export function playerGauges(
   const row = window.rows.find((r) => r.player === player);
   const job = row && JOB_GAUGES[row.abbreviation];
   if (!row || !job || window.durationMs === undefined) return undefined;
+  // PvP jobs have their own actions and gauges, which these PvE rules do not describe.
+  if (pvpWindow(window)) return { tracks: [], missing: { key: "pvp" } };
   // The rules are xivanalysis's level-100 ones; synced duties use other skills and amounts.
   if (row.level !== undefined && row.level < MAX_LEVEL)
     return {

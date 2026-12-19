@@ -9,7 +9,7 @@ import {
 import { type BadWeave, badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
 import { jobResult, verifiedKeys } from "./jobs";
-import type { DeathReport, WindowReport } from "./report";
+import { type DeathReport, pvpWindow, type WindowReport } from "./report";
 import { astDraw, divinationExtras } from "./rotation/ast";
 import { blmCycles, blmTriplecast } from "./rotation/blm";
 import { COMBOS, comboIssues } from "./rotation/combos";
@@ -159,43 +159,53 @@ function analyze(window: WindowReport, player: number) {
           mergeSpans(deadSpans(window, player), window.downtime),
           row.level,
         );
+  const pvp = pvpWindow(window);
+  // Why the level 100 PvE checks are skipped: PvP has its own actions, synced duties other skills.
+  const skip = pvp
+    ? ("pvp" as const)
+    : (row.level ?? 0) < 100
+      ? ("synced" as const)
+      : undefined;
   const jobWindows =
     JOB_WINDOWS[row.abbreviation] === undefined
       ? undefined
-      : (row.level ?? 0) < 100
-        ? ("synced" as const)
-        : checkWindows(row, JOB_WINDOWS[row.abbreviation] ?? [], {
-            durationMs: window.durationMs ?? 0,
-            gcdMs: estimateGcdMs(row.skills, deaths) ?? 2500,
-            dead: deadSpans(window, player),
-            downtime: window.downtime,
-          });
+      : (skip ??
+        checkWindows(row, JOB_WINDOWS[row.abbreviation] ?? [], {
+          durationMs: window.durationMs ?? 0,
+          gcdMs: estimateGcdMs(row.skills, deaths) ?? 2500,
+          dead: deadSpans(window, player),
+          downtime: window.downtime,
+        }));
   const divination =
     typeof jobWindows === "object"
       ? jobWindows.find((r) => r.rule.key === "divination")
       : undefined;
   return {
     row,
+    pvp,
     idle: gcdIdle(row.skills, deaths, window.downtime),
     weaves: badWeaves(row.skills, deaths, window.downtime),
     cooldowns,
     advice: playerAdvice(window, player, cooldowns),
-    defensives: defensiveUses(
-      row.abbreviation,
-      row.skills,
-      window.durationMs ?? 0,
-      row.level,
-    ),
-    burst: burstCheck(row, window.durationMs ?? 0, deadSpans(window, player)),
-    burstRows: burstRows(
-      row,
-      window.durationMs ?? 0,
-      deadSpans(window, player),
-    ),
+    // Defensives and burst are lists of PvE actions; in PvP they would all read as unused.
+    defensives: pvp
+      ? []
+      : defensiveUses(
+          row.abbreviation,
+          row.skills,
+          window.durationMs ?? 0,
+          row.level,
+        ),
+    burst: pvp
+      ? undefined
+      : burstCheck(row, window.durationMs ?? 0, deadSpans(window, player)),
+    burstRows: pvp
+      ? undefined
+      : burstRows(row, window.durationMs ?? 0, deadSpans(window, player)),
     statuses: personalStatuses(row, mitigationNames(window.rows)),
-    // Job buff window checks; undefined without rules for the job, "synced" below level 100 (rules are level-cap).
+    // Job buff window checks; undefined without rules for the job, else "synced" or "pvp" when skipped.
     jobWindows,
-    // AST Draw and the Divination card and Lightspeed checks; undefined for other jobs or below level 100.
+    // AST Draw, Divination cards and Lightspeed; undefined for other jobs, below level 100 or in PvP.
     ast:
       divination === undefined
         ? undefined
@@ -203,9 +213,9 @@ function analyze(window: WindowReport, player: number) {
             draw: astDraw(row.skills, deaths, window.durationMs ?? 0),
             divination: divinationExtras(divination.windows, row.statusEvents),
           },
-    // Combo mistakes; undefined below level 100 (level-cap combos) or when the player cast no combo action.
+    // Combo mistakes; undefined below level 100, in PvP or when the player cast no combo action.
     combos:
-      (row.level ?? 0) < 100 ||
+      skip !== undefined ||
       !row.skills.some((s) => !s.pet && COMBOS.get(s.actionId)?.combo)
         ? undefined
         : comboIssues(
@@ -215,9 +225,9 @@ function analyze(window: WindowReport, player: number) {
             deaths,
             window.downtime,
           ),
-    // Proc use; undefined below level 100 or for jobs without tracked procs.
+    // Proc use; undefined below level 100, in PvP or for jobs without tracked procs.
     procs:
-      (row.level ?? 0) < 100
+      skip !== undefined
         ? undefined
         : procCheck(
             row.abbreviation,
@@ -228,14 +238,14 @@ function analyze(window: WindowReport, player: number) {
             window.downtime,
             window.durationMs ?? 0,
           ),
-    // DoT uptime and clipping; undefined below level 100 or for jobs without tracked DoTs.
+    // DoT uptime and clipping; undefined below level 100, in PvP or for jobs without tracked DoTs.
     dots:
-      (row.level ?? 0) < 100
+      skip !== undefined
         ? undefined
         : dotCheck(row.abbreviation, row.statusEvents, window.durationMs ?? 0),
-    // BLM fire-phase cycles; undefined for other jobs or below level 100 (level-cap MP and gauge rules).
+    // BLM fire-phase cycles (level-cap MP and gauge); undefined for other jobs, below level 100, in PvP.
     blm:
-      row.abbreviation !== "BLM" || (row.level ?? 0) < 100
+      row.abbreviation !== "BLM" || skip !== undefined
         ? undefined
         : blmCycles(
             row.skills,
@@ -246,7 +256,7 @@ function analyze(window: WindowReport, player: number) {
           ),
     // BLM Triplecast windows; same condition as blm.
     triplecast:
-      row.abbreviation !== "BLM" || (row.level ?? 0) < 100
+      row.abbreviation !== "BLM" || skip !== undefined
         ? undefined
         : blmTriplecast(
             row.skills,
@@ -254,9 +264,9 @@ function analyze(window: WindowReport, player: number) {
             deaths,
             window.durationMs ?? 0,
           ),
-    // MNK forms, Perfect Balance, nadi and bookending; undefined for other jobs or below level 100.
+    // MNK forms, Perfect Balance, nadi, bookending; undefined for other jobs, below level 100 or in PvP.
     mnk:
-      row.abbreviation !== "MNK" || (row.level ?? 0) < 100
+      row.abbreviation !== "MNK" || skip !== undefined
         ? undefined
         : mnkCheck(
             row.skills,
@@ -265,9 +275,9 @@ function analyze(window: WindowReport, player: number) {
             window.downtime,
             window.durationMs ?? 0,
           ),
-    // DNC dances; undefined for other jobs or below level 100.
+    // DNC dances; undefined for other jobs, below level 100 or in PvP.
     dances:
-      row.abbreviation !== "DNC" || (row.level ?? 0) < 100
+      row.abbreviation !== "DNC" || skip !== undefined
         ? undefined
         : dncDances(
             row.skills,
@@ -275,13 +285,13 @@ function analyze(window: WindowReport, player: number) {
             window.downtime,
             window.durationMs ?? 0,
           ),
-    // DRK Esteem windows; undefined for other jobs or below level 100.
+    // DRK Esteem windows; undefined for other jobs, below level 100 or in PvP.
     esteem:
-      row.abbreviation !== "DRK" || (row.level ?? 0) < 100
+      row.abbreviation !== "DRK" || skip !== undefined
         ? undefined
         : esteemWindows(row.skills, row.statusEvents, window.durationMs ?? 0),
-    // Job goals and findings (jobs/); undefined without rules for the job or below level 100.
-    job: jobResult(window, row),
+    // Job goals and findings (jobs/); undefined without rules for the job, below level 100 or in PvP.
+    job: pvp ? undefined : jobResult(window, row),
     // Keys of the job's rules matched against real logs; the others are checked on synthetic cases only.
     jobVerified: verifiedKeys(row.abbreviation),
     // The gauge replay is the costliest part, so it runs only when a view reads it.
