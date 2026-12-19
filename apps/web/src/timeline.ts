@@ -115,11 +115,10 @@ export type CursorInfo = Readonly<{
   // Main target HP share at the end of that bucket (BossProgress.curve); undefined without a curve.
   hpShare: number | undefined;
   // Enemy casts whose bar covers the moment, once per source and action.
-  casting: readonly Readonly<{
-    source: string;
-    actionId: number;
-    action: string;
-  }>[];
+  casting: readonly Pick<
+    EnemyCast,
+    "source" | "owner" | "actionId" | "action"
+  >[];
   // Party buff columns with any player under them at the moment.
   buffs: readonly string[];
   // The player's latest own cast at or before the moment; undefined for the team or before the first cast.
@@ -154,6 +153,7 @@ export function cursorInfo(
     )
       casting.set(`${c.source}\0${c.actionId}\0${c.action}`, {
         source: c.source,
+        ...(c.owner && { owner: c.owner }),
         actionId: c.actionId,
         action: c.action,
       });

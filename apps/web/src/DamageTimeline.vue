@@ -12,7 +12,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import { actionIcon } from "./icons";
 import { personalAnalysis } from "./personal";
-import type { ReviveReport, WindowReport } from "./report";
+import type { EnemyCast, ReviveReport, WindowReport } from "./report";
 import {
   axisTicks,
   binSeries,
@@ -41,7 +41,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ death: [index: number] }>();
 const { t } = useI18n();
-const { number, list, skillName, percent, jobName } = useFormat();
+const { number, list, skillName, npcName, percent, jobName } = useFormat();
 
 // "team" or a player number.
 const who = ref<number | "team">("team");
@@ -89,8 +89,10 @@ defineExpose({
 });
 
 // An enemy cast as source and action, joined by the locale's colon.
-const castName = (c: { source: string; actionId: number; action: string }) =>
-  `${c.source}${t("nameColon")}${skillName(c.actionId, c.action)}`;
+const castName = (
+  c: Pick<EnemyCast, "source" | "owner" | "actionId" | "action">,
+) =>
+  `${npcName(c.source, c.owner)}${t("nameColon")}${skillName(c.actionId, c.action)}`;
 const clock = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 // Bars are capped so a long fight stays readable at 320 px.

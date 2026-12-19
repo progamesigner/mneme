@@ -1,6 +1,7 @@
 import type { WindowSeries } from "@review/combat";
 import {
   type ActionKind,
+  type ActorOwner,
   actionInfo,
   type BossProgress,
   type BuffShareWindow,
@@ -130,9 +131,14 @@ export type SkillRow = Readonly<{
   levelCap: boolean;
 }>;
 
-// Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody.
+// A player's pet or companion: the owner's player number (0 when it has none) and whether the owner may have typed
+// its name (ActorOwner.custom in source-act).
+export type NpcOwner = Readonly<{ player: number; custom: boolean }>;
+
+// Who the 25 line names as the source: an enemy by its logged name, another player by number, or nobody. An NPC a
+// player owns (03 owner field at that line) is an enemy with owner.
 export type DeathSource =
-  | Readonly<{ kind: "enemy"; name: string }>
+  | Readonly<{ kind: "enemy"; name: string; owner?: NpcOwner }>
   | Readonly<{ kind: "player"; player: number }>
   | Readonly<{ kind: "none" }>;
 
@@ -247,6 +253,8 @@ export type ReviveReport = Readonly<{
 export type EnemyCast = Readonly<{
   offsetMs: number;
   source: string;
+  // When a player owns the caster.
+  owner?: NpcOwner;
   actionId: number;
   action: string;
   castMs: number | undefined;
@@ -669,10 +677,14 @@ export function numberReport(
     return players.get(actor) ?? 0;
   };
   const look = (actor: number) => players.get(actor) ?? 0;
+  const owned = (owner: NpcOwner) =>
+    Object.freeze({ ...owner, player: look(owner.player) });
   const source = (s: DeathSource): DeathSource =>
     s.kind === "player"
       ? Object.freeze({ kind: "player", player: number(s.player) })
-      : s;
+      : s.kind === "enemy" && s.owner
+        ? Object.freeze({ ...s, owner: owned(s.owner) })
+        : s;
   const numbered = actors.windows.map((window) => {
     for (const row of window.rows) number(row.player);
     const rows = window.rows.map((row) =>
@@ -694,13 +706,19 @@ export function numberReport(
             .sort((a, b) => a.player - b.player),
         ),
       });
-    return { window, rows, series };
+    const enemyCasts = Object.freeze(
+      window.enemyCasts.map((c) =>
+        c.owner ? Object.freeze({ ...c, owner: owned(c.owner) }) : c,
+      ),
+    );
+    return { window, rows, series, enemyCasts };
   });
-  const windows = numbered.map(({ window, rows, series }) =>
+  const windows = numbered.map(({ window, rows, series, enemyCasts }) =>
     Object.freeze({
       ...window,
       rows: Object.freeze(rows),
       series,
+      enemyCasts,
       deaths: Object.freeze(
         window.deaths.map((d) =>
           Object.freeze({
@@ -775,17 +793,38 @@ export function buildActorReport(
   // Revives and the main target are joined with the deaths, at the end.
   const revives = new Map<number, ReviveWindow>();
   const names = new Map<number, string>();
+  // Per NPC id, its owner rows (ActorOwner) in line order, as ids are reused.
+  const owners = new Map<number, ActorOwner[]>();
+  // The owner of an NPC at a line, with the owner's actor id in player.
+  const ownerAt = (id: number, line: number): NpcOwner | undefined => {
+    const found = owners.get(id)?.findLast((o) => o.lineNumber < line);
+    return found?.owner === undefined
+      ? undefined
+      : Object.freeze({
+          player: Number.parseInt(found.owner, 16),
+          custom: found.custom,
+        });
+  };
   // Deaths just after a window's end arrive after its summary, so they are joined at the end.
   const deaths = new Map<number, PlayerDeath[]>();
   let diagnostics = 0;
   // Builds the report from what has been read, with actor ids in the player fields.
   const assemble = (): ActorReport => {
-    const sourceOf = (sourceId: string, sourceName: string): DeathSource => {
+    const sourceOf = (
+      sourceId: string,
+      sourceName: string,
+      line: number,
+    ): DeathSource => {
       const id = Number.parseInt(sourceId, 16);
       if (isPlayer(id)) return Object.freeze({ kind: "player", player: id });
       if (id === 0xe0000000 || sourceName === "")
         return Object.freeze({ kind: "none" });
-      return Object.freeze({ kind: "enemy", name: sourceName });
+      const owner = ownerAt(id, line);
+      return Object.freeze(
+        owner
+          ? { kind: "enemy", name: sourceName, owner }
+          : { kind: "enemy", name: sourceName },
+      );
     };
     const reports = windows.map((window) =>
       Object.freeze({
@@ -803,7 +842,11 @@ export function buildActorReport(
             Object.freeze({
               player: Number.parseInt(death.player, 16),
               offsetMs: death.timeMs - window.startMs,
-              source: sourceOf(death.sourceId, death.sourceName),
+              source: sourceOf(
+                death.sourceId,
+                death.sourceName,
+                death.lineNumber,
+              ),
               afterEnd: death.afterEnd,
               recap: Object.freeze(
                 death.recap.map((e) =>
@@ -812,7 +855,7 @@ export function buildActorReport(
                     kind: e.kind,
                     actionId: e.id,
                     name: e.name,
-                    source: sourceOf(e.sourceId, e.sourceName),
+                    source: sourceOf(e.sourceId, e.sourceName, e.lineNumber),
                     damage: e.damage,
                     heal: e.heal,
                     hp: e.hp,
@@ -863,6 +906,13 @@ export function buildActorReport(
     }
     if (item.type === "name") {
       names.set(Number.parseInt(item.name.id, 16), item.name.name);
+      continue;
+    }
+    if (item.type === "owner") {
+      const id = Number.parseInt(item.owner.id, 16);
+      const list = owners.get(id) ?? [];
+      list.push(item.owner);
+      owners.set(id, list);
       continue;
     }
     if (item.type === "diagnostic") {
@@ -1003,15 +1053,20 @@ export function buildActorReport(
       enemyCasts: Object.freeze(
         (bars?.bars ?? [])
           .filter((b) => b.sourceId.startsWith("40"))
-          .map((b) =>
-            Object.freeze({
+          .map((b) => {
+            const owner = ownerAt(
+              Number.parseInt(b.sourceId, 16),
+              b.lineNumber,
+            );
+            return Object.freeze({
               offsetMs: b.timeMs - startMs,
               source: b.sourceName,
+              ...(owner && { owner }),
               actionId: b.actionId,
               action: b.actionName,
               castMs: b.castMs,
-            }),
-          ),
+            });
+          }),
       ),
     });
     onWindow?.(assemble);

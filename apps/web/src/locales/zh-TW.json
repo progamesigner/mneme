@@ -25,6 +25,7 @@
   },
   "player": "玩家 {n}",
   "noName": "（無名稱）",
+  "companion": "玩家的同伴",
   "pet": "（寵物）",
   "listSep": "、",
   "partSep": "；",

@@ -1,5 +1,5 @@
 import { ANALYSIS_VERSION } from "./analysis-version";
-import type { Report } from "./report";
+import type { DeathSource, Report } from "./report";
 import { type SliceScope, sliceReport } from "./report-slice";
 import { APP_VERSION } from "./version";
 
@@ -12,7 +12,8 @@ export type SharePayload = Readonly<{
   analysisVersion: number;
   appVersion: string;
   scope: SliceScope;
-  // Whether the report keeps character names; without them it holds none anywhere (shareSlice).
+  // Whether the report keeps character names; without them it holds none anywhere, nor the time of day: window
+  // starts are moved so the date shows only in UTC (shareSlice).
   names: boolean;
   report: Report;
 }>;
@@ -55,16 +56,37 @@ const TAG_BYTES = 16;
 const MAX_PLAIN_BYTES = 64 * 1024 * 1024;
 const CHECK_LABEL = new TextEncoder().encode("mneme share key check");
 
+// 00:00 UTC of the day this machine's clock shows at a time.
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
 // The report a share holds: the slice the page shows for that scope. Player actor ids (which stay the same for a
-// character across logs) become stand-ins in the same order, as status targets only need "10" and equality. Without
-// names, the names table is empty: the 03 lines are the only place the report takes character names from, since
-// deaths and recaps give a player's number and only keep the logged name of other actors.
+// character across logs) become stand-ins in the same order, as status targets only need "10" and equality.
+// Without names, the share holds no name a player chose:
+// - the names table is empty, as 03 lines are the only place the report takes character names from (deaths and
+//   recaps give a player's number);
+// - an NPC a player owns and named (NpcOwner.custom, a chocobo companion) gets "" for its name, which the page
+//   shows as a label; pets keep the game's names;
+// - the time of day goes: every window start moves by one offset that puts the first on 00:00 UTC of the day the
+//   sharer's clock showed for it. Shown in UTC, the date is the sharer's and the time is not, and pulls keep their
+//   spacing. Window starts are the report's only clock times; the rest are offsets from them.
 export function shareSlice(
   report: Report,
   scope: SliceScope,
   names: boolean,
 ): Report {
   const slice = sliceReport(report, scope);
+  const first = slice.windows.reduce(
+    (min, w) => Math.min(min, w.startMs),
+    Number.POSITIVE_INFINITY,
+  );
+  const shift = names || !Number.isFinite(first) ? 0 : dayOf(first) - first;
+  const unnamed = (source: DeathSource): DeathSource =>
+    !names && source.kind === "enemy" && source.owner?.custom
+      ? Object.freeze({ ...source, name: "" })
+      : source;
   const ids = new Map<string, string>();
   const standIn = (id: string) => {
     if (!id.startsWith("10")) return id;
@@ -82,6 +104,7 @@ export function shareSlice(
       slice.windows.map((window) =>
         Object.freeze({
           ...window,
+          startMs: window.startMs + shift,
           rows: Object.freeze(
             window.rows.map((row) =>
               Object.freeze({
@@ -92,6 +115,26 @@ export function shareSlice(
                   ),
                 ),
               }),
+            ),
+          ),
+          deaths: Object.freeze(
+            window.deaths.map((d) =>
+              Object.freeze({
+                ...d,
+                source: unnamed(d.source),
+                recap: Object.freeze(
+                  d.recap.map((e) =>
+                    Object.freeze({ ...e, source: unnamed(e.source) }),
+                  ),
+                ),
+              }),
+            ),
+          ),
+          enemyCasts: Object.freeze(
+            window.enemyCasts.map((c) =>
+              !names && c.owner?.custom
+                ? Object.freeze({ ...c, source: "" })
+                : c,
             ),
           ),
         }),

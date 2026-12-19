@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { random, randomLog } from "../../../packages/source-act/src/random-log";
 import { ANALYSIS_VERSION } from "./analysis-version";
-import { buildReport, type Report } from "./report";
+import { buildReport, type NpcOwner, type Report } from "./report";
 import { type SliceScope, sliceReport } from "./report-slice";
 import {
   decodeShare,
@@ -74,11 +74,13 @@ const NAME_FIELDS: Readonly<
 };
 const playerId = /^10[0-9A-Fa-f]{6}$/;
 
-// The log with every name a line gives a player id replaced by a marker that occurs nowhere else, worked on bytes
-// so lines that are not UTF-8 stay as they are. Returns the log, the markers and the player ids.
+// The log with every name a line gives a player id, or an NPC that the latest 03 line on it gives a player owner and
+// BNpcNameID 0 (a name its owner typed), replaced by a marker that occurs nowhere else. Worked on bytes so lines that
+// are not UTF-8 stay as they are. Returns the log, the markers and the player ids.
 function markNames(log: Uint8Array) {
   const markers = new Set<string>();
   const ids = new Set<string>();
+  const typed = new Set<string>();
   const out: number[] = [];
   const decoder = new TextDecoder();
   let start = 0;
@@ -92,11 +94,23 @@ function markNames(log: Uint8Array) {
         from = j + 1;
       }
     const kind = decoder.decode(fields[0]);
+    const field = (k: number) => decoder.decode(fields[k] ?? new Uint8Array());
+    if (kind === "03" && !playerId.test(field(2))) {
+      const npc = field(2).toUpperCase();
+      if (playerId.test(field(6)) && field(9) === "0") typed.add(npc);
+      else typed.delete(npc);
+    }
     for (const [id, name] of NAME_FIELDS[kind] ?? []) {
-      const text = decoder.decode(fields[id] ?? new Uint8Array());
-      if (!playerId.test(text) || (fields[name]?.length ?? 0) === 0) continue;
-      ids.add(text.toUpperCase());
-      const marker = `QzName${text.toUpperCase()}`;
+      const text = field(id).toUpperCase();
+      if ((fields[name]?.length ?? 0) === 0) continue;
+      if (typed.has(text)) {
+        markers.add(`QzPet${text}`);
+        fields[name] = bytesOf(`QzPet${text}`);
+        continue;
+      }
+      if (!playerId.test(text)) continue;
+      ids.add(text);
+      const marker = `QzName${text}`;
       markers.add(marker);
       fields[name] = bytesOf(marker);
     }
@@ -270,14 +284,144 @@ test("player ids become stand-ins, and every view of a pull stays as the page sh
           }
       expect(ids.size).toBeGreaterThan(1);
       expect(new Set(ids.values()).size).toBe(ids.size);
+      // Without names the start moves (clock times), and nothing else any view shows.
+      const start = slice.windows[0]?.startMs ?? 0;
+      const moved = names
+        ? local
+        : {
+            ...local,
+            windows: local.windows.map((w) => ({
+              ...w,
+              startMs: w.startMs - start + dayOf(start),
+            })),
+          };
+      expect(shared.windows[0]?.startMs).toBe(moved.windows[0]?.startMs);
       expect(views(shown(shared, pull.windowId), shared)).toEqual(
-        swap(views(shown(local, pull.windowId), local), ids),
+        swap(views(shown(moved, pull.windowId), moved), ids),
       );
     }
 });
 
+// Every number in a JSON text.
+const numbersIn = (text: string) =>
+  new Set(
+    [...text.matchAll(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)].map((m) =>
+      Number(m[0]),
+    ),
+  );
+
+// 00:00 UTC of the day this machine's clock shows at a time.
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
+test("without names, every time moves by one offset to 00:00 UTC of the sharer's day; with names, none moves", async () => {
+  for (const { report, log } of logs) {
+    // Every time the log's lines give.
+    const logged = new Set(
+      log.split("\n").flatMap((line) => {
+        const ms = Date.parse(line.split("|")[1] ?? "");
+        return Number.isNaN(ms) ? [] : [ms];
+      }),
+    );
+    expect(logged.size).toBeGreaterThan(10);
+    for (const scope of scopesOf(report)) {
+      const starts = sliceReport(report, scope).windows.map((w) => w.startMs);
+      for (const start of starts) expect(logged).toContain(start);
+      const first = Math.min(...starts);
+      const { text, decoded } = await roundTrip(
+        sharePayload(report, scope, false),
+      );
+      for (const n of numbersIn(text)) expect(logged).not.toContain(n);
+      expect(decoded.report.windows.map((w) => w.startMs)).toEqual(
+        starts.map((ms) => ms - first + dayOf(first)),
+      );
+      const named = await roundTrip(sharePayload(report, scope, true));
+      expect(named.decoded.report.windows.map((w) => w.startMs)).toEqual(
+        starts,
+      );
+    }
+  }
+});
+
+test("the day kept is the one the sharer's clock showed for the first pull", async () => {
+  // 2026-12-13 12:00 at +08:00 is 2026-12-12 18:00 in Honolulu.
+  vi.stubEnv("TZ", "Pacific/Honolulu");
+  try {
+    const { decoded } = await roundTrip(
+      sharePayload(full, { kind: "file" }, false),
+    );
+    expect(decoded.report.windows[0]?.startMs).toBe(Date.UTC(2026, 11, 12));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("without names, the name a player typed for an NPC is left empty for the page's label; pets keep theirs", async () => {
+  const npc = (id: string, name: string, owner: string, nameId: string) =>
+    `03|2026-12-13T12:00:00.0000000+08:00|${id}|${name}|00|64|${owner}|FBF|World|${nameId}|952|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`;
+  const lines = syntheticLog().split("\n");
+  // A chocobo of the first member, then two of its lines: a hit in the first death's recap, and a cast bar in the
+  // first pull.
+  const recap = lines.findIndex((l) => l.startsWith("25|"));
+  const pull = lines.findIndex((l) => l.startsWith("260|"));
+  const bar = lines.findIndex((l, i) => i > pull && l.startsWith("20|"));
+  const hit = lines
+    .slice(0, recap)
+    .findLast(
+      (l) =>
+        /^2[12]\|/.test(l) && l.split("|")[6] === lines[recap]?.split("|")[2],
+    );
+  if (!hit || bar < 0) throw new Error("no hit or bar");
+  const chocobo = (line: string) => {
+    const f = line.split("|");
+    [f[2], f[3]] = ["40000F01", "Qzボコ"];
+    return f.join("|");
+  };
+  // From the last place to the first, so each index still points where it did.
+  const inserts: [number, string][] = [
+    [recap, chocobo(hit)],
+    [bar, chocobo(lines[bar] ?? "")],
+    [1, npc("40000F01", "Qzボコ", "10000001", "0")],
+  ];
+  for (const [index, line] of inserts.sort(([a], [b]) => b - a))
+    lines.splice(index, 0, line);
+  const report = buildReport([bytesOf(lines.join("\n"))]);
+  const owned = (r: Report) =>
+    r.windows.flatMap((w): (readonly [string, NpcOwner])[] => [
+      ...w.enemyCasts.flatMap((c) =>
+        c.owner ? [[c.source, c.owner] as const] : [],
+      ),
+      ...w.deaths.flatMap((d) =>
+        [d.source, ...d.recap.map((e) => e.source)].flatMap((s) =>
+          s.kind === "enemy" && s.owner ? [[s.name, s.owner] as const] : [],
+        ),
+      ),
+    ]);
+  const chocobos = (r: Report) => owned(r).filter(([, o]) => o.custom);
+  expect(chocobos(report).length).toBe(2);
+  expect(owned(report).length).toBeGreaterThan(2);
+  const { text, decoded } = await roundTrip(
+    sharePayload(report, { kind: "file" }, false),
+  );
+  expect(text).not.toContain("Qzボコ");
+  expect(chocobos(decoded.report)).toEqual(
+    chocobos(report).map(([, o]) => ["", o]),
+  );
+  // Eos and Demi-Bahamut have their name table rows, so their game names stay.
+  expect(owned(decoded.report).filter(([, o]) => !o.custom)).toEqual(
+    owned(report).filter(([, o]) => !o.custom),
+  );
+  const named = await roundTrip(sharePayload(report, { kind: "file" }, true));
+  expect(owned(named.decoded.report)).toEqual(owned(report));
+});
+
 test("random logs share and decode exactly, and without names hold none of their names", async () => {
   let markers = 0;
+  // Shares with names that hold a name a player typed for an NPC, and shares without names that hold a pet's.
+  let typed = 0;
+  let pets = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const marked = markNames(randomLog(random(seed)));
     markers += marked.markers.size;
@@ -299,9 +443,14 @@ test("random logs share and decode exactly, and without names hold none of their
           ),
         );
         if (!names) expect(text, `seed ${seed}`).not.toContain("QzName");
+        if (!names) expect(text, `seed ${seed}`).not.toContain("QzPet");
+        if (names && text.includes("QzPet")) typed++;
+        if (!names && text.includes('"Eos"')) pets++;
       }
   }
   expect(markers).toBeGreaterThan(100);
+  expect(typed).toBeGreaterThan(10);
+  expect(pets).toBeGreaterThan(10);
 }, 120_000);
 
 test("the key is new for each share, stays out of the blob, and cannot be exported again", async () => {

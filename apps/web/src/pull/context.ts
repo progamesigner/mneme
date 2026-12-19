@@ -26,7 +26,7 @@ export function usePull(): PullContext {
 export function usePullText() {
   const { window, label } = usePull();
   const { t } = useI18n();
-  const { number, percent, skillName, jobName } = useFormat();
+  const { number, percent, skillName, jobName, npcName } = useFormat();
   const rowOf = (player: number) =>
     window.value.rows.find((r) => r.player === player);
   const abbreviationOf = (player: number) =>
@@ -37,7 +37,7 @@ export function usePullText() {
     jobOf: (player: number) => jobName(abbreviationOf(player)),
     sourceText: (source: DeathSource) =>
       source.kind === "enemy"
-        ? source.name
+        ? npcName(source.name, source.owner)
         : source.kind === "player"
           ? label(source.player)
           : t("notRecorded"),

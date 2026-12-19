@@ -3,6 +3,7 @@ import type { PlayerDeath } from "./deaths";
 import { type LogItem, summarizeLog, type WindowParts } from "./fast-summary";
 import type { PlayerName } from "./names";
 import type { EncounterOutcome } from "./outcomes";
+import type { ActorOwner } from "./owners";
 
 // Test helper: runs summarizeLog over log lines through the byte paths and through the decoder only,
 // checks that both give the same items, and returns them.
@@ -28,11 +29,12 @@ export const windowsOf = <K extends keyof WindowParts>(
       : [],
   );
 
-// Items that stream as lines are read (deaths, outcomes, names), in order.
+// Items that stream as lines are read (deaths, outcomes, names, owners), in order.
 type Streamed = {
   death: PlayerDeath;
   outcome: EncounterOutcome;
   name: PlayerName;
+  owner: ActorOwner;
 };
 export const streamOf = <T extends keyof Streamed>(
   type: T,

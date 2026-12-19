@@ -50,6 +50,7 @@ test("a 03 line yields id, name, job, level and owner, and is not an unknown kin
         jobId: 0x18,
         level: 100,
         ownerId: undefined,
+        npcNameId: 0,
         checksum: "checksum",
       },
     },
@@ -68,6 +69,18 @@ test("a level that is not one or two hex digits is undefined; the line stays typ
   expect(synced?.type === "event" && synced.event).toMatchObject({
     level: 50,
   });
+});
+
+test("the BNpcNameID is read as a decimal, and is undefined when it is not one", () => {
+  const ids = (["1398", "0", "", "x1", "12345678901234567"] as const).map(
+    (id) => {
+      const [item] = decode(line({ 7: id }));
+      return item?.type === "event" && item.event.type === "add-combatant"
+        ? item.event.npcNameId
+        : "not typed";
+    },
+  );
+  expect(ids).toEqual([1398, 0, undefined, undefined, undefined]);
 });
 
 test("an owner other than zeros is kept as the owner id", () => {

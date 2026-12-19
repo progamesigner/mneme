@@ -88,6 +88,9 @@ export type AddCombatant = Source &
     level: number | undefined;
     // Owner id; undefined when the field is empty or all zeros.
     ownerId: string | undefined;
+    // BNpcNameID: the game's name table row of an NPC's name, 0 when its name comes from elsewhere (a chocobo
+    // companion has the name its owner gave it); undefined unless a plain decimal.
+    npcNameId: number | undefined;
     checksum: string;
   }>;
 
@@ -381,7 +384,8 @@ function interpretPeriodic(record: ActRecord): ActEvent | undefined {
   });
 }
 
-// Field layout: LogGuide line 03 minus type and timestamp (20 fields); only id, name, job, level, owner are read.
+// Field layout: LogGuide line 03 minus type and timestamp (20 fields); id, name, job, level, owner and BNpcNameID
+// are read.
 function interpretCombatant(
   record: ActRecord,
   type: "add-combatant" | "remove-combatant",
@@ -409,6 +413,7 @@ function interpretCombatant(
       ? Number.parseInt(level, 16)
       : undefined,
     ownerId: /^0*$/.test(owner) ? undefined : owner,
+    npcNameId: decimalOf(fields[7] as string),
     checksum: fields[19] as string,
   });
 }

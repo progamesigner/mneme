@@ -427,6 +427,66 @@ test("each death lists what hit or healed the player before it, sources anonymiz
   ]);
 });
 
+test("sources and cast bars of NPCs a player owns carry the owner's number and whether the name is custom", () => {
+  const npc = (
+    s: number,
+    id: string,
+    name: string,
+    owner: string,
+    nameId: string,
+  ) =>
+    `03|${T(s)}|${id}|${name}|00|64|${owner}|FBF|World|${nameId}|952|100|100|10000|10000|||1.5|2.5|3.5|0.5|c\n`;
+  const onPlayer = (s: number, src: string, name: string) => {
+    const tail = Array<string>(30).fill("0");
+    [tail[0], tail[1]] = ["50000", "100000"];
+    tail[22] = "1";
+    const pairs = ["4", "1BE90000", ...Array(14).fill("0")];
+    return `21|${T(s)}|${src}|${name}|ABD4|Strike|10000001|Name|${[...pairs, ...tail].join("|")}|c\n`;
+  };
+  const bar = (s: number, source: string, name: string) =>
+    `20|${T(s)}|${source}|${name}|ABBA|大技|10000001|T|3.700|0|0|0|0|c\n`;
+  const report = buildReport(
+    chunks(
+      [
+        npc(0, "40000020", "Choco", "10000002", "0"),
+        npc(0, "40000021", "Eos", "10000002", "1398"),
+        combat(1, true),
+        hit(2, "10000001", 3000),
+        hit(2, "10000002", 3000),
+        onPlayer(3, "40000020", "Choco"),
+        onPlayer(3, "40000021", "Eos"),
+        bar(3, "40000020", "Choco"),
+        // The id comes back as an NPC no player owns.
+        npc(4, "40000020", "Wolf", "0000", "0"),
+        onPlayer(4, "40000020", "Wolf"),
+        bar(4, "40000020", "Wolf"),
+        death(5, "10000001", "40000021", "Eos"),
+        combat(6, false),
+      ].join(""),
+    ),
+  );
+  const [window] = report.windows;
+  const [dead] = window?.deaths ?? [];
+  const chocobo = { player: 2, custom: true };
+  expect(dead?.source).toStrictEqual({
+    kind: "enemy",
+    name: "Eos",
+    owner: { player: 2, custom: false },
+  });
+  expect(dead?.recap.map((e) => e.source)).toStrictEqual([
+    { kind: "enemy", name: "Choco", owner: chocobo },
+    { kind: "enemy", name: "Eos", owner: { player: 2, custom: false } },
+    { kind: "enemy", name: "Wolf" },
+  ]);
+  expect(
+    window?.enemyCasts.map(({ source, owner }) => ({ source, owner })),
+  ).toStrictEqual([
+    { source: "Choco", owner: chocobo },
+    { source: "Wolf", owner: undefined },
+  ]);
+  expect("owner" in (window?.enemyCasts[1] ?? {})).toBe(false);
+});
+
 test("rows carry damage taken and direct healing; the window carries HoT ticks", () => {
   const on = (
     s: number,

@@ -24,6 +24,7 @@ import {
 import { eachLine, lineParser, utf8Sequence } from "./lines";
 import { nameTracker, type PlayerName } from "./names";
 import { type EncounterOutcome, outcomeTracker } from "./outcomes";
+import { type ActorOwner, ownerTracker } from "./owners";
 import { type BossProgress, progressTracker } from "./progress";
 import {
   enemyMitigation,
@@ -68,6 +69,7 @@ export type OutcomeItem = Readonly<{
   outcome: EncounterOutcome;
 }>;
 export type NameItem = Readonly<{ type: "name"; name: PlayerName }>;
+export type OwnerItem = Readonly<{ type: "owner"; owner: ActorOwner }>;
 // What a window's close gives beside its summary; each is undefined where its analysis skips the window.
 export type WindowParts = {
   uptime?: UptimeWindow | undefined;
@@ -88,12 +90,12 @@ export type WindowItem = Readonly<
   { type: "window"; result: JobWindowResult } & WindowParts
 >;
 // Items that stream as their lines are read, before the next window item.
-type StreamItem = DeathItem | OutcomeItem | NameItem;
+type StreamItem = DeathItem | OutcomeItem | NameItem | OwnerItem;
 export type LogItem =
   WindowItem | StreamItem | Exclude<JobSummaryItem, { type: "result" }>;
 
 // One pass over the log: decoded events feed every analysis's tracker; each window yields one item at its close,
-// deaths, outcomes and names stream as they are read. 21/22 lines outside every window are read too, since a
+// deaths, outcomes, names and owners stream as they are read. 21/22 lines outside every window are read too, since a
 // recap reads lines on players wherever they are; 25 lines always go through the decoder. A 21/22, 24 or 26/30 line is
 // read straight from its bytes when every check the decoder makes passes; any other wanted line, or one that fails a
 // check, goes through the decoder, so both give the same items (decodeOnly; tests compare them). A 21/22 line outside
@@ -169,6 +171,7 @@ function* inputs(
   const targets = targetableTracker();
   const statuses = statusEventTracker();
   const playerName = nameTracker();
+  const ownerOf = ownerTracker();
   const revives = reviveTracker();
   const shares = buffShareTracker();
   const raids = raidwideTracker();
@@ -285,6 +288,8 @@ function* inputs(
         out.push(Object.freeze({ type: "combatant", event }));
         const name = playerName(event);
         if (name) stream.push(Object.freeze({ type: "name", name }));
+        const owner = ownerOf(event);
+        if (owner) stream.push(Object.freeze({ type: "owner", owner }));
       } else if (event.type === "death") {
         targets.enemy(event, scanner.window?.lineNumber);
         revives.death(Number.parseInt(event.targetId, 16));

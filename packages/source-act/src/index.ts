@@ -17,6 +17,7 @@ export * from "./job-abbreviations";
 export * from "./jobs";
 export * from "./names";
 export * from "./outcomes";
+export * from "./owners";
 export * from "./ownership";
 export * from "./party-buffs";
 export * from "./progress";

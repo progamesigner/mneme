@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { actionName } from "./i18n";
-import type { SkillRow } from "./report";
+import type { NpcOwner, SkillRow } from "./report";
 
 // Number, time and name formats shared by the views; they follow the shown language.
 export function useFormat() {
@@ -40,6 +40,9 @@ export function useFormat() {
   // Action names in the shown language; the logged name until that language's names arrive or when one is missing.
   const skillName = (id: number, logged: string) =>
     actionName(id, logged) || t("noName");
+  // An NPC's logged name; a share without names leaves out the name a player gave its own NPC (shareSlice).
+  const npcName = (name: string, owner: NpcOwner | undefined) =>
+    name === "" && owner?.custom ? t("companion") : name;
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   // Boss HP keeps one decimal: wipes near the end differ by fractions of a percent.
   const remaining = (share: number) => `${(share * 100).toFixed(1)}%`;
@@ -79,6 +82,7 @@ export function useFormat() {
     compact,
     list,
     skillName,
+    npcName,
     percent,
     remaining,
     mb,

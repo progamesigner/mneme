@@ -51,6 +51,33 @@ function time(r: Random, second: number): string {
 const players = ["10000001", "10000002", "1000ABCD", "10FF0001"];
 const others = ["40000001", "400000AA", "E0000000", "1", "0", "100000001"];
 
+// NPCs players own, added by the log's second and third lines: a chocobo companion, whose name its owner typed
+// (BNpcNameID 0), and a pet named by the game's name table.
+const CHOCOBO = "40000F01";
+const PET = "40000F02";
+// Where a line kind gives its source id and name (LogGuide layouts); the target id is at 6 after a source at 2, else
+// at 2.
+const SOURCE_FIELD: Readonly<Record<string, number>> = {
+  "20": 2,
+  "21": 2,
+  "22": 2,
+  "24": 17,
+  "25": 4,
+};
+
+// Each hit, heal, tick, death or cast bar on a player again with a pet as its source, so reports name pets.
+// It draws nothing, so the log's other lines stay as they were.
+function petCopy(line: string, i: number, chocobo: string) {
+  const parts = line.split("|");
+  const at = SOURCE_FIELD[parts[0] ?? ""];
+  const target = at === 2 ? 6 : 2;
+  if (at === undefined || !parts[target]?.startsWith("10")) return undefined;
+  const pet = i % 2 ? CHOCOBO : PET;
+  parts[at] = pet;
+  parts[at + 1] = pet === PET ? "Eos" : chocobo;
+  return parts.join("|");
+}
+
 function actionLine(r: Random, at: string): string {
   const pairs: string[] = [];
   for (let i = 0; i < 8; i++) {
@@ -246,9 +273,21 @@ function line(r: Random, second: number): string {
 export function randomLog(r: Random): Uint8Array {
   const lines: string[] = [];
   const count = 20 + r.int(200);
+  // The chocobo's name follows the log's length, so choosing it draws nothing.
+  const chocobo = count % 2 ? "Boco" : "名\xff字";
   for (let i = 0; i < count; i++) {
     const next = line(r, Math.floor((i * 90) / count));
     lines.push(next);
+    if (i === 0)
+      for (const [id, name, owner, nameId] of [
+        [CHOCOBO, chocobo, "10000002", "0"],
+        [PET, "Eos", "10000001", "1398"],
+      ] as const)
+        lines.push(
+          `03|2026-12-13T23:59:00.000+08:00|${id}|${name}|00|64|${owner}|FBF|W|${nameId}|952|100|100|10000|10000|||1.5|2.5|3.5|0.5|c`,
+        );
+    const copy = petCopy(next, i, chocobo);
+    if (copy) lines.push(copy);
     // The second target of a two-target action: same source and sequence, index 1.
     const parts = next.split("|");
     if (

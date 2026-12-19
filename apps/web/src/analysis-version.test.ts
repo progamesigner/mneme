@@ -7,8 +7,8 @@ import { syntheticLog } from "./synthetic-log";
 // buildReport's JSON for the logs below, as of ANALYSIS_VERSION. A saved report says which version made it, so a
 // change to that JSON needs a new version, or old saved reports would pass for current ones.
 const PINNED = {
-  version: 1,
-  digest: "7ee564f8bf7514555518ac2b1cae909cebb7f5f6e544a7e6d81f9fa2d9d9a88a",
+  version: 2,
+  digest: "50b0ea419a9873ae7860a97ce02e8c36386e17680eec690b5a759bf49fc30fc9",
 };
 
 const SEEDS = 300;
@@ -77,6 +77,16 @@ test("the logs reach every part of the report", () => {
     windows.flatMap((w) => w.revives).filter((r) => r.raiser).length,
     "raisers",
   );
+  const owned = windows.flatMap((w) => [
+    ...w.enemyCasts.map((c) => c.owner),
+    ...w.deaths.flatMap((d) =>
+      [d.source, ...d.recap.map((e) => e.source)].map((s) =>
+        s.kind === "enemy" ? s.owner : undefined,
+      ),
+    ),
+  ]);
+  count(owned.filter((o) => o?.custom === true).length, "custom-named NPCs");
+  count(owned.filter((o) => o?.custom === false).length, "pets");
   count(
     rows.filter((r) => r.level !== undefined && r.level < 100).length,
     "synced rows",

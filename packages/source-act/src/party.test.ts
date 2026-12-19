@@ -138,6 +138,7 @@ test("party members without damage get a row with 0 damage and 0 DPS after the o
         jobId: 0x18,
         level: 100,
         ownerId: undefined,
+        npcNameId: 0,
         checksum: "c",
       },
     },

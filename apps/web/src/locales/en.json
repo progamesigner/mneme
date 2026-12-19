@@ -25,6 +25,7 @@
   },
   "player": "Player {n}",
   "noName": "(no name)",
+  "companion": "Player's companion",
   "pet": " (pet)",
   "listSep": ", ",
   "partSep": "; ",

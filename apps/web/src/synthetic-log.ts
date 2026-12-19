@@ -71,8 +71,10 @@ const combatant = (
   job: number,
   level: number,
   owner = "0000",
+  // BNpcNameID: the game's name table row, which pets have.
+  nameId = 0,
 ) =>
-  `03|${at(s)}|${id}|${name}|${job.toString(16)}|${level.toString(16)}|${owner}|FBF|World|0|0|${MEMBER_HP}|${MEMBER_HP}|10000|10000|||1.5|2.5|3.5|0.5|c`;
+  `03|${at(s)}|${id}|${name}|${job.toString(16)}|${level.toString(16)}|${owner}|FBF|World|${nameId}|0|${MEMBER_HP}|${MEMBER_HP}|10000|10000|||1.5|2.5|3.5|0.5|c`;
 
 let sequence = 0;
 // A 21 line, or a 22 line when it is one of count targets; heal puts the amount in the heal field instead of damage.
@@ -240,7 +242,7 @@ function pull({ start, members, from, to, outcome, level }: Pull): string[] {
   if (has(SMN)) add(t(7), gain(t(7), 0x31, "Medicated", 30, SMN.id, SMN.id));
   // Pets: the fairy heals the tank, Demi-Bahamut hits the boss.
   if (has(SCH)) {
-    add(t(0.5), combatant(t(0.5), EOS, "Eos", 0, level, SCH.id));
+    add(t(0.5), combatant(t(0.5), EOS, "Eos", 0, level, SCH.id, 1398));
     for (let s = 4; s < LENGTH; s += 10)
       add(
         t(s),
@@ -253,7 +255,10 @@ function pull({ start, members, from, to, outcome, level }: Pull): string[] {
       );
   }
   if (has(SMN)) {
-    add(t(0.5), combatant(t(0.5), BAHAMUT, "Demi-Bahamut", 0, level, SMN.id));
+    add(
+      t(0.5),
+      combatant(t(0.5), BAHAMUT, "Demi-Bahamut", 0, level, SMN.id, 6566),
+    );
     for (let s = 9; s < 24; s += 3)
       add(
         t(s),

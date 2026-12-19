@@ -38,6 +38,7 @@ const combatant = (
     jobId,
     level: level === "none" ? undefined : level,
     ownerId,
+    npcNameId: 0,
     checksum: "c",
   } satisfies AddCombatant,
 });
