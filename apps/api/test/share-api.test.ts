@@ -150,6 +150,10 @@ test.each(RETENTION_DAYS)(
     expect(got.status).toBe(200);
     expectApiHeaders(got);
     expect(got.headers.get("Content-Type")).toBe("application/octet-stream");
+    // A blob opened directly in a tab downloads under a fixed name; the page's fetch reads it all the same.
+    expect(got.headers.get("Content-Disposition")).toBe(
+      'attachment; filename="share.bin"',
+    );
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(blob);
     // The viewer shows when the share was made and until when it can be read.
     expect(got.headers.get(SHARE_EXPIRES_HEADER)).toBe(result.expiresAt);

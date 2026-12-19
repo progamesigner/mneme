@@ -60,7 +60,7 @@ The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answ
 ### The share API
 
 - `POST /api/share?retention=7|30|90` takes the blob as `application/octet-stream` (8 MiB at most, starting with a share format the page writes) and returns `{id, deleteToken, expiresAt}`. Retention defaults to 30 days.
-- `GET /api/share/<id>` returns the blob, with `Cache-Control: no-store`, so a deleted share is gone at once. The headers `Mneme-Share-Created` and `Mneme-Share-Expires` give when it was stored and when it expires, as ISO 8601 times.
+- `GET /api/share/<id>` returns the blob, with `Cache-Control: no-store`, so a deleted share is gone at once, and `Content-Disposition: attachment`, so a blob opened directly in a tab downloads as `share.bin` instead of showing. The headers `Mneme-Share-Created` and `Mneme-Share-Expires` give when it was stored and when it expires, as ISO 8601 times.
 - `DELETE /api/share/<id>` with `Authorization: Bearer <deleteToken>` deletes it. Only a SHA-256 hash of the token is stored.
 - Errors are JSON `{"error": "<code>"}`; the codes are in `apps/api/src/protocol.ts`.
 - An id is the retention in days and 128 random bits, such as `30-AbC…`. The blob is stored under the folder of its retention (`7d/`, `30d/`, `90d/`) with its expiry time in the object's metadata. An R2 lifecycle rule per folder deletes old objects, and the Worker refuses to serve one past its expiry, because lifecycle deletion can run a day late.

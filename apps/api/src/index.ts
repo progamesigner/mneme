@@ -194,6 +194,8 @@ async function read(env: Env, id: string) {
     headers: {
       ...API_HEADERS,
       "Content-Type": "application/octet-stream",
+      // Opened directly in a tab, a stored blob downloads instead of being shown; fetch ignores this.
+      "Content-Disposition": 'attachment; filename="share.bin"',
       "Content-Length": String(object.size),
       [SHARE_CREATED_HEADER]: object.uploaded.toISOString(),
       [SHARE_EXPIRES_HEADER]: new Date(
