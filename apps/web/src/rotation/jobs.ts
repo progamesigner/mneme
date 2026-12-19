@@ -273,7 +273,7 @@ const MCH: readonly WindowRule[] = [
   }),
 ];
 
-// Jobs without level-100 pulls in the verified logs: checked on synthetic casts only (VERIFIED below).
+// Jobs with few or no real level 100 pulls; VERIFIED below lists the rules that still qualify.
 
 // GNB: No Mercy (gnb/modules/NoMercy.tsx, 7.3). xivanalysis compares the GCD in ms with 2.47, so Gnashing
 // Fang is always expected once; Lion Heart is expected when Bloodfest or Lion Heart is in the window.
@@ -651,7 +651,7 @@ export const JOB_WINDOWS: Readonly<Record<string, readonly WindowRule[]>> = {
   BRD,
 };
 
-// Rules matched against the independent check on real logs (job.key); the others have synthetic tests only.
+// 3+ scored real level 100 PvE windows, matched by an independent script that caught a planted error.
 export const VERIFIED: ReadonlySet<string> = new Set([
   "PLD.fightOrFlight",
   "PLD.requiescat",
@@ -666,4 +666,10 @@ export const VERIFIED: ReadonlySet<string> = new Set([
   "SGE.tincture",
   "RDM.manafication",
   "WHM.tincture",
+  "WAR.tincture",
+  "DRK.bloodWeapon",
+  "DRK.delirium",
+  "MNK.riddleOfFire",
+  "MNK.brotherhood",
+  "PCT.starryMuse",
 ]);

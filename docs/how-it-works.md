@@ -166,7 +166,7 @@ Checks need level 100 and a PvE fight. In synced content, gauges, burst alignmen
 
 A fight is a PvP match when any player in it uses an action that the game data marks as PvP-only. Those actions cannot be used outside PvP, and no PvE fight in the sample logs has one. In a PvP match, gauges, burst alignment, defensives and job checks are skipped, and the page says why: PvP jobs have their own actions, gauges and buffs, which these rules do not describe. Damage, deaths and healing are shown as usual.
 
-Seven jobs have no level 100 player in a PvE fight in the sample logs yet: GNB, AST, NIN, BRD, DNC, VPR and SMN. Their checks are tested only on synthetic logs and marked as not verified on real logs. See [support.md](support.md).
+A buff window check counts as verified when real level 100 PvE fights in the sample logs give it at least 3 scored windows (not cut short by death or the end of the fight), when a separate script agrees with Mneme on every window, also with the file read in pieces of two different sizes, and when that script catches a deliberate mistake in its expected results for that check. One player is enough, because the comparison checks Mneme against the rule, not the player. Other checks are tested on synthetic logs and marked as not verified on the page. See [support.md](support.md) for the verified game version and region.
 
 ## Names, icons and languages
 

@@ -75,7 +75,9 @@ Five logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.
 | Monk and Dark Knight                 | One fight each in the first log, 0 mismatches                                                                                                                                                                             |
 | Job modules in `apps/web/src/jobs`   | 36 / 760 / 635 / 165 / 310 rows from the job rules and 49 / 580 / 504 / 143 / 274 from the shared rules, 0 mismatches                                                                                                     |
 
-GNB, AST, NIN, BRD, DNC, VPR and SMN have no level 100 player in a PvE fight in these logs and are covered by synthetic tests only. Level 100 players of several of these jobs appear in d's PvP match, and their job checks match the scripts, but PvP has its own actions, so those players do not count as samples.
+Buff window checks: 18 of 37 meet the standard in [how-it-works.md](how-it-works.md), with 3 to 281 scored windows each, and each caught its deliberate mistake. SGE Tincture is also marked verified but has one scored window. The rest have no scored window in these logs and are covered by synthetic tests only.
+
+PvP: d's PvP match is the only fight in the five files with PvP-only actions, so it is the only one where job checks, gauges, burst alignment and defensives are skipped. The report JSON of all five files is unchanged by this.
 
 ## In the browser
 
