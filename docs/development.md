@@ -6,11 +6,12 @@
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/source-act` | Reads ACT network logs: splits lines, decodes events, finds fights and runs every analysis. Entry point: `summarizeLog` in `fast-summary.ts`           |
 | `packages/combat`     | Statistics that do not depend on the log format: fight totals and per-second series                                                                    |
+| `apps/api`            | The Worker behind `/api/`: keeps encrypted share blobs in R2. `protocol.ts` holds what it and the page agree on                                        |
 | `apps/web`            | The Vue 3 site. `report.worker.ts` reads files in a worker, `report.ts` builds the report, `jobs/` holds the job checks, `locales/` the four languages |
 | `scripts`             | Generators for game data tables (XIVAPI, xivanalysis, datamining CSVs). Usage is at the top of each file                                               |
 | `third-party`         | Licences and notes on using third-party data and assets                                                                                                |
 
-Dependencies point one way: `apps/web` → `source-act` → `combat`. The two packages are plain TypeScript with no DOM, Vue, network or clock access, so each layer can be tested on its own.
+Dependencies point one way: `apps/web` → `source-act` → `combat`, and `apps/web` uses only `protocol.ts` from `apps/api`. The two packages are plain TypeScript with no DOM, Vue, network or clock access, so each layer can be tested on its own.
 
 ## Running it
 
@@ -19,7 +20,7 @@ Requires Node 24 and npm 11. Use npm workspaces and the lockfile at the reposito
 ```sh
 npm ci
 npm run dev        # Vite dev server
-npm run check      # Biome, type checks for all three workspaces, all tests, production build
+npm run check      # Biome, type checks for every workspace, all tests (the Worker's too), production build
 npm run format     # apply Biome formatting
 ```
 
@@ -53,9 +54,32 @@ Previews and screenshots that others will see use synthetic logs, never real one
 
 ## Deployment
 
-The site is static files on Cloudflare Workers, with no Worker code, runtime variables or secrets. `wrangler.jsonc` uploads `apps/web/dist` and sets the custom domain; in a fork, change `name` and the domain in `routes` to your own. The production `workers.dev` address is off; preview addresses stay on. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release.
+The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answers only `/api/*`, because `run_worker_first` in `wrangler.jsonc` lists only that path; every other request is a static file and never runs Worker code. The Worker stores share blobs, which the page has already encrypted with a key that stays in the link's fragment, so it never holds anything it can read. `apps/web/public/_headers` caches `/assets/*` for a year and makes the page and `sw.js` revalidate every time, so open pages see the update prompt after a release. The service worker never answers `/api/*` from its cache.
 
-GitHub Actions (`.github/workflows/deploy.yaml`) runs `npm run check` on every push. A push to `main` deploys production. Any other branch uploads a preview named after the branch, with the address in the run summary. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+### The share API
+
+- `POST /api/share?retention=7|30|90` takes the blob as `application/octet-stream` (8 MiB at most, starting with a share format the page writes) and returns `{id, deleteToken, expiresAt}`. Retention defaults to 30 days.
+- `GET /api/share/<id>` returns the blob, with `Cache-Control: no-store`, so a deleted share is gone at once.
+- `DELETE /api/share/<id>` with `Authorization: Bearer <deleteToken>` deletes it. Only a SHA-256 hash of the token is stored.
+- Errors are JSON `{"error": "<code>"}`; the codes are in `apps/api/src/protocol.ts`.
+- An id is the retention in days and 128 random bits, such as `30-AbC…`. The blob is stored under the folder of its retention (`7d/`, `30d/`, `90d/`) with its expiry time in the object's metadata. An R2 lifecycle rule per folder deletes old objects, and the Worker refuses to serve one past its expiry, because lifecycle deletion can run a day late.
+- Uploads are limited to 5 a minute per client IP by a Workers rate limiting binding. It counts in each Cloudflare location separately, so it slows abuse rather than stopping it.
+- The page talks to it through `apps/web/src/share-api.ts`.
+
+### Setting up a fork
+
+In `wrangler.jsonc`, change `name` (in both places), the domain in `routes`, the two bucket names and, if another Worker on your account already uses them, the two rate limit `namespace_id`s. Then create the buckets and their lifecycle rules once:
+
+```sh
+npx wrangler r2 bucket create <bucket>
+npx wrangler r2 bucket lifecycle add <bucket> expire-7d 7d/ --expire-days 7
+npx wrangler r2 bucket lifecycle add <bucket> expire-30d 30d/ --expire-days 30
+npx wrangler r2 bucket lifecycle add <bucket> expire-90d 90d/ --expire-days 90
+```
+
+Do this for the production bucket and for the preview bucket. Branch previews use the `preview` environment in `wrangler.jsonc`: the same Worker, with its own bucket and rate limit counters, so a preview never reads or writes real shares. Never deploy that environment with `wrangler deploy --env preview`, which would point production at the preview bucket.
+
+GitHub Actions (`.github/workflows/deploy.yaml`) runs `npm run check` on every push. A push to `main` deploys production. Any other branch uploads a preview named after the branch, with the address in the run summary. The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the token needs permission to edit Workers and R2.
 
 To deploy by hand:
 
@@ -63,6 +87,8 @@ To deploy by hand:
 npm run build
 npm run deploy     # run npx wrangler login first
 ```
+
+The Worker's tests (`npm test -w @review/api`) run the real `wrangler.jsonc` locally with Wrangler's test harness, so they need no Cloudflare account. After changing a binding in `wrangler.jsonc`, run `npx wrangler types worker-configuration.d.ts --config ../../wrangler.jsonc` in `apps/api`; `npm run check` fails until the generated types match.
 
 ## Versions
 

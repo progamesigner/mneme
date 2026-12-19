@@ -10,6 +10,7 @@
       "!.vscode",
       "!!**/node_modules",
       "!!**/package-lock.json",
+      "!!apps/api/worker-configuration.d.ts",
       "!!apps/web/public/names",
       "!!apps/web/src/share-fixtures"
     ]

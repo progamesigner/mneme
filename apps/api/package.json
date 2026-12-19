@@ -1,0 +1,12 @@
+{
+  "name": "@review/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./protocol": "./src/protocol.ts"
+  },
+  "scripts": {
+    "typecheck": "wrangler types worker-configuration.d.ts --config ../../wrangler.jsonc --check && tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  }
+}
