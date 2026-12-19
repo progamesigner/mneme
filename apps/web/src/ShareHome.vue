@@ -166,6 +166,13 @@ p {
   margin: 2px 0 0;
   font-weight: 600;
 }
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--accent);
+}
 .facts .tag {
   margin-inline-start: 6px;
   font-weight: 500;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import type { MyShare } from "./my-shares";
@@ -28,14 +28,30 @@ const allProblem = ref<{
 }>();
 const link = (s: MyShare) => shareLink(location.origin, s.id, s.key);
 const confirm = ref<HTMLDialogElement>();
+const section = ref<HTMLElement>();
+
+// A delete disables its button and may remove its row, which drops keyboard focus to the page.
+async function keepFocus(index: number) {
+  await nextTick();
+  const el = section.value;
+  if (!el || el.contains(document.activeElement)) return;
+  const rows = el.querySelectorAll("tbody tr");
+  const row = rows[Math.min(index, rows.length - 1)];
+  (
+    row?.querySelector<HTMLElement>("button.delete") ??
+    el.querySelector<HTMLElement>("h2")
+  )?.focus();
+}
 
 async function removeOne(s: MyShare) {
+  const index = props.shares.indexOf(s);
   busy.value = true;
   allProblem.value = undefined;
   const problem = await props.remove(s.id);
   const { [s.id]: _, ...rest } = problems.value;
   problems.value = problem ? { ...rest, [s.id]: problem } : rest;
   busy.value = false;
+  await keepFocus(index);
 }
 const askAll = () => {
   if (confirm.value) confirm.value.returnValue = "";
@@ -48,13 +64,14 @@ async function onConfirm() {
   const result = await props.clear();
   allProblem.value = result.failed > 0 ? result : undefined;
   busy.value = false;
+  await keepFocus(0);
 }
 </script>
 
 <template>
-  <section class="shares" aria-labelledby="shares-title">
+  <section ref="section" class="shares" aria-labelledby="shares-title">
     <div class="toolbar">
-      <h2 id="shares-title">
+      <h2 id="shares-title" tabindex="-1">
         {{ t("myShares.heading") }}
         <span v-if="shares.length" class="count">{{ shares.length }}</span>
       </h2>
@@ -133,7 +150,7 @@ async function onConfirm() {
                   />
                   <button
                     type="button"
-                    class="btn small"
+                    class="btn small delete"
                     :disabled="busy || status !== 'ready'"
                     :aria-label="
                       t(
