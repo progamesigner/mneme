@@ -18,3 +18,10 @@ test("pages outside /api/ are still served as static files", async () => {
   expect(page.headers.get("X-Content-Type-Options")).toBeNull();
   await page.arrayBuffer();
 });
+
+test("the test server opens no debugger port, so servers starting together cannot race for one", async () => {
+  // With a debugger port, the plugin answers /__debug itself with a page linking to it.
+  const debug = await request(`${origin}/__debug`);
+  expect(debug.status).toBe(404);
+  await debug.arrayBuffer();
+});

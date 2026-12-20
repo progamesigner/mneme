@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
-// Builds and serves the Worker with the real cloudflare.config.ts and vite.config.ts in production mode, the way it is
+// Builds and serves the Worker with the real cloudflare.config.ts in production mode (serve.ts), the way it is
 // deployed: static files with their _headers and _redirects, and only /api/* sent to the Worker first. A stand-in
 // page replaces the built site, so the tests do not need `npm run build` first; site is another folder to serve.
 // The Cloudflare Vite plugin always writes to <root>/.cloudflare/output, where `cf deploy --prebuilt` reads, so each
