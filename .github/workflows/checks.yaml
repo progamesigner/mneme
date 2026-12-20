@@ -1,0 +1,31 @@
+# biome-ignore-all format: Use yamlfmt for workflow indentation.
+name: Checks
+
+on:
+  merge_group: null
+  pull_request: null
+  workflow_call: null
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+    - uses: progamesigner/workflow-validator-action@89f560e6e35bd742b601428af354acb453ee93d5 # v1.0.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        cache: npm
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Install
+      run: npm ci
+    - name: Check
+      run: npm run check
