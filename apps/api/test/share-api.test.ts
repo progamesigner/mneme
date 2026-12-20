@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { env, exports } from "cloudflare:workers";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   type ApiErrorCode,
   DELETE_TOKEN,
@@ -9,9 +10,10 @@ import {
   SHARE_ID,
   type UploadResult,
 } from "../src/protocol";
-import { apiServer, freshRateWindow, RATE_TEST_TIMEOUT } from "./harness";
+import { freshRateWindow, RATE_TEST_TIMEOUT } from "./rate-window";
 
-const server = await apiServer();
+// These tests run inside the Workers runtime with the real cloudflare.config.ts (@cloudflare/vitest-plugin) and call
+// the Worker directly. Its static files are routed only in front of it, so site.test.ts checks those over HTTP.
 
 type StoredObject = {
   key: string;
@@ -28,21 +30,34 @@ type Bucket = {
   list(): Promise<{ objects: { key: string }[] }>;
   delete(keys: string[]): Promise<void>;
 };
-const bucket = async () =>
-  (await server.getWorker<{ SHARES: Bucket }>().getEnv()).SHARES;
+const bucket = async () => (env as unknown as { SHARES: Bucket }).SHARES;
+const origin = "https://mneme.example";
+const request = (url: string, init?: RequestInit) =>
+  exports.default.fetch(url, init);
 
-let origin = "";
-beforeAll(async () => {
-  origin = (await server.listen()).url.origin;
-}, 60_000);
-// Restarting the server takes seconds, so tests empty the bucket instead and use their own client IPs.
+// Every console call the Worker makes while a test runs.
+let logs: unknown[][] = [];
+// Storage lasts for the whole file, so tests empty the bucket instead and use their own client IPs.
 beforeEach(async () => {
   const shares = await bucket();
   const keys = (await shares.list()).objects.map((object) => object.key);
   if (keys.length > 0) await shares.delete(keys);
-  server.clearLogs();
+  logs = [];
+  for (const method of [
+    "debug",
+    "error",
+    "info",
+    "log",
+    "trace",
+    "warn",
+  ] as const)
+    vi.spyOn(console, method).mockImplementation((...args) => {
+      logs.push(args);
+    });
 });
-afterAll(() => server.close());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const DAY = 86_400_000;
 const HEADER_BYTES = 33;
@@ -67,7 +82,7 @@ const upload = (
     headers = {},
   }: { query?: string; ip?: string; headers?: Record<string, string> } = {},
 ) =>
-  server.request(`${origin}/api/share${query}`, {
+  request(`${origin}/api/share${query}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/octet-stream",
@@ -77,10 +92,10 @@ const upload = (
     body,
   });
 
-const read = (id: string) => server.request(`${origin}/api/share/${id}`);
+const read = (id: string) => request(`${origin}/api/share/${id}`);
 
 const remove = (id: string, token?: string) =>
-  server.request(`${origin}/api/share/${id}`, {
+  request(`${origin}/api/share/${id}`, {
     method: "DELETE",
     headers: token === undefined ? {} : { Authorization: `Bearer ${token}` },
   });
@@ -209,13 +224,9 @@ test("missing shares, malformed ids and other paths are not found", async () => 
   ]) {
     await expectError(await read(id), 404, "not-found");
   }
+  await expectError(await request(`${origin}/api/other`), 404, "not-found");
   await expectError(
-    await server.request(`${origin}/api/other`),
-    404,
-    "not-found",
-  );
-  await expectError(
-    await server.request(`${origin}/api/share/30-AAAAAAAAAAAAAAAAAAAAAA/x`),
+    await request(`${origin}/api/share/30-AAAAAAAAAAAAAAAAAAAAAA/x`),
     404,
     "not-found",
   );
@@ -281,7 +292,7 @@ test("a body over 8 MiB is refused, whether or not its length is declared", asyn
       }
     },
   });
-  const response = await server.request(`${origin}/api/share`, {
+  const response = await request(`${origin}/api/share`, {
     method: "POST",
     headers: {
       "Content-Type": "application/octet-stream",
@@ -393,7 +404,7 @@ test("other methods are refused and CORS is never granted", async () => {
     [`/api/share/${result.id}`, "PUT", "GET, DELETE"],
     [`/api/share/${result.id}`, "OPTIONS", "GET, DELETE"],
   ] as const) {
-    const response = await server.request(`${origin}${path}`, {
+    const response = await request(`${origin}${path}`, {
       method,
       headers: {
         Origin: "https://elsewhere.example",
@@ -417,7 +428,7 @@ test("uploads and deletes from another site are refused", async () => {
     (await upload(shareBlob(), { headers: { Origin: origin } })).status,
   ).toBe(201);
   const result = await uploaded();
-  const response = await server.request(`${origin}/api/share/${result.id}`, {
+  const response = await request(`${origin}/api/share/${result.id}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${result.deleteToken}`,
@@ -436,16 +447,8 @@ test("the Worker logs nothing: no body, token or IP", async () => {
   await remove(result.id, "B".repeat(43));
   await remove(result.id, result.deleteToken);
   await upload(new Uint8Array(10), { ip });
-  const logs = JSON.stringify(server.getLogs());
-  expect(logs).not.toContain(result.deleteToken);
-  expect(logs).not.toContain(ip);
-  expect(server.getLogs()).toStrictEqual([]);
-});
-
-test("pages outside /api/ are still served as static files", async () => {
-  const page = await server.request(`${origin}/`);
-  expect(page.status).toBe(200);
-  expect(page.headers.get("Content-Type")).toContain("text/html");
-  expect(page.headers.get("X-Content-Type-Options")).toBeNull();
-  await page.arrayBuffer();
+  const logged = JSON.stringify(logs);
+  expect(logged).not.toContain(result.deleteToken);
+  expect(logged).not.toContain(ip);
+  expect(logs).toStrictEqual([]);
 });

@@ -25,7 +25,7 @@ writeFileSync(
   withPolicy(readFileSync(join(publicDir, "_headers"), "utf8"), PAGE),
 );
 const POLICY = contentSecurityPolicy(PAGE);
-const server = await apiServer(site);
+const server = apiServer(site);
 
 let origin = "";
 beforeAll(async () => {

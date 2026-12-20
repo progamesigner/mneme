@@ -1,5 +1,6 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"] },
-  "include": ["."]
+  "include": ["."],
+  "exclude": ["share-api.test.ts"]
 }

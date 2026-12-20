@@ -70,7 +70,7 @@ The site is static files on Cloudflare Workers. A small Worker (`apps/api`) answ
 
 ### Setting up a fork
 
-Deployment uses `cf`, the Cloudflare CLI, which the project installs. Run it from `apps/api`, where `cloudflare.config.ts` describes the Worker. `cf` builds the Worker with Wrangler, which stays installed for that and for the Worker's tests. `cf` and Wrangler send anonymous usage data unless `DO_NOT_TRACK=1` is set; the npm scripts and the workflow set it, so set it yourself when you run `cf` by hand, or turn it off once with `npx cf cli telemetry disable`.
+Deployment uses `cf`, the Cloudflare CLI, which the project installs. Run it from `apps/api`, where `cloudflare.config.ts` describes the Worker. `cf build` builds the Worker with the Cloudflare Vite plugin (`apps/api/vite.config.ts`) and takes the static files from `apps/web/dist`, so run `npm run build` first. `cf` sends Cloudflare anonymous usage data about its own commands, such as which command ran, how long it took and whether it ran in CI; it never sends your logs, your shares or the site's visitors' data. To turn it off on your machine, run `npx cf cli telemetry disable` once. The workflow sets `DO_NOT_TRACK=1`, which turns it off there.
 
 In `apps/api/cloudflare.config.ts`, change `name`, the domain in `domains`, the two bucket names and, if another Worker on your account already uses them, the two rate limit `namespace`s. Then sign in and create the buckets and their lifecycle rules once:
 
@@ -103,7 +103,7 @@ npm run build
 npm run deploy     # run npx cf auth login in apps/api first
 ```
 
-The Worker's tests (`npm test -w @review/api`) run the real `cloudflare.config.ts` locally in Wrangler's test harness, so they need no Cloudflare account. The binding types in `apps/api/worker-configuration.d.ts` come from `cloudflare.config.ts` itself when TypeScript checks, so a binding change needs nothing else. The file also holds the Workers runtime types for the compatibility date; after changing that date or updating `cf`, run `npx cf workers types -o worker-configuration.d.ts` in `apps/api`.
+The Worker's tests (`npm test -w @review/api`) run the real `cloudflare.config.ts` locally, so they need no Cloudflare account. The share API tests run inside the Workers runtime through `@cloudflare/vitest-plugin` and call the Worker directly. The static file tests and the page's share tests build the Worker with the Vite plugin and serve it with `vite preview`, which routes requests the way Cloudflare does: `_headers`, `_redirects` and only `/api/*` to the Worker first. The binding types in `apps/api/worker-configuration.d.ts` come from `cloudflare.config.ts` itself when TypeScript checks, so a binding change needs nothing else. The file also holds the Workers runtime types for the compatibility date; after changing that date or updating `cf`, run `npx cf workers types -o worker-configuration.d.ts` in `apps/api`.
 
 ## Versions
 

@@ -80,10 +80,13 @@ test("a Worker Preview build without a mode still gets the preview bucket", asyn
   expect(workerPreview).toStrictEqual(preview);
 });
 
-test("production mode by name is production, and a mistyped mode is refused", async () => {
-  expect(await config({ isPreview: false, mode: "production" })).toStrictEqual(
-    await config({ isPreview: false, mode: undefined }),
-  );
+test("Vite's default modes are production, and a mistyped mode is refused", async () => {
+  // A build or deploy without --mode runs in Vite's production mode, cf dev in development, Vitest in test.
+  const production = await config({ isPreview: false, mode: undefined });
+  for (const mode of ["production", "development", "test"])
+    expect(await config({ isPreview: false, mode }), mode).toStrictEqual(
+      production,
+    );
   await expect(config({ isPreview: false, mode: "previw" })).rejects.toThrow(
     /Unknown mode "previw"/,
   );

@@ -1,10 +1,7 @@
 import { MAX_BLOB_BYTES } from "@review/api/protocol";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
-import {
-  apiServer,
-  freshRateWindow,
-  RATE_TEST_TIMEOUT,
-} from "../../api/test/harness";
+import { apiServer } from "../../api/test/harness";
+import { freshRateWindow, RATE_TEST_TIMEOUT } from "../../api/test/rate-window";
 import { buildReport } from "./report";
 import {
   decodeShare,
@@ -24,7 +21,7 @@ import {
 import { syntheticLog } from "./synthetic-log";
 
 // The client runs against the real Worker and cloudflare.config.ts, and every request it sends is recorded on the way.
-const server = await apiServer();
+const server = apiServer();
 
 type Sent = Readonly<{
   url: string;

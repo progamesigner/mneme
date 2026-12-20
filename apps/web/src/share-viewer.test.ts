@@ -15,7 +15,7 @@ import { syntheticLog } from "./synthetic-log";
 
 // The whole way a share travels: a report read here, the share button, the link, and the viewer page opening it,
 // against the real Worker (cloudflare.config.ts run locally). Every request on the way is recorded.
-const server = await apiServer();
+const server = apiServer();
 let origin = "";
 beforeAll(async () => {
   origin = (await server.listen()).url.origin;
