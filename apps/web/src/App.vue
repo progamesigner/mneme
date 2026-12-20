@@ -51,6 +51,7 @@ import {
   firstPullOf,
   openShare,
   shareEntry,
+  shareLink,
   shareLocation,
 } from "./share-flow";
 import { STALE, staleNotice } from "./stale";
@@ -116,6 +117,7 @@ let worker: Worker | undefined;
 // A share link (/s/<id>#<key>) opens one shared report, read-only; every other address is the page for your own logs.
 const link = shareLocation(location);
 const viewing = link !== undefined;
+const linkOpened = link ? shareLink(location.origin, link.id, link.key) : "";
 const viewer = shallowRef<ViewerState>({ status: "loading" });
 // A share without names keeps each pull's date and not its time of day.
 provide(
@@ -758,7 +760,7 @@ onBeforeUnmount(() => {
           :label="t('nav.reading')"
           :size="18"
         />
-        {{ t("nav.files", { n: entries.length }, entries.length) }}
+        {{ t("nav.files") }}
         <span v-if="busy" class="muted">{{
           t("nav.readingShare", { p: Math.floor(progress * 100) })
         }}</span>
@@ -793,6 +795,7 @@ onBeforeUnmount(() => {
     <ShareHome
       v-if="viewing && (view === 'files' || fights.length === 0)"
       :state="viewer"
+      :link="linkOpened"
       @view="viewShared"
       @retry="openLink"
     />

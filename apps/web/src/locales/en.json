@@ -493,7 +493,7 @@
     "fight": "Fight",
     "pull": "Pull",
     "player": "Member",
-    "files": "{n} log | {n} logs",
+    "files": "All logs",
     "reading": "Reading progress",
     "readingShare": "reading {p}%"
   },
@@ -1700,6 +1700,7 @@
     "copy": "Copy link",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the link and copy it yourself.",
+    "sheetRefused": "The browser did not open its share menu. Press Share again.",
     "expires": "Expires on {date}",
     "kept": "This share is listed under \"My shares\" on the home page, where you can copy its link again or delete it.",
     "notKept": "This browser could not keep this share in its list, so you cannot delete it later from \"My shares\". To delete it, do so now.",

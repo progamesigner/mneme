@@ -4,15 +4,16 @@ import { ANALYSIS_VERSION } from "./analysis-version";
 import { useFormat } from "./format";
 import type { OpenedShare, SharingProblem } from "./share-flow";
 import ContentCard from "./ui/ContentCard.vue";
+import LinkActions from "./ui/LinkActions.vue";
 
 // The first page of a share link: what the share holds and until when, or why it cannot be opened. The report
-// itself opens in the same pull and overview pages the sharer saw, read-only.
+// itself opens in the same pull and overview pages the sharer saw, read-only. The link can be passed on from here.
 export type ViewerState =
   | { status: "loading" }
   | { status: "error"; problem: SharingProblem }
   | { status: "ready"; share: OpenedShare };
 
-defineProps<{ state: ViewerState }>();
+defineProps<{ state: ViewerState; link: string }>();
 const emit = defineEmits<{ view: []; retry: [] }>();
 const { t } = useI18n();
 const { date } = useFormat();
@@ -122,10 +123,11 @@ const reload = () => location.reload();
         {{ t("viewer.datesOnly") }}
       </p>
       <p class="note">{{ t("viewer.encrypted") }}</p>
-      <p>
+      <p class="actions">
         <button type="button" class="btn primary" @click="emit('view')">
           {{ t("viewer.view") }}
         </button>
+        <LinkActions :link="link" />
       </p>
     </template>
     <p class="note">
@@ -172,6 +174,12 @@ a {
 }
 a:hover {
   color: var(--accent);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 .facts .tag {
   margin-inline-start: 6px;

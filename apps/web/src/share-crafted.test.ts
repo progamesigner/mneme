@@ -161,7 +161,7 @@ async function render(text: string) {
   const viewer = result.ok
     ? { status: "ready" as const, share: result }
     : { status: "error" as const, problem: result.problem };
-  const parts = [h(ShareHome, { state: viewer })];
+  const parts = [h(ShareHome, { state: viewer, link: "" })];
   if (result.ok) {
     const shared = shareEntry(result.payload).report;
     const fights = listFights(
@@ -477,7 +477,10 @@ async function pages(text: string) {
   const fights = listFights(groupFiles([shared]), firstPullOf(result.payload));
   const label = (n: number) => shared?.names[n] ?? `Player ${n}`;
   const parts = [
-    h(ShareHome, { state: { status: "ready" as const, share: result } }),
+    h(ShareHome, {
+      state: { status: "ready" as const, share: result },
+      link: "",
+    }),
     h(SessionView, { fights, files: [""], idle: 0, labelIn: () => label }),
   ];
   const fight = fights[0];

@@ -9,10 +9,12 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import type { MyShare } from "./my-shares";
 import type { SharingProblem } from "./share-flow";
-import CopyButton from "./ui/CopyButton.vue";
+import { hasShareSheet } from "./share-sheet";
+import LinkActions from "./ui/LinkActions.vue";
 
 // Shares a pull or a whole file: what to share, names or numbers, how long to keep it, and what a link means. The
 // page encrypts the report, uploads it and shows the link once; "My shares" on the home page keeps it after that.
+// Both "Share" (the system share menu) and "Copy link" make the link first, then do what they say with it.
 export type ShareChoice = Readonly<{
   id: string;
   kind: "window" | "file";
@@ -49,6 +51,8 @@ const state = ref<"form" | "preparing" | "done" | "deleting" | "deleted">(
 );
 const problem = ref<SharingProblem>();
 const made = ref<Extract<ShareResult, { ok: true }>>();
+const sheet = hasShareSheet();
+const actions = ref<InstanceType<typeof LinkActions>>();
 
 // Opens on a fresh form with the first choice (the pull on screen, or the file) and names off.
 function open(first?: string) {
@@ -62,8 +66,13 @@ function open(first?: string) {
 }
 defineExpose({ open });
 
-async function submit() {
+async function submit(event: SubmitEvent) {
   if (state.value !== "form") return;
+  const action =
+    event.submitter instanceof HTMLElement &&
+    event.submitter.dataset["action"] === "share"
+      ? "share"
+      : "copy";
   problem.value = undefined;
   state.value = "preparing";
   const result = await props.share(choice.value, names.value, retention.value);
@@ -77,6 +86,7 @@ async function submit() {
   await nextTick();
   linkField.value?.focus();
   linkField.value?.select();
+  await actions.value?.run(action);
 }
 async function deleteMade() {
   if (!made.value || state.value !== "done") return;
@@ -182,11 +192,23 @@ const onCancel = (event: Event) => {
         </button>
         <button
           type="submit"
+          class="btn"
+          :class="{ primary: !sheet }"
+          data-action="copy"
+          :disabled="state === 'preparing' || !choice"
+          :autofocus="!sheet"
+        >
+          {{ t("share.copy") }}
+        </button>
+        <button
+          v-if="sheet"
+          type="submit"
           class="btn primary"
+          data-action="share"
           :disabled="state === 'preparing' || !choice"
           autofocus
         >
-          {{ problem ? t("share.retry") : t("share.submit") }}
+          {{ t("share.submit") }}
         </button>
       </div>
     </form>
@@ -202,7 +224,7 @@ const onCancel = (event: Event) => {
           @focus="($event.target as HTMLInputElement).select()"
         >
       </label>
-      <CopyButton :text="made.link" />
+      <LinkActions ref="actions" :link="made.link" />
       <p>{{ t("share.expires", { date: date(made.share.expiresAt) }) }}</p>
       <p class="warning">{{ t("share.warning") }}</p>
       <p v-if="!made.kept" class="hint">{{ t("share.notKept") }}</p>

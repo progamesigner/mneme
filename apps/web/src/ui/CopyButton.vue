@@ -17,6 +17,7 @@ const copy = async () => {
   }, 2500);
 };
 onBeforeUnmount(() => clearTimeout(timer));
+defineExpose({ copy });
 </script>
 
 <template>

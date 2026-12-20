@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
@@ -54,4 +54,28 @@ test("the share dialog explains why a log cannot be shared", async () => {
   );
   expect(all).not.toContain("not read to the end");
   expect(all).not.toContain("still being read");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+// Both buttons make the link; "Share" then opens the system share menu, so it is offered only where there is one.
+test("the share dialog offers the share menu only where the browser has one", async () => {
+  const choices = [{ id: "file-0", kind: "file" as const, label: "c.log" }];
+  const buttons = (text: string) =>
+    text
+      .slice(text.indexOf("Cancel"))
+      .trim()
+      .split(/\s+(?=[A-Z])/);
+  expect(buttons(await dialogText(choices, []))).toEqual([
+    "Cancel",
+    "Copy link",
+  ]);
+  vi.stubGlobal("navigator", { share: async () => {} });
+  expect(buttons(await dialogText(choices, []))).toEqual([
+    "Cancel",
+    "Copy link",
+    "Share",
+  ]);
 });
