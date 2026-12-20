@@ -4,8 +4,8 @@ import { useI18n } from "vue-i18n";
 import { hasShareSheet, openShareSheet } from "../share-sheet";
 import CopyButton from "./CopyButton.vue";
 
-// A link's two ways out: the system share menu, where the browser has one, and copying it.
-const props = defineProps<{ link: string }>();
+// A link's two ways out: the system share menu, where the browser has one, and copying it. Small unless regular.
+const props = defineProps<{ link: string; regular?: boolean }>();
 const { t } = useI18n();
 const sheet = hasShareSheet();
 const copier = ref<InstanceType<typeof CopyButton>>();
@@ -30,10 +30,16 @@ defineExpose({ run });
 
 <template>
   <span class="actions">
-    <button v-if="sheet" type="button" class="btn small" @click="share">
+    <button
+      v-if="sheet"
+      type="button"
+      class="btn"
+      :class="{ small: !regular }"
+      @click="share"
+    >
       {{ t("share.button") }}
     </button>
-    <CopyButton ref="copier" :text="link" />
+    <CopyButton ref="copier" :text="link" :regular="regular" />
     <span class="result" role="status">{{
       refused ? t("share.sheetRefused") : ""
     }}</span>

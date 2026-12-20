@@ -127,7 +127,7 @@ const reload = () => location.reload();
         <button type="button" class="btn primary" @click="emit('view')">
           {{ t("viewer.view") }}
         </button>
-        <LinkActions :link="link" />
+        <LinkActions :link="link" regular />
       </p>
     </template>
     <p class="note">

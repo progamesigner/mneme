@@ -3,8 +3,13 @@ import { onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { copyText } from "../clipboard";
 
-// A button that copies text, with the result beside it in a status region that screen readers announce.
-const props = defineProps<{ text: string; label?: string }>();
+// A button that copies text, with the result beside it in a status region that screen readers announce. It is
+// small unless regular, which matches it to full-size buttons beside it.
+const props = defineProps<{
+  text: string;
+  label?: string;
+  regular?: boolean;
+}>();
 const { t } = useI18n();
 const result = ref<"" | "copied" | "failed">("");
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,7 +27,13 @@ defineExpose({ copy });
 
 <template>
   <span class="copy">
-    <button type="button" class="btn small" :aria-label="label" @click="copy">
+    <button
+      type="button"
+      class="btn"
+      :class="{ small: !regular }"
+      :aria-label="label"
+      @click="copy"
+    >
       {{ result === "copied" ? `✓ ${t("share.copied")}` : t("share.copy") }}
     </button>
     <span
