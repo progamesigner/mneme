@@ -68,6 +68,66 @@ const SPAN_KEYS: ReadonlySet<string> = new Set([
   "spans",
   "downtime",
 ]);
+// Bounds on everything else a share holds, for the same reason: the pages' work grows with the lists and some loops
+// with the numbers. Each is far beyond what real logs reach (ten times or more, except nesting) and what random test
+// logs make.
+// The most items in a list under each key.
+const MAX_WINDOWS = 1_000;
+const MAX_ITEMS: Readonly<Record<string, number>> = {
+  windows: MAX_WINDOWS,
+  rows: 500,
+  players: 500,
+  skills: 1_000,
+  effects: 1_000,
+  times: 20_000,
+  starts: 20_000,
+  castMs: 20_000,
+  combo: 20_000,
+  hit: 20_000,
+  bonusPercent: 20_000,
+  mp: 20_000,
+  enemies: 20_000,
+  heals: 20_000,
+  enemyCasts: 20_000,
+  statusEvents: 50_000,
+  spans: 10_000,
+  cancels: 5_000,
+  raidwides: 5_000,
+  enemyDeaths: 5_000,
+  downtime: 5_000,
+  downtimeLikely: 5_000,
+  deaths: 1_000,
+  recap: 1_000,
+  revives: 1_000,
+  coverage: 500,
+  open: 500,
+  partyBuffs: 500,
+  mergedBuffs: 500,
+  buffBands: 500,
+  buffs: 500,
+  // One a second of the pull.
+  curve: 400_000,
+  total: 400_000,
+  buckets: 400_000,
+};
+// A list under any other key, and one inside a list (a span's two ends, the enemies one hit struck).
+const MAX_OTHER_ITEMS = 500;
+// Characters in a string or a key.
+const MAX_TEXT = 1_000;
+// Keys in one object: the names table has one a player.
+const MAX_KEYS = 20_000;
+// Objects and lists inside each other, below a pull.
+const MAX_DEPTH = 12;
+// Numbers, strings and other single values in one pull: the pages work through one pull at a time.
+const MAX_WINDOW_VALUES = 2_000_000;
+// Largest size of a number by key; damage, HP and the rest stay within MAX_NUMBER of zero.
+const MAX_NUMBER = 1e12;
+const MAX_NUMBERS: Readonly<Record<string, number>> = {
+  // Cooldown timelines step charge by charge.
+  charges: 100,
+  // The last moment a Date can hold.
+  startMs: 8.64e15,
+};
 
 // 00:00 UTC of the day this machine's clock shows at a time.
 const dayOf = (ms: number) => {
@@ -236,18 +296,49 @@ function restore(value: unknown): unknown {
   return object;
 }
 
-// Whether every number under a time key, at any depth below it, is within MAX_SPAN_MS of zero.
-function spansFit(value: unknown, time = false): boolean {
-  if (typeof value === "number")
-    return !time || !(Math.abs(value) > MAX_SPAN_MS);
-  if (Array.isArray(value)) return value.every((v) => spansFit(v, time));
-  if (value === null || typeof value !== "object") return true;
-  return Object.entries(value).every(([key, v]) =>
-    spansFit(
-      v,
-      time || (key !== "startMs" && (key.endsWith("Ms") || SPAN_KEYS.has(key))),
-    ),
-  );
+// Whether a value fits the bounds above. values counts single values; key is the one that holds the value (for an
+// item, its list's key), and time says whether that or a key above it is a time within the pull.
+function fits(
+  value: unknown,
+  values: { count: number },
+  key = "",
+  time = false,
+  depth = 0,
+  item = false,
+): boolean {
+  if (Array.isArray(value)) {
+    if (depth > MAX_DEPTH) return false;
+    const max = item ? MAX_OTHER_ITEMS : (MAX_ITEMS[key] ?? MAX_OTHER_ITEMS);
+    return (
+      value.length <= max &&
+      value.every((v) => fits(v, values, key, time, depth + 1, true))
+    );
+  }
+  if (value !== null && typeof value === "object") {
+    if (depth > MAX_DEPTH) return false;
+    const entries = Object.entries(value);
+    return (
+      entries.length <= MAX_KEYS &&
+      entries.every(
+        ([k, v]) =>
+          k.length <= MAX_TEXT &&
+          fits(
+            v,
+            values,
+            k,
+            time || (k !== "startMs" && (k.endsWith("Ms") || SPAN_KEYS.has(k))),
+            depth + 1,
+          ),
+      )
+    );
+  }
+  if (++values.count > MAX_WINDOW_VALUES) return false;
+  if (typeof value === "string") return value.length <= MAX_TEXT;
+  if (typeof value !== "number") return true;
+  const max = time ? MAX_SPAN_MS : MAX_NUMBERS[key];
+  if (max !== undefined) return !(Math.abs(value) > max);
+  // The format keeps infinities, and a number that is only shown may be one.
+  return !(Math.abs(value) > MAX_NUMBER) || Math.abs(value) === Infinity;
 }
 
 // The payload from its text, checked as far as a viewer needs to trust it is a share report.
@@ -278,10 +369,14 @@ export function parsePayload(text: string): SharePayload {
       (scope?.kind !== "window" ||
         !Number.isInteger(p.pullNumber) ||
         (p.pullNumber as number) < 1)) ||
+    p.appVersion.length > MAX_TEXT ||
     !Array.isArray(report?.windows) ||
     report.names === null ||
     typeof report.names !== "object" ||
-    !spansFit(report.windows)
+    report.windows.length > MAX_WINDOWS ||
+    // Each pull counts its values apart; the rest of the report holds the names table and a few numbers.
+    !report.windows.every((w) => fits(w, { count: 0 })) ||
+    !fits({ ...report, windows: [] }, { count: 0 })
   )
     throw damaged("its data is not a report");
   return p as SharePayload;
