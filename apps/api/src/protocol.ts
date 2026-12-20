@@ -39,6 +39,8 @@ export const API_ERROR_CODES = [
   // The body does not start like a share blob this version of Mneme can read.
   "bad-blob",
   "rate-limited",
+  // The upload did not come through Cloudflare, which names the client in CF-Connecting-IP, so it cannot be limited.
+  "no-client-address",
   // The delete request has no token or a malformed one.
   "missing-token",
   "wrong-token",

@@ -394,6 +394,25 @@ test(
   RATE_TEST_TIMEOUT,
 );
 
+test("an upload without the client's address is refused, not counted under one shared key", async () => {
+  for (const headers of [
+    {},
+    { "CF-Connecting-IP": "" },
+    // Headers any client can set say nothing about who sent the request.
+    { "X-Forwarded-For": "203.0.113.200", "X-Real-IP": "203.0.113.200" },
+  ])
+    await expectError(
+      await request(`${origin}/api/share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", ...headers },
+        body: shareBlob(),
+      }),
+      403,
+      "no-client-address",
+    );
+  expect((await (await bucket()).list()).objects).toHaveLength(0);
+});
+
 test("other methods are refused and CORS is never granted", async () => {
   const result = await uploaded();
   for (const [path, method, allow] of [

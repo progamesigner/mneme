@@ -40,6 +40,7 @@ const STATUS: Readonly<Record<ApiErrorCode, number>> = {
   "too-large": 413,
   "bad-blob": 400,
   "rate-limited": 429,
+  "no-client-address": 403,
   "missing-token": 401,
   "wrong-token": 403,
   "server-error": 500,
@@ -154,7 +155,10 @@ export const rateLimitKey = (ip: string) => {
 
 async function upload(request: Request, env: Env, url: URL) {
   // Every attempt counts, so refused requests cannot be sent without limit either. The IP is used only as the key.
+  // Cloudflare sets it on every request, local previews too; without it, all such clients would share one key, and
+  // any header a client sets itself could change with every request.
   const ip = request.headers.get("CF-Connecting-IP") ?? "";
+  if (ip === "") return failure("no-client-address");
   if (!(await env.UPLOADS.limit({ key: rateLimitKey(ip) })).success)
     return failure("rate-limited");
   const type = request.headers.get("Content-Type") ?? "";
