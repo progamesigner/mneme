@@ -1765,5 +1765,22 @@
     "about": "关于这份分享",
     "reload": "重新加载",
     "home": "用 Mneme 读取自己的战斗记录"
+  },
+  "ui": {
+    "timeAt": "在时间轴选取 {range}",
+    "estimateMark": "估",
+    "estimated": "（估计值）",
+    "notLogged": "记录里没有",
+    "notLoggedWhy": "为什么记录里没有",
+    "verifyWhy": "验证的依据",
+    "left": "剩 {p}",
+    "attempt": "{pull}，{state}",
+    "attemptUnknown": "{pull}，记录里没有 Boss 的剩余血量",
+    "rankHigh": "{n} 次中第 {r} 高",
+    "rankLow": "{n} 次中第 {r} 低",
+    "rankTiedHigh": "{n} 次中并列第 {r} 高",
+    "rankTiedLow": "{n} 次中并列第 {r} 低",
+    "rankBestHigh": "{n} 次中最高",
+    "rankBestLow": "{n} 次中最低"
   }
 }

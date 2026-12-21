@@ -1,0 +1,65 @@
+<script setup lang="ts">
+// Filter chips: any number on at once, each shows or hides one kind of thing. Each is a toggle button;
+// an on chip also says so with a ✓, not by color alone.
+defineProps<{
+  options: readonly { key: string; label: string }[];
+  label: string;
+}>();
+const model = defineModel<readonly string[]>({ required: true });
+const flip = (key: string) => {
+  model.value = model.value.includes(key)
+    ? model.value.filter((k) => k !== key)
+    : [...model.value, key];
+};
+</script>
+
+<template>
+  <fieldset class="chips">
+    <legend class="visually-hidden">{{ label }}</legend>
+    <button
+      v-for="o in options"
+      :key="o.key"
+      type="button"
+      class="chip hit"
+      :aria-pressed="model.includes(o.key)"
+      @click="flip(o.key)"
+    >
+      <span v-if="model.includes(o.key)" aria-hidden="true">✓</span>
+      {{ o.label }}
+    </button>
+  </fieldset>
+</template>
+
+<style scoped>
+.chips {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+}
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: calc((32px - var(--hit)) / 2) -3px;
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+</style>

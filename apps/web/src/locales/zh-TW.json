@@ -1765,5 +1765,22 @@
     "about": "關於這份分享",
     "reload": "重新載入",
     "home": "用 Mneme 讀取自己的戰鬥紀錄"
+  },
+  "ui": {
+    "timeAt": "在時間軸選取 {range}",
+    "estimateMark": "估",
+    "estimated": "（估計值）",
+    "notLogged": "紀錄沒有",
+    "notLoggedWhy": "為什麼紀錄沒有",
+    "verifyWhy": "驗證的依據",
+    "left": "剩 {p}",
+    "attempt": "{pull}，{state}",
+    "attemptUnknown": "{pull}，紀錄沒有王的剩餘血量",
+    "rankHigh": "{n} 次裡第 {r} 高",
+    "rankLow": "{n} 次裡第 {r} 低",
+    "rankTiedHigh": "{n} 次裡並列第 {r} 高",
+    "rankTiedLow": "{n} 次裡並列第 {r} 低",
+    "rankBestHigh": "{n} 次裡最高",
+    "rankBestLow": "{n} 次裡最低"
   }
 }

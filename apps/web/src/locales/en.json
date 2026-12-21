@@ -1765,5 +1765,22 @@
     "about": "About this share",
     "reload": "Reload",
     "home": "Read your own logs with Mneme"
+  },
+  "ui": {
+    "timeAt": "Select {range} on the timeline",
+    "estimateMark": "est.",
+    "estimated": " (estimate)",
+    "notLogged": "Not in the log",
+    "notLoggedWhy": "Why the log does not show this",
+    "verifyWhy": "What was verified",
+    "left": "{p} left",
+    "attempt": "{pull}, {state}",
+    "attemptUnknown": "{pull}, boss HP left not in the log",
+    "rankHigh": "#{r} highest of {n}",
+    "rankLow": "#{r} lowest of {n}",
+    "rankTiedHigh": "Tied #{r} highest of {n}",
+    "rankTiedLow": "Tied #{r} lowest of {n}",
+    "rankBestHigh": "Highest of {n}",
+    "rankBestLow": "Lowest of {n}"
   }
 }

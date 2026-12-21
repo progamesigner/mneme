@@ -1765,5 +1765,22 @@
     "about": "この共有について",
     "reload": "再読み込み",
     "home": "Mneme で自分のログを読む"
+  },
+  "ui": {
+    "timeAt": "タイムラインで {range} を選択",
+    "estimateMark": "推定",
+    "estimated": "（推定値）",
+    "notLogged": "ログにない",
+    "notLoggedWhy": "ログにない理由",
+    "verifyWhy": "検証の根拠",
+    "left": "残り {p}",
+    "attempt": "{pull}、{state}",
+    "attemptUnknown": "{pull}、ボスの残り HP はログにない",
+    "rankHigh": "{n} 回中 {r} 番目に高い",
+    "rankLow": "{n} 回中 {r} 番目に低い",
+    "rankTiedHigh": "{n} 回中 {r} 番目に高い（同率）",
+    "rankTiedLow": "{n} 回中 {r} 番目に低い（同率）",
+    "rankBestHigh": "{n} 回中で最高",
+    "rankBestLow": "{n} 回中で最低"
   }
 }

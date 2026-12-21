@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import type { MyShare } from "./my-shares";
 import { type SharingProblem, shareLink } from "./share-flow";
+import ConfirmDialog from "./ui/ConfirmDialog.vue";
 import ContentCard from "./ui/ContentCard.vue";
 import CopyButton from "./ui/CopyButton.vue";
 import ScrollRegion from "./ui/ScrollRegion.vue";
@@ -30,7 +31,7 @@ const link = (s: MyShare) => shareLink(location.origin, s.id, s.key);
 // Button names: one pull can be shared several times a day, so each also names when its share was made.
 const named = (key: string, s: MyShare) =>
   t(key, { label: s.label, date: date(s.createdAt), time: clock(s.createdAt) });
-const confirm = ref<HTMLDialogElement>();
+const confirm = ref<InstanceType<typeof ConfirmDialog>>();
 const section = ref<HTMLElement>();
 
 // A delete disables its button and may remove its row, which drops keyboard focus to the page.
@@ -56,12 +57,8 @@ async function removeOne(s: MyShare) {
   busy.value = false;
   await keepFocus(index);
 }
-const askAll = () => {
-  if (confirm.value) confirm.value.returnValue = "";
-  confirm.value?.showModal();
-};
+const askAll = () => confirm.value?.ask();
 async function onConfirm() {
-  if (confirm.value?.returnValue !== "delete") return;
   busy.value = true;
   problems.value = {};
   const result = await props.clear();
@@ -139,7 +136,7 @@ async function onConfirm() {
               </th>
               <td>{{ date(s.createdAt) }}</td>
               <td>
-                <span v-if="expired(s)" class="tag warn">{{
+                <span v-if="expired(s)" class="tag">{{
                   t("myShares.expired")
                 }}</span>
                 <template v-else>{{ date(s.expiresAt) }}</template>
@@ -175,26 +172,13 @@ async function onConfirm() {
       </ScrollRegion>
     </ContentCard>
     <p class="note">{{ t("myShares.note") }}</p>
-    <dialog
+    <ConfirmDialog
       ref="confirm"
-      class="confirm"
-      aria-labelledby="shares-confirm"
-      @close="onConfirm"
-    >
-      <form method="dialog">
-        <p id="shares-confirm">
-          {{ t("myShares.confirmAll", { n: shares.length }, shares.length) }}
-        </p>
-        <div class="buttons">
-          <button type="submit" value="cancel" class="btn" autofocus>
-            {{ t("myShares.cancel") }}
-          </button>
-          <button type="submit" value="delete" class="btn primary">
-            {{ t("myShares.deleteAll") }}
-          </button>
-        </div>
-      </form>
-    </dialog>
+      :body="t('myShares.confirmAll', { n: shares.length }, shares.length)"
+      :confirm="t('myShares.deleteAll')"
+      :cancel="t('myShares.cancel')"
+      @confirm="onConfirm"
+    />
   </section>
 </template>
 
@@ -250,30 +234,5 @@ th[scope="row"] small {
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-}
-.confirm {
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 20px;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: var(--bg);
-  color: var(--text);
-}
-.confirm:modal {
-  overscroll-behavior: contain;
-}
-.confirm::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: var(--overlay);
-}
-.confirm p {
-  margin: 0 0 16px;
-}
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
 }
 </style>

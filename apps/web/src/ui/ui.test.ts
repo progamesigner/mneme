@@ -1,0 +1,344 @@
+import { expect, test } from "vitest";
+import { type Component, createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createI18n } from "vue-i18n";
+import en from "../locales/en.json";
+import AttemptStrip from "./AttemptStrip.vue";
+import ConfirmDialog from "./ConfirmDialog.vue";
+import EstimateMark from "./EstimateMark.vue";
+import EventMark from "./EventMark.vue";
+import FilterChips from "./FilterChips.vue";
+import GameIcon from "./GameIcon.vue";
+import KeyCard from "./KeyCard.vue";
+import NotLogged from "./NotLogged.vue";
+import PathBar from "./PathBar.vue";
+import ProgressRing from "./ProgressRing.vue";
+import SegmentedControl from "./SegmentedControl.vue";
+import SendButton from "./SendButton.vue";
+import StackBar from "./StackBar.vue";
+import StatusCard from "./StatusCard.vue";
+import StatValue from "./StatValue.vue";
+import SummaryCard from "./SummaryCard.vue";
+import SwitchList from "./SwitchList.vue";
+import TabStrip from "./TabStrip.vue";
+import TimeButton from "./TimeButton.vue";
+import ToggleSwitch from "./ToggleSwitch.vue";
+import VerifyMark from "./VerifyMark.vue";
+
+async function html(
+  component: Component,
+  props: Record<string, unknown> = {},
+  slot?: string,
+) {
+  const app = createSSRApp({
+    render: () => h(component, props, slot ? { default: () => slot } : {}),
+  });
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
+  // Scope attributes and fragment comments say nothing about the component.
+  return (await renderToString(app))
+    .replace(/ data-v-\w+/g, "")
+    .replace(/<!--.*?-->/g, "");
+}
+const text = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+test("a time button names the span it selects and says whether it is selected", async () => {
+  const one = await html(TimeButton, { fromMs: 83_000 });
+  expect(text(one)).toBe("1:23");
+  expect(one).toContain('aria-label="Select 1:23 on the timeline"');
+  const span = await html(TimeButton, {
+    fromMs: 83_000,
+    toMs: 95_000,
+    pressed: true,
+  });
+  expect(text(span)).toBe("1:23–1:35");
+  expect(span).toContain('aria-pressed="true"');
+  const still = await html(TimeButton, { fromMs: 0, still: true });
+  expect(still).not.toContain("<button");
+});
+
+test("an estimate is marked, also for screen readers", async () => {
+  const s = await html(EstimateMark, {}, "2.48 s");
+  expect(text(s)).toBe("2.48 s est. (estimate)");
+  expect(s).toMatch(/aria-hidden="true"[^>]*>est\./);
+});
+
+test("what the log does not show is said, with its reason behind an (i)", async () => {
+  expect(text(await html(NotLogged))).toBe("Not in the log");
+  const why = await html(NotLogged, { reason: "Gauges are not logged." });
+  expect(why).toContain("Gauges are not logged.");
+  expect(why).toContain('aria-label="Why the log does not show this"');
+});
+
+test("the verify mark says verified or what is missing", async () => {
+  const ok = await html(VerifyMark, {
+    support: { verified: true, region: "Global", version: "7.2", missing: [] },
+  });
+  expect(ok).toMatch(/class="(good tag|tag good)"/);
+  expect(text(ok)).toContain("Verified");
+  const no = await html(VerifyMark, {
+    support: {
+      verified: false,
+      region: undefined,
+      version: undefined,
+      missing: ["plugin", "version"],
+    },
+  });
+  expect(no).toMatch(/class="(warn tag|tag warn)"/);
+  expect(text(no)).toContain(en.home.unverified);
+});
+
+test("an event mark is decorative and names its shape", async () => {
+  for (const kind of ["death", "revive", "bare", "covered", "buff", "self"]) {
+    const s = await html(EventMark, { kind });
+    expect(s).toContain(`event-mark ${kind}`);
+    expect(s).toContain('aria-hidden="true"');
+  }
+});
+
+test("a toggle switch is a labeled switch with its state", async () => {
+  const on = await html(ToggleSwitch, {
+    label: "Show names",
+    modelValue: true,
+  });
+  expect(on).toContain('role="switch"');
+  expect(on).toContain('aria-checked="true"');
+  expect(text(on)).toBe("Show names");
+  const off = await html(ToggleSwitch, {
+    label: "Show names",
+    modelValue: false,
+    disabled: true,
+  });
+  expect(off).toContain('aria-checked="false"');
+  expect(off).toContain("disabled");
+});
+
+test("segmented buttons are named native radios with one checked", async () => {
+  const s = await html(SegmentedControl, {
+    label: "Measure",
+    options: [
+      { key: "damage", label: "Damage" },
+      { key: "taken", label: "Taken" },
+    ],
+    modelValue: "taken",
+  });
+  expect(s).toMatch(/<fieldset[^>]*><legend[^>]*>Measure<\/legend>/);
+  expect(s.match(/type="radio"/g)).toHaveLength(2);
+  expect(s.match(/ checked/g)).toHaveLength(1);
+  expect(s).toMatch(/<input checked[^>]*value="taken"/);
+  const names = [...s.matchAll(/name="([^"]+)"/g)].map((m) => m[1]);
+  expect(new Set(names).size).toBe(1);
+});
+
+test("tabs carry a badge only when it has something to say", async () => {
+  const s = await html(TabStrip, {
+    label: "Sections",
+    idPrefix: "p",
+    tabs: [
+      { key: "a", label: "Checks", badge: "3/4" },
+      { key: "b", label: "Deaths", badge: 0 },
+    ],
+    modelValue: "a",
+  });
+  expect(s).toContain('role="tablist"');
+  expect(s).toMatch(/aria-selected="true"[^>]*tabindex="0"/);
+  expect(s.match(/class="badge"/g)).toHaveLength(1);
+  expect(text(s)).toContain("Checks 3/4");
+});
+
+test("filter chips are toggle buttons, and an on chip shows a check", async () => {
+  const s = await html(FilterChips, {
+    label: "Show",
+    options: [
+      { key: "death", label: "Deaths" },
+      { key: "buff", label: "Buffs" },
+    ],
+    modelValue: ["buff"],
+  });
+  expect(s).toMatch(/<fieldset[^>]*><legend[^>]*>Show<\/legend>/);
+  expect(s).toMatch(/aria-pressed="false"[^>]*>\s*Deaths/);
+  expect(s).toMatch(/aria-pressed="true"[^>]*>.*✓.*Buffs/s);
+});
+
+test("a switch list disables the side with nowhere to go", async () => {
+  const s = await html(
+    SwitchList,
+    { prevLabel: "Previous", nextLabel: "Next", hasPrev: false, hasNext: true },
+    "list",
+  );
+  expect(s).toMatch(/aria-label="Previous" disabled/);
+  expect(s).not.toMatch(/aria-label="Next" disabled/);
+  expect(text(s)).toContain("list");
+});
+
+test("a send button keeps its words for screen readers when it shows only the icon", async () => {
+  const full = await html(SendButton, { label: "Share" });
+  expect(text(full)).toBe("Share");
+  const icon = await html(SendButton, { label: "Share", iconOnly: true });
+  expect(text(icon)).toBe("");
+  expect(icon).toContain('aria-label="Share"');
+});
+
+test("a stack bar scales its parts to a shared maximum and leaves out empty ones", async () => {
+  const s = await html(StackBar, {
+    label: "12,000 damage",
+    max: 200,
+    segments: [
+      { value: 100, tone: "accent" },
+      { value: 0, tone: "bad" },
+      { value: 50, tone: "accent", striped: true },
+    ],
+  });
+  expect(s).toContain('role="img"');
+  expect(s).toContain('aria-label="12,000 damage"');
+  expect(s).toContain("width:50%");
+  expect(s).toContain("width:25%");
+  expect(s.match(/class="[^"]*\bpart\b/g)).toHaveLength(2);
+  expect(s).toContain("striped");
+});
+
+test("an attempt strip says how much was left or that it was cleared, and marks the shown one", async () => {
+  const attempts = [
+    { remaining: 0.42, clear: false },
+    { remaining: undefined, clear: false },
+    { remaining: 0.123, clear: false },
+    { remaining: 0, clear: true },
+    { remaining: 0.3, clear: false },
+  ];
+  const s = await html(AttemptStrip, { attempts, current: 2, label: "Pulls" });
+  const words = text(s);
+  expect(words).toContain("42.0% left");
+  expect(words).toContain("12.3% left");
+  expect(words).toContain("Clear");
+  expect(s).toContain('aria-label="Pull 2, boss HP left not in the log"');
+  expect(s).toContain('aria-label="Pull 3, 12.3% left"');
+  expect(s.match(/aria-current="true"/g)).toHaveLength(1);
+  // Narrow strips keep words on the first, the shown and the last attempt only.
+  expect(s.match(/<li class="key"/g)).toHaveLength(3);
+  expect(s).toMatch(
+    /aria-current="true"[^>]*aria-label|aria-label="Pull 3[^>]*aria-current/,
+  );
+});
+
+test("a summary card ranks the shown attempt from the better end, saying ties", async () => {
+  const rank = async (
+    series: (number | undefined)[],
+    current: number,
+    better: "high" | "low",
+  ) =>
+    text(
+      await html(SummaryCard, {
+        label: "DPS",
+        value: "x",
+        series,
+        current,
+        better,
+      }),
+    );
+  expect(await rank([10, 30, 20, undefined], 2, "high")).toContain(
+    "#2 highest of 3",
+  );
+  expect(await rank([10, 30, 20], 1, "high")).toContain("Highest of 3");
+  expect(await rank([10, 30, 20], 0, "low")).toContain("Lowest of 3");
+  expect(await rank([10, 20, 20], 1, "high")).toContain("Tied #1 highest of 3");
+  expect(await rank([10, 20, 20], 2, "low")).toContain("Tied #2 lowest of 3");
+  expect(await rank([10], 0, "high")).not.toContain("of 1");
+  expect(await rank([10, undefined], 1, "high")).not.toContain("of");
+});
+
+test("a status card has a heading, its words and its actions", async () => {
+  const s = await html(
+    StatusCard,
+    {
+      title: "This report is not here",
+      body: "It was saved in another browser.",
+      tone: "hold",
+    },
+    "action",
+  );
+  expect(s).toContain("<h2>This report is not here</h2>");
+  expect(text(s)).toContain("It was saved in another browser. action");
+  expect(s).toContain("status hold");
+});
+
+test("a path bar links every level but the page itself", async () => {
+  const s = await html(PathBar, {
+    label: "Where you are",
+    crumbs: [
+      { label: "Home", href: "/" },
+      { label: "Fight", href: "/r/a" },
+      { label: "Pull 3", href: "/r/a/3" },
+      { label: "Player", href: "/r/a/3/p" },
+    ],
+  });
+  expect(s).toContain('<nav class="path" aria-label="Where you are">');
+  expect(s.match(/<a /g)).toHaveLength(3);
+  expect(s).toContain('aria-current="page" class="here">Player');
+  expect(s.match(/class="middle"/g)).toHaveLength(1);
+});
+
+test("a confirm dialog puts cancel first and names what it asks", async () => {
+  const s = await html(ConfirmDialog, {
+    body: "Delete all 3 reports?",
+    confirm: "Delete all",
+    cancel: "Cancel",
+  });
+  expect(s).toContain('aria-label="Delete all 3 reports?"');
+  expect(s).toMatch(
+    /value="cancel"[^>]*autofocus[^>]*>\s*Cancel.*value="confirm"/s,
+  );
+});
+
+test("a key card with a span is one button that says whether its span is selected", async () => {
+  const s = await html(KeyCard, {
+    kicker: "Death",
+    title: "A died",
+    mark: "death",
+    fromMs: 60_000,
+    toMs: 65_000,
+    pressed: true,
+    action: "Death recap",
+  });
+  expect(s).toMatch(/<button type="button" class="main" aria-pressed="true"/);
+  expect(s).toContain("event-mark death");
+  expect(text(s)).toContain("1:00–1:05");
+  // The time inside is a label, not a second button inside the first.
+  expect(s.match(/<button/g)).toHaveLength(2);
+  const plain = await html(KeyCard, { kicker: "Burst", title: "B missed one" });
+  expect(plain).not.toContain("<button");
+  expect(plain).toContain("<h3");
+});
+
+test("a stat that opens something is a button ending in ›", async () => {
+  const s = await html(StatValue, { label: "Deaths", value: "2", opens: true });
+  expect(s).toMatch(/^<button/);
+  expect(text(s)).toBe("Deaths 2 ›");
+  const plain = await html(StatValue, { label: "Deaths", value: "0" });
+  expect(plain).not.toContain("<button");
+  expect(plain).toContain("<dl");
+});
+
+test("rings come in three sizes", async () => {
+  const sizes = await Promise.all(
+    (["s", "m", "l"] as const).map((size) =>
+      html(ProgressRing, { value: 0.5, label: "GCD", size }),
+    ),
+  );
+  expect(sizes[0]).toContain("--size:20px");
+  expect(sizes[1]).toContain("--size:48px");
+  expect(sizes[2]).toContain("--size:64px");
+});
+
+test("a game icon without a picture shows the name's first character", async () => {
+  const s = await html(GameIcon, { src: undefined, name: "𝒜ero" });
+  expect(text(s)).toBe("𝒜");
+  expect(s).toContain("letter");
+  const img = await html(GameIcon, { src: "https://x/i.png", name: "Aero" });
+  expect(img).toContain("<img");
+  expect(img).not.toContain("letter");
+  const none = await html(GameIcon, { src: undefined });
+  expect(none).not.toContain("letter");
+});

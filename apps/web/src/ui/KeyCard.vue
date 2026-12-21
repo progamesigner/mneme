@@ -1,5 +1,9 @@
 <script setup lang="ts">
-// A key point: a colored kicker (what kind of problem), the finding, one muted line, and one action at the bottom.
+import EventMark from "./EventMark.vue";
+import TimeButton from "./TimeButton.vue";
+
+// A key point: a kicker with the timeline's mark for its kind, the finding, one muted line, and one link below.
+// With a time span the whole card is a button that selects that span on the timeline; the link goes elsewhere.
 withDefaults(
   defineProps<{
     kicker: string;
@@ -7,19 +11,43 @@ withDefaults(
     detail?: string | undefined;
     action?: string | undefined;
     tone?: "bad" | "hold" | "accent";
+    mark?: InstanceType<typeof EventMark>["$props"]["kind"] | undefined;
+    fromMs?: number | undefined;
+    toMs?: number | undefined;
+    pressed?: boolean;
     dialog?: boolean;
   }>(),
-  { tone: "accent", dialog: false },
+  { tone: "accent", pressed: false, dialog: false },
 );
-const emit = defineEmits<{ act: [] }>();
+const emit = defineEmits<{ act: []; pick: [] }>();
 defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
 </script>
 
 <template>
-  <article class="key">
-    <p class="kicker" :class="tone">{{ kicker }}<slot name="tip" /></p>
-    <h3>{{ title }}</h3>
-    <p v-if="detail" class="detail">{{ detail }}</p>
+  <article class="key" :class="{ on: pressed }">
+    <button
+      v-if="fromMs !== undefined"
+      type="button"
+      class="main"
+      :aria-pressed="pressed"
+      @click="emit('pick')"
+    >
+      <span class="head">
+        <span class="kicker" :class="tone"
+          ><EventMark v-if="mark" :kind="mark" />{{ kicker }}</span
+        >
+        <TimeButton :from-ms="fromMs" :to-ms="toMs" :pressed="pressed" still />
+      </span>
+      <span class="title">{{ title }}</span>
+      <span v-if="detail" class="detail">{{ detail }}</span>
+    </button>
+    <template v-else>
+      <p class="kicker" :class="tone">
+        <EventMark v-if="mark" :kind="mark" />{{ kicker }}<slot name="tip" />
+      </p>
+      <h3 class="title">{{ title }}</h3>
+      <p v-if="detail" class="detail">{{ detail }}</p>
+    </template>
     <slot />
     <p v-if="action" class="act">
       <button
@@ -45,14 +73,35 @@ defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
   border: var(--bw) solid var(--line);
   border-radius: var(--r);
 }
+.key.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -6px -8px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.main:hover {
+  background: var(--raise);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 p {
   margin: 0;
 }
 .kicker {
   display: flex;
   align-items: center;
-  gap: 2px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: var(--fs-label);
   font-weight: 600;
 }
 .bad {
@@ -64,8 +113,8 @@ p {
 .accent {
   color: var(--accent);
 }
-h3 {
-  font: 600 14px / 1.45 var(--font);
+.title {
+  font: 600 var(--fs-card) / 1.45 var(--font);
 }
 .detail {
   color: var(--muted);
@@ -75,5 +124,8 @@ h3 {
   margin-top: auto;
   padding-top: 4px;
   font-size: 13px;
+}
+.act .link {
+  min-height: var(--hit);
 }
 </style>
