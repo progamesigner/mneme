@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
+import FightsView from "./FightsView.vue";
 import { SHOW_NAMES, TIME_OF_DAY } from "./format";
 import en from "./locales/en.json";
 import PullView from "./PullView.vue";
@@ -11,7 +12,6 @@ import {
   groupFiles,
   type Report,
 } from "./report";
-import SessionView from "./SessionView.vue";
 import {
   decodeShare,
   importShareKey,
@@ -41,11 +41,11 @@ async function rendered(shared: Report, timeOfDay: boolean, firstPull = 1) {
   const pulls = fights.flatMap((f) => f.pulls.map((p) => ({ f, p })));
   const app = createSSRApp({
     render: () => [
-      h(SessionView, {
+      h(FightsView, {
         fights,
-        files: [""],
+        title: "",
         idle: 0,
-        labelIn: () => (n: number) => `Player ${n}`,
+        support: () => undefined,
       }),
       ...pulls.map(({ f, p }) =>
         h(PullView, {

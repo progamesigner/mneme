@@ -7,7 +7,7 @@ import HomeView from "./HomeView.vue";
 import en from "./locales/en.json";
 import { readBatch, type WorkerMessage } from "./read-batch";
 import { buildReport } from "./report";
-import { addSample, overviewFile, SAMPLE_NAME, sampleFile } from "./sample";
+import { addSample, SAMPLE_NAME, sampleFile } from "./sample";
 import { syntheticLog } from "./synthetic-log";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -55,26 +55,18 @@ test("the sample is added once, marked, after the files already chosen", async (
   expect(addSample(once, await sampleFile())).toBe(once);
 });
 
-// Alone, the sample opens on the overview of everything; beside other logs, on its own file's overview.
-test("the sample's overview is narrowed to its file only when other logs are open", async () => {
-  const file = await sampleFile();
-  const alone = addSample([], file);
-  expect(overviewFile(alone, 0)).toBeUndefined();
-  const chosen = addFiles([], [new File(["x"], "Network_1.log")]).entries;
-  expect(overviewFile(addSample(chosen, file), 1)).toBe(1);
-});
-
 async function homeText() {
   const app = createSSRApp({
     render: () =>
       h(HomeView, {
         entries: [],
-        busy: false,
+        hidden: new Set<string>(),
         duplicates: 0,
-        windows: 0,
         saved: [],
         savedStatus: "ready",
         savedProblem: undefined,
+        shareCount: 0,
+        deleted: undefined,
       }),
   });
   app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));

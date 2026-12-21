@@ -140,13 +140,13 @@ test("plural forms follow the count", async () => {
 
 // Messages the page calls with a plural count; only these may have "a | b" forms.
 const PLURAL = new Set(
-  `file.reading file.stopped file.fights gaugeTable.down idle.skipped weave.long cooldown.chargeCount
+  `file.fights gaugeTable.down idle.skipped weave.long cooldown.chargeCount
   cooldown.early advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
   person.idleShare person.weaveCount person.castCount person.otherSkills person.allSkills home.sampleCount
   timeline.weaveTitle timeline.rankUp timeline.rankDown timeline.hiddenSkills timeline.hiddenStatuses burst.skipped finding.raidwide
-  finding.burst session.pullCount session.idle nav.files rotation.blm.summary rotation.triplecast.summary rotation.dance.moves
-  saved.confirmAll share.days myShares.confirmAll
-  myShares.failedAll`.split(/\s+/),
+  finding.burst session.pullCount session.idle rotation.blm.summary rotation.triplecast.summary rotation.dance.moves
+  share.days myShares.confirmAll myShares.failedAll myShares.daysLeft home.showPicked home.pulls
+  fights.logs settings.reports settings.tokens settings.confirm`.split(/\s+/),
 );
 
 test("only messages given a count have plural forms", async () => {

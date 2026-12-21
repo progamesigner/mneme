@@ -15,8 +15,17 @@
     "parch": "Parchment",
     "language": "Language",
     "auto": "Browser ({name})",
-    "names": "Character names",
-    "open": "Settings"
+    "names": "Show names",
+    "open": "Settings",
+    "close": "Close settings",
+    "data": "Data on this device",
+    "reports": "{n} report | {n} reports",
+    "tokens": "{n} share delete token | {n} share delete tokens",
+    "here": "All of it only in this browser",
+    "size": "About {mb} MB, all of it only in this browser",
+    "clear": "Clear all…",
+    "clearAll": "Clear all",
+    "confirm": "Clear every report on this device? The {n} report is deleted for good. Links you already shared keep working. | Clear every report on this device? All {n} reports are deleted for good. Links you already shared keep working."
   },
   "update": {
     "ready": "A new version is available.",
@@ -61,14 +70,10 @@
   },
   "file": {
     "waiting": "Waiting",
-    "reading": "Reading {p}% · {n} fight found | Reading {p}% · {n} fights found",
     "error": "Could not read: {reason}",
     "lost": "The browser stopped reading (it may have run out of memory). Fights already shown from this file are kept. Choose fewer files at once and continue",
     "memory": "Out of memory, so this file could not be read to the end. Fights already shown are kept. Choose fewer files at once and continue",
     "notAct": "Not an ACT network log; skipped",
-    "stopped": "Stopped · {n} fight | Stopped · {n} fights",
-    "noPlugin": "ACT log (no plugin version line)",
-    "plugin": "ACT plugin {version}",
     "fights": "{n} fight | {n} fights"
   },
   "revive": {
@@ -199,48 +204,23 @@
     "hot": "Healing over time"
   },
   "files": {
-    "heading": "Combat logs",
-    "add": "Add logs",
     "choose": "Choose files",
     "sample": "See a sample report",
     "sampleNote": "The sample is read from a made-up log, in this browser, the same way as your own.",
-    "file": "Log",
-    "state": "Status",
     "region": "Region",
     "version": "Version",
     "support": "Verification",
     "regionOf": "Region of {file}",
     "versionOf": "Game version of {file}",
     "stop": "Stop",
-    "clear": "Clear all",
     "duplicates": "Skipped {n} file already added (same name, size and modified time). | Skipped {n} files already added (same name, size and modified time).",
     "noWindows": "No combat windows found in these logs.",
-    "drop": "Drop ACT Network logs here",
-    "lock": "Read only on this computer · pick several .log files at once",
-    "open": "Open report",
-    "progressOf": "Reading progress of {file}",
-    "view": "View",
-    "viewOf": "View {file}",
-    "actions": "Actions",
-    "pickVersion": "Pick",
-    "otherVersion": "Other",
-    "supportOf": "{file}: {state}",
-    "supportNote": "The region comes from the ACT plugin setting and may differ from the actual server; you can correct it. Logs do not record the game version, so pick one. Corrections are kept with the file's saved report, or last for this visit when it is not saved."
+    "otherVersion": "Other"
   },
   "groups": {
     "unknownZone": "Unknown zone",
     "clear": "Clear",
-    "wipeAt": "Wipe {hp}",
     "wipe": "Wipe"
-  },
-  "trend": {
-    "pull": "Pull",
-    "start": "Start",
-    "duration": "Duration",
-    "result": "Result",
-    "dps": "Team DPS",
-    "deaths": "Deaths",
-    "left": "{hp} left"
   },
   "person": {
     "synced": "Synced to level {level}",
@@ -489,38 +469,18 @@
   },
   "nav": {
     "label": "Current view",
-    "home": "Back to overview",
-    "fight": "Fight",
+    "home": "Mneme home",
     "pull": "Pull",
-    "player": "Member",
-    "files": "All logs",
-    "reading": "Reading progress",
-    "readingShare": "reading {p}%"
+    "player": "Member"
   },
   "session": {
     "range": "{from} – {to}",
-    "fights": "Fights",
-    "pulls": "Pulls",
-    "clears": "Clears",
-    "time": "Combat time",
     "pullCount": "{n} pull | {n} pulls",
-    "cleared": "Cleared on pull {n}",
     "where": "Where wipes ended",
     "phase": "P{n}",
-    "progress": "Progress per pull",
-    "progressTip": "How to read \"progress per pull\"",
-    "progressText": "Taller bars took more of the boss's HP; green is a clear. Click a bar to open that pull.",
-    "openPull": "Open pull {n} ({result})",
     "pull": "Pull {n}",
-    "firstIssue": "First problem",
-    "firstDeath": "{at} {player} died",
     "others": "Other fights",
-    "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed.",
-    "allFiles": "Show all logs",
-    "fileOnly": "Only {file}",
-    "bestWipe": "best wipe {hp}",
-    "firstBare": "{at} raidwide without mitigation",
-    "showAll": "Show all {n} pulls"
+    "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed."
   },
   "pull": {
     "rail": "Pulls of this fight",
@@ -561,7 +521,6 @@
     "toRecap": "See death recap"
   },
   "home": {
-    "features": "What you get",
     "support": "Support",
     "plugin": "ACT plugin",
     "samples": "Samples",
@@ -571,33 +530,36 @@
     "otherRegions": "Other regions",
     "otherVersions": "Other versions",
     "supportNote": "Unverified combinations still work, but recasts, charges and action types come from the latest Global data, so results may be off.",
-    "method": "How the numbers work"
-  },
-  "feature": {
-    "group": {
-      "title": "Grouped by fight",
-      "text": "Read several logs at once; every pull is sorted by boss with its clear, wipe and HP left."
-    },
-    "key": {
-      "title": "Key points first",
-      "text": "Each pull opens with the first death, raidwides taken without mitigation, missed burst and GCD idle."
-    },
-    "timeline": {
-      "title": "One timeline",
-      "text": "DPS, boss HP, enemy casts, party buffs and deaths share one axis; drag a range to recount it."
-    },
-    "death": {
-      "title": "Death recaps",
-      "text": "Damage, healing, HP and statuses over the 15 s before a death, with the killing blow marked."
-    },
-    "person": {
-      "title": "Personal rotation",
-      "text": "GCD idle, weaving, burst alignment, gauge overcap and idle cooldowns, each linked back to the moment."
-    },
-    "local": {
-      "title": "Private and offline",
-      "text": "Your log never leaves this browser, and reports stay here until you delete them. No account; after one visit it works offline. Share sends one encrypted report, only when you press it."
-    }
+    "method": "How the numbers work",
+    "drop": "Put in an ACT Network log",
+    "where": "It is in ACT’s FFXIVLogs folder, named Network_….log. You can also drag the file into this box.",
+    "lock": "Read only on this device・several at once is fine",
+    "lists": "Logs and shares on this device",
+    "logs": "Logs",
+    "pick": "Open several together",
+    "pickOf": "Pick {title}",
+    "showPicked": "Open the picked log › | Open the {n} picked logs together ›",
+    "reading": "{p}%・what is read so far can be opened",
+    "stopped": "Stopped・what was read still opens",
+    "pulls": "{n} pull | {n} pulls",
+    "clears": "{n} cleared",
+    "best": "Best wipe {hp} left",
+    "older": "Older analysis (v{v})・read the log again to update",
+    "newer": "Saved by a newer Mneme・reload to open",
+    "unknown": "Unreadable format・read the log again",
+    "pickRegion": "Choose region",
+    "pickVersion": "Choose version",
+    "dismissOf": "Remove {title} from the list",
+    "deleteOf": "Delete {title} from this device",
+    "empty": "No reports on this device yet",
+    "emptyBody": "Put in a log, or look at the sample first.",
+    "privacy": "What leaves this device",
+    "deleted": "Deleted “{title}”",
+    "deletedUndo": "You can undo this for 10 seconds. The log is still on your computer, so you can put it in again later.",
+    "deletedNote": "The log is still on your computer, so you can put it in again later.",
+    "undo": "Undo",
+    "later": "Close",
+    "privacyText": "Your log never leaves this browser, and reports stay here until you delete them. No account; after one visit it works offline. Share sends one encrypted report, only when you press it."
   },
   "method": {
     "fights": {
@@ -1641,35 +1603,18 @@
     "sections": "Sections"
   },
   "saved": {
-    "heading": "Saved in this browser",
     "note": "Mneme keeps each finished report in this browser only. It does not keep the log itself, and a report leaves this browser only if you share it. Delete reports here, or clear this site's data in your browser settings.",
-    "empty": "Reports of logs you read to the end appear here, so you can open them again without the log.",
     "unavailable": "This browser is not keeping reports, for example in a private window or with site data blocked. Reading logs still works.",
     "blocked": "An older Mneme page in another tab is holding the saved reports. Close or reload that tab to see them here.",
     "closed": "A newer Mneme page in another tab updated the saved reports. Reload this page to see them.",
-    "readAt": "Read",
-    "analysis": "Analysis version",
-    "current": "Current",
-    "older": "Made by analysis version {v}. It opens with a warning; open the log again to update it",
-    "newer": "Made by a newer Mneme (analysis version {v}). Reload this page to open it",
-    "unknown": "Saved by another version of Mneme in a form this page cannot read. Open the log again, or delete it",
-    "open": "Open",
-    "openOf": "Open saved report {file}",
-    "delete": "Delete",
-    "deleteOf": "Delete saved report {file}",
-    "deleteAll": "Delete all",
-    "confirmAll": "Delete {n} saved report from this browser? Log files on your computer are not touched. | Delete all {n} saved reports from this browser? Log files on your computer are not touched.",
     "cancel": "Cancel",
     "failed": "This saved report could not be opened."
   },
   "kept": {
     "saving": "Saving in this browser…",
-    "saved": "Saved in this browser",
     "quota": "Not saved: this site's storage in the browser is full. Delete saved reports to make room",
     "unavailable": "Not saved: this browser is not keeping reports",
-    "failed": "Not saved: the browser refused to store it",
-    "opened": "Opened from this browser · read {when}",
-    "sample": "Made-up sample, not saved"
+    "failed": "Not saved: the browser refused to store it"
   },
   "stale": {
     "banner": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}). Open its log again to update it.",
@@ -1728,9 +1673,6 @@
     "note": "This list, and the tokens needed to delete these shares, exist only in this browser. If you clear this site's data, you can no longer delete them here; they are removed when they expire.",
     "empty": "Reports you share appear here, so you can copy their links again or delete them.",
     "unavailable": "This browser cannot keep a list of shares, for example in a private window.",
-    "what": "Shared",
-    "created": "Shared on",
-    "expires": "Expires",
     "expired": "Expired",
     "pull": "One pull",
     "file": "Whole log",
@@ -1744,7 +1686,10 @@
     "deleteAll": "Delete all",
     "confirmAll": "Delete {n} share? Its link will stop opening. | Delete all {n} shares? Their links will stop opening.",
     "cancel": "Cancel",
-    "failedAll": "{n} share was not deleted: {reason} | {n} shares were not deleted: {reason}"
+    "failedAll": "{n} share was not deleted: {reason} | {n} shares were not deleted: {reason}",
+    "made": "Made {date}",
+    "daysLeft": "{n} day left | {n} days left",
+    "confirmOne": "Delete the share of “{label}”? People with the link can no longer open it. Reports on this device stay."
   },
   "viewer": {
     "title": "Shared report",
@@ -1782,5 +1727,24 @@
     "rankTiedLow": "Tied #{r} lowest of {n}",
     "rankBestHigh": "Highest of {n}",
     "rankBestLow": "Lowest of {n}"
+  },
+  "fights": {
+    "firstClear": "See the first clear (pull {n})",
+    "closest": "See the closest wipe (pull {n})",
+    "latest": "See the latest pull (pull {n})",
+    "attemptsOf": "Pulls of {fight}",
+    "whereOf": "Where wipes ended: {list}",
+    "title": "Fights",
+    "logs": "{days}・{n} log | {days}・{n} logs",
+    "reading": "Reading {p}%・fights read so far can be opened"
+  },
+  "route": {
+    "missing": "This report is not on this device",
+    "missingBody": "A report stays only in the browser that read it. Put the same log in here, or ask for a share link.",
+    "newer": "A newer Mneme saved this report",
+    "newerBody": "Reload the page to open it.",
+    "home": "Go to the home page",
+    "opening": "Opening the report…",
+    "noFightsBody": "No fights were found in these logs. Check that you chose ACT’s Network_….log."
   }
 }

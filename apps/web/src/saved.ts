@@ -25,6 +25,19 @@ export type SavedMeta = Readonly<{
   fights: number;
   // SHA-256 (hex) of the file's first HEAD_BYTES bytes, or all of it when shorter; tells a grown log from another.
   head: string;
+  // The random name in the report's address (route.ts). Reports saved before addresses get one when first listed.
+  ref?: string;
+  // What the home page lists; reports saved before it have none and show their fight count only.
+  summary?: SavedSummary;
+}>;
+// Zone names in order of first visit, pulls of fights with a boss, clears, the lowest boss HP share left at a wipe,
+// and when the first pull started.
+export type SavedSummary = Readonly<{
+  zones: readonly string[];
+  pulls: number;
+  clears: number;
+  bestWipe: number | undefined;
+  startMs: number | undefined;
 }>;
 // The report by actor id, so it can be numbered after whatever files are open (numberReport).
 export type SavedBody = Readonly<{ actors: ActorReport }>;
@@ -44,6 +57,8 @@ export type SavedStore = Readonly<{
     id: string,
     change: Partial<Pick<SavedMeta, "region" | "version">>,
   ): Promise<void>;
+  // Gives a report saved before addresses its ref; one that has a ref (from another tab) keeps it.
+  adopt(id: string, ref: string): Promise<void>;
   remove(id: string): Promise<void>;
   clear(): Promise<void>;
 }>;
@@ -73,6 +88,24 @@ export function readable(meta: unknown): meta is SavedMeta {
     maybeText(h.language) &&
     maybeText(h.region)
   );
+}
+
+// The summary when it has the shape this page writes, else undefined.
+export function summaryOf(meta: SavedMeta): SavedSummary | undefined {
+  const s = meta.summary as
+    | Partial<Record<keyof SavedSummary, unknown>>
+    | undefined;
+  const maybeCount = (v: unknown) => v === undefined || isCount(v);
+  return typeof s === "object" &&
+    s !== null &&
+    Array.isArray(s.zones) &&
+    s.zones.every(isText) &&
+    isCount(s.pulls) &&
+    isCount(s.clears) &&
+    maybeCount(s.bestWipe) &&
+    maybeCount(s.startMs)
+    ? (s as SavedSummary)
+    : undefined;
 }
 
 // older: an earlier analysis made it, so reading the log again updates it. newer: this page is an old tab.
@@ -214,6 +247,16 @@ export function openSaved(
           const get = store.get(id);
           get.onsuccess = () => {
             if (get.result) store.put({ ...get.result, ...change });
+          };
+          await done(t);
+        },
+        async adopt(id, ref) {
+          const t = tx("readwrite");
+          const store = t.objectStore(META);
+          const get = store.get(id);
+          get.onsuccess = () => {
+            if (get.result && !isText(get.result.ref))
+              store.put({ ...get.result, ref });
           };
           await done(t);
         },

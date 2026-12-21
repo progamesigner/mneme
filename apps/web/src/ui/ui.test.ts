@@ -207,19 +207,19 @@ test("an attempt strip says how much was left or that it was cleared, and marks 
     { remaining: 0.123, clear: false },
     { remaining: 0, clear: true },
     { remaining: 0.3, clear: false },
-  ];
+  ].map((a, i) => ({ ...a, number: i + 3 }));
   const s = await html(AttemptStrip, { attempts, current: 2, label: "Pulls" });
   const words = text(s);
   expect(words).toContain("42.0% left");
   expect(words).toContain("12.3% left");
   expect(words).toContain("Clear");
-  expect(s).toContain('aria-label="Pull 2, boss HP left not in the log"');
-  expect(s).toContain('aria-label="Pull 3, 12.3% left"');
+  expect(s).toContain('aria-label="Pull 4, boss HP left not in the log"');
+  expect(s).toContain('aria-label="Pull 5, 12.3% left"');
   expect(s.match(/aria-current="true"/g)).toHaveLength(1);
   // Narrow strips keep words on the first, the shown and the last attempt only.
   expect(s.match(/<li class="key"/g)).toHaveLength(3);
   expect(s).toMatch(
-    /aria-current="true"[^>]*aria-label|aria-label="Pull 3[^>]*aria-current/,
+    /aria-current="true"[^>]*aria-label|aria-label="Pull 5[^>]*aria-current/,
   );
 });
 

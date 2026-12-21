@@ -7,6 +7,8 @@ import { useFormat } from "../format";
 // how much HP the boss had left (or that it was cleared) above, and which attempt below. On a narrow strip
 // only the first, the shown and the last keep their words. A bar opens its attempt.
 export type Attempt = Readonly<{
+  // The attempt's number in its fight (a shared log can start past 1).
+  number: number;
   // The boss's HP share left at the end; undefined when the log does not show it.
   remaining: number | undefined;
   clear: boolean;
@@ -26,7 +28,7 @@ const bars = computed(() =>
       : a.remaining === undefined
         ? "—"
         : t("ui.left", { p: remaining(a.remaining) });
-    const name = t("session.pull", { n: i + 1 });
+    const name = t("session.pull", { n: a.number });
     return {
       top,
       name,

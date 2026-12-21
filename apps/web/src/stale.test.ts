@@ -8,29 +8,29 @@ test("a pull from an older analysis version always shows the banner with that ve
     v: 1,
   });
   expect(staleNotice(stale, { view: "pull", file: 0 })).toBeUndefined();
-  expect(staleNotice(stale, { view: "files" })).toBeUndefined();
+  expect(staleNotice(stale, { view: "home" })).toBeUndefined();
 });
 
-test("the overview names the version when everything shown is that old, and says mixed otherwise", () => {
-  expect(staleNotice([2, 2], { view: "session", file: undefined })).toEqual({
+test("the fights page names the version when everything shown is that old, and says mixed otherwise", () => {
+  expect(staleNotice([2, 2], { view: "fights", files: [0, 1] })).toEqual({
     kind: "banner",
     v: 2,
   });
   expect(
-    staleNotice([undefined, 2], { view: "session", file: undefined }),
+    staleNotice([undefined, 2], { view: "fights", files: [0, 1] }),
   ).toEqual({ kind: "mixed" });
-  expect(staleNotice([1, 2], { view: "session", file: undefined })).toEqual({
+  expect(staleNotice([1, 2], { view: "fights", files: [0, 1] })).toEqual({
     kind: "mixed",
   });
-  // One file of the overview: only that file counts.
-  expect(staleNotice([undefined, 2], { view: "session", file: 1 })).toEqual({
+  // Only the files shown count.
+  expect(staleNotice([undefined, 2], { view: "fights", files: [1] })).toEqual({
     kind: "banner",
     v: 2,
   });
   expect(
-    staleNotice([undefined, 2], { view: "session", file: 0 }),
+    staleNotice([undefined, 2], { view: "fights", files: [0] }),
   ).toBeUndefined();
   expect(
-    staleNotice([undefined, undefined], { view: "session", file: undefined }),
+    staleNotice([undefined, undefined], { view: "fights", files: [0, 1] }),
   ).toBeUndefined();
 });

@@ -14,6 +14,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { addFiles, type Entry, fileKey, type Kept } from "./entry";
+import FightsView from "./FightsView.vue";
 import { SHOW_NAMES, TIME_OF_DAY, useFormat } from "./format";
 import HomeView from "./HomeView.vue";
 import {
@@ -31,17 +32,29 @@ import { openShares, useMyShares } from "./my-shares";
 import { createNav, type Place, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
-import { type ActorReport, groupFiles, numberReport } from "./report";
+import {
+  type ActorReport,
+  type FileWindow,
+  groupFiles,
+  numberReport,
+} from "./report";
 import type { SliceScope } from "./report-slice";
-import SessionView from "./SessionView.vue";
+import { isRef, parseRoute, type Route, routePath, SAMPLE_REF } from "./route";
+import SettingsSheet from "./SettingsSheet.vue";
 import ShareDialog, {
   type ShareBlock,
   type ShareChoice,
   type ShareResult,
 } from "./ShareDialog.vue";
 import ShareHome, { type ViewerState } from "./ShareHome.vue";
-import { addSample, overviewFile, sampleFile } from "./sample";
-import { freshness, headOf, openSaved } from "./saved";
+import { addSample, sampleFile } from "./sample";
+import {
+  freshness,
+  headOf,
+  openSaved,
+  type SavedBody,
+  type SavedMeta,
+} from "./saved";
 import { entryOf, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
 import { deleteShare } from "./share-api";
@@ -55,6 +68,7 @@ import {
   shareLocation,
 } from "./share-flow";
 import { STALE, staleNotice } from "./stale";
+import { supportOf } from "./support";
 import TopBar from "./TopBar.vue";
 import {
   applyScheme,
@@ -65,22 +79,25 @@ import {
 } from "./theme";
 import { type FightTrend, listFights } from "./trends";
 import BrandMark from "./ui/BrandMark.vue";
-import ProgressRing from "./ui/ProgressRing.vue";
+import SendButton from "./ui/SendButton.vue";
+import StatusCard from "./ui/StatusCard.vue";
 import { APP_VERSION } from "./version";
 import { markLost, SILENCE_MS, watchdog } from "./worker-watch";
 
 const { t } = useI18n();
-const { remaining } = useFormat();
-type Fight = FightTrend<import("./report").FileWindow>;
+const { startDay } = useFormat();
+type Fight = FightTrend<FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
+const keyOf = (e: Entry) => fileKey(e.file);
 // Files dropped at the last pick because they were chosen before.
 const duplicates = ref(0);
 // Actor id to player number, carried from file to file so a player keeps one number.
 let players: [number, number][] = [];
 // The map of the latest partial report, which numbers it if reading stops before the file is done.
 let partialPlayers: [number, number][] = [];
-// The page shown: the file list, the overview of everything read, or one pull.
-const view = ref<"files" | "session" | "pull">("files");
+// The page shown: home, the fights of the files in scope, or one pull of them.
+const view = ref<Place["view"]>("home");
+const scope = shallowRef<readonly string[]>([]);
 const selected = ref<string>();
 // The member whose personal analysis is open; undefined shows the team overview.
 const person = ref<number>();
@@ -99,10 +116,7 @@ const nameOf = (player: number) => {
   return undefined;
 };
 const numbers = new WeakMap<Fight, ReadonlyMap<number, number>>();
-const labelIn = (fight: Fight | undefined) => (player: number) => {
-  const name = showNames.value ? nameOf(player) : undefined;
-  if (name) return name;
-  if (!fight) return t("player", { n: player });
+const membersOf = (fight: Fight) => {
   let map = numbers.get(fight);
   if (!map) {
     map = fightMemberNumbers(
@@ -111,7 +125,12 @@ const labelIn = (fight: Fight | undefined) => (player: number) => {
     );
     numbers.set(fight, map);
   }
-  return t("player", { n: map.get(player) ?? player });
+  return map;
+};
+const labelIn = (fight: Fight | undefined) => (player: number) => {
+  const name = showNames.value ? nameOf(player) : undefined;
+  if (name) return name;
+  return t("player", { n: (fight && membersOf(fight).get(player)) ?? player });
 };
 let worker: Worker | undefined;
 // A share link (/s/<id>#<key>) opens one shared report, read-only; every other address is the page for your own logs.
@@ -134,16 +153,21 @@ async function openLink() {
   }
   const { ok: _, ...share } = opened;
   viewer.value = { status: "ready", share };
-  entries.value = [shareEntry(share.payload)];
-  selectFirst();
+  const entry = shareEntry(share.payload);
+  entries.value = [entry];
+  scope.value = [keyOf(entry)];
+  const windows = groups.value.flatMap((g) => g.windows);
+  selected.value = (
+    windows.find((w) => w.status === "summary") ?? windows[0]
+  )?.key;
 }
-// A shared pull opens on its pull page, a shared file on its overview.
+// A shared pull opens on its pull page, a shared file on its fights.
 const viewShared = () => {
   const ready =
     viewer.value.status === "ready" ? viewer.value.share : undefined;
   if (ready?.payload.scope.kind === "window" && selected.value)
     select(selected.value);
-  else showReport();
+  else showFights();
 };
 // The shares made in this browser; a page opened from a share link neither makes nor lists them.
 const myShares = viewing
@@ -154,6 +178,7 @@ const myShares = viewing
       { deleteShare },
     );
 const shareDialog = ref<InstanceType<typeof ShareDialog>>();
+const settingsOpen = ref(false);
 // A new version is downloaded and waits; the bar offers to switch to it.
 const updateReady = ref(false);
 const updateSW = registerSW({
@@ -165,7 +190,7 @@ const updateSW = registerSW({
 const busy = computed(() =>
   entries.value.some((e) => e.state === "waiting" || e.state === "reading"),
 );
-// Bytes read over all chosen files, for the files button's ring.
+// Bytes read over all chosen files, for the reading bar.
 const progress = computed(() => {
   const total = entries.value.reduce((sum, e) => sum + e.file.size, 0);
   const read = entries.value.reduce(
@@ -175,7 +200,24 @@ const progress = computed(() => {
   );
   return total ? read / total : 0;
 });
-const groups = computed(() => groupFiles(entries.value.map((e) => e.report)));
+const inScope = computed(() => new Set(scope.value));
+// Positions in entries of the files shown.
+const scoped = computed(() =>
+  entries.value.flatMap((e, i) => (inScope.value.has(keyOf(e)) ? [i] : [])),
+);
+const scopeBusy = computed(() =>
+  scoped.value.some((i) => {
+    const s = entries.value[i]?.state;
+    return s === "waiting" || s === "reading";
+  }),
+);
+const groups = computed(() =>
+  groupFiles(
+    entries.value.map((e) =>
+      inScope.value.has(keyOf(e)) ? e.report : undefined,
+    ),
+  ),
+);
 const fights = computed(() =>
   listFights(
     groups.value,
@@ -184,7 +226,7 @@ const fights = computed(() =>
       : 1,
   ),
 );
-// Windows without damage data (towns, fields) have no page of their own; the overview counts them.
+// Windows without damage data (towns, fields) have no page of their own; the fights page counts them.
 const idle = computed(
   () =>
     groups.value.flatMap((g) => g.windows).filter((w) => w.status !== "summary")
@@ -198,46 +240,34 @@ const fight = computed(() =>
     f.pulls.some((p) => p.window.key === selected.value),
   ),
 );
-// The session overview narrowed to one file, from that file's button on the home page.
-const fileFilter = ref<number>();
 const label = computed(() => labelIn(fight.value));
-const fightName = (f: (typeof fights.value)[number]) =>
+const fightName = (f: Fight) =>
   [f.zone?.name || t("groups.unknownZone"), f.target]
     .filter(Boolean)
     .join(t("nameColon"));
+const supportIn = (file: number) => {
+  const e = entries.value[file];
+  return e?.header ? supportOf(e.header, e.region, e.version) : undefined;
+};
 // A file's analysis version when a saved report from an earlier version computed it.
 const staleOf = (file: number) => entries.value[file]?.stale;
 provide(STALE, staleOf);
-// What the page shows was computed by an older analysis version: the pull shown, or some pull in the overview.
+// What the page shows was computed by an older analysis version: the pull shown, or some pull of the fights shown.
 const staleShown = computed(() =>
   staleNotice(
     entries.value.map((e) => e.stale),
     view.value === "pull"
       ? { view: "pull", file: current.value?.file }
-      : view.value === "session"
-        ? { view: "session", file: fileFilter.value }
-        : { view: "files" },
+      : view.value === "fights"
+        ? { view: "fights", files: scoped.value }
+        : { view: "home" },
   ),
 );
 // On wide screens the bar stays at the top, so the warning sticks just below it.
 const barHeight = ref(0);
 let barObserver: ResizeObserver | undefined;
-const pullName = (p: NonNullable<typeof fight.value>["pulls"][number]) =>
-  [
-    t("session.pull", { n: p.number }),
-    staleOf(p.window.file) === undefined
-      ? ""
-      : t("stale.mark", { v: staleOf(p.window.file) }),
-    p.window.outcome === "clear"
-      ? t("groups.clear")
-      : p.window.outcome === "wipe"
-        ? t("groups.wipeAt", { hp: remaining(p.remaining) })
-        : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-// What the share button offers: the pull on screen, and the whole file it comes from, or on the overview each file
-// shown. Only a file read to the end can be shared.
+// What the share button offers: the pull on screen, and the whole file it comes from, or on the fights page each
+// file shown. Only a file read to the end can be shared.
 const finished = (file: number) => {
   const e = entries.value[file];
   return (e?.state === "done" && !e.partial && e.report) || undefined;
@@ -247,26 +277,31 @@ type Choice = ShareChoice & {
   scope: SliceScope;
   pullNumber?: number;
 };
+const shownFiles = computed(() =>
+  view.value === "pull" && current.value ? [current.value.file] : scoped.value,
+);
 // The logs in the share button's reach that it cannot offer, and why.
 const shareBlocked = computed(() => {
-  const w = current.value;
-  const only =
-    view.value === "pull" && w !== undefined ? w.file : fileFilter.value;
   const out: ShareBlock[] = [];
-  entries.value.forEach((e, i) => {
-    if (only !== undefined && only !== i) return;
+  for (const i of shownFiles.value) {
+    const e = entries.value[i];
+    if (!e) continue;
     if (e.state === "waiting" || e.state === "reading")
       out.push({ file: e.file.name, reason: "reading" });
     else if (e.state === "error" || e.partial)
       out.push({ file: e.file.name, reason: "incomplete" });
-  });
+  }
   return out;
 });
 const shareChoices = computed(() => {
   const out: Choice[] = [];
   const w = current.value;
-  const onPull = view.value === "pull" && w !== undefined;
-  if (onPull && w.status === "summary" && finished(w.file) && fight.value) {
+  if (
+    view.value === "pull" &&
+    w?.status === "summary" &&
+    finished(w.file) &&
+    fight.value
+  ) {
     const n = fight.value.pulls.find((p) => p.window.key === w.key)?.number;
     out.push({
       id: "pull",
@@ -279,10 +314,10 @@ const shareChoices = computed(() => {
       ...(n === undefined ? {} : { pullNumber: n }),
     });
   }
-  entries.value.forEach((e, i) => {
-    const only = onPull ? w.file : fileFilter.value;
-    if (only !== undefined && only !== i) return;
-    if (!finished(i)?.windows.some((x) => x.status === "summary")) return;
+  for (const i of shownFiles.value) {
+    const e = entries.value[i];
+    if (!e || !finished(i)?.windows.some((x) => x.status === "summary"))
+      continue;
     out.push({
       id: `file-${i}`,
       kind: "file",
@@ -290,7 +325,7 @@ const shareChoices = computed(() => {
       file: i,
       scope: { kind: "file" },
     });
-  });
+  }
   return out;
 });
 async function makeShare(
@@ -322,29 +357,23 @@ async function makeShare(
 }
 const removeShare = (id: string) =>
   myShares ? myShares.remove(id) : Promise.resolve("storage" as const);
-// Choosing a fight opens its latest pull.
-const fightKey = computed({
-  get: () => fight.value?.pulls[0]?.window.key,
-  set: (key) => {
-    const chosen = fights.value.find((f) => f.pulls[0]?.window.key === key);
-    const last = chosen?.pulls.at(-1);
-    if (last) select(last.window.key);
-  },
-});
 const select = (key: string) => {
   selected.value = key;
   view.value = "pull";
   scrollTo({ top: 0 });
 };
-const showReport = (file?: number) => {
-  fileFilter.value = file;
-  view.value = "session";
-  scrollTo({ top: 0 });
-};
-const home = () => {
-  view.value = "files";
+const showFights = (keys?: readonly string[]) => {
+  if (keys) scope.value = keys;
+  view.value = "fights";
   person.value = undefined;
   death.value = undefined;
+  scrollTo({ top: 0 });
+};
+const goHome = () => {
+  view.value = "home";
+  person.value = undefined;
+  death.value = undefined;
+  routeProblem.value = undefined;
   scrollTo({ top: 0 });
 };
 
@@ -361,17 +390,17 @@ const saved = useSaved((closed, blocked) =>
     blocked,
   ),
 );
-// Why the last saved report could not be opened, shown beside the saved list.
+// Why the last saved report could not be opened, shown on the home page.
 const savedProblem = ref<"failed">();
-// Found by file, not position: Clear or Stop may change the list while a save runs.
+// Found by file, not position: Stop may change the list while a save runs.
 const markKept = (key: string, kept: Kept | undefined) => {
-  const index = entries.value.findIndex((e) => fileKey(e.file) === key);
+  const index = entries.value.findIndex((e) => keyOf(e) === key);
   if (index >= 0) patch(index, { kept });
 };
 async function keep(index: number, actors: ActorReport | undefined) {
   const entry = entries.value[index];
   if (!entry?.report || !actors || !(entry.file instanceof Blob)) return;
-  const key = fileKey(entry.file);
+  const key = keyOf(entry);
   patch(index, { kept: "saving" });
   markKept(key, await saved.keep(entry, actors, headOf(entry.file)));
 }
@@ -380,55 +409,86 @@ const change = (index: number, change: Partial<Entry>) => {
   patch(index, change);
   const entry = entries.value[index];
   if (entry?.kept === "saved")
-    void saved.update(fileKey(entry.file), {
+    void saved.update(keyOf(entry), {
       region: entry.region,
       version: entry.version,
     });
+};
+// A saved report's region or version, and the open file it came from.
+const changeSaved = (
+  id: string,
+  change: { region?: string; version?: string },
+) => {
+  const meta = saved.list.value.find((m) => m.id === id);
+  if (!meta) return;
+  const next = { region: meta.region, version: meta.version, ...change };
+  void saved.update(id, next);
+  const index = entries.value.findIndex((e) => keyOf(e) === id);
+  if (index >= 0) patch(index, next);
 };
 // A report deleted here or in another tab is no longer marked as saved on the file list, and a problem
 // opening one no longer applies.
 watch(saved.list, (list) => {
   savedProblem.value = undefined;
   const ids = new Set(list.map((m) => m.id));
-  if (
-    entries.value.some((e) => e.kept === "saved" && !ids.has(fileKey(e.file)))
-  )
+  if (entries.value.some((e) => e.kept === "saved" && !ids.has(keyOf(e))))
     entries.value = entries.value.map((e) =>
-      e.kept === "saved" && !ids.has(fileKey(e.file))
+      e.kept === "saved" && !ids.has(keyOf(e))
         ? Object.freeze({ ...e, kept: undefined })
         : e,
     );
 });
-// Opens a saved report after the open files, numbered as if its log were read next. A report from an earlier
-// analysis version opens with a warning; one from a newer version, or in a shape this page does not know, does not.
-async function openKept(id: string) {
-  savedProblem.value = undefined;
-  const meta = saved.list.value.find((m) => m.id === id);
-  const fresh = meta && freshness(meta);
-  if (!meta || busy.value || (fresh !== "current" && fresh !== "older")) return;
-  if (entries.value.some((e) => fileKey(e.file) === id)) {
-    duplicates.value = 1;
-    return;
-  }
-  const body = await saved.load(id);
-  if (!body || typeof body === "string") {
-    savedProblem.value = "failed";
-    return;
-  }
-  // Reading may have started while the report loaded; its player numbers are then not final.
-  if (busy.value) return;
+// Resolves once ready() holds.
+const until = (ready: () => boolean) =>
+  new Promise<void>((resolve) => {
+    if (ready()) return resolve();
+    const stop = watch(ready, (ok) => {
+      if (!ok) return;
+      stop();
+      resolve();
+    });
+  });
+// Adds a saved report after the open files, numbered as if its log were read next; while files are being read it
+// waits, because their player numbers are not final yet.
+async function openKept(meta: SavedMeta): Promise<boolean> {
+  const open = () => entries.value.some((e) => keyOf(e) === meta.id);
+  if (open()) return true;
+  await until(() => !busy.value);
+  const body = await saved.load(meta.id);
+  if (!body || typeof body === "string") return false;
+  await until(() => !busy.value);
+  if (open()) return true;
   const map = new Map(players);
   let report: ReturnType<typeof numberReport>;
   try {
     report = numberReport(body.actors, map);
   } catch {
+    return false;
+  }
+  players = [...map];
+  entries.value = [...entries.value, entryOf(meta, report)];
+  return true;
+}
+// The files a page opens, by key: open ones as they are, saved ones loaded. A report from an earlier analysis
+// version opens with a warning; one from a newer version, or in a shape this page does not know, does not.
+async function load(keys: readonly string[]): Promise<boolean> {
+  for (const key of keys) {
+    if (entries.value.some((e) => keyOf(e) === key)) continue;
+    const meta = saved.list.value.find((m) => m.id === key);
+    const fresh = meta && freshness(meta);
+    if (!meta || (fresh !== "current" && fresh !== "older")) return false;
+    if (!(await openKept(meta))) return false;
+  }
+  return true;
+}
+async function show(keys: readonly string[]) {
+  savedProblem.value = undefined;
+  if (!(await load(keys))) {
     savedProblem.value = "failed";
     return;
   }
-  players = [...map];
   duplicates.value = 0;
-  entries.value = [...entries.value, entryOf(meta, report)];
-  selectFirst();
+  showFights(keys);
 }
 let dog: ReturnType<typeof watchdog> | undefined;
 function stop() {
@@ -473,7 +533,7 @@ function pump() {
     if (data.type === "partial") {
       partialPlayers = data.players;
       patch(index, { header: data.header, report: data.report, partial: true });
-      return selectFirst();
+      return;
     }
     if (data.type === "error") {
       players = data.players;
@@ -491,11 +551,8 @@ function pump() {
         report: data.report,
         partial: false,
       });
-      // The sample is made-up data: it opens on its overview and is not saved.
-      if (entries.value[index]?.sample)
-        showReport(overviewFile(entries.value, index));
-      else void keep(index, data.actors);
-      selectFirst();
+      // The sample is made-up data and is not saved.
+      if (!entries.value[index]?.sample) void keep(index, data.actors);
     }
     const next = batch[data.file + 1];
     if (next !== undefined) return patch(next, { state: "reading" });
@@ -509,34 +566,26 @@ function pump() {
   };
   own.postMessage(request);
 }
-// Opens the first window with a summary, or the first window, when none is open yet.
-function selectFirst() {
-  if (selected.value !== undefined) return;
-  const windows = groupFiles(entries.value.map((e) => e.report)).flatMap(
-    (g) => g.windows,
-  );
-  selected.value = (
-    windows.find((w) => w.status === "summary") ?? windows[0]
-  )?.key;
-}
 function open(list: FileList | null | undefined) {
   const next = addFiles(entries.value, [...(list ?? [])]);
   duplicates.value = next.duplicates;
   entries.value = next.entries;
+  const picked = new Set([...(list ?? [])].map(fileKey));
+  hidden.value = new Set([...hidden.value].filter((k) => !picked.has(k)));
   pump();
 }
-// The sample is read like a chosen log; when it is on the list already, its overview opens.
-async function openSample() {
-  const at = entries.value.findIndex((e) => e.sample);
-  if (at >= 0) {
-    if (entries.value[at]?.state === "done")
-      showReport(overviewFile(entries.value, at));
-    return;
-  }
+// The sample is read like a chosen log, once per visit.
+async function sampleKey() {
+  const at = entries.value.find((e) => e.sample);
+  if (at) return keyOf(at);
   const file = await sampleFile();
-  duplicates.value = 0;
   entries.value = addSample(entries.value, file);
   pump();
+  return fileKey(file);
+}
+async function openSample() {
+  duplicates.value = 0;
+  showFights([await sampleKey()]);
 }
 // Stops reading; files already read stay, and so do the windows already shown of the file being read.
 function cancel() {
@@ -552,18 +601,30 @@ function cancel() {
         : [],
   );
 }
-function clear() {
-  stop();
-  savedProblem.value = undefined;
-  entries.value = [];
-  duplicates.value = 0;
-  players = [];
-  partialPlayers = [];
-  selected.value = undefined;
-  person.value = undefined;
-  death.value = undefined;
-  fileFilter.value = undefined;
-  view.value = "files";
+// Unsaved files taken off the home list; they stay open for pages that show them.
+const hidden = shallowRef<ReadonlySet<string>>(new Set());
+const dismiss = (key: string) => {
+  hidden.value = new Set([...hidden.value, key]);
+};
+// The report deleted last, kept in memory for ten seconds so it can be put back.
+const deleted = shallowRef<{
+  title: string;
+  restore: { meta: SavedMeta; body: SavedBody } | undefined;
+}>();
+async function deleteSaved(id: string, title: string) {
+  const meta = saved.list.value.find((m) => m.id === id);
+  const body = await saved.load(id);
+  if (!(await saved.remove(id))) return;
+  deleted.value = {
+    title,
+    restore:
+      meta && body && typeof body !== "string" ? { meta, body } : undefined,
+  };
+}
+async function undo() {
+  const restore = deleted.value?.restore;
+  deleted.value = undefined;
+  if (restore) await saved.put(restore.meta, restore.body);
 }
 // The whole page accepts a dropped file; the button covers keyboard and touch.
 const drop = (event: DragEvent) => {
@@ -602,39 +663,194 @@ watch(scheme, (value) => {
   );
   if (meta) applyScheme(value, meta, document.documentElement, localStore);
 });
-// Back and Forward move between the places of this page.
-const place = computed<Place>(() =>
-  view.value === "pull"
+
+// The address of the page shown (route.ts). Opening one waits for its reports; meanwhile the page records nothing
+// and keeps the address it was opened with.
+const start = viewing ? undefined : parseRoute(location.pathname);
+const resolving = ref(start?.kind === "log");
+// Why an address does not open here: no saved report has its ref, or a newer Mneme saved it.
+const routeProblem = ref<"missing" | "newer">();
+const refOf = (key: string) => {
+  if (entries.value.find((e) => keyOf(e) === key)?.sample) return SAMPLE_REF;
+  const ref = saved.list.value.find((m) => m.id === key)?.ref;
+  return ref && isRef(ref) ? ref : undefined;
+};
+// The scope's refs, or undefined while one of its files has none (unsaved): those pages stay at "/".
+const refs = computed(() => {
+  const all = scope.value.map(refOf);
+  return all.length && all.every((r) => r !== undefined) ? all : undefined;
+});
+const routeOf = (level: "fights" | "pull" | "person"): Route | undefined => {
+  if (!refs.value) return undefined;
+  const at: Route = { kind: "log", refs: refs.value };
+  const f = fight.value;
+  const pull = f?.pulls.find((p) => p.window.key === selected.value);
+  if (level === "fights" || !f || !pull) return at;
+  return {
+    ...at,
+    fight: fights.value.indexOf(f) + 1,
+    pull: pull.number,
+    member:
+      level === "person" && person.value !== undefined
+        ? membersOf(f).get(person.value)
+        : undefined,
+  };
+};
+const hrefOf = (level: "fights" | "pull" | "person") => {
+  const route = routeOf(level);
+  return route ? routePath(route) : "/";
+};
+// An address that found nothing stays in the address bar, so a reload tries it again.
+const urlOf = (p: Place) =>
+  viewing || resolving.value || routeProblem.value
+    ? undefined
+    : p.view === "home"
+      ? "/"
+      : hrefOf(
+          p.view === "fights"
+            ? "fights"
+            : p.person === undefined
+              ? "pull"
+              : "person",
+        );
+const place = computed<Place>(() => {
+  const keys = scope.value.join("\n");
+  return view.value === "pull"
     ? {
         view: "pull",
+        scope: keys,
         selected: selected.value,
         person: person.value,
         death: death.value,
       }
-    : view.value === "session"
-      ? { view: "session", file: fileFilter.value }
-      : { view: "files" },
-);
-const nav = createNav(history, () => place.value);
+    : view.value === "fights"
+      ? { view: "fights", scope: keys }
+      : { view: "home" };
+});
+const nav = createNav(history, () => place.value, urlOf);
 // Scroll and focus are read before the change renders (pre flush), so they belong to the place left.
-watch(place, () =>
-  nav.record(Math.round(scrollY), document.activeElement?.id || undefined),
+watch(place, () => {
+  if (!resolving.value)
+    nav.record(Math.round(scrollY), document.activeElement?.id || undefined);
+});
+// A place whose address changed while it was shown (its report got saved) writes the new one.
+let addressed = place.value;
+watch(
+  () => [place.value, urlOf(place.value)] as const,
+  ([p, url]) => {
+    const same = p === addressed;
+    addressed = p;
+    if (same && url !== undefined && url !== location.pathname) nav.sync();
+  },
 );
-const exists = (key: string | undefined) =>
-  key !== undefined &&
-  groups.value.some((g) => g.windows.some((w) => w.key === key));
+async function openRoute(route: Route | undefined) {
+  resolving.value = true;
+  routeProblem.value = undefined;
+  person.value = undefined;
+  death.value = undefined;
+  try {
+    if (route?.kind !== "log") {
+      view.value = "home";
+      return;
+    }
+    view.value = "fights";
+    scope.value = [];
+    await saved.ready;
+    const keys: string[] = [];
+    for (const ref of route.refs) {
+      if (ref === SAMPLE_REF) {
+        keys.push(await sampleKey());
+        continue;
+      }
+      const meta = saved.list.value.find((m) => m.ref === ref);
+      if (meta && freshness(meta) === "newer") {
+        routeProblem.value = "newer";
+        return;
+      }
+      if (!meta || !(await load([meta.id]))) {
+        routeProblem.value = "missing";
+        return;
+      }
+      keys.push(meta.id);
+    }
+    scope.value = keys;
+    if (route.fight === undefined) return;
+    await until(() => !scopeBusy.value);
+    const f = fights.value[route.fight - 1];
+    const pull = f?.pulls.find((p) => p.number === route.pull);
+    if (!f || !pull) return;
+    selected.value = pull.window.key;
+    view.value = "pull";
+    if (route.member !== undefined)
+      person.value = [...membersOf(f)].find(([, n]) => n === route.member)?.[0];
+  } finally {
+    await nextTick();
+    resolving.value = false;
+    addressed = place.value;
+    nav.sync();
+  }
+}
+// The path bar: the logs shown, the fight and pull, the member.
+const scopeTitle = computed(() => {
+  const starts = fights.value.flatMap((f) =>
+    f.pulls.map((p) => p.window.startMs),
+  );
+  if (starts.length === 0) return t("fights.title");
+  const from = startDay(Math.min(...starts));
+  const to = startDay(Math.max(...starts));
+  const days = from === to ? from : t("session.range", { from, to });
+  return scope.value.length > 1
+    ? t("fights.logs", { days, n: scope.value.length }, scope.value.length)
+    : days;
+});
+const crumbs = computed(() => {
+  if (view.value === "home" || routeProblem.value) return [];
+  const out = [{ label: scopeTitle.value, href: hrefOf("fights") }];
+  const f = fight.value;
+  const pull = f?.pulls.find((p) => p.window.key === selected.value);
+  if (view.value !== "pull" || !f || !pull) return out;
+  out.push({
+    label: `${fightName(f)} ${t("session.pull", { n: pull.number })}`,
+    href: hrefOf("pull"),
+  });
+  if (person.value !== undefined)
+    out.push({ label: label.value(person.value), href: hrefOf("person") });
+  return out;
+});
+const go = (index: number) => {
+  if (index === 0) showFights();
+  else {
+    person.value = undefined;
+    death.value = undefined;
+  }
+};
+const restorable = (p: Place) =>
+  p.view === "home" ||
+  ((p.scope ?? "")
+    .split("\n")
+    .every((k) => entries.value.some((e) => keyOf(e) === k)) &&
+    (p.view !== "pull" ||
+      groupFiles(
+        entries.value.map((e) =>
+          (p.scope ?? "").split("\n").includes(keyOf(e)) ? e.report : undefined,
+        ),
+      ).some((g) => g.windows.some((w) => w.key === p.selected))));
 const onPop = async (event: PopStateEvent) => {
   const entry = nav.restore(event.state);
-  if (!entry) return;
+  if (!entry || !restorable(entry.place)) {
+    if (!viewing) await openRoute(parseRoute(location.pathname));
+    return;
+  }
   const p = entry.place;
-  // A window from before Clear or a reload is gone; the file list stands in for it.
-  const shown =
-    p.view === "pull" && !exists(p.selected) ? { view: "files" as const } : p;
-  view.value = shown.view;
-  if (shown.view === "pull") selected.value = shown.selected;
-  if (shown.view === "session") fileFilter.value = shown.file;
-  person.value = shown.person;
-  death.value = shown.death;
+  routeProblem.value = undefined;
+  view.value = p.view;
+  if (p.view !== "home") {
+    const keys = (p.scope ?? "").split("\n");
+    if (keys.join("\n") !== scope.value.join("\n")) scope.value = keys;
+  }
+  if (p.view === "pull") selected.value = p.selected;
+  person.value = p.person;
+  death.value = p.death;
   await nextTick();
   if (!samePlace(place.value, p)) nav.sync();
   await nextTick();
@@ -646,6 +862,7 @@ const onPop = async (event: PopStateEvent) => {
 };
 let releaseAnchor = () => {};
 if (viewing) void openLink();
+else if (start?.kind === "log") void openRoute(start);
 onMounted(() => {
   releaseAnchor = keepAnchorOnResize();
   const bar = document.querySelector<HTMLElement>("header.bar");
@@ -675,98 +892,50 @@ onBeforeUnmount(() => {
   removeEventListener("drop", drop);
   removeEventListener("storage", onStorage);
   removeEventListener("languagechange", onLanguages);
-
   darkQuery.removeEventListener("change", onSystem);
 });
 </script>
 
 <template>
   <TopBar
-    v-model:scheme="scheme"
-    v-model:language="language"
     v-model:show-names="showNames"
-    :browser-locale="browserLocale"
-    :system-dark="systemDark"
-    :home="view !== 'files'"
-    @home="home"
+    :crumbs="crumbs"
+    :names="view !== 'home' && !routeProblem"
+    @home="viewing ? (view = 'home') : goHome()"
+    @go="go"
+    @settings="settingsOpen = true"
   >
-    <nav
-      v-if="view === 'pull' && fight"
-      class="context"
-      :aria-label="t('nav.label')"
-    >
-      <select v-model="fightKey" :aria-label="t('nav.fight')">
-        <option
-          v-for="f in fights"
-          :key="f.pulls[0]?.window.key"
-          :value="f.pulls[0]?.window.key"
-        >
-          {{ fightName(f) }}
-        </option>
-      </select>
-      <span class="sep" aria-hidden="true">/</span>
-      <select
-        :value="selected"
-        :aria-label="t('nav.pull')"
-        @change="select(($event.target as HTMLSelectElement).value)"
-      >
-        <option
-          v-for="p in fight.pulls"
-          :key="p.window.key"
-          :value="p.window.key"
-        >
-          {{ pullName(p) }}
-        </option>
-      </select>
-      <template v-if="person !== undefined && current">
-        <span class="sep" aria-hidden="true">/</span>
-        <select v-model="person" :aria-label="t('nav.player')">
-          <option v-for="r in current.rows" :key="r.player" :value="r.player">
-            {{ label(r.player) }}
-          </option>
-        </select>
-      </template>
-    </nav>
     <template #end>
-      <button
+      <SendButton
         v-if="
           !viewing &&
-          view !== 'files' &&
+          view !== 'home' &&
           (shareChoices.length > 0 || shareBlocked.length > 0)
         "
-        type="button"
-        class="btn small"
+        :label="t('share.button')"
         @click="shareDialog?.open()"
-      >
-        {{ t("share.button") }}
-      </button>
+      />
       <button
-        v-if="viewing && view !== 'files'"
+        v-if="viewing && view !== 'home'"
         type="button"
         class="btn small"
-        @click="home"
+        @click="view = 'home'"
       >
         {{ t("viewer.about") }}
       </button>
-      <button
-        v-else-if="entries.length > 0 && view !== 'files'"
-        type="button"
-        class="btn small"
-        @click="home"
-      >
-        <ProgressRing
-          v-if="busy"
-          :value="progress"
-          :label="t('nav.reading')"
-          size="s"
-        />
-        {{ t("nav.files") }}
-        <span v-if="busy" class="muted">{{
-          t("nav.readingShare", { p: Math.floor(progress * 100) })
-        }}</span>
-      </button>
     </template>
   </TopBar>
+  <div v-if="busy && view !== 'home'" class="reading" role="status">
+    <span class="track" aria-hidden="true"
+      ><span :style="{ width: `${progress * 100}%` }"></span></span
+    >
+    <p>
+      {{ t("fights.reading", { p: Math.floor(progress * 100) }) }}
+      <button type="button" class="btn" @click="cancel">
+        {{ t("files.stop") }}
+      </button>
+    </p>
+  </div>
   <div v-if="updateReady" class="update" role="status">
     {{ t("update.ready") }}
     <button type="button" class="btn small primary" @click="updateSW(true)">
@@ -793,30 +962,34 @@ onBeforeUnmount(() => {
   </p>
   <main :class="view" tabindex="-1">
     <ShareHome
-      v-if="viewing && (view === 'files' || fights.length === 0)"
+      v-if="viewing && (view === 'home' || fights.length === 0)"
       :state="viewer"
       :link="linkOpened"
       @view="viewShared"
       @retry="openLink"
     />
     <HomeView
-      v-else-if="view === 'files' || fights.length === 0"
+      v-else-if="view === 'home'"
       :entries="entries"
-      :busy="busy"
+      :hidden="hidden"
       :duplicates="duplicates"
-      :windows="fights.length"
       :saved="saved.list.value"
       :saved-status="saved.status.value"
       :saved-problem="savedProblem"
+      :share-count="myShares?.list.value.length ?? 0"
+      :deleted="
+        deleted && { title: deleted.title, undo: deleted.restore !== undefined }
+      "
       @open="open"
-      @patch="change"
-      @open-saved="openKept"
-      @delete-saved="saved.remove"
-      @delete-all-saved="saved.clear"
-      @cancel="cancel"
-      @clear="clear"
-      @report="showReport"
       @sample="openSample"
+      @show="show"
+      @stop="cancel"
+      @dismiss="dismiss"
+      @patch="change"
+      @patch-saved="changeSaved"
+      @delete-saved="deleteSaved"
+      @undo="undo"
+      @forget="deleted = undefined"
     >
       <template v-if="myShares" #shares>
         <MyShares
@@ -828,15 +1001,47 @@ onBeforeUnmount(() => {
         />
       </template>
     </HomeView>
-    <SessionView
-      v-else-if="view === 'session'"
-      v-model:file="fileFilter"
-      :fights="fights"
-      :files="entries.map((e) => e.file.name)"
-      :idle="idle"
-      :label-in="labelIn"
-      @select="select"
-    />
+    <StatusCard
+      v-else-if="routeProblem"
+      :tone="routeProblem === 'newer' ? 'info' : 'bad'"
+      :title="t(`route.${routeProblem}`)"
+      :body="t(`route.${routeProblem}Body`)"
+    >
+      <button
+        v-if="routeProblem === 'newer'"
+        type="button"
+        class="btn primary"
+        @click="updateSW(true)"
+      >
+        {{ t("update.reload") }}
+      </button>
+      <button type="button" class="btn" @click="goHome">
+        {{ t("route.home") }}
+      </button>
+    </StatusCard>
+    <p v-else-if="resolving" class="note" role="status">
+      {{ t("route.opening") }}
+    </p>
+    <template v-else-if="view === 'fights'">
+      <StatusCard
+        v-if="fights.length === 0 && !scopeBusy"
+        tone="hold"
+        :title="t('files.noWindows')"
+        :body="t('route.noFightsBody')"
+      >
+        <button type="button" class="btn" @click="goHome">
+          {{ t("route.home") }}
+        </button>
+      </StatusCard>
+      <FightsView
+        v-else
+        :fights="fights"
+        :title="scopeTitle"
+        :idle="idle"
+        :support="supportIn"
+        @select="select"
+      />
+    </template>
     <template v-else-if="current">
       <PullView
         v-if="current.status === 'summary'"
@@ -847,7 +1052,7 @@ onBeforeUnmount(() => {
         :fights="fights"
         :label="label"
         @select="select"
-        @overview="view = 'session'"
+        @overview="showFights()"
       />
       <p v-else-if="current.status === 'no-skill-data'" class="note">
         {{ t("noSkillData") }}
@@ -863,7 +1068,29 @@ onBeforeUnmount(() => {
     :share="makeShare"
     :remove="removeShare"
   />
+  <SettingsSheet
+    v-model:language="language"
+    v-model:scheme="scheme"
+    :open="settingsOpen"
+    :browser-locale="browserLocale"
+    :system-dark="systemDark"
+    :data="
+      myShares
+        ? {
+            reports: saved.list.value.length,
+            shares: myShares.list.value.length,
+          }
+        : undefined
+    "
+    @close="settingsOpen = false"
+    @clear="saved.clear"
+  />
   <footer class="foot">
+    <p v-if="view === 'home' && !viewing" class="links">
+      <a href="#method">{{ t("home.method") }}</a>
+      <a href="#support">{{ t("home.support") }}</a>
+      <a href="#privacy">{{ t("home.privacy") }}</a>
+    </p>
     <p class="line">
       <BrandMark />
       <span>{{ t("footer.privacy") }}</span>
@@ -900,32 +1127,37 @@ main {
 main.pull {
   max-width: 1440px;
 }
-main.files {
+main.home {
   max-width: 1040px;
-  padding-top: 0;
 }
-.context {
+/* Reading goes on while the fights already read can be opened. */
+.reading {
+  background: var(--panel);
+  border-bottom: 1px solid var(--hair);
+}
+.reading .track {
+  display: block;
+  height: 4px;
+  background: var(--hair);
+}
+.reading .track span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.reading p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  min-width: 0;
+  justify-content: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: var(--fs-body);
 }
-.context select {
-  max-width: 16em;
-  min-height: 36px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  background: none;
-  font-size: 14px;
-  font-weight: 600;
-}
-.context select:hover {
-  border-color: var(--line);
-  background: var(--raise);
-}
-.sep {
-  color: var(--line);
+.reading .btn {
+  min-height: var(--hit);
 }
 /* Stays in view while scrolling: below the bar where the bar stays, at the top where the bar scrolls away. */
 .stale {
@@ -985,5 +1217,17 @@ main.files {
 }
 .legal {
   opacity: 0.8;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: var(--fs-body);
+}
+.foot .links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  color: var(--accent);
 }
 </style>

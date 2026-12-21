@@ -15,8 +15,17 @@
     "parch": "羊皮紙",
     "language": "語言",
     "auto": "跟隨瀏覽器（目前{name}）",
-    "names": "角色名稱",
-    "open": "設定"
+    "names": "顯示名字",
+    "open": "設定",
+    "close": "關閉設定",
+    "data": "這台裝置上的資料",
+    "reports": "{n} 份報表",
+    "tokens": "{n} 個分享的刪除憑證",
+    "here": "都只在這個瀏覽器",
+    "size": "約 {mb} MB，都只在這個瀏覽器",
+    "clear": "清除全部…",
+    "clearAll": "全部清除",
+    "confirm": "清除這台裝置上的全部報表？{n} 份報表都會刪掉，沒辦法復原。已經分享出去的連結不受影響。"
   },
   "update": {
     "ready": "有新版本可用。",
@@ -61,14 +70,10 @@
   },
   "file": {
     "waiting": "等待讀取",
-    "reading": "讀取中 {p}%・已找到 {n} 場戰鬥",
     "error": "無法讀取：{reason}",
     "lost": "瀏覽器中斷了讀取（可能記憶體不足），這個檔案已顯示的戰鬥保留。請減少一次選取的檔案後再繼續",
     "memory": "記憶體不足，無法讀完這個檔案，已顯示的戰鬥保留。請減少一次選取的檔案後再繼續",
     "notAct": "不是 ACT Network 紀錄，已略過",
-    "stopped": "已停止・{n} 場戰鬥",
-    "noPlugin": "ACT 紀錄（找不到外掛版本行）",
-    "plugin": "ACT 外掛 {version}",
     "fights": "{n} 場戰鬥"
   },
   "revive": {
@@ -199,48 +204,23 @@
     "hot": "持續回復"
   },
   "files": {
-    "heading": "戰鬥紀錄",
-    "add": "新增紀錄",
     "choose": "選擇檔案",
     "sample": "看範例報表",
     "sampleNote": "範例來自一份虛構的紀錄，和你自己的紀錄一樣在這個瀏覽器裡讀取。",
-    "file": "戰鬥紀錄",
-    "state": "狀態",
     "region": "地區",
     "version": "版本",
     "support": "驗證",
     "regionOf": "{file} 的地區",
     "versionOf": "{file} 的遊戲版本",
     "stop": "停止讀取",
-    "clear": "清除全部",
     "duplicates": "略過 {n} 個已經加入的檔案（名稱、大小與修改時間都相同）。",
     "noWindows": "這些紀錄裡沒有找到戰鬥場次。",
-    "drop": "把 ACT 的 Network 紀錄拖到這裡",
-    "lock": "只在這台電腦讀取・可一次選多個 .log",
-    "open": "查看報表",
-    "progressOf": "{file} 的讀取進度",
-    "view": "查看",
-    "viewOf": "查看 {file}",
-    "actions": "動作",
-    "pickVersion": "選擇",
-    "otherVersion": "其他",
-    "supportOf": "{file}：{state}",
-    "supportNote": "地區取自 ACT 外掛設定，可能和實際伺服器不同，可以手動更正。紀錄裡沒有遊戲版本，請自行選擇。更正會和這個檔案保存的報表一起存下；沒有保存時，只在這次瀏覽有效。"
+    "otherVersion": "其他"
   },
   "groups": {
     "unknownZone": "未知地區",
     "clear": "通關",
-    "wipeAt": "滅團 {hp}",
     "wipe": "滅團"
-  },
-  "trend": {
-    "pull": "輪次",
-    "start": "開始",
-    "duration": "時長",
-    "result": "結果",
-    "dps": "團隊 DPS",
-    "deaths": "死亡",
-    "left": "剩 {hp}"
   },
   "person": {
     "synced": "同步 {level} 級",
@@ -489,38 +469,18 @@
   },
   "nav": {
     "label": "目前位置",
-    "home": "回到總覽",
-    "fight": "戰鬥",
+    "home": "Mneme 首頁",
     "pull": "嘗試",
-    "player": "成員",
-    "files": "全部戰鬥紀錄",
-    "reading": "讀取進度",
-    "readingShare": "讀取中 {p}%"
+    "player": "成員"
   },
   "session": {
     "range": "{from} – {to}",
-    "fights": "戰鬥",
-    "pulls": "嘗試",
-    "clears": "通關",
-    "time": "戰鬥時間",
     "pullCount": "{n} 次",
-    "cleared": "第 {n} 次通關",
     "where": "滅在哪裡",
     "phase": "P{n}",
-    "progress": "各次進度",
-    "progressTip": "「各次進度」怎麼看",
-    "progressText": "柱子越高，這次打掉的 Boss HP 越多；綠色是通關。點柱子可以打開那一次。",
-    "openPull": "打開第 {n} 次（{result}）",
     "pull": "第 {n} 次",
-    "firstIssue": "第一個問題",
-    "firstDeath": "{at} {player} 死亡",
     "others": "其他戰鬥",
-    "idle": "另有 {n} 段沒有傷害資料（例如城鎮或野外），不列出。",
-    "allFiles": "看全部紀錄",
-    "fileOnly": "只看 {file}",
-    "bestWipe": "最佳滅團 {hp}",
-    "firstBare": "{at} 全團傷害沒減傷",
-    "showAll": "顯示全部 {n} 次"
+    "idle": "另有 {n} 段沒有傷害資料（例如城鎮或野外），不列出。"
   },
   "pull": {
     "rail": "同一戰鬥的各次嘗試",
@@ -561,7 +521,6 @@
     "toRecap": "看死前經過"
   },
   "home": {
-    "features": "能看到什麼",
     "support": "支援範圍",
     "plugin": "ACT 外掛",
     "samples": "樣本",
@@ -571,33 +530,36 @@
     "otherRegions": "其他地區",
     "otherVersions": "其他版本",
     "supportNote": "未驗證的組合仍可分析，但技能冷卻、充能與分類取自最新的國際版資料，結果可能不準。",
-    "method": "數字怎麼算"
-  },
-  "feature": {
-    "group": {
-      "title": "依戰鬥整理",
-      "text": "多份紀錄一起讀，依 Boss 排好每次嘗試，標出通關、滅團與剩餘 HP。"
-    },
-    "key": {
-      "title": "先看重點",
-      "text": "每次嘗試先列出第一次死亡、沒減傷的全團傷害、錯過的爆發和 GCD 空轉。"
-    },
-    "timeline": {
-      "title": "共用時間軸",
-      "text": "DPS、Boss HP、敵方詠唱、團隊增益與死亡在同一條時間軸上，拖曳選取區間即可重算。"
-    },
-    "death": {
-      "title": "死前經過",
-      "text": "死亡前 15 秒的傷害、治療、HP 與身上狀態，並標出致命一擊。"
-    },
-    "person": {
-      "title": "個人循環",
-      "text": "GCD 空轉、插入能力技、爆發對齊、量譜溢出與冷卻閒置，每項都能跳回當下。"
-    },
-    "local": {
-      "title": "隱私與離線",
-      "text": "紀錄檔不會離開這個瀏覽器，報表會留在這裡，直到你刪除。不需要帳號，開過一次就能離線使用。按下「分享」才會送出一份加密的報表。"
-    }
+    "method": "數字怎麼算",
+    "drop": "放進 ACT 的 Network 紀錄",
+    "where": "在 ACT 的 FFXIVLogs 資料夾裡，檔名是 Network_….log。也可以直接把檔案拖進這個框。",
+    "lock": "只在這台裝置讀取・可以一次放多個",
+    "lists": "這台裝置上的紀錄與分享",
+    "logs": "紀錄",
+    "pick": "選幾份一起看",
+    "pickOf": "勾選 {title}",
+    "showPicked": "一起看勾選的 {n} 份 ›",
+    "reading": "{p}%・讀到的可以先看",
+    "stopped": "已停止・讀到的照常能看",
+    "pulls": "{n} 次",
+    "clears": "通關 {n}",
+    "best": "最佳滅團 剩 {hp}",
+    "older": "舊版分析（v{v}）・重新讀檔就會更新",
+    "newer": "較新的 Mneme 存的・重新整理後才能開",
+    "unknown": "讀不懂的格式・請重新讀檔",
+    "pickRegion": "選地區",
+    "pickVersion": "選版本",
+    "dismissOf": "從清單移除 {title}",
+    "deleteOf": "從這台裝置刪除 {title}",
+    "empty": "這台裝置還沒有報表",
+    "emptyBody": "放進一份紀錄，或先看看範例長什麼樣子。",
+    "privacy": "哪些資料會離開這台裝置",
+    "deleted": "已刪除「{title}」",
+    "deletedUndo": "10 秒內可以復原。原本的紀錄檔還在你的電腦上，之後也能再放一次。",
+    "deletedNote": "原本的紀錄檔還在你的電腦上，之後也能再放一次。",
+    "undo": "復原",
+    "later": "關閉提示",
+    "privacyText": "紀錄檔不會離開這個瀏覽器，報表會留在這裡，直到你刪除。不需要帳號，開過一次就能離線使用。按下「分享」才會送出一份加密的報表。"
   },
   "method": {
     "fights": {
@@ -1641,35 +1603,18 @@
     "sections": "段落"
   },
   "saved": {
-    "heading": "存在這個瀏覽器的報表",
     "note": "讀完的報表只存在這個瀏覽器，紀錄檔本身不會存下。除非你分享，報表不會離開這個瀏覽器。可以在這裡刪除，或在瀏覽器設定裡清除這個網站的資料。",
-    "empty": "讀到最後的紀錄，報表會存在這裡，下次不用紀錄檔也能開啟。",
     "unavailable": "這個瀏覽器目前不保存報表，例如在無痕視窗，或封鎖了網站資料。讀取紀錄不受影響。",
     "blocked": "另一個分頁開著舊版的 Mneme，占用了保存的報表。關閉或重新整理那個分頁後，這裡才會顯示。",
     "closed": "另一個分頁的新版 Mneme 更新了保存的報表。請重新整理這個頁面。",
-    "readAt": "讀取時間",
-    "analysis": "分析版本",
-    "current": "最新",
-    "older": "由分析版本 {v} 產生。開啟時會附上提醒；重新開啟紀錄檔就會更新",
-    "newer": "由較新的 Mneme（分析版本 {v}）產生。重新整理這個頁面後才能開啟",
-    "unknown": "由其他版本的 Mneme 保存，這個頁面讀不懂它的格式。請重新開啟紀錄檔，或刪除它",
-    "open": "開啟",
-    "openOf": "開啟保存的報表 {file}",
-    "delete": "刪除",
-    "deleteOf": "刪除保存的報表 {file}",
-    "deleteAll": "全部刪除",
-    "confirmAll": "要從這個瀏覽器刪除全部 {n} 份保存的報表嗎？電腦上的紀錄檔不受影響。",
     "cancel": "取消",
     "failed": "無法開啟這份保存的報表。"
   },
   "kept": {
     "saving": "正在存到這個瀏覽器…",
-    "saved": "已存在這個瀏覽器",
     "quota": "沒有保存：瀏覽器給這個網站的儲存空間已滿。刪除一些保存的報表就能空出位置",
     "unavailable": "沒有保存：這個瀏覽器目前不保存報表",
-    "failed": "沒有保存：瀏覽器拒絕儲存",
-    "opened": "從這個瀏覽器開啟・{when} 讀取",
-    "sample": "虛構的範例，不會儲存"
+    "failed": "沒有保存：瀏覽器拒絕儲存"
   },
   "stale": {
     "banner": "這份報表由分析版本 {v} 計算，數字可能和目前版本（{now}）不同。重新開啟紀錄檔就會更新。",
@@ -1728,9 +1673,6 @@
     "note": "這份清單和刪除分享所需的憑證只存在這個瀏覽器。清除網站資料後，就不能再從這裡刪除這些分享，它們會在到期時自動刪除。",
     "empty": "分享過的報表會列在這裡，可以再次複製連結或刪除。",
     "unavailable": "這個瀏覽器無法保存分享清單，例如在無痕視窗中。",
-    "what": "分享內容",
-    "created": "分享日期",
-    "expires": "到期日",
     "expired": "已到期",
     "pull": "一次戰鬥",
     "file": "整份戰鬥紀錄",
@@ -1744,7 +1686,10 @@
     "deleteAll": "全部刪除",
     "confirmAll": "要刪除全部 {n} 個分享嗎？它們的連結將無法再開啟。",
     "cancel": "取消",
-    "failedAll": "有 {n} 個分享沒有刪除：{reason}"
+    "failedAll": "有 {n} 個分享沒有刪除：{reason}",
+    "made": "{date} 建立",
+    "daysLeft": "剩 {n} 天",
+    "confirmOne": "刪除「{label}」的分享？收到連結的人之後會打不開。這台裝置上的報表不受影響。"
   },
   "viewer": {
     "title": "分享的報表",
@@ -1782,5 +1727,24 @@
     "rankTiedLow": "{n} 次裡並列第 {r} 低",
     "rankBestHigh": "{n} 次裡最高",
     "rankBestLow": "{n} 次裡最低"
+  },
+  "fights": {
+    "firstClear": "看第一次通關（第 {n} 次）",
+    "closest": "看最接近的一次滅團（第 {n} 次）",
+    "latest": "看最後一次（第 {n} 次）",
+    "attemptsOf": "{fight} 的每次嘗試",
+    "whereOf": "滅在哪裡：{list}",
+    "title": "戰鬥",
+    "logs": "{days}・{n} 份紀錄",
+    "reading": "讀取中 {p}%・已經讀到的戰鬥可以先看"
+  },
+  "route": {
+    "missing": "這台裝置沒有這份報表",
+    "missingBody": "報表只存在讀過它的瀏覽器裡。在這台裝置放進同一份紀錄，或請對方用分享連結傳給你。",
+    "newer": "這份報表是較新的 Mneme 存的",
+    "newerBody": "重新整理就能開。",
+    "home": "到首頁",
+    "opening": "正在開啟報表…",
+    "noFightsBody": "這些紀錄裡沒有找到戰鬥。請確認選的是 ACT 的 Network_….log。"
   }
 }

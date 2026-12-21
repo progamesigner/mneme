@@ -1,12 +1,13 @@
 // Browser history for the app's places, so Back and Forward move inside the page instead of leaving it.
-// Entries hold only view names, window keys and numbers; the URL never changes, so nothing private reaches it.
+// An entry's state names the open files (it stays in this browser); its address comes from route.ts.
 
-export type View = "files" | "session" | "pull";
+export type View = "home" | "fights" | "pull";
 export type Place = Readonly<{
   view: View;
+  // The files shown together, by fileKey, one per line.
+  scope?: string | undefined;
   selected?: string | undefined;
   person?: number | undefined;
-  file?: number | undefined;
   death?: number | undefined;
 }>;
 // What one history entry keeps: the place, and where the page was scrolled and focused when it was left.
@@ -18,7 +19,7 @@ export type Entry = Readonly<{
   focus?: string;
 }>;
 
-const KEYS = ["view", "selected", "person", "file", "death"] as const;
+const KEYS = ["view", "scope", "selected", "person", "death"] as const;
 
 export function samePlace(a: Place, b: Place): boolean {
   return KEYS.every((k) => a[k] === b[k]);
@@ -54,8 +55,7 @@ export function readEntry(state: unknown): Entry | undefined {
   )
     return undefined;
   const view = e.place.view;
-  if (view !== "files" && view !== "session" && view !== "pull")
-    return undefined;
+  if (view !== "home" && view !== "fights" && view !== "pull") return undefined;
   return e as Entry;
 }
 
@@ -68,7 +68,12 @@ export type HistoryLike = Pick<
 // on popstate gives the entry to show. A place restored from history is not recorded again.
 // Going to the place one entry back (closing a member or a sheet) is history.back(), so Back after a close
 // does not reopen it; popstate then brings that entry's scroll and focus.
-export function createNav(history: HistoryLike, now: () => Place) {
+// url gives a place's address; undefined keeps the address as it is.
+export function createNav(
+  history: HistoryLike,
+  now: () => Place,
+  url: (place: Place) => string | undefined = () => undefined,
+) {
   history.scrollRestoration = "manual";
   let shown = now();
   let depth = 0;
@@ -81,7 +86,7 @@ export function createNav(history: HistoryLike, now: () => Place) {
     scroll,
     ...(focus === undefined ? {} : { focus }),
   });
-  history.replaceState(write(shown, 0), "");
+  history.replaceState(write(shown, 0), "", url(shown));
   return {
     // Called after the page changed its place, with the scroll and focus it had before.
     record(scroll: number, focus: string | undefined) {
@@ -92,7 +97,7 @@ export function createNav(history: HistoryLike, now: () => Place) {
       shown = next;
       if (kind === "replace") {
         trail[depth] = next;
-        history.replaceState(write(next, old?.scroll ?? 0), "");
+        history.replaceState(write(next, old?.scroll ?? 0), "", url(next));
         return;
       }
       const before = trail[depth - 1];
@@ -108,14 +113,19 @@ export function createNav(history: HistoryLike, now: () => Place) {
       depth++;
       trail.length = depth;
       trail.push(next);
-      history.pushState(write(next, 0), "");
+      history.pushState(write(next, 0), "", url(next));
     },
-    // After a restore the page may show a different place (a window that is gone): write that one instead.
+    // After a restore the page may show a different place (a window that is gone), or the place got an address
+    // (its report was saved): write that one instead.
     sync() {
       shown = now();
       trail[depth] = shown;
       const old = readEntry(history.state);
-      history.replaceState(write(shown, old?.scroll ?? 0, old?.focus), "");
+      history.replaceState(
+        write(shown, old?.scroll ?? 0, old?.focus),
+        "",
+        url(shown),
+      );
     },
     // The entry popstate arrived at, or undefined for a state this page did not write.
     restore(state: unknown): Entry | undefined {

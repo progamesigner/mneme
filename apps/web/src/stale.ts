@@ -8,20 +8,21 @@ export const STALE: InjectionKey<(file: number) => number | undefined> =
 export const useStale = () => inject(STALE, () => undefined);
 
 // The warning over the page: banner names the one older version that computed everything shown; mixed means some
-// of the pulls shown come from older versions and are marked. stale holds each file's entry (Entry.stale).
+// of the pulls shown come from older versions and are marked. stale holds each file's entry (Entry.stale); files
+// are the positions of the files on the fights page.
 export function staleNotice(
   stale: readonly (number | undefined)[],
   place:
     | { view: "pull"; file: number | undefined }
-    | { view: "session"; file: number | undefined }
-    | { view: "files" },
+    | { view: "fights"; files: readonly number[] }
+    | { view: "home" },
 ): { kind: "banner"; v: number } | { kind: "mixed" } | undefined {
-  if (place.view === "files") return undefined;
+  if (place.view === "home") return undefined;
   if (place.view === "pull") {
     const v = place.file === undefined ? undefined : stale[place.file];
     return v === undefined ? undefined : { kind: "banner", v };
   }
-  const shown = place.file === undefined ? stale : [stale[place.file]];
+  const shown = place.files.map((i) => stale[i]);
   const old = shown.filter((v) => v !== undefined);
   const [first] = old;
   if (first === undefined) return undefined;

@@ -1,104 +1,65 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { HTML_LANG, LOCALES, type Locale, type LocaleChoice } from "./i18n";
-import type { Scheme } from "./theme";
 import BrandMark from "./ui/BrandMark.vue";
+import PathBar from "./ui/PathBar.vue";
+import ToggleSwitch from "./ui/ToggleSwitch.vue";
 
-// The bar on every page: brand (home), where you are (the slot), then the page settings at the end.
-const scheme = defineModel<Scheme>("scheme", { required: true });
-const language = defineModel<LocaleChoice>("language", { required: true });
+// The bar on every page: the brand (home), where you are, then the names switch, the page's own buttons (the
+// slot) and the settings.
 const showNames = defineModel<boolean>("showNames", { required: true });
-defineProps<{ browserLocale: Locale; systemDark: boolean; home: boolean }>();
-const emit = defineEmits<{ home: [] }>();
+defineProps<{
+  crumbs: readonly { label: string; href: string }[];
+  // Pages that show players have the names switch.
+  names: boolean;
+}>();
+const emit = defineEmits<{ home: []; go: [index: number]; settings: [] }>();
 const { t } = useI18n();
-const LANGUAGE_NAMES = {
-  "zh-TW": "繁體中文",
-  "zh-CN": "简体中文",
-  en: "English",
-  ja: "日本語",
-} as const;
-// Narrow screens keep the settings in a popover behind one button; the same element is inline when wide.
-const narrow = matchMedia("(width < 720px)");
-const compact = ref(narrow.matches);
-const panel = ref<HTMLElement>();
-const sync = () => {
-  compact.value = narrow.matches;
-  const el = panel.value;
-  if (!el) return;
-  if (compact.value) el.setAttribute("popover", "auto");
-  else el.removeAttribute("popover");
+const home = (event: MouseEvent) => {
+  if (
+    event.button ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  emit("home");
 };
-onMounted(() => {
-  sync();
-  narrow.addEventListener("change", sync);
-});
-onBeforeUnmount(() => narrow.removeEventListener("change", sync));
 </script>
 
 <template>
   <header class="bar">
-    <button
-      v-if="home"
-      type="button"
-      class="home"
-      :aria-label="t('nav.home')"
-      @click="emit('home')"
+    <a class="home" href="/" :aria-label="t('nav.home')" @click="home"
+      ><BrandMark /></a
     >
-      <BrandMark />
-    </button>
-    <span v-else class="home"><BrandMark /></span>
-    <slot />
+    <PathBar
+      v-if="crumbs.length"
+      class="path"
+      :crumbs="crumbs"
+      :label="t('nav.label')"
+      @go="emit('go', $event)"
+    />
     <div class="end">
+      <ToggleSwitch
+        v-if="names"
+        v-model="showNames"
+        :label="t('settings.names')"
+      />
       <slot name="end" />
       <button
-        v-if="compact"
         type="button"
-        class="btn small"
-        popovertarget="settings"
-        aria-controls="settings"
+        class="gear"
+        :aria-label="t('settings.open')"
+        @click="emit('settings')"
       >
-        {{ t("settings.open") }}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"
+          />
+        </svg>
       </button>
-    </div>
-    <div id="settings" ref="panel" class="settings">
-      <label class="switch">
-        <input
-          v-model="showNames"
-          type="checkbox"
-          switch
-          role="switch"
-          :aria-checked="showNames"
-        >
-        {{ t("settings.names") }}
-      </label>
-      <label>
-        {{ t("settings.language") }}
-        <select v-model="language">
-          <option value="auto">
-            {{ t("settings.auto", { name: LANGUAGE_NAMES[browserLocale] }) }}
-          </option>
-          <option v-for="l in LOCALES" :key="l" :value="l" :lang="HTML_LANG[l]">
-            {{ LANGUAGE_NAMES[l] }}
-          </option>
-        </select>
-      </label>
-      <label>
-        {{ t("settings.scheme") }}
-        <select v-model="scheme">
-          <option value="system">
-            {{
-              t("settings.system", {
-                mode: systemDark ? t("settings.dark") : t("settings.light"),
-              })
-            }}
-          </option>
-          <option value="light">{{ t("settings.light") }}</option>
-          <option value="dark">{{ t("settings.dark") }}</option>
-          <option value="retro">{{ t("settings.retro") }}</option>
-          <option value="parch">{{ t("settings.parch") }}</option>
-        </select>
-      </label>
     </div>
   </header>
 </template>
@@ -111,8 +72,8 @@ onBeforeUnmount(() => narrow.removeEventListener("change", sync));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  min-height: 56px;
+  gap: 4px 12px;
+  min-height: 64px;
   box-sizing: border-box;
   padding: 8px clamp(12px, 3vw, 24px);
   background: var(--panel);
@@ -127,51 +88,38 @@ onBeforeUnmount(() => narrow.removeEventListener("change", sync));
 .home {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  margin-inline-end: 8px;
+  min-height: var(--hit);
+  color: inherit;
+  text-decoration: none;
+}
+.path {
+  flex: 1 1 200px;
 }
 .end {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-inline-start: auto;
 }
-.settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.settings label:not(.switch) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-}
-/* The popover form: a panel under the bar's end, one setting per row. */
-.settings[popover] {
-  position: fixed;
-  inset: auto;
-  inset-block-start: 64px;
-  inset-inline-end: 12px;
-  inline-size: min(320px, calc(100dvw - 24px));
-  box-sizing: border-box;
-  flex-direction: column;
-  align-items: stretch;
-  margin: 0;
-  padding: 16px;
+.gear {
+  display: inline-grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
   border: var(--bw) solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--panel);
-  color: var(--text);
-  box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 0.18));
 }
-.settings[popover]:not(:popover-open) {
-  display: none;
+.gear:hover {
+  background: var(--raise);
 }
-.settings[popover] label:not(.switch) {
-  justify-content: space-between;
+.gear svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 </style>

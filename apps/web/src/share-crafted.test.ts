@@ -3,11 +3,11 @@ import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
 import { random, randomLog } from "../../../packages/source-act/src/random-log";
+import FightsView from "./FightsView.vue";
 import { SHOW_NAMES, TIME_OF_DAY } from "./format";
 import en from "./locales/en.json";
 import PullView from "./PullView.vue";
 import { buildReport, type FileWindow, groupFiles } from "./report";
-import SessionView from "./SessionView.vue";
 import ShareHome from "./ShareHome.vue";
 import {
   encodeShare,
@@ -170,7 +170,7 @@ async function render(text: string) {
     );
     const label = (n: number) => shared?.names[n] ?? `Player ${n}`;
     parts.push(
-      h(SessionView, { fights, files: [""], idle: 0, labelIn: () => label }),
+      h(FightsView, { fights, title: "", idle: 0, support: () => undefined }),
     );
     for (const f of fights)
       for (const p of f.pulls) {
@@ -481,7 +481,7 @@ async function pages(text: string) {
       state: { status: "ready" as const, share: result },
       link: "",
     }),
-    h(SessionView, { fights, files: [""], idle: 0, labelIn: () => label }),
+    h(FightsView, { fights, title: "", idle: 0, support: () => undefined }),
   ];
   const fight = fights[0];
   const window = fight?.pulls[0]?.window as FileWindow | undefined;

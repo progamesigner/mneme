@@ -29,12 +29,12 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 
 ## What you get
 
-- Files and sessions. Open one or more logs. Pulls are grouped by duty and visit, with clear or wipe, the boss HP left at a wipe, and your best attempt so far.
+- Files and sessions. Open one or more logs. Pulls are grouped by duty and visit, with clear or wipe, the boss HP left at a wipe, and the first clear or the closest wipe.
 - Pull overview. DPS (with aDPS, nDPS and rDPS for party buffs), damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
 - Timeline. Party or personal damage per second, boss HP, enemy casts, buff windows, deaths and raises, and downtime. Drag across it to recompute stats for a time range.
 - Death recap. The hits and heals before each death, HP before each hit, and the statuses the player had.
 - Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.
-- Trends. The same boss compared across pulls and files.
+- Trends. Each boss's pulls side by side as bars, across files, with the phase each wipe ended in.
 - Saved reports. A log read to the end is kept as a report in this browser, so you can open it again without the file.
 - Share links. Send one pull or a whole log as an encrypted link that expires after 7, 30 or 90 days. Whoever opens it sees the same pages, read-only. "My shares" lists the links you made, so you can delete them sooner.
 

@@ -46,8 +46,9 @@ const outside = (event: MouseEvent) => {
 <style scoped>
 .sheet {
   box-sizing: border-box;
-  width: min(560px, 100vw);
-  max-width: 100vw;
+  /* 100% of the viewport leaves out a classic scrollbar; 100vw would push the sheet under it. */
+  width: min(560px, 100%);
+  max-width: 100%;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
@@ -61,7 +62,7 @@ const outside = (event: MouseEvent) => {
   overscroll-behavior: contain;
 }
 .sheet.edge-bottom {
-  width: 100vw;
+  width: 100%;
   height: fit-content;
   max-height: min(80dvh, 640px);
   margin: auto 0 0;

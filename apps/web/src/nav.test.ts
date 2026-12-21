@@ -11,19 +11,23 @@ import {
 // An in-memory history with a cursor, like the browser's session history.
 function fakeHistory() {
   const entries: unknown[] = [null];
+  const urls: string[] = ["/"];
   let at = 0;
   const h = {
     scrollRestoration: "auto" as ScrollRestoration,
     get state() {
       return entries[at];
     },
-    pushState(state: unknown) {
+    pushState(state: unknown, _: string, url?: string) {
       entries.splice(at + 1);
+      urls.splice(at + 1);
       entries.push(state);
+      urls.push(url ?? urls[at] ?? "/");
       at++;
     },
-    replaceState(state: unknown) {
+    replaceState(state: unknown, _: string, url?: string) {
       entries[at] = state;
+      if (url !== undefined) urls[at] = url;
     },
     back() {
       at = Math.max(0, at - 1);
@@ -38,6 +42,9 @@ function fakeHistory() {
     },
     get at() {
       return at;
+    },
+    get url() {
+      return urls[at];
     },
   };
   return h as typeof h & HistoryLike;
@@ -64,7 +71,7 @@ describe("step", () => {
     );
   });
   it("pushes for a new view, a member or a death sheet", () => {
-    expect(step({ view: "files" }, { view: "session" })).toBe("push");
+    expect(step({ view: "home" }, { view: "fights" })).toBe("push");
     expect(step(pull("a"), pull("a", { person: 1 }))).toBe("push");
     expect(step(pull("a"), pull("a", { death: 0 }))).toBe("push");
     expect(step(pull("a", { person: 1 }), pull("b"))).toBe("push");
@@ -78,7 +85,7 @@ describe("readEntry", () => {
     expect(readEntry({ mneme: 1, place: { view: "x" } })).toBeUndefined();
     const e: Entry = {
       mneme: 1,
-      place: { view: "session" },
+      place: { view: "fights" },
       depth: 2,
       scroll: 3,
     };
@@ -89,10 +96,10 @@ describe("readEntry", () => {
 describe("createNav", () => {
   it("records deeper places, keeps scroll and focus, and goes back without new entries", () => {
     const h = fakeHistory();
-    let place: Place = { view: "files" };
+    let place: Place = { view: "home" };
     const nav = createNav(h, () => place);
     expect(h.scrollRestoration).toBe("manual");
-    place = { view: "session" };
+    place = { view: "fights" };
     nav.record(0, undefined);
     place = { view: "pull", selected: "w1" };
     nav.record(120, "pull-w1");
@@ -108,13 +115,13 @@ describe("createNav", () => {
     place = back?.place ?? place;
     nav.record(400, "member-3");
     expect(h.length).toBe(4);
-    expect(nav.restore(h.back())?.place).toEqual({ view: "session" });
+    expect(nav.restore(h.back())?.place).toEqual({ view: "fights" });
     expect(nav.restore(h.forward())?.place.selected).toBe("w1");
   });
 
   it("switching pulls replaces the entry", () => {
     const h = fakeHistory();
-    let place: Place = { view: "session" };
+    let place: Place = { view: "fights" };
     const nav = createNav(h, () => place);
     place = { view: "pull", selected: "a" };
     nav.record(0, undefined);
@@ -123,14 +130,14 @@ describe("createNav", () => {
       nav.record(0, undefined);
     }
     expect(h.length).toBe(2);
-    expect(nav.restore(h.back())?.place).toEqual({ view: "session" });
+    expect(nav.restore(h.back())?.place).toEqual({ view: "fights" });
   });
 
   it("a new place after going back drops the forward entries", () => {
     const h = fakeHistory();
-    let place: Place = { view: "files" };
+    let place: Place = { view: "home" };
     const nav = createNav(h, () => place);
-    place = { view: "session" };
+    place = { view: "fights" };
     nav.record(0, undefined);
     place = { view: "pull", selected: "a" };
     nav.record(0, undefined);
@@ -165,16 +172,40 @@ describe("createNav", () => {
     expect(h.length).toBe(3);
   });
 
+  it("writes each place's address, and sync writes a new one", () => {
+    const h = fakeHistory();
+    let place: Place = { view: "home" };
+    const addresses = new Map<string | undefined, string>([
+      ["a", "/r/abcdefghij"],
+    ]);
+    const nav = createNav(
+      h,
+      () => place,
+      (p) => (p.view === "home" ? "/" : (addresses.get(p.scope) ?? "/")),
+    );
+    place = { view: "fights", scope: "a" };
+    nav.record(0, undefined);
+    expect(h.url).toBe("/r/abcdefghij");
+    place = { view: "fights", scope: "b" };
+    nav.record(0, undefined);
+    expect(h.url).toBe("/");
+    addresses.set("b", "/r/bbbbbbbbbb");
+    nav.sync();
+    expect(h.url).toBe("/r/bbbbbbbbbb");
+    nav.restore(h.back());
+    expect(h.url).toBe("/r/abcdefghij");
+  });
+
   it("sync rewrites the entry when the page could not show the restored place", () => {
     const h = fakeHistory();
-    let place: Place = { view: "files" };
+    let place: Place = { view: "home" };
     const nav = createNav(h, () => place);
     place = { view: "pull", selected: "gone" };
     nav.record(0, undefined);
     nav.restore(h.state);
-    place = { view: "files" };
+    place = { view: "home" };
     nav.sync();
-    expect(readEntry(h.state)?.place).toEqual({ view: "files" });
+    expect(readEntry(h.state)?.place).toEqual({ view: "home" });
     expect(h.length).toBe(2);
   });
 });

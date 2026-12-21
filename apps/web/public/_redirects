@@ -1,3 +1,5 @@
 # A share link (/s/<id>#<key>) opens the app, which reads the id from the path and the key from the fragment.
+# A report's address (/r/<ref>/...) opens the app, which finds that report among the ones saved in the browser.
 # Other unknown paths stay "not found".
 /s/* / 200
+/r/* / 200

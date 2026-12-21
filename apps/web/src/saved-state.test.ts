@@ -2,9 +2,11 @@ import { IDBFactory } from "fake-indexeddb";
 import { expect, test } from "vitest";
 import { addFiles, type Entry } from "./entry";
 import { type BatchFile, readBatch, type WorkerMessage } from "./read-batch";
-import { numberReport } from "./report";
+import { buildReport, groupFiles, numberReport } from "./report";
 import { headOf, openSaved, type SavedStore } from "./saved";
-import { entryOf, useSaved } from "./saved-state";
+import { entryOf, summarize, useSaved } from "./saved-state";
+import { syntheticLog } from "./synthetic-log";
+import { listFights } from "./trends";
 
 const T = (s: number) =>
   `2026-12-13T12:00:${String(s).padStart(2, "0")}.0000000+08:00`;
@@ -117,6 +119,95 @@ test("reading a log that grew replaces its earlier saved report; another log of 
     LOG.length + 11,
     LOG.length + 17,
   ]);
+});
+
+test("a saved report keeps its address when its log is read again or has grown; another log gets its own", async () => {
+  const saved = useSaved(
+    () => openSaved(new IDBFactory()),
+    () => 1,
+  );
+  await settle();
+  const done = read();
+  const at = (text: string, lastModified: number) =>
+    new File([text], "Network_1.log", { lastModified });
+  const save = async (file: File) => {
+    await saved.keep(
+      finished(done, { file, read: file.size }),
+      done.actors,
+      headOf(file),
+    );
+    return saved.list.value.find((m) => m.size === file.size)?.ref;
+  };
+  const first = await save(at(LOG, 7));
+  expect(first).toMatch(/^[a-z2-7]{10}$/);
+  expect(await save(at(LOG, 7))).toBe(first);
+  expect(await save(at(`${LOG}more lines\n`, 8))).toBe(first);
+  const other = await save(at(`other ${LOG}`, 9));
+  expect(other).toMatch(/^[a-z2-7]{10}$/);
+  expect(other).not.toBe(first);
+  expect(saved.list.value[0]?.summary).toEqual({
+    zones: [],
+    pulls: 0,
+    clears: 0,
+    bestWipe: undefined,
+    startMs: expect.any(Number),
+  });
+});
+
+test("the summary counts the pulls of boss fights, their clears and the closest wipe", () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const fights = listFights(groupFiles([report])).filter((f) => f.target);
+  const pulls = fights.flatMap((f) => f.pulls);
+  const s = summarize(report);
+  expect(s.pulls).toBe(pulls.length);
+  expect(s.pulls).toBeGreaterThan(1);
+  expect(s.clears).toBe(
+    pulls.filter((p) => p.window.outcome === "clear").length,
+  );
+  expect(s.bestWipe).toBe(
+    Math.min(
+      ...pulls
+        .filter((p) => p.window.outcome === "wipe")
+        .map((p) => p.remaining),
+    ),
+  );
+  expect(s.zones.length).toBeGreaterThan(0);
+  expect(s.startMs).toBe(
+    report.windows.find((w) => w.status === "summary")?.startMs,
+  );
+});
+
+test("a report saved before addresses gets a ref when listed, and keeps it", async () => {
+  const factory = new IDBFactory();
+  const store = await openSaved(factory);
+  const done = read();
+  const old = {
+    id: "Network_1.log|10|7",
+    name: "Network_1.log",
+    size: 10,
+    lastModified: 7,
+    region: "",
+    version: "",
+    header: done.header,
+    readAt: 1,
+    app: "2.0.4",
+    analysis: 1,
+    fights: 1,
+    head: "",
+  };
+  await store.save(old, { actors: done.actors });
+  const first = useSaved(() => openSaved(factory));
+  await settle();
+  await settle();
+  const ref = first.list.value[0]?.ref;
+  expect(ref).toMatch(/^[a-z2-7]{10}$/);
+  expect(first.list.value[0]?.summary).toBeUndefined();
+  const again = useSaved(() => openSaved(factory));
+  await settle();
+  await settle();
+  expect(again.list.value[0]?.ref).toBe(ref);
+  first.dispose();
+  again.dispose();
 });
 
 test("a page that cannot hash (plain HTTP has no crypto.subtle) still saves, replacing nothing", async () => {

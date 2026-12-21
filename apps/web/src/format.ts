@@ -41,6 +41,10 @@ export function useFormat() {
       day: "numeric",
       timeZone: "UTC",
     }),
+    monthDay: new Intl.DateTimeFormat(locale.value, {
+      month: "short",
+      day: "numeric",
+    }),
     when: new Intl.DateTimeFormat(locale.value, {
       month: "long",
       day: "numeric",
@@ -57,6 +61,19 @@ export function useFormat() {
   const clock = (ms: number) => formats.value.clock.format(ms);
   const day = (ms: number) => formats.value.day.format(ms);
   const when = (ms: number) => formats.value.when.format(ms);
+  // A day as its month (with its unit, as 12月) and its day of the month, for a date stacked in two lines.
+  const monthDay = (ms: number) => {
+    const parts = formats.value.monthDay.formatToParts(ms);
+    const at = parts.findIndex((p) => p.type === "day");
+    return {
+      month: parts
+        .slice(0, at)
+        .map((p) => p.value)
+        .join("")
+        .trim(),
+      day: parts[at]?.value ?? "",
+    };
+  };
   // A calendar date with its year, in this device's time zone: when a share was made or expires.
   const date = (ms: number) => formats.value.date.format(ms);
   // A pull's start: its day, its clock time, or both; only the date when the time of day is not known.
@@ -108,6 +125,7 @@ export function useFormat() {
     clock,
     day,
     when,
+    monthDay,
     date,
     startDay,
     startClock,

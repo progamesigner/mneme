@@ -38,11 +38,14 @@ afterAll(async () => {
 
 const get = (path: string) => server.request(`${origin}${path}`);
 
-test("a share link's page is the app, never cached, and sends no referrer", async () => {
+test("a share link's page and a report's address are the app, never cached, and send no referrer", async () => {
   for (const path of [
     "/s/30-AbCdEfGhIjKlMnOpQrStUv",
     "/s/7-AAAAAAAAAAAAAAAAAAAAAA/",
     "/s/not-an-id",
+    "/r/abcdefghij",
+    "/r/sample/2/3/p4",
+    "/r/abcdefghij+bcdefghijk/1/1",
   ]) {
     const page = await get(path);
     expect(page.status).toBe(200);

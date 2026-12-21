@@ -34,7 +34,3 @@ export function addSample(entries: readonly Entry[], file: File) {
   });
   return [...entries, entry];
 }
-
-// The file whose overview the sample opens on: none (everything) when it is the only log, so no filter shows.
-export const overviewFile = (entries: readonly Entry[], index: number) =>
-  entries.length > 1 ? index : undefined;

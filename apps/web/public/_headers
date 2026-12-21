@@ -15,5 +15,7 @@
   Cache-Control: no-cache
 /s/*
   Cache-Control: no-cache
+/r/*
+  Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
