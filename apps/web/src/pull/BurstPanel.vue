@@ -21,7 +21,7 @@ const potionsMissed = computed(
 const cell = (c: BurstCell) => {
   if (c.kind === "hit") return { tone: "good", text: `✓ ${elapsed(c.atMs)}` };
   if (c.kind === "late")
-    return { tone: "warn", text: t("burst.late", { s: seconds(c.lateMs) }) };
+    return { tone: "hold", text: t("burst.late", { s: seconds(c.lateMs) }) };
   if (c.kind === "miss")
     return {
       tone: "bad",
@@ -130,8 +130,8 @@ td.good {
   color: var(--good);
   font-weight: 600;
 }
-td.warn {
-  color: var(--warn);
+td.hold {
+  color: var(--hold);
   font-weight: 600;
 }
 td.bad {

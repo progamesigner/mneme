@@ -17,7 +17,7 @@ const { elapsed, skillName, jobName } = useFormat();
 const { review } = usePull();
 const SEVERITY_TONE = {
   major: "bad",
-  medium: "warn",
+  medium: "hold",
   minor: "accent",
 } as const;
 // A point finding opens 5 s either side on the timeline.
@@ -138,7 +138,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
                 <span
                   v-if="x.state !== 'observed'"
                   class="tag"
-                  :class="x.state === 'met' ? 'good' : 'warn'"
+                  :class="x.state === 'met' ? 'good' : 'hold'"
                   >{{
                     t(`jobResult.${x.state}`)
                   }}</span

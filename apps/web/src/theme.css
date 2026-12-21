@@ -32,6 +32,7 @@
   --good: light-dark(#1f7445, #5cc98b);
   --bad: light-dark(#b0362c, #f27d70);
   --badsoft: light-dark(#f8e4e1, #3a1e22);
+  /* Only for estimated or unverified values; a problem uses --hold, or --alert when it is urgent. */
   --warn: light-dark(#875800, #e8b75c);
   /* Role colors on job icon frames. */
   --tank: light-dark(#2d5cb0, #7fa6f0);
@@ -55,6 +56,16 @@
   /* Panel frame width and corner radius. */
   --bw: 1px;
   --r: 12px;
+  /* The smallest area a control answers to; a smaller look grows to it with padding or a pseudo-element. */
+  --hit: 44px;
+  /* Type scale: page title, section title, a headline number, card title, body text, labels and tabs. */
+  --fs-title: 28px;
+  --fs-section: 15px;
+  --fs-value: 22px;
+  --fs-card: 14px;
+  --fs-body: 14px;
+  --fs-label: 12px;
+  --fs-tab: 15px;
   accent-color: var(--accent);
 }
 

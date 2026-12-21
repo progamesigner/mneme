@@ -34,7 +34,7 @@ const view = (f: Finding) => {
   }
   if (f.kind === "raidwide")
     return {
-      tone: "warn" as const,
+      tone: "hold" as const,
       kicker: t("finding.kickerRaidwide"),
       title: t("finding.raidwide", { n: f.count }, f.count),
       detail: t("finding.firstAt", { at: elapsed(f.offsetMs) }),

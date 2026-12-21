@@ -38,7 +38,7 @@ const view = (a: Advice) => {
     };
   if (a.kind === "idle")
     return {
-      tone: "warn" as const,
+      tone: "hold" as const,
       kicker: t("idle.title"),
       title: t("advice.idleWhat", {
         at: elapsed(a.fromMs),

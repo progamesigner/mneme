@@ -92,7 +92,7 @@ const jump = (fromMs: number, toMs: number) =>
               ? t('person.weaveCount', { n: weaves.count }, weaves.count)
               : t('person.weaveOk')
           "
-          :tone="weaves.count ? 'warn' : 'good'"
+          :tone="weaves.count ? 'hold' : 'good'"
           :sub="
             weaves.count
               ? t('person.weaveDelay', { s: seconds(weaves.delayMs) })

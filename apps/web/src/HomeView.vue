@@ -213,7 +213,7 @@ const change = (i: number, key: "region" | "version", event: Event) =>
                         :max="e.file.size || 1"
                         :label="t('files.progressOf', { file: e.file.name })"
                         :tone="tone(e)"
-                        :size="20"
+                        size="s"
                       />
                       {{ statusText(e) }}
                     </span>

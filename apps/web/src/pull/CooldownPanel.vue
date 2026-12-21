@@ -19,7 +19,7 @@ const { window, review } = usePull();
 const MAX_ROWS = 8;
 // Held for a tenth of the pull or more is worth a look; a fifth is a clear loss.
 const tone = (share: number) =>
-  share >= 0.2 ? "bad" : share >= 0.1 ? "warn" : "muted";
+  share >= 0.2 ? "bad" : share >= 0.1 ? "hold" : "muted";
 const cooldowns = computed(() =>
   props.analysis.cooldowns
     .filter((u) => u.heldMs > 0)
@@ -86,7 +86,11 @@ const cooldowns = computed(() =>
               <tr v-for="c in cooldowns" :key="c.key">
                 <th scope="row">
                   <span class="skill">
-                    <GameIcon :src="actionIcon(c.actionId)" :size="22" />
+                    <GameIcon
+                      :src="actionIcon(c.actionId)"
+                      :name="c.name"
+                      :size="22"
+                    />
                     <span>
                       {{ c.name }}
                       <small
@@ -166,7 +170,11 @@ const cooldowns = computed(() =>
               <tr v-for="d in analysis.defensives" :key="d.actionId">
                 <th scope="row">
                   <span class="skill">
-                    <GameIcon :src="actionIcon(d.actionId)" :size="22" />
+                    <GameIcon
+                      :src="actionIcon(d.actionId)"
+                      :name="skillName(d.actionId, d.name)"
+                      :size="22"
+                    />
                     {{ skillName(d.actionId, d.name) }}
                   </span>
                 </th>

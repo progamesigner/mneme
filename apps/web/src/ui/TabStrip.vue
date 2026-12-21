@@ -4,7 +4,8 @@ import { nextTick } from "vue";
 // A tab strip with a roving tabindex (arrow keys, Home, End); tools sit at its end on the same row.
 // The parent renders each panel with id `${idPrefix}-panel-${key}` and role="tabpanel".
 const props = defineProps<{
-  tabs: readonly { key: string; label: string; badge?: number }[];
+  // A badge is a count or a short score (3/4) that needs a look; 0 or empty shows none.
+  tabs: readonly { key: string; label: string; badge?: number | string }[];
   label: string;
   idPrefix: string;
 }>();
@@ -72,10 +73,11 @@ const move = async (event: KeyboardEvent) => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: var(--hit);
   padding: 0 14px;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   color: var(--muted);
+  font-size: var(--fs-tab);
 }
 [role="tab"]:hover {
   color: var(--text);
@@ -86,7 +88,11 @@ const move = async (event: KeyboardEvent) => {
   font-weight: 600;
 }
 .badge {
-  color: var(--bad);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hold) 14%, var(--panel));
+  color: var(--hold);
+  font-size: var(--fs-label);
   font-weight: 600;
 }
 .tools {

@@ -261,11 +261,10 @@ const history = (player: number) => {
                   :value="uptimeOf(row.player) ?? 0"
                   :label="t('members.gcd')"
                   :value-text="percent(uptimeOf(row.player) ?? 0)"
-                  :size="20"
-                  :thickness="2.5"
+                  size="s"
                   :tone="
                     (uptimeOf(row.player) ?? 1) < GCD_UPTIME_WARN
-                      ? 'warn'
+                      ? 'hold'
                       : 'accent'
                   "
                 />

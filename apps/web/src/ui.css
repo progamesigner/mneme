@@ -152,6 +152,10 @@ button.time:hover {
   border-color: var(--warn);
   color: var(--warn);
 }
+.tag.hold {
+  border-color: var(--hold);
+  color: var(--hold);
+}
 .tag.accent {
   border-color: transparent;
   background: var(--soft);

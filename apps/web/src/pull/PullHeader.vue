@@ -69,8 +69,7 @@ const meta = computed(() => [
       v-if="window.outcome === 'clear'"
       :value="1"
       :label="t('groups.clear')"
-      :size="64"
-      :thickness="3"
+      size="l"
       tone="good"
       >✓</ProgressRing
     >
@@ -79,8 +78,7 @@ const meta = computed(() => [
       :value="left"
       :label="t('pull.bossHp')"
       :value-text="remaining(left)"
-      :size="64"
-      :thickness="3"
+      size="l"
       tone="bad"
     >
       <span class="ring-text"

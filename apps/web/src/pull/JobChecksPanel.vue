@@ -30,10 +30,10 @@ const tone = (c: Count, counted: boolean) =>
     ? "muted"
     : c.actual >= c.expected
       ? "good"
-      : "warn";
+      : "hold";
 // At-most groups (LimitedActions) warn when used more often than allowed.
 const limitTone = (c: Count, counted: boolean) =>
-  !counted ? "muted" : c.actual > c.expected ? "warn" : "good";
+  !counted ? "muted" : c.actual > c.expected ? "hold" : "good";
 const hasWrong = (r: RuleResult) =>
   r.windows.some((w) => w.wrong !== undefined);
 const combos = computed(() => props.analysis.combos);
@@ -102,11 +102,11 @@ const mnkNames = computed(() => ({
   revolution: skillName(25765, ""),
   rush: skillName(25769, ""),
 }));
-const tone3 = { gain: "good", neutral: "muted", loss: "warn" } as const;
+const tone3 = { gain: "good", neutral: "muted", loss: "hold" } as const;
 const blmCount = (c: BlmCount) =>
   c.expected === undefined ? `${c.actual}` : `${c.actual} / ${c.expected}`;
 const blmTone = (c: BlmCount) =>
-  c.expected === undefined ? "muted" : c.actual < c.expected ? "warn" : "good";
+  c.expected === undefined ? "muted" : c.actual < c.expected ? "hold" : "good";
 // The logged status name the player had, else the first action that uses it.
 const procName = (statusId: number) =>
   props.analysis.row.effects.find((e) => e.effectId === statusId)?.name ||
@@ -223,7 +223,7 @@ const titleOf = (r: RuleResult) =>
                   v-if="w.wrong !== undefined"
                   class="num"
                   :class="
-                    w.state === 'counted' && w.wrong > 0 ? 'warn' : 'muted'
+                    w.state === 'counted' && w.wrong > 0 ? 'hold' : 'muted'
                   "
                 >
                   {{ w.wrong }}
@@ -338,14 +338,14 @@ const titleOf = (r: RuleResult) =>
               <td
                 :data-label="t('rotation.proc.type.dropped')"
                 class="num"
-                :class="r.dropped > 0 ? 'warn' : 'muted'"
+                :class="r.dropped > 0 ? 'hold' : 'muted'"
               >
                 {{ r.dropped }}
               </td>
               <td
                 :data-label="t('rotation.proc.type.overwritten')"
                 class="num"
-                :class="r.overwritten > 0 ? 'warn' : 'muted'"
+                :class="r.overwritten > 0 ? 'hold' : 'muted'"
               >
                 {{ r.overwritten }}
               </td>
@@ -401,7 +401,7 @@ const titleOf = (r: RuleResult) =>
     <section v-if="dots" class="rule" aria-labelledby="rule-dots">
       <h3 id="rule-dots">
         {{ t("rotation.dot.title") }}
-        <small :class="dots.percent >= dots.target ? 'good' : 'warn'">{{
+        <small :class="dots.percent >= dots.target ? 'good' : 'hold'">{{
           t("rotation.dot.summary", {
             percent: pct(dots.percent),
             target: `${dots.target}%`,
@@ -428,7 +428,7 @@ const titleOf = (r: RuleResult) =>
               <td
                 :data-label="t('rotation.dot.clip')"
                 class="num"
-                :class="r.clipPerMinute > 0 ? 'warn' : 'muted'"
+                :class="r.clipPerMinute > 0 ? 'hold' : 'muted'"
               >
                 {{ (r.clipPerMinute / 1000).toFixed(1) }}
               </td>
@@ -446,7 +446,7 @@ const titleOf = (r: RuleResult) =>
     <section v-if="blm" class="rule" aria-labelledby="rule-blm">
       <h3 id="rule-blm">
         {{ t("rotation.blm.title") }}
-        <small :class="flagged.length ? 'warn' : 'good'">{{
+        <small :class="flagged.length ? 'hold' : 'good'">{{
           t(
             "rotation.blm.summary",
             {
@@ -523,7 +523,7 @@ const titleOf = (r: RuleResult) =>
     <section v-if="triplecast" class="rule" aria-labelledby="rule-triplecast">
       <h3 id="rule-triplecast">
         {{ skillName(7421, "") }}
-        <small :class="triplecast.overwritten ? 'warn' : ''">{{
+        <small :class="triplecast.overwritten ? 'hold' : ''">{{
           t(
             "rotation.triplecast.summary",
             {
@@ -592,7 +592,7 @@ const titleOf = (r: RuleResult) =>
         <span class="tag" :title="t('rotation.unverifiedTip')">{{
           t("rotation.unverified")
         }}</span>
-        <small :class="mnkItems.some((i) => i.bad) ? 'warn' : ''">{{
+        <small :class="mnkItems.some((i) => i.bad) ? 'hold' : ''">{{
           t("rotation.mnk.summary", {
             n: mnkItems.filter((i) => i.bad).length,
           })
@@ -608,7 +608,7 @@ const titleOf = (r: RuleResult) =>
               <td
                 :data-label="t('table.value')"
                 class="num"
-                :class="i.bad ? 'warn' : 'muted'"
+                :class="i.bad ? 'hold' : 'muted'"
               >
                 {{ i.text }}
               </td>
@@ -647,14 +647,14 @@ const titleOf = (r: RuleResult) =>
               <td
                 :data-label="t('rotation.mnk.used')"
                 class="num"
-                :class="b.used < b.stacks ? 'warn' : 'good'"
+                :class="b.used < b.stacks ? 'hold' : 'good'"
               >
                 {{ b.used }} / {{ b.stacks }}
               </td>
               <td
                 :data-label="mnkNames.shift"
                 class="num"
-                :class="b.bads ? 'warn' : 'muted'"
+                :class="b.bads ? 'hold' : 'muted'"
               >
                 {{ b.bads }}
               </td>
@@ -669,7 +669,7 @@ const titleOf = (r: RuleResult) =>
         <span class="tag" :title="t('rotation.unverifiedTip')">{{
           t("rotation.unverified")
         }}</span>
-        <small :class="esteem.some((w) => !w.full) ? 'warn' : ''">{{
+        <small :class="esteem.some((w) => !w.full) ? 'hold' : ''">{{
           t("rotation.esteem.summary", {
             flagged: esteem.filter((w) => !w.full).length,
             total: esteem.length,
@@ -720,7 +720,7 @@ const titleOf = (r: RuleResult) =>
                 v-for="(n, k) in w.uses"
                 :key="k"
                 class="num"
-                :class="w.full ? 'muted' : n === 1 ? 'good' : 'warn'"
+                :class="w.full ? 'muted' : n === 1 ? 'good' : 'hold'"
               >
                 {{ n }}
               </td>
@@ -736,7 +736,7 @@ const titleOf = (r: RuleResult) =>
           t("rotation.unverified")
         }}</span>
         <small
-          :class="dances.some((d) => danceIssues(d).length) ? 'warn' : ''"
+          :class="dances.some((d) => danceIssues(d).length) ? 'hold' : ''"
           >{{
             t("rotation.dance.summary", {
               flagged: dances.filter((d) => danceIssues(d).length).length,
@@ -783,7 +783,7 @@ const titleOf = (r: RuleResult) =>
                 {{ d.finish ? skillName(d.finish, "") : "—" }}
                 ({{ t("rotation.dance.moves", { n: d.moves }, d.moves) }})
               </td>
-              <td :data-label="t('rotation.blm.reason')" class="warn">
+              <td :data-label="t('rotation.blm.reason')" class="hold">
                 {{
                   danceIssues(d)
                     .map((k) => t(`rotation.dance.issue.${k}`))
@@ -806,7 +806,7 @@ const titleOf = (r: RuleResult) =>
             ast.draw.missed ||
             ast.draw.overwritten ||
             ast.draw.cards < ast.draw.maxCards
-              ? 'warn'
+              ? 'hold'
               : ''
           "
           >{{
@@ -849,13 +849,13 @@ const titleOf = (r: RuleResult) =>
               <td
                 :data-label="t('rotation.ast.cards')"
                 class="num"
-                :class="w.cards < 2 ? 'warn' : 'good'"
+                :class="w.cards < 2 ? 'hold' : 'good'"
               >
                 {{ w.cards }} / 2
               </td>
               <td
                 :data-label="skillName(3606, '')"
-                :class="w.lightspeed ? 'good' : 'warn'"
+                :class="w.lightspeed ? 'good' : 'hold'"
               >
                 {{
                   t(w.lightspeed ? "rotation.ast.used" : "rotation.ast.unused")
@@ -894,9 +894,9 @@ td.good,
 h3 small.good {
   color: var(--good);
 }
-td.warn,
-h3 small.warn {
-  color: var(--warn);
+td.hold,
+h3 small.hold {
+  color: var(--hold);
   font-weight: 600;
 }
 td.muted {

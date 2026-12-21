@@ -30,7 +30,6 @@ const id = useId();
   flex: none;
   width: 18px;
   height: 18px;
-  /* A 24px target around the 18px circle. */
   margin: 3px;
   border: 1px solid var(--line);
   border-radius: 50%;
@@ -39,13 +38,11 @@ const id = useId();
   vertical-align: middle;
   position: relative;
 }
-/* On touch screens the hit area grows to 44 px around the circle without changing its look. */
-@media (pointer: coarse) {
-  .ib::after {
-    content: "";
-    position: absolute;
-    inset: -13px;
-  }
+/* The hit area is --hit around the circle on every pointer, without changing its look. */
+.ib::after {
+  content: "";
+  position: absolute;
+  inset: calc((18px - var(--hit)) / 2);
 }
 .ib:hover {
   color: var(--text);

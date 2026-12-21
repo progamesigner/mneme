@@ -839,7 +839,7 @@ const plotTitle = computed(() =>
         </span>
         <template v-for="r in track.rows" :key="r.key">
           <span class="label skill" :title="`${r.name} · ${r.casts}`"
-            ><GameIcon :src="r.icon" :size="14" /><span>{{
+            ><GameIcon :src="r.icon" :name="r.name" :size="14" /><span>{{
               r.name
             }}</span></span
           >
@@ -1306,7 +1306,7 @@ h2:focus {
 .ticks b.weave {
   top: 12px;
   height: 2px;
-  background: var(--warn);
+  background: var(--weave);
 }
 .ticks b.held {
   background: var(--hold);

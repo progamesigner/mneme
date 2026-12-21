@@ -63,6 +63,7 @@ const effects = computed(() =>
         <li v-for="k in sources.top" :key="`${k.pet}:${k.actionId}`">
           <GameIcon
             :src="k.pet ? undefined : actionIcon(k.actionId)"
+            :name="name(k)"
             :size="24"
           />
           <span class="name">{{ name(k) }}</span>
@@ -130,6 +131,7 @@ const effects = computed(() =>
                 <span class="skill">
                   <GameIcon
                     :src="k.pet ? undefined : actionIcon(k.actionId)"
+                    :name="name(k)"
                     :size="22"
                   />
                   {{ name(k) }}

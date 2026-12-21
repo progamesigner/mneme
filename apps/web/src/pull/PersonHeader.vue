@@ -88,16 +88,15 @@ const deaths = computed(() => deathCount(row.value.player));
           v-if="uptime !== undefined"
           :label="t('members.gcd')"
           :value="percent(uptime)"
-          :tone="uptime < GCD_UPTIME_WARN ? 'warn' : undefined"
+          :tone="uptime < GCD_UPTIME_WARN ? 'hold' : undefined"
         >
           <template #ring>
             <ProgressRing
               :value="uptime"
               :label="t('members.gcd')"
               :value-text="percent(uptime)"
-              :size="44"
-              :thickness="4"
-              :tone="uptime < GCD_UPTIME_WARN ? 'warn' : 'accent'"
+              size="m"
+              :tone="uptime < GCD_UPTIME_WARN ? 'hold' : 'accent'"
             />
           </template>
         </StatValue>
@@ -105,7 +104,7 @@ const deaths = computed(() => deathCount(row.value.player));
           v-if="burst.total > 0"
           :label="t('burst.title')"
           :value="t('person.burstOf', { hit: burst.hit, total: burst.total })"
-          :tone="burst.hit < burst.total ? 'warn' : undefined"
+          :tone="burst.hit < burst.total ? 'hold' : undefined"
         >
           <template #ring>
             <ProgressRing
@@ -115,10 +114,9 @@ const deaths = computed(() => deathCount(row.value.player));
               :value-text="
                 t('person.burstOf', { hit: burst.hit, total: burst.total })
               "
-              :size="44"
-              :thickness="4"
+              size="m"
               :segments="Math.min(burst.total, 12)"
-              :tone="burst.hit < burst.total ? 'warn' : 'good'"
+              :tone="burst.hit < burst.total ? 'hold' : 'good'"
             />
           </template>
         </StatValue>

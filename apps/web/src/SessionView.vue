@@ -83,7 +83,7 @@ const where = (f: Fight) => {
     key: `p${i + 1}`,
     text: t("session.phase", { n: i + 1 }),
     n,
-    tone: i === 0 ? "muted" : "warn",
+    tone: i === 0 ? "muted" : "hold",
   }));
   const clears = f.pulls.filter((p) => p.window.outcome === "clear").length;
   if (clears)
@@ -397,9 +397,9 @@ h2 {
   background: var(--muted);
   opacity: 0.55;
 }
-.stack .warn,
-.legend .warn {
-  background: var(--warn);
+.stack .hold,
+.legend .hold {
+  background: var(--hold);
 }
 .stack .good,
 .legend .good {

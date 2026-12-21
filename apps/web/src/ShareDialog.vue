@@ -342,7 +342,7 @@ p {
 }
 .warning {
   padding: 8px 10px;
-  border-inline-start: 3px solid var(--warn);
+  border-inline-start: 3px solid var(--hold);
   background: var(--soft);
   font-size: 13px;
 }

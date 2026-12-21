@@ -89,8 +89,7 @@ const coverText = (r: RaidwideReport) =>
                   :value="c.count"
                   :max="r.hit"
                   :label="c.name"
-                  :size="14"
-                  :thickness="3"
+                  size="s"
                   :tone="weak(r, c.count) ? 'muted' : 'good'"
                 />
                 {{ c.name }}

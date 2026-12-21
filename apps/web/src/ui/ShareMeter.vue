@@ -3,7 +3,7 @@
 withDefaults(
   defineProps<{
     value: number;
-    tone?: "accent" | "muted" | "warn" | "bad" | "good";
+    tone?: "accent" | "muted" | "hold" | "bad" | "good";
     width?: string | undefined;
   }>(),
   { tone: "muted" },
@@ -47,8 +47,8 @@ defineSlots<{ default?: () => unknown }>();
 .track > .accent {
   background: var(--accent);
 }
-.track > .warn {
-  background: var(--warn);
+.track > .hold {
+  background: var(--hold);
 }
 .track > .bad {
   background: var(--bad);

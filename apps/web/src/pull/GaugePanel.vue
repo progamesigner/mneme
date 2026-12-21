@@ -125,7 +125,7 @@ const view = computed(() => {
 
 <style scoped>
 .over {
-  color: var(--warn);
+  color: var(--hold);
   font-weight: 700;
 }
 .times {

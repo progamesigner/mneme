@@ -758,7 +758,7 @@ onBeforeUnmount(() => {
           v-if="busy"
           :value="progress"
           :label="t('nav.reading')"
-          :size="18"
+          size="s"
         />
         {{ t("nav.files") }}
         <span v-if="busy" class="muted">{{

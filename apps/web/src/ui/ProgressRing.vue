@@ -9,17 +9,16 @@ const props = withDefaults(
     max?: number;
     label: string;
     valueText?: string;
-    size?: number;
-    thickness?: number;
-    tone?: "accent" | "warn" | "bad" | "good" | "muted";
+    // s: inline beside text, m: a headline number, l: the pull's boss HP.
+    size?: "s" | "m" | "l";
+    tone?: "accent" | "gold" | "hold" | "bad" | "good" | "muted";
     segments?: number;
   }>(),
-  { max: 1, size: 28, tone: "accent", segments: 1 },
+  { max: 1, size: "s", tone: "accent", segments: 1 },
 );
-// Thin by default: a tenth of the size, at least 2 px.
-const stroke = computed(
-  () => props.thickness ?? Math.max(2, Math.round(props.size / 10)),
-);
+const SIZES = { s: [20, 3], m: [48, 5], l: [64, 7] } as const;
+const px = computed(() => SIZES[props.size][0]);
+const stroke = computed(() => SIZES[props.size][1]);
 const slots = defineSlots<{ default?: () => unknown }>();
 const share = computed(() =>
   Math.min(1, Math.max(0, props.value / (props.max || 1))),
@@ -41,7 +40,7 @@ const fill = computed(() => {
 <template>
   <span
     class="ring"
-    :style="{ '--size': `${size}px`, '--thickness': `${stroke}px` }"
+    :style="{ '--size': `${px}px`, '--thickness': `${stroke}px` }"
   >
     <progress
       :value="value"
@@ -91,8 +90,11 @@ progress {
   &::-moz-progress-bar {
     background: none;
   }
-  &.warn {
-    --fill: var(--warn);
+  &.hold {
+    --fill: var(--hold);
+  }
+  &.gold {
+    --fill: var(--gold);
   }
   &.bad {
     --fill: var(--bad);

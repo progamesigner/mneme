@@ -6,7 +6,7 @@ withDefaults(
     title: string;
     detail?: string | undefined;
     action?: string | undefined;
-    tone?: "bad" | "warn" | "accent";
+    tone?: "bad" | "hold" | "accent";
     dialog?: boolean;
   }>(),
   { tone: "accent", dialog: false },
@@ -58,8 +58,8 @@ p {
 .bad {
   color: var(--bad);
 }
-.warn {
-  color: var(--warn);
+.hold {
+  color: var(--hold);
 }
 .accent {
   color: var(--accent);
