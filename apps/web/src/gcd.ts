@@ -67,7 +67,7 @@ export const GAP_LIST_MS = 2000;
 export const LONG_GAP_MS = 10000;
 
 export type GcdGap = Readonly<{
-  // When the idle part starts (previous GCD + its lock), from the window start.
+  // When this free part starts, from the window start: the previous GCD's lock end or a downtime's end.
   offsetMs: number;
   idleMs: number;
   long: boolean;
@@ -81,7 +81,7 @@ export type GcdIdle = Readonly<{
   spanMs: number;
   // The span without pairs skipped for a death and without downtime: the denominator of GCD uptime.
   activeMs: number;
-  // Gaps of at least GAP_LIST_MS, in time order.
+  // Parts of gaps outside downtime, each of at least GAP_LIST_MS, in time order.
   gaps: readonly GcdGap[];
   // Pairs with a death of the player between them; not counted.
   skipped: number;
@@ -125,23 +125,20 @@ export function gcdIdle(
       0,
     );
     const raw = Math.max(0, to - from - lock);
-    const idle =
-      raw === 0
-        ? 0
-        : outside(from + lock, to, downtime).reduce(
-            (sum, [a, b]) => sum + b - a,
-            0,
-          );
+    const free = raw === 0 ? [] : outside(from + lock, to, downtime);
+    const idle = free.reduce((sum, [a, b]) => sum + b - a, 0);
     downtimeMs += raw - idle;
     idleMs += idle;
-    if (idle >= GAP_LIST_MS)
-      gaps.push(
-        Object.freeze({
-          offsetMs: from + lock,
-          idleMs: idle,
-          long: idle >= LONG_GAP_MS,
-        }),
-      );
+    // Downtime splits a gap: each free part is listed on its own, so none is drawn over downtime.
+    for (const [a, b] of free)
+      if (b - a >= GAP_LIST_MS)
+        gaps.push(
+          Object.freeze({
+            offsetMs: a,
+            idleMs: b - a,
+            long: b - a >= LONG_GAP_MS,
+          }),
+        );
   }
   return Object.freeze({
     gcds: casts.length,

@@ -129,6 +129,7 @@ This is the time between GCDs beyond the GCD itself:
 - Gaps of 2 seconds or more are listed.
 - Gaps of 10 seconds or more are marked uncertain, because they are often mechanics the log cannot show.
 - Gaps across the player's own death, and downtime, are not counted.
+- When downtime falls inside a gap, the time before it and the time after it are listed as separate gaps, and each one needs its own 2 seconds to be listed. So a gap is always drawn where you could have pressed a GCD, never over a transition. Short pieces left out of the list still count toward the idle total.
 
 ### Weaving
 
