@@ -100,6 +100,9 @@ const MAX_ITEMS: Readonly<Record<string, number>> = {
   recap: 1_000,
   revives: 1_000,
   coverage: 500,
+  // A raidwide's members hit, and the statuses on each: no more than the rows and the coverage.
+  targets: 500,
+  mitigation: 500,
   open: 500,
   partyBuffs: 500,
   mergedBuffs: 500,

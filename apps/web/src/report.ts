@@ -733,6 +733,18 @@ export function numberReport(
           }),
         ),
       ),
+      raidwides: Object.freeze(
+        window.raidwides.map((r) =>
+          Object.freeze({
+            ...r,
+            targets: Object.freeze(
+              r.targets
+                .map((t) => Object.freeze({ ...t, player: look(t.player) }))
+                .sort((a, b) => a.player - b.player),
+            ),
+          }),
+        ),
+      ),
       revives: Object.freeze(
         window.revives.map((r) =>
           Object.freeze({

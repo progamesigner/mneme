@@ -1,6 +1,8 @@
 import type { RaidwideWindow } from "@review/source-act";
 import { expect, test } from "vitest";
 import { raidwidesOf } from "./raidwides";
+import { buildReport } from "./report";
+import { syntheticLog } from "./synthetic-log";
 
 const target = (
   actor: string,
@@ -83,6 +85,16 @@ test("raidwides need 75% of members hit; coverage puts enemy debuffs first, then
         { id: 0xa3a, name: "Kerachole", kind: "t", count: 2 },
       ],
       unmitigated: false,
+      targets: [
+        { player: 0x10000001, damage: 30000, left: 0.2, mitigation: [0xa3a] },
+        {
+          player: 0x10000002,
+          damage: 60000,
+          left: 0,
+          mitigation: [0xa3a, 0xa31],
+        },
+        { player: 0x10000003, damage: 10000, left: 0.4, mitigation: [0xa31] },
+      ],
     },
     {
       offsetMs: 3000,
@@ -93,8 +105,71 @@ test("raidwides need 75% of members hit; coverage puts enemy debuffs first, then
       lowest: 0.49,
       coverage: [{ id: 0xa3a, name: "Kerachole", kind: "t", count: 1 }],
       unmitigated: true,
+      targets: [
+        { player: 0x10000001, damage: 1000, left: 0.49, mitigation: [0xa3a] },
+        { player: 0x10000002, damage: 1000, left: 0.49, mitigation: [] },
+        { player: 0x10000003, damage: 1000, left: 0.49, mitigation: [] },
+      ],
     },
   ]);
   expect(raidwidesOf(window, 1000, new Set())).toEqual([]);
   expect(raidwidesOf(undefined, 1000, members)).toEqual([]);
+});
+
+test("a member hit without logged HP has no HP left, rather than a guess", () => {
+  const window: RaidwideWindow = {
+    windowId: 1,
+    startMs: 0,
+    endMs: 9000,
+    statuses: [],
+    hits: [
+      {
+        timeMs: 10,
+        lineNumber: 2,
+        sourceId: "40000001",
+        actionId: 1,
+        actionName: "Raid",
+        targets: [
+          target("10000001", 5, []),
+          { ...target("10000002", 5, []), hp: undefined },
+          { ...target("10000003", 5, []), maxHp: 0 },
+        ],
+        enemy: [],
+      },
+    ],
+  };
+  const [hit] = raidwidesOf(window, 0, members);
+  expect(hit?.targets.map((t) => t.left)).toEqual([
+    0.49995,
+    undefined,
+    undefined,
+  ]);
+  expect(hit?.lowest).toBe(0.49995);
+});
+
+// The report numbers each member hit like its rows, and their figures add up to the hit's.
+test("a report's raidwides list each member hit by their member number", () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  let seen = 0;
+  for (const w of report.windows) {
+    const players = new Set(w.rows.map((r) => r.player));
+    for (const r of w.raidwides) {
+      seen++;
+      expect(r.targets).toHaveLength(r.hit);
+      expect(r.targets.every((t) => players.has(t.player))).toBe(true);
+      const numbers = r.targets.map((t) => t.player);
+      expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
+      expect(r.targets.reduce((sum, t) => sum + t.damage, 0)).toBe(r.damage);
+      const left = r.targets.flatMap((t) =>
+        t.left === undefined ? [] : [t.left],
+      );
+      expect(r.lowest).toBe(left.length ? Math.min(...left) : undefined);
+      for (const c of r.coverage)
+        if (c.kind !== "d")
+          expect(
+            r.targets.filter((t) => t.mitigation.includes(c.id)),
+          ).toHaveLength(c.count);
+    }
+  }
+  expect(seen).toBeGreaterThan(0);
 });

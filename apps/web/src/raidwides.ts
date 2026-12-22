@@ -14,6 +14,15 @@ export type RaidwideCoverage = Readonly<{
   // Members hit that had it; for a debuff on the enemy (kind d), every member hit.
   count: number;
 }>;
+export type RaidwideTarget = Readonly<{
+  // Actor id in the actor report, member number in the report.
+  player: number;
+  damage: number;
+  // Share of max HP left after the hit (HP before minus damage); undefined when the line has no HP.
+  left: number | undefined;
+  // Ids of the mitigation statuses on them at the hit (kinds t and s), as in coverage.
+  mitigation: readonly number[];
+}>;
 export type RaidwideReport = Readonly<{
   offsetMs: number;
   actionId: number;
@@ -27,6 +36,8 @@ export type RaidwideReport = Readonly<{
   coverage: readonly RaidwideCoverage[];
   // No mitigation or barrier covered at least half the members hit.
   unmitigated: boolean;
+  // Each member hit, by player.
+  targets: readonly RaidwideTarget[];
 }>;
 
 // Raidwide hits of a window: enemy actions that hit at least RAIDWIDE_SHARE of members (player ids), counting members only.
@@ -61,11 +72,18 @@ export function raidwidesOf(
           b.count - a.count ||
           a.id - b.id,
       );
-    const left = targets.flatMap((t) =>
-      t.hp !== undefined && t.maxHp
-        ? [Math.max(0, t.hp - t.damage) / t.maxHp]
-        : [],
+    const each = targets.map((t) =>
+      Object.freeze({
+        player: Number.parseInt(t.actor, 16),
+        damage: t.damage,
+        left:
+          t.hp !== undefined && t.maxHp
+            ? Math.max(0, t.hp - t.damage) / t.maxHp
+            : undefined,
+        mitigation: Object.freeze([...t.mitigation]),
+      }),
     );
+    const left = each.flatMap((t) => (t.left === undefined ? [] : [t.left]));
     out.push(
       Object.freeze({
         offsetMs: h.timeMs - startMs,
@@ -76,6 +94,7 @@ export function raidwidesOf(
         lowest: left.length ? Math.min(...left) : undefined,
         coverage: Object.freeze(coverage),
         unmitigated: !coverage.some((c) => c.count * 2 >= targets.length),
+        targets: Object.freeze(each),
       }),
     );
   }

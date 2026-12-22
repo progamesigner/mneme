@@ -248,6 +248,8 @@ const ITEMS: [string, number][] = [
   ["recap", 1_000],
   ["revives", 1_000],
   ["coverage", 500],
+  ["targets", 500],
+  ["mitigation", 500],
   ["open", 500],
   ["partyBuffs", 500],
   ["mergedBuffs", 500],
@@ -273,6 +275,7 @@ const full = (): Payload => {
   p.report.windows[0].downtimeLikely = [
     { fromMs: 0, toMs: 1_000, open: ["Striking Dummy"] },
   ];
+  p.report.windows[0].raidwides[0].targets[0].mitigation = [0xa3a];
   return p;
 };
 // The first array with items under key, at any depth, or undefined.

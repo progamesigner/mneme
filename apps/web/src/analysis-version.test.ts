@@ -7,8 +7,8 @@ import { syntheticLog } from "./synthetic-log";
 // buildReport's JSON for the logs below, as of ANALYSIS_VERSION. A saved report says which version made it, so a
 // change to that JSON needs a new version, or old saved reports would pass for current ones.
 const PINNED = {
-  version: 2,
-  digest: "50b0ea419a9873ae7860a97ce02e8c36386e17680eec690b5a759bf49fc30fc9",
+  version: 3,
+  digest: "af5d2b0e1e78a91801226da0d39814dd34a76080e4e5ce87c8363bbfa82ae7c6",
 };
 
 const SEEDS = 300;
