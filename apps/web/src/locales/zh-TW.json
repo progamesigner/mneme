@@ -157,21 +157,14 @@
     "basis": "依據：團隊增益時段是你身上的團隊增益合併而成，同一種團隊增益不跟自己比。冷卻 60 秒的技能每隔一次本來就在時段外，所以只看每個時段有沒有用上。括號是那段時間的團隊增益；沒對上的時段如果冷卻趕不上，標成「冷卻中・不計入」，不算進分母：從前面的按下算，最早能再按的時候時段已經結束，或在這段按下會讓後面對上的那次來不及。兩段都錯過但只趕得上一段時只算一次。靠量譜開的、有兩次充能的和查不到冷卻的技能不套用。爆發狀態清單取自 xivanalysis 各職業的增益時段模組，強化藥每次分開看。",
     "skipped": "有 {n} 個時段因為你當時陣亡，或在戰鬥最後 10 秒才開始，沒有算進去。",
     "window": "團隊爆發",
-    "potionColumn": "爆發藥",
     "late": "晚 {s}",
     "unused": "沒開",
-    "usedAt": "{at} 才開",
     "cooling": "冷卻中・不計入",
-    "windowStart": "團隊增益開始",
-    "alignment": "對齊",
-    "during": "{name}期間打了什麼",
-    "allUsed": "全部打滿",
-    "otherWindows": "其他職業增益時段",
-    "oneOff": "{name}：{result}",
-    "manyUnused": "{n} 個沒開",
-    "manyOff": "{n} 個沒對上",
-    "allUsedOf": "{names}：全部打滿",
-    "gcdShort": "少 {n} 個 GCD"
+    "timing": "開的時機",
+    "fullness": "增益期間有沒有打滿",
+    "metOf": "{name} 對上 {hit}／{total}",
+    "metSep": "・",
+    "missedAt": "沒對上・{at} 才開"
   },
   "event": {
     "phase": "第 {n} 階段開始",
@@ -652,9 +645,8 @@
     "none": "{job}沒有增益視窗規則。",
     "synced": "同步到 {level} 級；這些規則只適用 100 級。",
     "pvp": "PvP 對戰；這些規則只適用 PvE。",
-    "summary": "{n} 個視窗・少 {gcds} 個 GCD、{actions} 次技能",
     "window": "視窗",
-    "anyOf": "{name} 等 {n} 下",
+    "anyOf": "{name} 等 {n} 種",
     "state": {
       "dead": "倒地",
       "cut": "場次結束"
@@ -783,7 +775,10 @@
       "title": "掠影示現",
       "summary": "{total} 輪中 {flagged} 輪不完整"
     },
-    "absent": "這場沒有出現：{names}"
+    "absent": "這場沒有出現：{names}",
+    "allFull": "{name}：{n} 次都打滿",
+    "someShort": "{name}：{n} 次裡 {m} 次有漏",
+    "groupTip": "{name}算哪些技能"
   },
   "job": {
     "AST": {
@@ -1791,7 +1786,6 @@
     "comboWhat": "有 {n} 次連擊斷掉或沒接上",
     "comboNext": "照順序打完整組連擊，走位時也別讓它逾時。",
     "cooldownWhat": "{name} 在 {at} 轉好後放著沒用，全場用了 {uses} 次",
-    "jobWindows": "職業增益期間打了什麼",
     "onTime": "準時",
     "used": "使用",
     "usedLate": "晚開或沒開",

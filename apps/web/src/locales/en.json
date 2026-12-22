@@ -157,21 +157,14 @@
     "basis": "Basis: party buff windows merge the party buffs you had; a party buff is never compared with itself. Every other use of a 60 s cooldown falls outside the windows by design, so only whether each window got a use counts. Parentheses list that window's party buffs; a missed window the cooldown could not reach is marked \"On cooldown · not counted\" and left out of the total: counting from the presses before it, the earliest next press came after the window ended, or a press in it would have delayed a later press that met a window. When two windows were missed but only one was reachable, it counts once. Actions opened by the job gauge, with two or more charges, or with no known cooldown are not checked this way. Burst statuses come from xivanalysis's buff window modules per job; each potion is checked on its own.",
     "skipped": "{n} window was not counted because you were dead or it started in the last 10 s of the fight. | {n} windows were not counted because you were dead or they started in the last 10 s of the fight.",
     "window": "Party burst",
-    "potionColumn": "Potion",
     "late": "{s} late",
     "unused": "not used",
-    "usedAt": "used {at}",
     "cooling": "On cooldown · not counted",
-    "windowStart": "Party buffs from",
-    "alignment": "Alignment",
-    "during": "Used during {name}",
-    "allUsed": "All used",
-    "otherWindows": "Other job buff windows",
-    "oneOff": "{name}: {result}",
-    "manyUnused": "{n} not used",
-    "manyOff": "{n} missed or late",
-    "allUsedOf": "{names}: all used",
-    "gcdShort": "{n} GCD short"
+    "timing": "Timing",
+    "fullness": "Everything pressed during your buffs",
+    "metOf": "{name} met {hit} / {total}",
+    "metSep": " · ",
+    "missedAt": "Missed · used {at}"
   },
   "event": {
     "phase": "Phase {n} begins",
@@ -652,9 +645,8 @@
     "none": "{job} has no buff window rules.",
     "synced": "Synced to level {level}; these rules apply at level 100 only.",
     "pvp": "PvP match; these rules apply to PvE only.",
-    "summary": "Windows: {n} · missed GCDs: {gcds} · missed actions: {actions}",
     "window": "Window",
-    "anyOf": "{n} of {name} etc.",
+    "anyOf": "{name} + {n} kinds",
     "state": {
       "dead": "Dead",
       "cut": "Pull ended"
@@ -783,7 +775,10 @@
       "title": "Living Shadow",
       "summary": "{flagged} of {total} windows short"
     },
-    "absent": "Not in this pull: {names}"
+    "absent": "Not in this pull: {names}",
+    "allFull": "{name}: all {n} full",
+    "someShort": "{name}: {m} of {n} short",
+    "groupTip": "Which actions {name} counts"
   },
   "job": {
     "AST": {
@@ -1791,7 +1786,6 @@
     "comboWhat": "{n} combo broke or went unfinished | {n} combos broke or went unfinished",
     "comboNext": "Finish each combo in order, and keep it from timing out while you move.",
     "cooldownWhat": "{name} sat ready from {at}; used {uses} time in the pull | {name} sat ready from {at}; used {uses} times in the pull",
-    "jobWindows": "What went into the job's buff windows",
     "onTime": "On time",
     "used": "Used",
     "usedLate": "Late or not used",
