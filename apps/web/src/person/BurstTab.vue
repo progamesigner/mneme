@@ -41,6 +41,7 @@ const text = (c: BurstCell) => {
           ? t("burst.unused")
           : t("burst.usedAt", { at: elapsed(c.atMs) }),
     };
+  if (c.kind === "cooling") return { tone: "muted", text: t("burst.cooling") };
   return { tone: "muted", text: "—" };
 };
 const pct = (ms: number) => `${(ms / SPAN_MS) * 100}%`;

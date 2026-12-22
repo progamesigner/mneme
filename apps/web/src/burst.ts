@@ -1,4 +1,4 @@
-import { partyBuffs } from "@review/source-act";
+import { actionInfo, partyBuffs } from "@review/source-act";
 import { BURST_NAMES, BURST_ROWS } from "./burst-data";
 import { mergeSpans } from "./cooldowns";
 import type { EffectUptime, ReportRow } from "./report";
@@ -33,6 +33,61 @@ const burstNames = new Map(
 
 type Span = readonly [number, number];
 
+// Burst statuses whose action is opened by the job gauge rather than its cooldown (Enshroud, Reawaken).
+const GAUGE_OPENED = new Set([2593, 3670]);
+
+// The cooldown that limits how often a burst status can be opened, or undefined when it does not apply: no
+// cooldown known, two charges or more, a GCD, or opened by the gauge. Burst is only checked at level 100.
+export function burstRecastMs(effectId: number): number | undefined {
+  const actionId = burstNames.get(effectId)?.actionId;
+  const info = actionId ? actionInfo(actionId, 100) : undefined;
+  if (
+    info?.recastMs === undefined ||
+    info.kind !== "ogcd" ||
+    (info.charges ?? 0) >= 2 ||
+    GAUGE_OPENED.has(effectId)
+  )
+    return undefined;
+  return info.recastMs;
+}
+
+// A status lands up to this long after the cast that applied it.
+const PRESS_LEAD_MS = 2000;
+
+// One counted party buff window of a status: the presses that met it, in time order; none when missed.
+export type WindowUses = Readonly<{
+  fromMs: number;
+  toMs: number;
+  uses: readonly number[];
+}>;
+
+// Missed windows the cooldown put out of reach, in time order (true: left out). Each missed window gets the
+// earliest press inside it that the cooldown allows after the presses before it; it counts only if that press
+// fits before the window ends and leaves the next press that met a window on time. A press inside the window is
+// required, so a press that only carried its status into the window is never assumed.
+export function outOfReach(
+  windows: readonly WindowUses[],
+  recastMs: number,
+): readonly boolean[] {
+  let ready = Number.NEGATIVE_INFINITY;
+  return windows.map((w, i) => {
+    const last = w.uses.at(-1);
+    if (last !== undefined) {
+      ready = Math.max(ready, last + recastMs);
+      return false;
+    }
+    const press = Math.max(w.fromMs, ready);
+    const next =
+      windows.slice(i + 1).find((x) => x.uses.length)?.uses[0] ??
+      Number.POSITIVE_INFINITY;
+    if (press < w.toMs && press + recastMs <= next) {
+      ready = press + recastMs;
+      return false;
+    }
+    return true;
+  });
+}
+
 export type BurstStatus = Readonly<{
   effectId: number;
   // As logged; the English name from xivanalysis when the player never had it.
@@ -44,6 +99,8 @@ export type BurstStatus = Readonly<{
   uses: number;
   // Party buff windows counted for this status, and those it did not overlap with the party buffs in them.
   windows: number;
+  // Missed windows left out because the cooldown could not reach them (outOfReach); not in windows.
+  cooling: readonly Readonly<{ fromMs: number; toMs: number }>[];
   missed: readonly MissedWindow[];
 }>;
 
@@ -77,7 +134,8 @@ const overlap = (spans: readonly Span[], from: number, to: number) =>
   );
 
 // Per burst status of the player's job: the party buff windows it is checked against (others' groups only), those
-// counted (not dead in them, not starting in the last LATE_MS) and the status's own spans.
+// listed (not dead in them, not starting in the last LATE_MS), those of them counted and those the cooldown put out
+// of reach (outOfReach), and the status's own spans.
 function statusWindows(
   row: Pick<ReportRow, "abbreviation" | "effects" | "skills">,
   durationMs: number,
@@ -92,7 +150,7 @@ function statusWindows(
       others.flatMap((e) => e.spans),
       [],
     );
-    const counted = windows.filter(
+    const listed = windows.filter(
       ([from, to]) =>
         from < durationMs - LATE_MS && overlap(dead, from, to) === 0,
     );
@@ -111,6 +169,29 @@ function statusWindows(
           [],
         )
       : (byId.get(id)?.spans ?? []);
+    // Presses: the casts when logged; else each status span's start (a merged span hides later presses).
+    const presses = casts?.times.length
+      ? casts.times
+      : own.map(([from]) => from);
+    const recastMs = burstRecastMs(id);
+    const gone =
+      recastMs === undefined
+        ? listed.map(() => false)
+        : outOfReach(
+            listed.map(([fromMs, toMs]) => {
+              const first = own.find(([a, b]) => a < toMs && b > fromMs);
+              return {
+                fromMs,
+                toMs,
+                uses: first
+                  ? presses.filter(
+                      (p) => p >= first[0] - PRESS_LEAD_MS && p < toMs,
+                    )
+                  : [],
+              };
+            }),
+            recastMs,
+          );
     return {
       id,
       name: byId.get(id)?.name ?? info?.name ?? String(id),
@@ -118,7 +199,9 @@ function statusWindows(
       fromCasts,
       others,
       windows,
-      counted,
+      listed,
+      counted: listed.filter((_, i) => !gone[i]),
+      cooling: listed.filter((_, i) => gone[i]),
       own,
     };
   });
@@ -137,7 +220,7 @@ export function burstCheck(
   const byId = new Map(row.effects.map((e) => [e.effectId, e]));
   let skipped = 0;
   const statuses = statusWindows(row, durationMs, dead).map((w) => {
-    skipped = Math.max(skipped, w.windows.length - w.counted.length);
+    skipped = Math.max(skipped, w.windows.length - w.listed.length);
     return Object.freeze({
       effectId: w.id,
       name: w.name,
@@ -145,6 +228,9 @@ export function burstCheck(
       fromCasts: w.fromCasts,
       uses: w.own.length,
       windows: w.counted.length,
+      cooling: Object.freeze(
+        w.cooling.map(([fromMs, toMs]) => Object.freeze({ fromMs, toMs })),
+      ),
       missed: Object.freeze(
         w.counted
           .filter(([from, to]) => overlap(w.own, from, to) === 0)
@@ -206,10 +292,11 @@ export type BurstCell = Readonly<
   | { kind: "hit"; atMs: number }
   | { kind: "late"; atMs: number; lateMs: number }
   | { kind: "miss"; atMs: number | undefined }
+  | { kind: "cooling" }
   | { kind: "none" }
 >;
 
-// The burst table: one row per party buff window (the counted windows of all statuses, merged where they overlap)
+// The burst table: one row per party buff window (the listed windows of all statuses, merged where they overlap)
 // and per status whether it was up then; the potion column marks a potion overlapping the row.
 export function burstRows(
   row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
@@ -221,10 +308,12 @@ export function burstRows(
   const potions =
     row.effects.find((e) => e.effectId === MEDICATED)?.spans ?? [];
   const merged = mergeSpans(
-    list.flatMap((w) => w.counted),
+    list.flatMap((w) => w.listed),
     [],
   );
   const cell = (w: (typeof list)[number], from: number, to: number) => {
+    if (w.cooling.some(([a, b]) => a < to && b > from))
+      return Object.freeze({ kind: "cooling" as const });
     const own = w.counted.find(([a, b]) => a < to && b > from);
     if (!own) return Object.freeze({ kind: "none" as const });
     const [wFrom, wTo] = own;

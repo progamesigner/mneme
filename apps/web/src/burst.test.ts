@@ -53,6 +53,7 @@ test("burst statuses are checked per party buff window; off-window uses of short
       fromCasts: false,
       uses: 1,
       windows: 2,
+      cooling: [],
       missed: [{ fromMs: 130000, toMs: 150000, names: ["Div"] }],
     },
     // Lance Charge windows count every party buff: 12-40 and 130-150 s.
@@ -63,6 +64,7 @@ test("burst statuses are checked per party buff window; off-window uses of short
       fromCasts: false,
       uses: 3,
       windows: 2,
+      cooling: [],
       missed: [{ fromMs: 130000, toMs: 150000, names: ["Div"] }],
     },
   ]);
@@ -89,6 +91,7 @@ test("windows while dead or near the end are skipped; never-used statuses fall b
       fromCasts: false,
       uses: 0,
       windows: 1,
+      cooling: [],
       missed: [{ fromMs: 10000, toMs: 30000, names: ["Div"] }],
     },
   ]);
@@ -155,6 +158,7 @@ test("a burst status that goes on the enemy is taken from the action's casts", (
       fromCasts: true,
       uses: 2,
       windows: 2,
+      cooling: [],
       missed: [{ fromMs: 130000, toMs: 150000, names: ["Div"] }],
     },
   ]);
