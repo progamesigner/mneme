@@ -887,4 +887,11 @@ b.down {
   grid-column: 1 / -1;
   margin: 4px 0 0;
 }
+/* Long in some languages: the button wraps rather than widen a narrow page. */
+.more .btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
 </style>

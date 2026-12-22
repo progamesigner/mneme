@@ -82,7 +82,12 @@ const rank = computed(() => {
     <p class="value" :class="tone">
       {{ value }}<small v-if="unit" class="unit">{{ unit }}</small>
     </p>
-    <span v-if="series.length > 1" class="bars" aria-hidden="true">
+    <span
+      v-if="series.length > 1"
+      class="bars"
+      :class="{ dense: series.length > 12 }"
+      aria-hidden="true"
+    >
       <span
         v-for="(v, i) in series"
         :key="i"
@@ -130,24 +135,29 @@ p {
   font: 700 20px / 1.3 var(--display);
   white-space: nowrap;
 }
+/* Every pull keeps a bar: with many pulls they close up and narrow until the card holds them all. */
 .bars {
   display: flex;
-  flex: none;
+  flex: 1 1 0;
   align-items: flex-end;
   gap: 2px;
+  min-width: 0;
   height: 20px;
   padding-bottom: 4px;
 }
+.bars.dense {
+  gap: 0;
+}
 .bar {
-  flex: none;
-  width: 5px;
+  flex: 0 1 5px;
+  min-width: 0;
   border-radius: 1px;
   background: color-mix(in srgb, var(--accent) 20%, var(--hair));
 }
 .rank {
   color: var(--muted);
   font-size: 12px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .accent {
   --tone: var(--accent);

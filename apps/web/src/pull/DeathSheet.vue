@@ -280,7 +280,10 @@ const toTimeline = () => {
     </template>
     <template v-if="death && index !== undefined" #foot>
       <button type="button" class="btn primary review" @click="toTimeline">
-        <span aria-hidden="true">⌖</span>
+        <svg class="aim" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="7" />
+          <path d="M12 1v5M12 18v5M1 12h5M18 12h5" />
+        </svg>
         {{
           t("deaths.review", {
             from: elapsed(Math.max(0, death.offsetMs - RECAP_MS)),
@@ -381,6 +384,15 @@ p {
   width: 100%;
   min-height: 48px;
   justify-content: center;
+  gap: 8px;
+}
+.aim {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }
 .chips {
   display: flex;
