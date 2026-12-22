@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import type { FileWindow } from "./report";
 import type { Support } from "./support";
+import { standout } from "./team";
 import { windowPhases } from "./timeline";
 import type { FightTrend } from "./trends";
 import AttemptStrip from "./ui/AttemptStrip.vue";
@@ -48,14 +49,18 @@ const meta = (f: Fight) => {
 };
 // The attempt to open first, named by why: the first clear, else the closest wipe, else the latest attempt.
 const lead = (f: Fight) => {
-  const clear = f.pulls.find((p) => p.window.outcome === "clear");
-  if (clear)
-    return { pull: clear, text: t("fights.firstClear", { n: clear.number }) };
-  const best = f.pulls.find(
-    (p) => p.window.outcome === "wipe" && p.remaining === f.bestWipe,
-  );
-  if (best)
-    return { pull: best, text: t("fights.closest", { n: best.number }) };
+  const s = standout(f.pulls.map((p) => p.window));
+  const pull = s && f.pulls.find((p) => p.window.key === s.key);
+  if (s && pull)
+    return {
+      pull,
+      text: t(
+        s.kind === "firstClear" ? "fights.firstClear" : "fights.closest",
+        {
+          n: pull.number,
+        },
+      ),
+    };
   const last = f.pulls.at(-1);
   return last && { pull: last, text: t("fights.latest", { n: last.number }) };
 };

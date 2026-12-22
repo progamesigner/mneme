@@ -124,10 +124,8 @@ test("a pull share shows the pull's number from the sharer's page", async () => 
   const shared = shareEntry(payload).report;
   if (!shared) throw new Error("no report");
   const { text, html } = await rendered(shared, false, firstPullOf(payload));
-  expect(text).toContain("Boss pull 2");
-  expect(text).not.toContain("Boss pull 1");
-  // The member table finds the shown pull by its place in the fight, not by its number.
-  expect(html).toContain("this pull ranks 1 of 1");
+  expect(html).toMatch(/<h1[^>]*>Pull 2<\/h1>/);
+  expect(text).not.toMatch(/pull 1\b/i);
 
   const old: SharePayload = await decodeShare(
     Uint8Array.from(atob(windowBlob.trim()), (c) => c.charCodeAt(0)),
@@ -137,5 +135,5 @@ test("a pull share shows the pull's number from the sharer's page", async () => 
   const oldReport = shareEntry(old).report;
   if (!oldReport) throw new Error("no report");
   const before = await rendered(oldReport, false, firstPullOf(old));
-  expect(before.text).toMatch(/ pull 1\b/);
+  expect(before.html).toMatch(/<h1[^>]*>Pull 1<\/h1>/);
 });

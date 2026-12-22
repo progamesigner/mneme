@@ -16,7 +16,7 @@ const props = withDefaults(
   }>(),
   { max: 1, size: "s", tone: "accent", segments: 1 },
 );
-const SIZES = { s: [20, 3], m: [48, 5], l: [64, 7] } as const;
+const SIZES = { s: [20, 3], m: [48, 5], l: [88, 9] } as const;
 const px = computed(() => SIZES[props.size][0]);
 const stroke = computed(() => SIZES[props.size][1]);
 const slots = defineSlots<{ default?: () => unknown }>();

@@ -1,9 +1,7 @@
 {
   "table": {
     "value": "数值",
-    "result": "结果",
-    "sort": "排序字段",
-    "direction": "排序方向"
+    "result": "结果"
   },
   "title": "Mneme · 战斗复盘",
   "settings": {
@@ -40,7 +38,6 @@
   "partSep": "；",
   "nameSep": "／",
   "nameColon": "：",
-  "sentenceSep": "",
   "seconds": "{s} 秒",
   "unknownJob": "未知",
   "notRecorded": "未记录",
@@ -300,46 +297,49 @@
     "deaths": "死亡",
     "buffNote": "右侧栏是团队增益的覆盖率；点击成员进入个人分析：建议、GCD 空转、插入能力技、冷却、减伤、技能与状态。",
     "givenOutside": "另有 {dps} DPS 来自不在名单上的对象给予的团队增益。",
-    "adpsTip": "扣除别人给你的单体增益（例如卡牌、舞伴）后的 DPS。",
-    "ndpsTip": "扣除所有队友增益与敌人身上减益后的 DPS，即只靠自己打出的部分。",
-    "rdpsTip": "nDPS 再加上你的增益让队友多打的伤害，代表你对全队的贡献。",
-    "tipOf": "{name} 是什么",
     "gcd": "GCD 运转率",
-    "history": "历次 DPS",
-    "historyRank": "各次 DPS，这次在 {n} 次中排第 {rank}",
-    "historyNone": "这位成员没有其他次的记录",
     "shareOf": "占 {p}%",
     "overhealOf": "过量治疗 {p}",
     "buffs": "团队增益覆盖率",
     "player": "成员",
-    "sorted": "按{column}{direction}排序",
-    "ascending": "从低到高",
-    "descending": "从高到低",
-    "nothingToSplit": "这一场没有合并多个 ID 的增益栏，不需要分开。",
-    "splitTip": "自身与队伍的同名增益各占一栏"
+    "onlyRange": "只算 {range}",
+    "wholePull": "整场的数字：记录没有分时段的承受伤害和治疗",
+    "legendRaid": "全团伤害",
+    "legendOther": "其他",
+    "legendHeal": "治疗",
+    "legendOverheal": "过量治疗（估）",
+    "takenHead": "承受伤害・其中全团伤害",
+    "biggestHead": "最大的一次全团伤害",
+    "mitigatedHead": "全团伤害时有减伤",
+    "healHead": "治疗・过量治疗",
+    "perSecond": "每秒治疗",
+    "raidOf": "全团伤害 {amount}",
+    "mitigatedOf": "{n} ／ {hits} 次",
+    "oldAnalysis": "旧版分析没有这项数据，重新放一次记录就会有",
+    "deathCount": "死亡 {n} 次"
   },
   "events": {
     "none": "这场没有死亡、复活或敌人都无法选择的时段，只有一个阶段。",
     "jump": "在时间轴上看 {at}",
     "recap": "死前经过",
     "phases": "阶段以敌人都无法选择的时段切分（ACT 34 行，名牌隐藏）；没有转场的战斗只有一个阶段。",
-    "phasesLead": "时间轴上的 P1、P2 是阶段。",
     "phasesTip": "阶段怎么划分",
     "kind": {
       "phase": "阶段",
       "downtime": "转场",
       "death": "死亡",
-      "revive": "复活"
-    }
+      "revive": "复活",
+      "raidwide": "全团伤害"
+    },
+    "filter": "显示哪些事件",
+    "filterRaid": "全团伤害",
+    "filterDeath": "死亡・复活",
+    "filterPhase": "转场",
+    "lowest": "最低剩 {p} HP",
+    "noneInRange": "选的这一段没有事件。",
+    "noneChosen": "没有选任何一种事件。"
   },
   "raidwide": {
-    "title": "全团伤害",
-    "none": "这场没有命中至少四分之三成员的敌方招式。",
-    "time": "时间",
-    "action": "招式",
-    "average": "平均伤害",
-    "lowest": "最低剩余 HP",
-    "cover": "减伤与护盾",
     "bare": "无减伤",
     "count": "{name} {n}/{hit}",
     "note": "列出命中至少四分之三成员的敌方招式（同一来源、同一招式、同一序号的 21/22 行）。减伤与护盾是命中时成员身上、游戏说明写明减少受到伤害或产生护盾的状态，以及玩家施加在敌人身上的降低伤害状态（例如雪仇、牵制、昏乱），后面是拥有该状态的人数。没有任何一项覆盖至少一半被命中的人时标为“无减伤”。最低剩余 HP 用命中前的 HP 减去这一下的伤害估算。",
@@ -385,14 +385,11 @@
     "sources": "数据来源"
   },
   "timeline": {
-    "show": "显示",
     "team": "全队",
     "legend": "柱子是每 {s} 秒的平均 DPS，最高 {max}。",
     "legendHp": "白线是 Boss 的 HP（0–100%）。",
     "cursorLabel": "时间光标（方向键移动，Shift 一次 10 秒；[ 和 ] 设置区间起点与终点）",
     "returnTo": "回到刚才的位置",
-    "rankUp": "名次上升 {n} 位",
-    "rankDown": "名次下降 {n} 位",
     "noCursor": "未放置光标",
     "plotTitle": "{who}的每秒伤害",
     "deathMarker": "{player} 在 {at} 死亡，查看死前经过",
@@ -403,15 +400,9 @@
     "statusShare": "{name}：{share}% 的时间",
     "hiddenStatuses": "另有 {n} 个状态未画出，完整清单在个人分析的“状态覆盖率”中。",
     "gaps": "没有画出：{list}。",
-    "range": "区间（秒）",
     "rangeStart": "区间开始（秒）",
     "rangeEnd": "区间结束（秒）",
-    "start": "开始",
-    "end": "结束",
     "clearRange": "清除区间",
-    "member": "成员",
-    "damage": "伤害",
-    "share": "占比",
     "castTime": "（咏唱 {s} 秒）",
     "cursorCasting": "敌方咏唱 {list}",
     "cursorBuffs": "团队增益 {list}",
@@ -454,9 +445,9 @@
     "gaugesTip": "量谱列怎么看",
     "gaugesNote": "由施放推算，按 100 级规则；红点是溢出，红色区段是持续效果中断。",
     "tipDeaths": "倒地：{list}",
-    "rangeStatsTitle": "区间统计",
-    "rangeTip": "区间怎么算",
-    "rangeNote": "以整秒计算：区间两端取到整秒，最后一秒不超过场次结束。"
+    "only": "只看 {range}",
+    "dragHint": "在图上拖动，选一段",
+    "onlyWho": "只看谁"
   },
   "gap": {
     "hpNone": "敌人 HP 线：没有被玩家打到的敌人",
@@ -470,12 +461,10 @@
   "nav": {
     "label": "当前位置",
     "home": "Mneme 首页",
-    "pull": "尝试",
     "player": "成员"
   },
   "session": {
     "range": "{from} – {to}",
-    "pullCount": "{n} 次",
     "where": "灭在哪里",
     "phase": "P{n}",
     "pull": "第 {n} 次",
@@ -483,22 +472,25 @@
     "idle": "另有 {n} 段没有伤害数据（例如主城或野外），不列出。"
   },
   "pull": {
-    "rail": "同一战斗的各次尝试",
     "bossHp": "Boss 剩余 HP",
-    "best": "本场最佳",
     "details": "细节",
     "tab": {
       "members": "成员",
-      "raid": "全团伤害",
       "events": "事件"
     },
-    "title": "{boss} 第 {n} 次",
     "bossHpShort": "Boss HP",
-    "clearCount": "通关 {n}",
     "first": "上一次",
     "last": "下一次",
     "teamDpsLabel": "团队 DPS",
-    "raidwides": "全团伤害"
+    "scale": "比较哪一项",
+    "scaleTaken": "承受伤害",
+    "scaleHeal": "治疗",
+    "startedAt": "{at} 开打",
+    "lasted": "打了 {time}",
+    "standing": {
+      "firstClear": "第一次通关",
+      "closestWipe": "最接近的一次灭团"
+    }
   },
   "finding": {
     "title": "重点",
@@ -517,8 +509,8 @@
     "kickerGcd": "GCD",
     "burstDetail": "团队增益期间没有开自己的爆发",
     "toPerson": "看个人分析",
-    "toRaidwides": "看全团伤害",
-    "toRecap": "看死前经过"
+    "toRecap": "看死前经过",
+    "toEvents": "看事件"
   },
   "home": {
     "support": "支持范围",
@@ -1593,15 +1585,6 @@
       }
     }
   },
-  "bottom": {
-    "label": "快捷操作",
-    "team": "团队",
-    "pulls": "轮次",
-    "prev": "上一次",
-    "next": "下一次",
-    "members": "成员",
-    "sections": "段落"
-  },
   "saved": {
     "note": "读完的报表只保存在这个浏览器中，不保存日志文件本身。除非你分享，报表不会离开这个浏览器。可以在这里删除，或在浏览器设置中清除本网站的数据。",
     "unavailable": "这个浏览器目前不保存报表，例如在无痕窗口中，或屏蔽了网站数据。读取日志不受影响。",
@@ -1620,7 +1603,6 @@
     "banner": "这份报表由分析版本 {v} 计算，数字可能与当前版本（{now}）不同。重新打开日志文件即可更新。",
     "mixed": "标有分析版本的轮次由较旧的版本计算，数字可能与当前版本（{now}）不同。重新打开那些日志文件即可更新。",
     "mark": "分析 v{v}",
-    "history": "斜纹的轮次由较旧的分析版本计算。",
     "shared": "这份报表由分析版本 {v} 计算，数字可能与当前版本（{now}）不同。"
   },
   "share": {
@@ -1746,5 +1728,10 @@
     "home": "去首页",
     "opening": "正在打开报表…",
     "noFightsBody": "这些日志里没有找到战斗。请确认选的是 ACT 的 Network_….log。"
+  },
+  "summary": {
+    "bare": "没减伤的全团伤害",
+    "bareOf": "{n} ／ {all} 次",
+    "noRaidwides": "没有全团伤害"
   }
 }

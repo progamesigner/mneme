@@ -245,6 +245,14 @@ Each page of your own reports has its own address, so a reload, Back and Forward
 - **The death recap and the scroll position.** Opening a death recap adds a step to Back without changing the address. Going back restores the scroll position and the focused button.
 - A share link (`/s/<id>#<key>`) is the one address that leaves your browser on purpose, when you send it.
 
+## The pull page
+
+- **Which pull gets named.** The first pull of a fight that cleared is "first clear", even when it is the only pull. Without a clear, the wipe with the least boss HP left is "closest wipe", counting only wipes whose boss HP the log shows and taking the earlier pull on a tie. It is named only when the fight has more than one pull, because one wipe is not close compared with anything. Every other pull gets no label.
+- **The three cards.** Team DPS and deaths are ranked among the fight's pulls, highest DPS and fewest deaths first. Deaths after the fight ended do not count. The raidwide card shows how many raidwides had no mitigation out of all of them, for example "2 / 5". Pulls are ranked by that share, not by the count, so a longer pull is not marked worse just because it had more raidwides. A pull with no raidwides has no share. It is left out of the ranking, so it does not show up as the best at 0%.
+- **The members table and a time range.** With a range selected on the timeline, the DPS scale counts only the damage dealt in that range, the same numbers as the range's own stats. Damage taken and healing always cover the whole pull, and the table says so, because the report keeps them per pull, not per second.
+- **Damage taken columns.** Raidwide damage, the biggest raidwide hit and the raidwides taken with mitigation come from the raidwides alone, as described under Healing and damage taken. A report saved or shared before the analysis kept each player's raidwide hits has no such data. The table then says the data is missing and that reading the log again fills it in, instead of showing zeros.
+- **Choosing a range without a mouse.** The timeline is a slider. The arrow keys move the cursor 1 second, or 10 seconds with Shift, and Home and End jump to the ends. `[` and `]` set the start and end of the range at the cursor, and Escape clears it. Once a range is set, each edge has its own handle that the arrow keys move.
+
 ## Where the detail lives
 
 - The rules themselves are in the code, with a test for each normal case, each mistake, and each case that should not warn.

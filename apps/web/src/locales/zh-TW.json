@@ -1,9 +1,7 @@
 {
   "table": {
     "value": "數值",
-    "result": "結果",
-    "sort": "排序欄位",
-    "direction": "排序方向"
+    "result": "結果"
   },
   "title": "Mneme · 戰鬥復盤",
   "settings": {
@@ -40,7 +38,6 @@
   "partSep": "；",
   "nameSep": "／",
   "nameColon": "：",
-  "sentenceSep": "",
   "seconds": "{s} 秒",
   "unknownJob": "未知",
   "notRecorded": "未記錄",
@@ -300,46 +297,49 @@
     "deaths": "死亡",
     "buffNote": "右側欄是團隊增益的覆蓋率；點選成員進入個人分析：建議、GCD 空轉、插入能力技、冷卻、減傷、技能與狀態。",
     "givenOutside": "另有 {dps} DPS 來自不在名單上的對象給的團隊增益。",
-    "adpsTip": "扣掉別人給你的單體增益（例如卡牌、舞伴）後的 DPS。",
-    "ndpsTip": "扣掉所有隊友增益與敵人身上減益後的 DPS，等於只靠自己打出的部分。",
-    "rdpsTip": "nDPS 再加上你的增益讓隊友多打的傷害，代表你對全隊的貢獻。",
-    "tipOf": "{name} 是什麼",
     "gcd": "GCD 運轉率",
-    "history": "歷次 DPS",
-    "historyRank": "各次 DPS，這次在 {n} 次中排第 {rank}",
-    "historyNone": "這位成員沒有其他次的紀錄",
     "shareOf": "占 {p}%",
     "overhealOf": "溢補 {p}",
     "buffs": "團隊增益覆蓋率",
     "player": "成員",
-    "sorted": "依{column}{direction}排序",
-    "ascending": "由低到高",
-    "descending": "由高到低",
-    "nothingToSplit": "這一場沒有合併多個 ID 的增益欄，不需要分開。",
-    "splitTip": "自身與隊伍的同名增益各占一欄"
+    "onlyRange": "只算 {range}",
+    "wholePull": "整場的數字：紀錄沒有分時段的承受傷害和治療",
+    "legendRaid": "全團傷害",
+    "legendOther": "其他",
+    "legendHeal": "治療",
+    "legendOverheal": "溢補（估）",
+    "takenHead": "承受傷害・其中全團傷害",
+    "biggestHead": "最大的一次全團傷害",
+    "mitigatedHead": "全團傷害時有減傷",
+    "healHead": "治療・溢補",
+    "perSecond": "每秒治療",
+    "raidOf": "全團傷害 {amount}",
+    "mitigatedOf": "{n} ／ {hits} 次",
+    "oldAnalysis": "舊版分析沒有這項資料，重新放一次紀錄就會有",
+    "deathCount": "死亡 {n} 次"
   },
   "events": {
     "none": "這場沒有死亡、復活或敵人都無法選取的時段，只有一個階段。",
     "jump": "在時間軸上看 {at}",
     "recap": "死前經過",
     "phases": "階段以敵人都無法選取的時段切分（ACT 34 行，名牌隱藏）；沒有轉場的戰鬥只有一個階段。",
-    "phasesLead": "時間軸上的 P1、P2 是階段。",
     "phasesTip": "階段怎麼切分",
     "kind": {
       "phase": "階段",
       "downtime": "轉場",
       "death": "死亡",
-      "revive": "復活"
-    }
+      "revive": "復活",
+      "raidwide": "全團傷害"
+    },
+    "filter": "顯示哪些事件",
+    "filterRaid": "全團傷害",
+    "filterDeath": "死亡・復活",
+    "filterPhase": "轉場",
+    "lowest": "最低剩 {p} HP",
+    "noneInRange": "選的這一段沒有事件。",
+    "noneChosen": "沒有選任何一種事件。"
   },
   "raidwide": {
-    "title": "全團傷害",
-    "none": "這場沒有命中至少四分之三成員的敵方招式。",
-    "time": "時間",
-    "action": "招式",
-    "average": "平均傷害",
-    "lowest": "最低剩餘 HP",
-    "cover": "減傷與護盾",
     "bare": "無減傷",
     "count": "{name} {n}/{hit}",
     "note": "列出命中至少四分之三成員的敵方招式（同一來源、同一招式、同一序號的 21/22 行）。減傷與護盾是命中當下成員身上、由遊戲說明寫明減少受到傷害或產生護盾的狀態，以及玩家放在敵人身上的降低傷害狀態（例如雪仇、牽制、昏亂），後面是有這個狀態的人數。沒有任何一項涵蓋至少一半命中的人時標為「無減傷」。最低剩餘 HP 用命中前的 HP 減去這一下的傷害估算。",
@@ -385,14 +385,11 @@
     "sources": "資料來源"
   },
   "timeline": {
-    "show": "顯示",
     "team": "全隊",
     "legend": "柱子是每 {s} 秒的平均 DPS，最高 {max}。",
     "legendHp": "白線是 Boss 的 HP（0–100%）。",
     "cursorLabel": "時間游標（方向鍵移動，Shift 一次 10 秒；[ 和 ] 設定區間起點與終點）",
     "returnTo": "回到剛才的位置",
-    "rankUp": "名次上升 {n} 名",
-    "rankDown": "名次下降 {n} 名",
     "noCursor": "未放置游標",
     "plotTitle": "{who}的每秒傷害",
     "deathMarker": "{player} 在 {at} 死亡，查看死前經過",
@@ -403,15 +400,9 @@
     "statusShare": "{name}：{share}% 的時間",
     "hiddenStatuses": "另有 {n} 個狀態未畫出，完整清單在個人分析的「狀態覆蓋率」。",
     "gaps": "沒有畫出：{list}。",
-    "range": "區間（秒）",
     "rangeStart": "區間開始（秒）",
     "rangeEnd": "區間結束（秒）",
-    "start": "開始",
-    "end": "結束",
     "clearRange": "清除區間",
-    "member": "成員",
-    "damage": "傷害",
-    "share": "占比",
     "castTime": "（詠唱 {s} 秒）",
     "cursorCasting": "敵方詠唱 {list}",
     "cursorBuffs": "團隊增益 {list}",
@@ -454,9 +445,9 @@
     "gaugesTip": "量譜列怎麼看",
     "gaugesNote": "由施放推算，依 100 級規則；紅點是溢出，紅色區段是持續效果中斷。",
     "tipDeaths": "倒地：{list}",
-    "rangeStatsTitle": "區間統計",
-    "rangeTip": "區間怎麼算",
-    "rangeNote": "以整秒計算：區間兩端取到整秒，最後一秒不超過場次結束。"
+    "only": "只看 {range}",
+    "dragHint": "在圖上拖拉，選一段",
+    "onlyWho": "只看誰"
   },
   "gap": {
     "hpNone": "敵人 HP 線：沒有被玩家打到的敵人",
@@ -470,12 +461,10 @@
   "nav": {
     "label": "目前位置",
     "home": "Mneme 首頁",
-    "pull": "嘗試",
     "player": "成員"
   },
   "session": {
     "range": "{from} – {to}",
-    "pullCount": "{n} 次",
     "where": "滅在哪裡",
     "phase": "P{n}",
     "pull": "第 {n} 次",
@@ -483,22 +472,25 @@
     "idle": "另有 {n} 段沒有傷害資料（例如城鎮或野外），不列出。"
   },
   "pull": {
-    "rail": "同一戰鬥的各次嘗試",
     "bossHp": "Boss 剩餘 HP",
-    "best": "本場最佳",
     "details": "細節",
     "tab": {
       "members": "成員",
-      "raid": "全團傷害",
       "events": "事件"
     },
-    "title": "{boss} 第 {n} 次",
     "bossHpShort": "Boss HP",
-    "clearCount": "通關 {n}",
     "first": "上一次",
     "last": "下一次",
     "teamDpsLabel": "團隊 DPS",
-    "raidwides": "全團傷害"
+    "scale": "比較哪一項",
+    "scaleTaken": "承受傷害",
+    "scaleHeal": "治療",
+    "startedAt": "{at} 開打",
+    "lasted": "打了 {time}",
+    "standing": {
+      "firstClear": "第一次通關",
+      "closestWipe": "最接近的一次滅團"
+    }
   },
   "finding": {
     "title": "重點",
@@ -517,8 +509,8 @@
     "kickerGcd": "GCD",
     "burstDetail": "團隊增益期間沒有開自己的爆發",
     "toPerson": "看個人分析",
-    "toRaidwides": "看全團傷害",
-    "toRecap": "看死前經過"
+    "toRecap": "看死前經過",
+    "toEvents": "看事件"
   },
   "home": {
     "support": "支援範圍",
@@ -1593,15 +1585,6 @@
       }
     }
   },
-  "bottom": {
-    "label": "快速操作",
-    "team": "團隊",
-    "pulls": "輪次",
-    "prev": "上一次",
-    "next": "下一次",
-    "members": "成員",
-    "sections": "段落"
-  },
   "saved": {
     "note": "讀完的報表只存在這個瀏覽器，紀錄檔本身不會存下。除非你分享，報表不會離開這個瀏覽器。可以在這裡刪除，或在瀏覽器設定裡清除這個網站的資料。",
     "unavailable": "這個瀏覽器目前不保存報表，例如在無痕視窗，或封鎖了網站資料。讀取紀錄不受影響。",
@@ -1620,7 +1603,6 @@
     "banner": "這份報表由分析版本 {v} 計算，數字可能和目前版本（{now}）不同。重新開啟紀錄檔就會更新。",
     "mixed": "標有分析版本的輪次由較舊的版本計算，數字可能和目前版本（{now}）不同。重新開啟那些紀錄檔就會更新。",
     "mark": "分析 v{v}",
-    "history": "斜紋的輪次由較舊的分析版本計算。",
     "shared": "這份報表由分析版本 {v} 計算，數字可能和目前版本（{now}）不同。"
   },
   "share": {
@@ -1746,5 +1728,10 @@
     "home": "到首頁",
     "opening": "正在開啟報表…",
     "noFightsBody": "這些紀錄裡沒有找到戰鬥。請確認選的是 ACT 的 Network_….log。"
+  },
+  "summary": {
+    "bare": "沒減傷的全團傷害",
+    "bareOf": "{n} ／ {all} 次",
+    "noRaidwides": "沒有全團傷害"
   }
 }

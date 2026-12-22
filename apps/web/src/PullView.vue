@@ -7,36 +7,48 @@ import {
   provide,
   ref,
   shallowRef,
+  toRaw,
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import DamageTimeline from "./DamageTimeline.vue";
+import { useFormat } from "./format";
 import { personalAnalysis } from "./personal";
 import AdviceCards from "./pull/AdviceCards.vue";
-import BottomBar from "./pull/BottomBar.vue";
 import BurstPanel from "./pull/BurstPanel.vue";
 import CooldownPanel from "./pull/CooldownPanel.vue";
 import { PULL, type Span } from "./pull/context";
 import DeathSheet from "./pull/DeathSheet.vue";
 import EventList from "./pull/EventList.vue";
-import FightRail from "./pull/FightRail.vue";
 import GaugePanel from "./pull/GaugePanel.vue";
 import JobChecksPanel from "./pull/JobChecksPanel.vue";
 import JobFindingsPanel from "./pull/JobFindingsPanel.vue";
 import MembersTable from "./pull/MembersTable.vue";
 import PersonHeader from "./pull/PersonHeader.vue";
-import PullHeader from "./pull/PullHeader.vue";
-import RaidwideTable from "./pull/RaidwideTable.vue";
 import RotationPanel from "./pull/RotationPanel.vue";
 import SourcesPanel from "./pull/SourcesPanel.vue";
 import TeamFindings from "./pull/TeamFindings.vue";
 import type { FileWindow } from "./report";
-import { gcdUptime, missedBursts, teamFindings } from "./team";
+import {
+  gcdUptime,
+  type MemberMetric,
+  missedBursts,
+  pullStanding,
+  pullSummary,
+  teamFindings,
+} from "./team";
 import { windowPhases } from "./timeline";
+import PullTimeline from "./timeline/PullTimeline.vue";
 import type { FightTrend } from "./trends";
+import AttemptStrip from "./ui/AttemptStrip.vue";
 import ContentCard from "./ui/ContentCard.vue";
+import FilterChips from "./ui/FilterChips.vue";
 import InfoTip from "./ui/InfoTip.vue";
+import ProgressRing from "./ui/ProgressRing.vue";
+import SegmentedControl from "./ui/SegmentedControl.vue";
+import SummaryCard from "./ui/SummaryCard.vue";
+import SwitchList from "./ui/SwitchList.vue";
 import TabStrip from "./ui/TabStrip.vue";
+import ToggleSwitch from "./ui/ToggleSwitch.vue";
 
 // One summarized window: the team overview, or one member's personal analysis when person is set.
 const props = defineProps<{
@@ -46,10 +58,13 @@ const props = defineProps<{
   label: (player: number) => string;
 }>();
 const person = defineModel<number | undefined>("person");
-const emit = defineEmits<{ select: [key: string]; overview: [] }>();
+const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
+const { number, remaining, duration, startWhen } = useFormat();
 const current = computed(() => props.window);
-const timeline = ref<InstanceType<typeof DamageTimeline>>();
+const timeline = ref<InstanceType<typeof PullTimeline>>();
+// The stretch chosen on the timeline; the members table and the events count only it.
+const range = ref<[number, number]>();
 
 const analysis = computed(() =>
   person.value === undefined
@@ -59,7 +74,6 @@ const analysis = computed(() =>
 // Opening a member keeps the window, timeline range and cursor; the timeline switches to that member's track.
 const openPerson = async (player: number) => {
   person.value = player;
-  timeline.value?.choose(player);
   await nextTick();
   const head = document.getElementById("person");
   head?.scrollIntoView({ block: "start" });
@@ -68,21 +82,18 @@ const openPerson = async (player: number) => {
 const closePerson = async () => {
   const player = person.value;
   person.value = undefined;
-  timeline.value?.choose("team");
   await nextTick();
   document.getElementById(`member-${player}`)?.focus();
 };
-// Back and Forward set the member from outside: the timeline follows.
-watch(person, (p) => timeline.value?.choose(p ?? "team"));
-// Another window keeps the member open when they are in it; the timeline resets its view, so choose again.
+// Another window keeps the member open when they are in it.
 watch(
   () => current.value.key,
   async () => {
     openDeath.value = undefined;
+    range.value = undefined;
     if (person.value === undefined) return;
     await nextTick();
     if (analysis.value === undefined) person.value = undefined;
-    else timeline.value?.choose(person.value);
   },
 );
 // Where a jump to the timeline came from, so one button brings the reader back.
@@ -101,21 +112,18 @@ const noteClick = (event: MouseEvent) => {
 };
 onMounted(() => document.addEventListener("click", noteClick, true));
 onBeforeUnmount(() => document.removeEventListener("click", noteClick, true));
-const review = async (player: number | "team", span: Span) => {
+const review = async (span: Span) => {
   const active = document.activeElement;
   const from =
     active instanceof HTMLElement && active !== document.body
       ? active
       : lastClicked;
-  returnTo.value = {
-    from,
-    scroll: Math.round(scrollY),
-  };
-  timeline.value?.focus(player, span.fromMs, span.toMs);
+  returnTo.value = { from, scroll: Math.round(scrollY) };
+  timeline.value?.focus(span.fromMs, span.toMs);
   await nextTick();
-  const card = document.getElementById("timeline");
-  card?.scrollIntoView({ block: "start" });
-  card?.focus({ preventScroll: true });
+  const head = document.getElementById("timeline");
+  head?.scrollIntoView({ block: "start" });
+  head?.focus({ preventScroll: true });
 };
 const goBack = () => {
   const back = returnTo.value;
@@ -136,7 +144,7 @@ const showDeath = (i: number) => {
 provide(PULL, {
   window: current,
   label: (player) => props.label(player),
-  review: (player, span) => void review(player, span),
+  review: (_player, span) => void review(span),
   showDeath,
   openPerson: (player) => void openPerson(player),
 });
@@ -154,28 +162,107 @@ const checks = computed(() =>
   }),
 );
 const findings = computed(() => teamFindings(current.value, checks.value));
+// The key card whose stretch is selected now; it lets go once the range is changed some other way.
+const picked = shallowRef<{ index: number; range: [number, number] }>();
+const pressed = computed(() =>
+  picked.value && range.value && toRaw(range.value) === picked.value.range
+    ? picked.value.index
+    : undefined,
+);
+const pick = async (index: number, span: Span) => {
+  if (pressed.value === index) {
+    picked.value = undefined;
+    range.value = undefined;
+    return;
+  }
+  await review(span);
+  if (range.value) picked.value = { index, range: toRaw(range.value) };
+};
+
+// The pulls of this fight, for the strip and the summary cards.
+const pulls = computed(() => props.fight?.pulls ?? []);
+const index = computed(() =>
+  pulls.value.findIndex((p) => p.window.key === current.value.key),
+);
+const attempts = computed(() =>
+  pulls.value.map((p) => ({
+    number: p.number,
+    remaining: p.window.progress ? p.remaining : undefined,
+    clear: p.window.outcome === "clear",
+  })),
+);
+const open = (i: number) => {
+  const p = pulls.value[i];
+  if (p) emit("select", p.window.key);
+};
+const fightTitle = computed(
+  () =>
+    current.value.progress?.name ||
+    current.value.zone?.name ||
+    t("groups.unknownZone"),
+);
+const pull = computed(() => pulls.value[index.value]);
+const title = computed(() =>
+  pull.value ? t("session.pull", { n: pull.value.number }) : fightTitle.value,
+);
+const left = computed(() =>
+  current.value.progress
+    ? current.value.progress.hp / current.value.progress.maxHp
+    : undefined,
+);
+const phases = computed(() => windowPhases(current.value).length);
+const standing = computed(() =>
+  pullStanding(
+    pulls.value.map((p) => p.window),
+    current.value.key,
+  ),
+);
+const meta = computed(() =>
+  [
+    t("pull.startedAt", { at: startWhen(current.value.startMs) }),
+    t("pull.lasted", { time: duration(current.value.durationMs) }),
+    standing.value ? t(`pull.standing.${standing.value}`) : "",
+  ].filter(Boolean),
+);
+// Each pull's headline numbers; the shown pull's place among them is the card's rank.
+const summaries = computed(() =>
+  (pulls.value.length ? pulls.value.map((p) => p.window) : [current.value]).map(
+    pullSummary,
+  ),
+);
+const here = computed(() => Math.max(0, index.value));
+const mine = computed(() => pullSummary(current.value));
+
 const tab = ref("members");
 const tabs = computed(() => [
   { key: "members", label: t("pull.tab.members") },
-  {
-    key: "raid",
-    label: t("pull.tab.raid"),
-    badge: current.value.raidwides.filter((r) => r.unmitigated).length,
-  },
   { key: "events", label: t("pull.tab.events") },
 ]);
+const metric = ref<MemberMetric>("dps");
+const metrics = computed(() => [
+  { key: "dps", label: "DPS" },
+  { key: "taken", label: t("pull.scaleTaken") },
+  { key: "heal", label: t("pull.scaleHeal") },
+]);
+const filters = ref<readonly string[]>(["raid", "death", "phase"]);
+const filterOptions = computed(() => [
+  { key: "raid", label: t("events.filterRaid") },
+  { key: "death", label: t("events.filterDeath") },
+  { key: "phase", label: t("events.filterPhase") },
+]);
+// A key card's link to the raidwides: the events, with raidwides shown.
 const showRaidwides = async () => {
-  tab.value = "raid";
+  tab.value = "events";
+  if (!filters.value.includes("raid"))
+    filters.value = [...filters.value, "raid"];
   await nextTick();
-  const strip = document.getElementById("pull-tab-raid");
+  const strip = document.getElementById("pull-tab-events");
   strip?.scrollIntoView({ block: "center" });
   strip?.focus({ preventScroll: true });
 };
 // Party buff uptime columns are extra detail, shown on request; split shows one column per status id.
 const showBuffs = ref(false);
 const splitIds = ref(false);
-// The P1, P2 labels only appear on the timeline when downtime splits the pull.
-const phased = computed(() => windowPhases(current.value).length > 1);
 const canSplit = computed(
   () => current.value.partyBuffs.length !== current.value.mergedBuffs.length,
 );
@@ -183,131 +270,195 @@ const canSplit = computed(
 
 <template>
   <div class="pull">
-    <FightRail
-      class="rail"
-      :fights="fights"
-      :current="current.key"
-      @select="emit('select', $event)"
-    />
-    <div class="main">
-      <template v-if="analysis">
-        <PersonHeader :analysis="analysis" @back="closePerson" />
-        <AdviceCards :analysis="analysis" />
+    <SwitchList
+      v-if="analysis === undefined && pulls.length > 1"
+      class="strip"
+      :prev-label="t('pull.first')"
+      :next-label="t('pull.last')"
+      :has-prev="index > 0"
+      :has-next="index < pulls.length - 1"
+      @prev="open(index - 1)"
+      @next="open(index + 1)"
+    >
+      <AttemptStrip
+        :attempts="attempts"
+        :current="index"
+        :label="t('fights.attemptsOf', { fight: fightTitle })"
+        @pick="open"
+      />
+    </SwitchList>
+    <template v-if="analysis">
+      <PersonHeader :analysis="analysis" @back="closePerson" />
+      <AdviceCards :analysis="analysis" />
+    </template>
+    <template v-else>
+      <header class="head">
+        <ProgressRing
+          v-if="current.outcome === 'clear'"
+          :value="1"
+          :label="t('groups.clear')"
+          size="l"
+          tone="good"
+          ><span class="ring-text"
+            ><b>✓</b><small>{{ t("groups.clear") }}</small></span
+          ></ProgressRing
+        >
+        <ProgressRing
+          v-else-if="left !== undefined"
+          :value="left"
+          :label="t('pull.bossHp')"
+          :value-text="remaining(left)"
+          size="l"
+          tone="bad"
+        >
+          <span class="ring-text"
+            ><b>{{ remaining(left) }}</b
+            ><small>{{ t("pull.bossHpShort") }}</small></span
+          >
+        </ProgressRing>
+        <div class="text">
+          <div class="title">
+            <h1>{{ title }}</h1>
+            <span v-if="current.outcome === 'clear'" class="tag good">{{
+              t("groups.clear")
+            }}</span>
+            <span v-else-if="current.outcome === 'wipe'" class="tag bad"
+              >{{ t("groups.wipe")
+              }}<template v-if="phases > 1"
+                >・{{ t("session.phase", { n: phases }) }}</template
+              ></span
+            >
+          </div>
+          <p class="meta">{{ meta.join(t("partSep")) }}</p>
+        </div>
+        <div class="cards">
+          <SummaryCard
+            :label="t('pull.teamDpsLabel')"
+            :value="number(mine.dps)"
+            :series="summaries.map((s) => s.dps)"
+            :current="here"
+            better="high"
+          />
+          <SummaryCard
+            :label="t('members.deaths')"
+            :value="String(mine.deaths)"
+            :series="summaries.map((s) => s.deaths)"
+            :current="here"
+            better="low"
+            tone="bad"
+          />
+          <SummaryCard
+            :label="t('summary.bare')"
+            :value="
+              mine.raidwides
+                ? t('summary.bareOf', { n: mine.bare, all: mine.raidwides })
+                : t('summary.noRaidwides')
+            "
+            :series="summaries.map((s) => s.bareShare)"
+            :current="here"
+            better="low"
+            tone="hold"
+          />
+        </div>
+      </header>
+      <TeamFindings
+        :findings="findings"
+        :pressed="pressed"
+        @pick="pick"
+        @raidwides="showRaidwides"
+      />
+    </template>
+    <PullTimeline
+      ref="timeline"
+      v-model:range="range"
+      :window="current"
+      :label="label"
+      :person="person"
+      @death="showDeath"
+    >
+      <template #tools>
+        <button
+          v-if="returnTo"
+          type="button"
+          class="btn outline small"
+          @click="goBack"
+        >
+          {{ t("timeline.returnTo") }}
+        </button>
       </template>
-      <template v-else>
-        <PullHeader
-          :window="current"
-          :fight="fight"
-          @select="emit('select', $event)"
-        />
-        <TeamFindings :findings="findings" @raidwides="showRaidwides" />
-      </template>
-      <DamageTimeline
-        ref="timeline"
-        :window="current"
-        :label="label"
-        @death="showDeath"
+    </PullTimeline>
+    <div v-if="analysis" class="panels">
+      <!-- Tables that need width span both columns; the two short panels share a row. -->
+      <JobFindingsPanel :analysis="analysis" class="wide" />
+      <RotationPanel :analysis="analysis" class="wide" />
+      <BurstPanel :analysis="analysis" class="wide" />
+      <JobChecksPanel :analysis="analysis" class="wide" />
+      <GaugePanel :analysis="analysis" />
+      <ContentCard :title="t('person.deaths')" heading-id="person-deaths">
+        <EventList :player="analysis.row.player" />
+      </ContentCard>
+      <CooldownPanel :analysis="analysis" class="wide" />
+      <SourcesPanel :analysis="analysis" class="wide" />
+    </div>
+    <ContentCard v-else flush tag="section" :aria-label="t('pull.details')">
+      <TabStrip
+        v-model="tab"
+        :tabs="tabs"
+        :label="t('pull.details')"
+        id-prefix="pull"
       >
         <template #tools>
-          <button
-            v-if="returnTo"
-            type="button"
-            class="btn outline small"
-            @click="goBack"
-          >
-            {{ t("timeline.returnTo") }}
-          </button>
-        </template>
-      </DamageTimeline>
-      <div v-if="analysis" class="panels">
-        <!-- Tables that need width span both columns; the two short panels share a row. -->
-        <JobFindingsPanel :analysis="analysis" class="wide" />
-        <RotationPanel :analysis="analysis" class="wide" />
-        <BurstPanel :analysis="analysis" class="wide" />
-        <JobChecksPanel :analysis="analysis" class="wide" />
-        <GaugePanel :analysis="analysis" />
-        <ContentCard :title="t('person.deaths')" heading-id="person-deaths">
-          <EventList :player="analysis.row.player" />
-        </ContentCard>
-        <CooldownPanel :analysis="analysis" class="wide" />
-        <SourcesPanel :analysis="analysis" class="wide" />
-      </div>
-      <ContentCard v-else flush tag="section" :aria-label="t('pull.details')">
-        <TabStrip
-          v-model="tab"
-          :tabs="tabs"
-          :label="t('pull.details')"
-          id-prefix="pull"
-        >
-          <template #tools>
-            <template v-if="tab === 'members' && current.mergedBuffs.length">
-              <label class="switch">
-                <input
-                  v-model="showBuffs"
-                  type="checkbox"
-                  switch
-                  role="switch"
-                  :aria-checked="showBuffs"
-                >
-                {{ t("members.buffs") }}
-              </label>
-              <!-- Always offered; disabled when no merged column holds more than one id. -->
-              <label
-                v-if="showBuffs"
-                class="switch"
-                :title="
-                  t(canSplit ? 'members.splitTip' : 'members.nothingToSplit')
-                "
-              >
-                <input
-                  v-model="splitIds"
-                  type="checkbox"
-                  switch
-                  role="switch"
-                  :aria-checked="splitIds"
-                  :disabled="!canSplit"
-                >
-                {{ t("members.splitIds") }}
-              </label>
-            </template>
-            <InfoTip v-else-if="tab === 'raid'" :label="t('raidwide.tip')">{{
+          <SegmentedControl
+            v-if="tab === 'members'"
+            v-model="metric"
+            :options="metrics"
+            :label="t('pull.scale')"
+          />
+          <template v-else>
+            <InfoTip :label="t('raidwide.tip')">{{
               t("raidwide.note")
             }}</InfoTip>
-            <span v-else-if="tab === 'events' && phased" class="tool-note">
-              {{ t("events.phasesLead") }}
-              <InfoTip :label="t('events.phasesTip')">{{
-                t("events.phases")
-              }}</InfoTip>
-            </span>
+            <InfoTip v-if="phases > 1" :label="t('events.phasesTip')">{{
+              t("events.phases")
+            }}</InfoTip>
           </template>
-        </TabStrip>
-        <div
-          :id="`pull-panel-${tab}`"
-          role="tabpanel"
-          :aria-labelledby="`pull-tab-${tab}`"
-          :class="{ padded: tab === 'events' }"
-        >
+        </template>
+      </TabStrip>
+      <div
+        :id="`pull-panel-${tab}`"
+        role="tabpanel"
+        :aria-labelledby="`pull-tab-${tab}`"
+      >
+        <template v-if="tab === 'members'">
           <MembersTable
-            v-if="tab === 'members'"
-            :fight="fight"
+            :metric="metric"
+            :range="range"
             :checks="checks"
             :show-buffs="showBuffs"
             :split-ids="splitIds"
           />
-          <RaidwideTable v-else-if="tab === 'raid'" />
-          <EventList v-else />
+          <div
+            v-if="metric === 'dps' && current.mergedBuffs.length"
+            class="buff-switches"
+          >
+            <ToggleSwitch v-model="showBuffs" :label="t('members.buffs')" />
+            <ToggleSwitch
+              v-if="showBuffs && canSplit"
+              v-model="splitIds"
+              :label="t('members.splitIds')"
+            />
+          </div>
+        </template>
+        <div v-else class="padded">
+          <FilterChips
+            v-model="filters"
+            :options="filterOptions"
+            :label="t('events.filter')"
+          />
+          <EventList :filters="filters" :range="range" />
         </div>
-      </ContentCard>
-    </div>
-    <BottomBar
-      :window="current"
-      :fight="fight"
-      :person="person"
-      :label="label"
-      @back="person === undefined ? emit('overview') : closePerson()"
-      @select="emit('select', $event)"
-      @person="openPerson"
-    />
+      </div>
+    </ContentCard>
     <DeathSheet
       :index="openDeath"
       @show="showDeath"
@@ -319,21 +470,77 @@ const canSplit = computed(
 <style scoped>
 .pull {
   display: grid;
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
-  align-items: start;
-  gap: 32px;
-}
-.rail {
-  position: sticky;
-  top: 72px;
-  max-height: calc(100dvh - 96px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.main {
-  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   min-width: 0;
+}
+/* The attempts run across the top in their own band. */
+.strip {
+  --bar: 48px;
+  padding-bottom: 12px;
+  border-bottom: var(--bw) solid var(--line);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+.ring-text {
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+}
+.ring-text b {
+  font-size: 18px;
+}
+.ring-text small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.text {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.cards {
+  display: flex;
+  flex: 2 1 480px;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.cards > * {
+  flex: 1 1 140px;
+}
+/* Narrow: the three cards side by side in a row of their own that scrolls, not three full-width rows. */
+@media (width < 560px) {
+  .cards {
+    display: grid;
+    flex-basis: 100%;
+    grid-auto-columns: minmax(150px, 1fr);
+    grid-auto-flow: column;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
 }
 .panels {
   display: grid;
@@ -344,28 +551,15 @@ const canSplit = computed(
 .wide {
   grid-column: 1 / -1;
 }
-.tool-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.padded {
+.buff-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   padding: 4px 16px 12px;
 }
-/* Narrow screens choose fights in the top bar and move between pulls from the bottom bar. */
-@media (width < 760px) {
-  .pull {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block-end: calc(56px + env(safe-area-inset-bottom, 0px));
-  }
-  .rail {
-    display: none;
-  }
-  /* Focused elements scroll clear of the fixed bar. */
-  :global(html:has(nav.bottom)) {
-    scroll-padding-block-end: calc(64px + env(safe-area-inset-bottom, 0px));
-  }
+.padded {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
 }
 </style>

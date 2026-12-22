@@ -1,6 +1,16 @@
 import { expect, test } from "vitest";
 import type { RecapReport } from "./report";
-import { hpSteps, isTap, panRange, rankMoves, zoomRange } from "./timeline";
+import {
+  axisTicks,
+  hpSteps,
+  isTap,
+  moveEdge,
+  panRange,
+  place,
+  type TimelineState,
+  timelineKey,
+  zoomRange,
+} from "./timeline";
 
 const entry = (offsetMs: number, hp?: number, maxHp = 100) =>
   ({ offsetMs, hp, maxHp }) as unknown as RecapReport;
@@ -88,13 +98,57 @@ test("a tap is a short touch that barely moved", () => {
   expect(isTap(0, 0, 700)).toBe(false);
 });
 
-test("rankMoves gives each moved player's places up (positive) or down", () => {
-  expect([...rankMoves([1, 2, 3], [3, 1, 2])]).toEqual([
-    [3, 2],
-    [1, -1],
-    [2, -1],
+// The axis is placed like the marks: a tick at 2:00 of an 8:42 pull sits at 120 / 522 of the width, not at 1/4.
+test("ticks and marks sit at their seconds divided by the span", () => {
+  const span = 522000;
+  const ticks = axisTicks(span, 8);
+  expect(ticks).toEqual([0, 120000, 240000, 360000, 480000]);
+  for (const ms of ticks)
+    expect(Number.parseFloat(place(ms, span))).toBeCloseTo(
+      (ms / span) * 100,
+      9,
+    );
+  expect(place(120000, span)).toBe(`${(120 / 522) * 100}%`);
+  expect([place(-5, span), place(span + 5, span), place(5, 0)]).toEqual([
+    "0%",
+    "100%",
+    "0%",
   ]);
-  expect(rankMoves([1, 2, 3], [1, 2, 3]).size).toBe(0);
-  // A player only in one order has no move.
-  expect([...rankMoves([1, 2], [3, 2, 1])]).toEqual([[1, -2]]);
+});
+
+test("the keyboard alone moves the cursor and sets, moves and clears a range", () => {
+  const span = 60000;
+  const key = (k: string, state: TimelineState, shift = false) =>
+    timelineKey(k, shift, state, span);
+  let s: TimelineState = { cursor: undefined, range: undefined };
+  s = key("ArrowRight", s) ?? s;
+  expect(s).toEqual({ cursor: 1000, range: undefined });
+  s = key("ArrowRight", s, true) ?? s;
+  expect(s.cursor).toBe(11000);
+  // [ starts a range at the cursor that runs to the end until ] closes it.
+  s = key("[", s) ?? s;
+  expect(s.range).toEqual([11000, 60000]);
+  s = key("ArrowRight", s, true) ?? s;
+  s = key("ArrowRight", s, true) ?? s;
+  s = key("]", s) ?? s;
+  expect(s).toEqual({ cursor: 31000, range: [11000, 31000] });
+  // A start set past the end swaps the two.
+  s = key("End", s) ?? s;
+  s = key("[", s) ?? s;
+  expect(s.range).toEqual([31000, 60000]);
+  expect(key("Home", s)?.cursor).toBe(0);
+  expect(key("ArrowLeft", { cursor: 0, range: undefined })?.cursor).toBe(0);
+  expect(key("Escape", s)).toEqual({ cursor: 60000, range: undefined });
+  // Keys the timeline does not use are left to the page.
+  expect(key("Escape", { cursor: 5, range: undefined })).toBeUndefined();
+  expect(key("a", s)).toBeUndefined();
+});
+
+test("a handle moves its own end and stops short of the other", () => {
+  expect(moveEdge([10000, 20000], 0, 4000, 60000)).toEqual([4000, 20000]);
+  expect(moveEdge([10000, 20000], 1, 50000, 60000)).toEqual([10000, 50000]);
+  expect(moveEdge([10000, 20000], 0, 30000, 60000)).toEqual([18000, 20000]);
+  expect(moveEdge([10000, 20000], 1, 0, 60000)).toEqual([10000, 12000]);
+  expect(moveEdge([10000, 20000], 0, -5, 60000)).toEqual([0, 20000]);
+  expect(moveEdge([10000, 20000], 1, 70000, 60000)).toEqual([10000, 60000]);
 });

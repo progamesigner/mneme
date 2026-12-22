@@ -6,7 +6,6 @@ import { buildReport, type FileWindow, groupFiles } from "./report";
 import { sliceReport } from "./report-slice";
 import { numberLabels, shown, views } from "./slice-views";
 import { syntheticLog, syntheticTownLog } from "./synthetic-log";
-import { pullDps } from "./team";
 import { fightTrends, listFights } from "./trends";
 
 const full = buildReport([new TextEncoder().encode(syntheticLog())]);
@@ -135,7 +134,11 @@ test("a pull slice has no other pulls to compare with, so it shows no trend", ()
   expect(sliceFights[0]?.pulls.map((p) => p.number)).toEqual([1]);
   expect(fightTrends(groupFiles([slice])).size).toBe(0);
   const player = first.rows[0]?.player ?? 0;
-  expect(pullDps(sliceFights[0], player)).toEqual([first.rows[0]?.dps]);
+  expect(
+    sliceFights[0]?.pulls.map(
+      (p) => p.window.rows.find((r) => r.player === player)?.dps,
+    ),
+  ).toEqual([first.rows[0]?.dps]);
 });
 
 // With names off, a member's number comes from the order of the fight's members over all its pulls. The first

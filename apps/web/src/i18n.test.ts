@@ -128,11 +128,7 @@ test("plural forms follow the count", async () => {
     "2 gaps with a death in between are not counted.",
   );
   // Leading spaces outside plural messages are kept: they join English phrases.
-  expect([t("pet"), t("sentenceSep"), t("timeline.secondUnit")]).toEqual([
-    " (pet)",
-    " ",
-    " s",
-  ]);
+  expect([t("pet"), t("timeline.secondUnit")]).toEqual([" (pet)", " s"]);
   expect(t("files.duplicates", { n: 2 }, { plural: 2, locale: "zh-TW" })).toBe(
     "略過 2 個已經加入的檔案（名稱、大小與修改時間都相同）。",
   );
@@ -143,8 +139,8 @@ const PLURAL = new Set(
   `file.fights gaugeTable.down idle.skipped weave.long cooldown.chargeCount
   cooldown.early advice.deathCount advice.idleWeave advice.idleCount advice.cooldownWhat files.duplicates
   person.idleShare person.weaveCount person.castCount person.otherSkills person.allSkills home.sampleCount
-  timeline.weaveTitle timeline.rankUp timeline.rankDown timeline.hiddenSkills timeline.hiddenStatuses burst.skipped finding.raidwide
-  finding.burst session.pullCount session.idle rotation.blm.summary rotation.triplecast.summary rotation.dance.moves
+  timeline.weaveTitle timeline.hiddenSkills timeline.hiddenStatuses burst.skipped finding.raidwide
+  finding.burst session.idle rotation.blm.summary rotation.triplecast.summary rotation.dance.moves
   share.days myShares.confirmAll myShares.failedAll myShares.daysLeft home.showPicked home.pulls
   fights.logs settings.reports settings.tokens settings.confirm`.split(/\s+/),
 );

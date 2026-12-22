@@ -5,18 +5,23 @@ import { HTML_LANG, LOCALES, type Locale, type LocaleChoice } from "./i18n";
 import type { Scheme } from "./theme";
 import ConfirmDialog from "./ui/ConfirmDialog.vue";
 import SideSheet from "./ui/SideSheet.vue";
+import ToggleSwitch from "./ui/ToggleSwitch.vue";
 import { APP_VERSION } from "./version";
 
 // Settings for this browser: language, look, and the data kept on this device. Clear all deletes the saved
 // reports only; the tokens that delete shares early stay under My shares, where deleting one asks first.
 const language = defineModel<LocaleChoice>("language", { required: true });
 const scheme = defineModel<Scheme>("scheme", { required: true });
+// Shown on pages with players, where the narrow top bar has no room for the switch.
+const names = defineModel<boolean>("names", { required: true });
 const props = defineProps<{
   open: boolean;
   browserLocale: Locale;
   systemDark: boolean;
   // undefined on a page opened from a share link, which keeps nothing.
   data: { reports: number; shares: number } | undefined;
+  // The page shows players, so the names switch applies.
+  players: boolean;
 }>();
 const emit = defineEmits<{ close: []; clear: [] }>();
 const { t } = useI18n();
@@ -77,6 +82,9 @@ watch(
       >
         ✕
       </button>
+    </div>
+    <div v-if="players" class="field">
+      <ToggleSwitch v-model="names" :label="t('settings.names')" />
     </div>
     <label class="field">
       <span class="label">{{ t("settings.language") }}</span>

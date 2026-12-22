@@ -33,21 +33,6 @@ export function mergeCasts(casts: readonly EnemyCast[], withinMs = 500) {
   return groups.map((g) => Object.freeze(g));
 }
 
-// How far each player moved in a ranking between two orders (player numbers, best first): positive is up.
-// Players missing from either order, and those in the same place, are left out.
-export function rankMoves(
-  before: readonly number[],
-  after: readonly number[],
-): ReadonlyMap<number, number> {
-  const was = new Map(before.map((p, i) => [p, i]));
-  const moves = new Map<number, number>();
-  after.forEach((p, i) => {
-    const old = was.get(p);
-    if (old !== undefined && old !== i) moves.set(p, old - i);
-  });
-  return moves;
-}
-
 // Damage per player between two bucket edges [from, to), with DPS over the range's own length; the last bucket
 // may be cut short by the window end, so the length is capped at durationMs. Most damage first, then player number.
 export function rangeStats(
@@ -321,6 +306,66 @@ export function axisTicks(spanMs: number, max: number): readonly number[] {
     { length: Math.floor(spanMs / step) + 1 },
     (_, i) => i * step,
   );
+}
+
+// A time in the pull as the timeline writes it: minutes and whole seconds (8:42).
+export const clock = (ms: number) =>
+  `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+// Where a moment sits along the time axis: its share of the span as a CSS percentage, kept on the axis.
+export const place = (ms: number, spanMs: number) =>
+  `${spanMs > 0 ? Math.min(100, Math.max(0, (ms / spanMs) * 100)) : 0}%`;
+
+export type TimelineState = Readonly<{
+  cursor: number | undefined;
+  range: readonly [number, number] | undefined;
+}>;
+
+// The timeline's keys: arrows move the cursor 1 s (Shift: 10 s), Home and End go to the ends, [ and ] put the
+// range's start or end at the cursor (a new range runs to the end), Escape clears the range. undefined for other keys.
+export function timelineKey(
+  key: string,
+  shift: boolean,
+  state: TimelineState,
+  spanMs: number,
+): TimelineState | undefined {
+  const at = state.cursor ?? state.range?.[0] ?? 0;
+  const step = shift ? 10000 : 1000;
+  const moves: Record<string, number> = {
+    ArrowLeft: at - step,
+    ArrowRight: at + step,
+    Home: 0,
+    End: spanMs,
+  };
+  if (key in moves)
+    return {
+      cursor: Math.min(spanMs, Math.max(0, moves[key] ?? 0)),
+      range: state.range,
+    };
+  if (key === "[" || key === "]") {
+    const next: [number, number] = state.range
+      ? [...state.range]
+      : [at, spanMs];
+    next[key === "[" ? 0 : 1] = at;
+    const range: [number, number] = [Math.min(...next), Math.max(...next)];
+    return { cursor: at, range: range[1] > range[0] ? range : undefined };
+  }
+  if (key === "Escape" && state.range)
+    return { cursor: state.cursor, range: undefined };
+  return undefined;
+}
+
+// One end of the range moved to atMs by its handle; it stops MIN_RANGE_MS short of the other end.
+export function moveEdge(
+  range: readonly [number, number],
+  edge: 0 | 1,
+  atMs: number,
+  spanMs: number,
+): [number, number] {
+  const gap = Math.min(MIN_RANGE_MS, spanMs);
+  return edge === 0
+    ? [Math.max(0, Math.min(atMs, range[1] - gap)), range[1]]
+    : [range[0], Math.min(spanMs, Math.max(atMs, range[0] + gap))];
 }
 
 // The narrowest range a pinch can zoom to.

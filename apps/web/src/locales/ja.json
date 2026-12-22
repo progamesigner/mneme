@@ -1,9 +1,7 @@
 {
   "table": {
     "value": "値",
-    "result": "結果",
-    "sort": "並べ替え項目",
-    "direction": "並べ替え順"
+    "result": "結果"
   },
   "title": "Mneme · 戦闘振り返り",
   "settings": {
@@ -40,7 +38,6 @@
   "partSep": "；",
   "nameSep": "／",
   "nameColon": "：",
-  "sentenceSep": "",
   "seconds": "{s} 秒",
   "unknownJob": "不明",
   "notRecorded": "記録なし",
@@ -300,46 +297,49 @@
     "deaths": "戦闘不能",
     "buffNote": "右側の列はパーティバフの付与率です。メンバーを選ぶと個人分析（アドバイス、GCD の空き、アビリティの挟み込み、リキャスト、軽減、スキル、ステータス）を開きます。",
     "givenOutside": "さらに {dps} DPS は、この一覧にいない対象のパーティバフによるものです。",
-    "adpsTip": "他人からの単体バフ（カードやダンスパートナーなど）を除いた DPS。",
-    "ndpsTip": "味方のバフと敵へのデバフをすべて除いた DPS。自力で出した分です。",
-    "rdpsTip": "nDPS に、自分のバフで味方が増やしたダメージを加えたもの。チームへの貢献です。",
-    "tipOf": "{name} とは",
     "gcd": "GCD 稼働率",
-    "history": "各回の DPS",
-    "historyRank": "各回の DPS。この回は {n} 回中 {rank} 位",
-    "historyNone": "このメンバーのほかの回の記録はありません",
     "shareOf": "全体の {p}%",
     "overhealOf": "オーバーヒール {p}",
     "buffs": "パーティバフの付与率",
     "player": "メンバー",
-    "sorted": "{column}の{direction}で並べ替え",
-    "ascending": "昇順",
-    "descending": "降順",
-    "nothingToSplit": "この戦闘には複数の ID をまとめた列がありません。",
-    "splitTip": "自身とパーティの同名バフを別の列にする"
+    "onlyRange": "{range} のみ集計",
+    "wholePull": "戦闘全体の数値：ログには時間ごとの被ダメージと回復がありません",
+    "legendRaid": "全体攻撃",
+    "legendOther": "その他",
+    "legendHeal": "回復",
+    "legendOverheal": "オーバーヒール（推定）",
+    "takenHead": "被ダメージ・うち全体攻撃",
+    "biggestHead": "最大の全体攻撃",
+    "mitigatedHead": "軽減ありの全体攻撃",
+    "healHead": "回復・オーバーヒール",
+    "perSecond": "毎秒回復",
+    "raidOf": "全体攻撃 {amount}",
+    "mitigatedOf": "{n} ／ {hits} 回",
+    "oldAnalysis": "旧バージョンの分析にはこのデータがありません。ログを読み込み直すと表示されます",
+    "deathCount": "戦闘不能 {n} 回"
   },
   "events": {
     "none": "この区間には戦闘不能、蘇生、敵がすべてターゲット不可の時間帯がなく、フェーズは 1 つだけです。",
     "jump": "タイムラインで {at} を見る",
     "recap": "戦闘不能までの経過",
     "phases": "フェーズは敵がすべてターゲット不可の時間帯（ACT の 34 行、ネームプレート非表示）で区切ります。移行のない戦闘はフェーズ 1 つだけです。",
-    "phasesLead": "タイムラインの P1、P2 はフェーズです。",
     "phasesTip": "フェーズの分け方",
     "kind": {
       "phase": "フェーズ",
       "downtime": "ダウンタイム",
       "death": "死亡",
-      "revive": "蘇生"
-    }
+      "revive": "蘇生",
+      "raidwide": "全体攻撃"
+    },
+    "filter": "表示するイベント",
+    "filterRaid": "全体攻撃",
+    "filterDeath": "戦闘不能・蘇生",
+    "filterPhase": "フェーズ",
+    "lowest": "最低 HP 残り {p}",
+    "noneInRange": "選んだ区間にイベントはありません。",
+    "noneChosen": "イベントの種類が選ばれていません。"
   },
   "raidwide": {
-    "title": "全体攻撃",
-    "none": "この戦闘では、メンバーの4分の3以上に当たった敵の攻撃はありません。",
-    "time": "時間",
-    "action": "技",
-    "average": "平均ダメージ",
-    "lowest": "最低残りHP",
-    "cover": "軽減とバリア",
     "bare": "軽減なし",
     "count": "{name} {n}/{hit}",
     "note": "メンバーの4分の3以上に当たった敵の攻撃（同じ攻撃元・技・シーケンスの 21/22 行）を一覧にしています。軽減とバリアは、被弾時にメンバーに付いていた、ゲーム内の説明で被ダメージ軽減またはバリアと書かれたステータスと、プレイヤーが敵に付けた与ダメージ低下（リプライザル、牽制、アドルなど）で、後ろの数字は付いていた人数です。どれも被弾した人の半数以上を覆っていない場合は「軽減なし」と表示します。最低残りHPは被弾前のHPからその攻撃のダメージを引いて推定しています。",
@@ -385,14 +385,11 @@
     "sources": "データ："
   },
   "timeline": {
-    "show": "表示",
     "team": "パーティ全体",
     "legend": "棒は {s} 秒ごとの平均 DPS（最大 {max}）です。",
     "legendHp": "線はボスの HP（0〜100%）です。",
     "cursorLabel": "時刻カーソル（矢印キーで移動、Shift で 10 秒ずつ；[ と ] で範囲の始点と終点を設定）",
     "returnTo": "元の位置に戻る",
-    "rankUp": "{n} 位上昇",
-    "rankDown": "{n} 位下降",
     "noCursor": "カーソル未設定",
     "plotTitle": "{who}の毎秒ダメージ",
     "deathMarker": "{player} が {at} に戦闘不能、経過を見る",
@@ -403,15 +400,9 @@
     "statusShare": "{name}：時間の {share}%",
     "hiddenStatuses": "ほかに {n} 個のステータスは描画していません。全一覧は個人分析の「ステータスの付与率」にあります。",
     "gaps": "描画していないもの：{list}。",
-    "range": "範囲（秒）",
     "rangeStart": "範囲の開始（秒）",
     "rangeEnd": "範囲の終了（秒）",
-    "start": "開始",
-    "end": "終了",
     "clearRange": "範囲をクリア",
-    "member": "メンバー",
-    "damage": "ダメージ",
-    "share": "割合",
     "castTime": "（詠唱 {s} 秒）",
     "cursorCasting": "敵の詠唱 {list}",
     "cursorBuffs": "パーティバフ {list}",
@@ -454,9 +445,9 @@
     "gaugesTip": "ゲージの行の見方",
     "gaugesNote": "使用履歴から Lv100 のルールで再現しています。赤い点はあふれ、赤い区間は効果の途切れです。",
     "tipDeaths": "戦闘不能：{list}",
-    "rangeStatsTitle": "範囲の集計",
-    "rangeTip": "範囲の算出方法",
-    "rangeNote": "秒単位で数えます。両端は秒に丸め、最後の 1 秒は戦闘終了までです。"
+    "only": "{range} のみ",
+    "dragHint": "グラフをドラッグして区間を選ぶ",
+    "onlyWho": "表示するメンバー"
   },
   "gap": {
     "hpNone": "敵の HP 線：プレイヤーの攻撃を受けた敵がいません",
@@ -470,12 +461,10 @@
   "nav": {
     "label": "現在の表示",
     "home": "Mneme のホーム",
-    "pull": "挑戦",
     "player": "メンバー"
   },
   "session": {
     "range": "{from} – {to}",
-    "pullCount": "{n} 回",
     "where": "全滅したフェーズ",
     "phase": "P{n}",
     "pull": "{n} 回目",
@@ -483,22 +472,25 @@
     "idle": "ほかに与ダメージのない区間が {n} 件あります（街やフィールドなど）。一覧には出しません。"
   },
   "pull": {
-    "rail": "この戦闘の各回",
     "bossHp": "ボスの残り HP",
-    "best": "この戦闘のベスト",
     "details": "詳細",
     "tab": {
       "members": "メンバー",
-      "raid": "全体攻撃",
       "events": "イベント"
     },
-    "title": "{boss} {n} 回目",
     "bossHpShort": "ボス HP",
-    "clearCount": "クリア {n}",
     "first": "前へ",
     "last": "次へ",
     "teamDpsLabel": "チーム DPS",
-    "raidwides": "全体攻撃"
+    "scale": "比較する項目",
+    "scaleTaken": "被ダメージ",
+    "scaleHeal": "回復",
+    "startedAt": "{at} 開始",
+    "lasted": "戦闘時間 {time}",
+    "standing": {
+      "firstClear": "初クリア",
+      "closestWipe": "最も惜しい全滅"
+    }
   },
   "finding": {
     "title": "注目点",
@@ -517,8 +509,8 @@
     "kickerGcd": "GCD",
     "burstDetail": "パーティバフ中に自分のバーストを使っていません",
     "toPerson": "個人分析を見る",
-    "toRaidwides": "全体攻撃を見る",
-    "toRecap": "死亡までの経過を見る"
+    "toRecap": "死亡までの経過を見る",
+    "toEvents": "イベントを見る"
   },
   "home": {
     "support": "対応範囲",
@@ -1593,15 +1585,6 @@
       }
     }
   },
-  "bottom": {
-    "label": "クイック操作",
-    "team": "チーム",
-    "pulls": "一覧",
-    "prev": "前へ",
-    "next": "次へ",
-    "members": "メンバー",
-    "sections": "セクション"
-  },
   "saved": {
     "note": "読み終えたレポートはこのブラウザだけに保存されます。ログファイル自体は保存しません。共有しない限り、レポートがこのブラウザから出ることはありません。削除はここで行うか、ブラウザの設定でこのサイトのデータを消去してください。",
     "unavailable": "このブラウザではレポートを保存していません（プライベートウィンドウやサイトデータのブロックなど）。ログの読み込みはそのまま使えます。",
@@ -1620,7 +1603,6 @@
     "banner": "このレポートは分析バージョン {v} で計算されたため、数値が現在のバージョン（{now}）と異なる場合があります。ログを開き直すと更新されます。",
     "mixed": "分析バージョンの印が付いた回は古いバージョンで計算されたため、数値が現在のバージョン（{now}）と異なる場合があります。それらのログを開き直すと更新されます。",
     "mark": "分析 v{v}",
-    "history": "斜線の回は古い分析バージョンで計算されています。",
     "shared": "このレポートは分析バージョン {v} で計算されたため、数値が現在のバージョン（{now}）と異なる場合があります。"
   },
   "share": {
@@ -1746,5 +1728,10 @@
     "home": "ホームへ",
     "opening": "レポートを開いています…",
     "noFightsBody": "このログには戦闘が見つかりませんでした。ACT の Network_….log を選んだか確かめてください。"
+  },
+  "summary": {
+    "bare": "軽減なしの全体攻撃",
+    "bareOf": "{n} ／ {all} 回",
+    "noRaidwides": "全体攻撃なし"
   }
 }

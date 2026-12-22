@@ -1,24 +1,37 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
-import type { Finding } from "../team";
+import { personalAnalysis } from "../personal";
+import { type Finding, findingSpan } from "../team";
 import { killingBlow } from "../timeline";
 import KeyCard from "../ui/KeyCard.vue";
 import SectionTitle from "../ui/SectionTitle.vue";
 import { usePull, usePullText } from "./context";
 
-// The pull's headline problems as key cards, each with one way in (death recap, raidwide tab, member).
-defineProps<{ findings: readonly Finding[] }>();
-const emit = defineEmits<{ raidwides: [] }>();
+// The pull's headline problems as key cards: pressing a card selects its stretch on the timeline (pressed: the card
+// whose stretch is selected); each card's link is the one way elsewhere (death recap, raidwide events, member).
+defineProps<{ findings: readonly Finding[]; pressed: number | undefined }>();
+const emit = defineEmits<{
+  raidwides: [];
+  pick: [index: number, span: { fromMs: number; toMs: number }];
+}>();
 const { t } = useI18n();
 const { number, elapsed, seconds, percent } = useFormat();
-const { label, showDeath, openPerson } = usePull();
+const { window, label, showDeath, openPerson } = usePull();
+const spanOf = (f: Finding) =>
+  findingSpan(
+    f,
+    f.kind === "burst" || f.kind === "gcd"
+      ? personalAnalysis(window.value, f.player)
+      : undefined,
+  );
 const { jobOf, recapName } = usePullText();
 const view = (f: Finding) => {
   if (f.kind === "death") {
     const b = killingBlow(f.death);
     return {
       tone: "bad" as const,
+      mark: "death" as const,
       kicker: t("finding.kickerDeath"),
       title: t("finding.death", {
         at: elapsed(f.death.offsetMs),
@@ -35,15 +48,17 @@ const view = (f: Finding) => {
   if (f.kind === "raidwide")
     return {
       tone: "hold" as const,
+      mark: "bare" as const,
       kicker: t("finding.kickerRaidwide"),
       title: t("finding.raidwide", { n: f.count }, f.count),
       detail: t("finding.firstAt", { at: elapsed(f.offsetMs) }),
-      action: t("finding.toRaidwides"),
+      action: t("finding.toEvents"),
       dialog: false,
     };
   if (f.kind === "burst")
     return {
       tone: "accent" as const,
+      mark: "buff" as const,
       kicker: t("finding.kickerBurst"),
       title: t(
         "finding.burst",
@@ -79,7 +94,11 @@ const act = (f: Finding) => {
         v-for="(f, i) in findings"
         :key="i"
         v-bind="view(f)"
+        :from-ms="spanOf(f)?.fromMs"
+        :to-ms="spanOf(f)?.toMs"
+        :pressed="pressed === i"
         @act="act(f)"
+        @pick="emit('pick', i, spanOf(f) ?? { fromMs: 0, toMs: 0 })"
       />
     </div>
   </section>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 
 // The attempts of a fight as bars from the left: the closer to a kill, the higher; a clear is full and green.
 // Above each, the boss's HP left in whole percents (exact in its name), bold on the closest wipe; below, which
-// attempt. On a narrow strip only the first, the shown and the last keep their words. A bar opens its attempt.
+// attempt. On a narrow or crowded strip only the first, the shown and the last keep their words; past the width the
+// strip scrolls on its own, with the shown one in view. A bar opens its attempt. --bar sets the tallest bar.
 export type Attempt = Readonly<{
   // The attempt's number in its fight (a shared log can start past 1).
   number: number;
@@ -59,10 +60,28 @@ const bars = computed(() => {
     };
   });
 });
+// Past this many attempts the words of the others would overlap, whatever the width.
+const CROWDED = 12;
+const list = useTemplateRef<HTMLOListElement>("list");
+const reveal = () => {
+  const ol = list.value;
+  const li =
+    props.current === undefined ? undefined : ol?.children[props.current];
+  if (!ol || !(li instanceof HTMLElement)) return;
+  ol.scrollLeft =
+    li.offsetLeft - ol.offsetLeft - (ol.clientWidth - li.offsetWidth) / 2;
+};
+onMounted(reveal);
+watch(() => props.current, reveal, { flush: "post" });
 </script>
 
 <template>
-  <ol class="attempts" :aria-label="label">
+  <ol
+    ref="list"
+    class="attempts"
+    :class="{ crowded: attempts.length > CROWDED }"
+    :aria-label="label"
+  >
     <li v-for="(b, i) in bars" :key="i" :class="{ key: b.key }">
       <button
         type="button"
@@ -74,7 +93,10 @@ const bars = computed(() => {
       >
         <span class="room" aria-hidden="true">
           <span class="top">{{ b.top }}</span>
-          <span class="bar" :style="{ height: `${b.height * 100}px` }"></span>
+          <span
+            class="bar"
+            :style="{ height: `calc(var(--bar, 100px) * ${b.height})` }"
+          ></span>
         </span>
         <span class="name" aria-hidden="true">{{ b.name }}</span>
       </button>
@@ -89,7 +111,8 @@ const bars = computed(() => {
   align-items: stretch;
   gap: 6px;
   margin: 0;
-  padding: 0;
+  /* Room for the shown bar's outline inside the scroller. */
+  padding: 0 4px;
   overflow-x: auto;
   list-style: none;
 }
@@ -100,6 +123,8 @@ li {
 }
 .attempt {
   display: grid;
+  /* The bar keeps its slot's width; a key attempt's words may spill past it, centered. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto;
   width: 100%;
   padding: 0;
@@ -116,10 +141,11 @@ li {
   flex-direction: column;
   justify-content: flex-end;
   align-items: stretch;
-  height: 124px;
+  height: calc(var(--bar, 100px) + 24px);
   border-bottom: var(--bw) solid var(--line);
 }
 .top {
+  align-self: center;
   margin-bottom: 4px;
   font-weight: 600;
   text-align: center;
@@ -152,14 +178,27 @@ li {
   filter: brightness(0.92);
 }
 .name {
+  justify-self: center;
   padding-top: 4px;
   text-align: center;
+}
+/* At the ends the words spill inward, so the scroller's edge does not cut them. */
+li:first-child :is(.top, .name) {
+  align-self: start;
+  justify-self: start;
+}
+li:last-child :is(.top, .name) {
+  align-self: end;
+  justify-self: end;
 }
 .on .name {
   color: var(--text);
   font-weight: 600;
 }
-/* Narrow: words only on the first, the shown and the last attempt; the rest keep bars and ARIA names. */
+/* Narrow or crowded: words only on the first, the shown and the last attempt; the rest keep bars and ARIA names. */
+.crowded li:not(.key) :is(.top, .name) {
+  visibility: hidden;
+}
 @container (max-width: 480px) {
   li:not(.key) :is(.top, .name) {
     visibility: hidden;

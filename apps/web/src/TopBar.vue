@@ -1,18 +1,45 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import BrandMark from "./ui/BrandMark.vue";
 import PathBar from "./ui/PathBar.vue";
 import ToggleSwitch from "./ui/ToggleSwitch.vue";
 
 // The bar on every page: the brand (home), where you are, then the names switch, the page's own buttons (the
-// slot) and the settings.
+// slot) and the settings. Narrow, it is one row: a way up one level, then the buttons; names move to settings.
 const showNames = defineModel<boolean>("showNames", { required: true });
-defineProps<{
+const props = defineProps<{
   crumbs: readonly { label: string; href: string }[];
   // Pages that show players have the names switch.
   names: boolean;
 }>();
 const emit = defineEmits<{ home: []; go: [index: number]; settings: [] }>();
+defineSlots<{ end?: (p: { narrow: boolean }) => unknown }>();
+// The same width at which the bar stops sticking to the top.
+const query = matchMedia("(width < 720px)");
+const narrow = ref(query.matches);
+const onWidth = () => {
+  narrow.value = query.matches;
+};
+query.addEventListener("change", onWidth);
+onBeforeUnmount(() => query.removeEventListener("change", onWidth));
+// One level up from here; on the top level the brand goes home instead.
+const up = computed(() =>
+  props.crumbs.length > 1 ? props.crumbs.length - 2 : undefined,
+);
+const goUp = (event: MouseEvent) => {
+  if (
+    up.value === undefined ||
+    event.button ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  emit("go", up.value);
+};
 const { t } = useI18n();
 const home = (event: MouseEvent) => {
   if (
@@ -29,12 +56,20 @@ const home = (event: MouseEvent) => {
 </script>
 
 <template>
-  <header class="bar">
-    <a class="home" href="/" :aria-label="t('nav.home')" @click="home"
+  <header class="bar" :class="{ narrow }">
+    <a
+      v-if="narrow && up !== undefined"
+      class="up"
+      :href="crumbs[up]?.href"
+      @click="goUp"
+      ><span class="arrow" aria-hidden="true">‹</span
+      ><span class="up-text">{{ crumbs[up]?.label }}</span></a
+    >
+    <a v-else class="home" href="/" :aria-label="t('nav.home')" @click="home"
       ><BrandMark /></a
     >
     <PathBar
-      v-if="crumbs.length"
+      v-if="crumbs.length && !narrow"
       class="path"
       :crumbs="crumbs"
       :label="t('nav.label')"
@@ -42,11 +77,11 @@ const home = (event: MouseEvent) => {
     />
     <div class="end">
       <ToggleSwitch
-        v-if="names"
+        v-if="names && !narrow"
         v-model="showNames"
         :label="t('settings.names')"
       />
-      <slot name="end" />
+      <slot name="end" :narrow="narrow" />
       <button
         type="button"
         class="gear"
@@ -95,8 +130,34 @@ const home = (event: MouseEvent) => {
 .path {
   flex: 1 1 200px;
 }
+/* Narrow: one row that never wraps; the way up gives way first. */
+.narrow {
+  flex-wrap: nowrap;
+  min-height: 60px;
+}
+.up {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--hit);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.arrow {
+  font-size: 20px;
+}
+.up-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .end {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;

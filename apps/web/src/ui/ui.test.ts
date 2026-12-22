@@ -259,6 +259,27 @@ test("a summary card ranks the shown attempt from the better end, saying ties", 
   expect(await rank([10, undefined], 1, "high")).not.toContain("of");
 });
 
+// Forty attempts keep every bar a button with its exact name, but words only on the key three; the strip itself
+// scrolls (its own overflow), so the page does not widen.
+test("a crowded attempt strip keeps every bar but words only on the first, the shown and the last", async () => {
+  const attempts = Array.from({ length: 40 }, (_, i) => ({
+    number: i + 1,
+    remaining: i === 39 ? 0 : 0.9 - i * 0.02,
+    clear: i === 39,
+  }));
+  const s = await html(AttemptStrip, { attempts, current: 17, label: "Pulls" });
+  expect(s).toMatch(/<ol class="attempts crowded"/);
+  expect(s.match(/<button/g)).toHaveLength(40);
+  expect(s.match(/<li class="key"/g)).toHaveLength(3);
+  expect(s).toContain('aria-label="Pull 18, 56.0% left" aria-current="true"');
+  const few = await html(AttemptStrip, {
+    attempts: attempts.slice(0, 12),
+    current: 0,
+    label: "Pulls",
+  });
+  expect(few).not.toContain("crowded");
+});
+
 test("a status card has a heading, its words and its actions", async () => {
   const s = await html(
     StatusCard,
@@ -339,7 +360,7 @@ test("rings come in three sizes", async () => {
   );
   expect(sizes[0]).toContain("--size:20px");
   expect(sizes[1]).toContain("--size:48px");
-  expect(sizes[2]).toContain("--size:64px");
+  expect(sizes[2]).toContain("--size:88px");
 });
 
 test("a game icon without a picture shows the name's first character", async () => {

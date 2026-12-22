@@ -30,15 +30,15 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 ## What you get
 
 - Files and sessions. Open one or more logs. Pulls are grouped by duty and visit, with clear or wipe, the boss HP left at a wipe, and the first clear or the closest wipe.
-- Pull overview. DPS (with aDPS, nDPS and rDPS for party buffs), damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
-- Timeline. Party or personal damage per second, boss HP, enemy casts, buff windows, deaths and raises, and downtime. Drag across it to recompute stats for a time range.
+- Pull overview. DPS, damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
+- Timeline. Party or personal damage per second, boss HP, enemy casts, buff windows, deaths and raises, and downtime. Drag across it, or use the keyboard, to pick a time range; the members' DPS then counts only that range.
 - Death recap. The hits and heals before each death, HP before each hit, and the statuses the player had.
 - Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.
 - Trends. Each boss's pulls side by side as bars, across files, with the phase each wipe ended in.
 - Saved reports. A log read to the end is kept as a report in this browser, so you can open it again without the file.
 - Share links. Send one pull or a whole log as an encrypted link that expires after 7, 30 or 90 days. Whoever opens it sees the same pages, read-only. "My shares" lists the links you made, so you can delete them sooner.
 
-The interface is in Traditional Chinese, Simplified Chinese, English and Japanese, with light, dark and two retro themes. Players show by character name. One switch replaces names with numbers, for screenshots you want to share.
+The interface is in Traditional Chinese, Simplified Chinese, English and Japanese, with light, dark and two retro themes. Players show by character name. One switch replaces names with numbers, for screenshots you want to share. On a phone the switch is in Settings.
 
 ## How it works
 

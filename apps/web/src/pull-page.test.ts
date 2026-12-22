@@ -1,0 +1,82 @@
+import { expect, test, vi } from "vitest";
+import { computed, createSSRApp, defineComponent, h, provide } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createI18n } from "vue-i18n";
+import { SHOW_NAMES, TIME_OF_DAY } from "./format";
+import en from "./locales/en.json";
+import { PULL } from "./pull/context";
+import MembersTable from "./pull/MembersTable.vue";
+import { buildReport, type FileWindow, groupFiles } from "./report";
+import { decodeShare, importShareKey } from "./share";
+import windowBlob from "./share-fixtures/v1-window.blob.txt?raw";
+import windowKey from "./share-fixtures/v1-window.key.txt?raw";
+import { shareEntry } from "./share-flow";
+import { syntheticLog } from "./synthetic-log";
+import type { MemberMetric } from "./team";
+
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener() {},
+  removeEventListener() {},
+}));
+
+const OLD =
+  "The older analysis did not keep this. Open the log again to get it.";
+
+// The members table of one window on one scale, as the pull page shows it.
+async function table(window: FileWindow, metric: MemberMetric) {
+  const Page = defineComponent(() => {
+    provide(PULL, {
+      window: computed(() => window),
+      label: (n: number) => `Player ${n}`,
+      review: () => {},
+      showDeath: () => {},
+      openPerson: () => {},
+    });
+    return () =>
+      h(MembersTable, {
+        metric,
+        range: undefined,
+        checks: [],
+        showBuffs: false,
+        splitIds: false,
+      });
+  });
+  const app = createSSRApp(Page);
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
+  app.provide(TIME_OF_DAY, () => true);
+  app.provide(SHOW_NAMES, () => true);
+  const html = await renderToString(app);
+  return { html, text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") };
+}
+
+// A share made before raidwides kept each member's damage says so in every raidwide column, never shows a zero.
+test("an old share's damage taken shows the raidwide figures as not logged, with why", async () => {
+  const old = await decodeShare(
+    Uint8Array.from(atob(windowBlob.trim()), (c) => c.charCodeAt(0)),
+    await importShareKey(windowKey.trim()),
+  );
+  const report = shareEntry(old).report;
+  if (!report) throw new Error("no report");
+  const window = groupFiles([report])[0]?.windows[0] as FileWindow;
+  expect(window.raidwides.length).toBeGreaterThan(0);
+  expect(window.raidwides.every((r) => r.targets === undefined)).toBe(true);
+  const { html, text } = await table(window, "taken");
+  // Each member: the raidwide share of their damage, the biggest raidwide and the mitigated count.
+  expect(html.match(/class="not-logged"/g)).toHaveLength(
+    window.rows.length * 3,
+  );
+  expect(html.split(OLD).length - 1).toBe(window.rows.length * 3);
+  expect(text).not.toMatch(/raidwides 0|\b0 \/ \d/);
+});
+
+test("a new report fills the same columns from the raidwides' targets", async () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const window = groupFiles([report])[0]?.windows.find(
+    (w) => w.status === "summary" && w.raidwides.length > 0,
+  ) as FileWindow;
+  const { html, text } = await table(window, "taken");
+  expect(html).not.toContain("not-logged");
+  expect(text).toMatch(/\d+ \/ \d+/);
+  expect(text).toContain("raidwides ");
+});

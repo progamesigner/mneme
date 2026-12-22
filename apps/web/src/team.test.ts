@@ -1,16 +1,25 @@
 import { expect, test } from "vitest";
 import type { RaidwideReport } from "./raidwides";
-import type { DeathReport, FileWindow, SkillRow } from "./report";
+import {
+  buildReport,
+  type DeathReport,
+  type FileWindow,
+  type SkillRow,
+} from "./report";
+import { syntheticLog } from "./synthetic-log";
 import {
   burstAligned,
   damageSources,
+  findingSpan,
   gcdUptime,
+  memberScale,
   missedBursts,
-  pullDps,
-  sortMembers,
+  pullStanding,
+  pullSummary,
+  standout,
   teamFindings,
 } from "./team";
-import type { FightTrend } from "./trends";
+import { rangeStats } from "./timeline";
 
 const death = (player: number, afterEnd = false) =>
   ({
@@ -73,36 +82,6 @@ test("a clean pull has no findings", () => {
   ).toEqual([]);
 });
 
-test("each pull's DPS for one player, undefined where absent", () => {
-  const pull = (rows: { player: number; dps: number }[]) => ({
-    window: { rows } as unknown as FileWindow,
-    number: 1,
-    remaining: 0,
-  });
-  const fight = {
-    pulls: [
-      pull([{ player: 1, dps: 10 }]),
-      pull([]),
-      pull([{ player: 1, dps: 30 }]),
-    ],
-  } as unknown as FightTrend<FileWindow>;
-  expect(pullDps(fight, 1)).toEqual([10, undefined, 30]);
-  expect(pullDps(undefined, 1)).toEqual([]);
-});
-
-test("members sort by a column with missing values last and ties in report order", () => {
-  const rows = [
-    { player: 1, v: 5 },
-    { player: 2, v: undefined },
-    { player: 3, v: 9 },
-    { player: 4, v: 5 },
-  ];
-  const order = (d: "ascending" | "descending") =>
-    sortMembers(rows, (r) => r.v, d).map((r) => r.player);
-  expect(order("descending")).toEqual([3, 1, 4, 2]);
-  expect(order("ascending")).toEqual([1, 4, 3, 2]);
-});
-
 test("burst alignment counts overlapped windows over all statuses", () => {
   expect(burstAligned(undefined)).toEqual({ hit: 0, total: 0 });
   const burst = {
@@ -129,4 +108,177 @@ test("damage sources keep the top skills and sum the rest", () => {
   );
   expect(top.map((k) => k.actionId)).toEqual([3, 4]);
   expect(rest).toEqual({ count: 2, damage: 15, casts: 5 });
+});
+
+const synthetic = buildReport([new TextEncoder().encode(syntheticLog())]);
+const pulled = synthetic.windows.filter(
+  (w) => w.status === "summary" && w.raidwides.length > 0,
+);
+
+// With a range, the members table's DPS is the range's, exactly as rangeStats counts it, and its order follows it.
+test("the members table on a range counts only that range, like rangeStats", () => {
+  expect(pulled.length).toBeGreaterThan(0);
+  for (const w of pulled) {
+    const series = w.series;
+    if (!series) continue;
+    const span = w.durationMs ?? 0;
+    for (const range of [
+      [0, span],
+      [span / 4, span / 2],
+      [12345, 23456],
+    ] as const) {
+      const stats = rangeStats(series, span, range[0], range[1]);
+      const rows = memberScale(w, "dps", range);
+      for (const r of rows)
+        expect(r.value).toBe(
+          stats.rows.find((s) => s.player === r.player)?.dps ?? 0,
+        );
+      expect(rows.map((r) => r.value)).toEqual(
+        [...rows.map((r) => r.value)].sort((a, b) => b - a),
+      );
+    }
+    // Without a range it is the pull's DPS; the other scales never change with a range.
+    expect(
+      memberScale(w, "dps")
+        .map((r) => r.value)
+        .sort(),
+    ).toEqual(w.rows.map((r) => r.dps).sort());
+    expect(memberScale(w, "taken", [0, 1000])).toEqual(memberScale(w, "taken"));
+  }
+});
+
+test("damage taken splits each member's total into raidwides and the rest, from the raidwides' targets", () => {
+  for (const w of pulled) {
+    const rows = memberScale(w, "taken");
+    for (const r of rows) {
+      const row = w.rows.find((x) => x.player === r.player);
+      const mine = w.raidwides.flatMap((x) =>
+        (x.targets ?? []).filter((t) => t.player === r.player),
+      );
+      expect(r.value).toBe(row?.taken);
+      expect(r.parts.reduce((a, b) => a + b, 0)).toBe(row?.taken);
+      expect(r.raidwides?.hits).toBe(mine.length);
+      expect(r.raidwides?.damage).toBe(mine.reduce((a, t) => a + t.damage, 0));
+      expect(r.raidwides?.mitigated).toBe(
+        mine.filter((t) => t.mitigation.length > 0).length,
+      );
+      expect(r.raidwides?.biggest?.damage).toBe(
+        mine.length ? Math.max(...mine.map((t) => t.damage)) : undefined,
+      );
+    }
+  }
+  // A report from before targets were kept has none of these figures, for anyone, rather than zeros.
+  const old = pulled.map((w) => ({
+    ...w,
+    raidwides: w.raidwides.map(({ targets: _, ...r }) => r),
+  }));
+  for (const w of old)
+    for (const r of memberScale(w, "taken")) {
+      expect(r.raidwides).toBeUndefined();
+      expect(r.parts).toEqual([r.value]);
+    }
+});
+
+test("a pull with no raidwides has no share of them, so it is not ranked by it", () => {
+  const none = pullSummary({ dps: 1, deaths: [], raidwides: [] });
+  expect(none).toMatchObject({ bare: 0, raidwides: 0, bareShare: undefined });
+  const some = pullSummary({
+    dps: 1,
+    deaths: [death(1), death(2, true)],
+    raidwides: [
+      raid(1, true),
+      raid(2, false),
+      raid(3, false),
+      raid(4, true),
+      raid(5, false),
+    ],
+  });
+  expect(some).toMatchObject({
+    deaths: 1,
+    bare: 2,
+    raidwides: 5,
+    bareShare: 0.4,
+  });
+});
+
+// The header and the fights page name a pull by the same rule, and only when the data says so.
+test("the pull worth naming is the first clear, else the closest wipe whose HP the log shows", () => {
+  const p = (key: string, outcome: string, hp?: number) =>
+    ({
+      key,
+      outcome,
+      progress: hp === undefined ? undefined : { hp, maxHp: 100 },
+    }) as unknown as FileWindow;
+  const wipes = [
+    p("a", "wipe", 40),
+    p("b", "wipe"),
+    p("c", "wipe", 12),
+    p("d", "wipe", 12),
+  ];
+  expect(standout(wipes)).toEqual({ key: "c", kind: "closestWipe" });
+  expect(wipes.map((w) => pullStanding(wipes, w.key))).toEqual([
+    undefined,
+    undefined,
+    "closestWipe",
+    undefined,
+  ]);
+  const cleared = [p("a", "wipe", 5), p("b", "clear", 0), p("c", "clear", 0)];
+  expect(cleared.map((w) => pullStanding(cleared, w.key))).toEqual([
+    undefined,
+    "firstClear",
+    undefined,
+  ]);
+  // One pull is not "the closest" of anything; wipes without boss HP name nothing.
+  expect(standout([p("a", "wipe", 40)])).toBeUndefined();
+  expect(standout([p("a", "wipe"), p("b", "unknown")])).toBeUndefined();
+  expect(standout([p("a", "clear")])).toEqual({ key: "a", kind: "firstClear" });
+});
+
+test("a key card points at the stretch its finding is about", () => {
+  const d = death(30);
+  expect(
+    findingSpan({ kind: "death", death: d, deathIndex: 0 }, undefined),
+  ).toEqual({
+    fromMs: 20000,
+    toMs: 30000,
+  });
+  expect(
+    findingSpan({ kind: "death", death: death(3), deathIndex: 0 }, undefined),
+  ).toEqual({
+    fromMs: 0,
+    toMs: 3000,
+  });
+  expect(
+    findingSpan({ kind: "raidwide", count: 2, offsetMs: 9000 }, undefined),
+  ).toEqual({
+    fromMs: 9000,
+    toMs: 9000,
+  });
+  const burst = {
+    statuses: [
+      { missed: [{ fromMs: 50000, toMs: 70000 }] },
+      { missed: [{ fromMs: 20000, toMs: 40000 }] },
+    ],
+  } as never;
+  const idle = {
+    gaps: [
+      { offsetMs: 5000, idleMs: 2000 },
+      { offsetMs: 9000, idleMs: 4000 },
+    ],
+  } as never;
+  expect(
+    findingSpan({ kind: "burst", player: 1, missed: 2 }, { burst, idle }),
+  ).toEqual({
+    fromMs: 20000,
+    toMs: 40000,
+  });
+  expect(
+    findingSpan(
+      { kind: "gcd", player: 1, uptime: 0.9, idleMs: 6000 },
+      { burst, idle },
+    ),
+  ).toEqual({ fromMs: 9000, toMs: 13000 });
+  expect(
+    findingSpan({ kind: "burst", player: 1, missed: 1 }, undefined),
+  ).toBeUndefined();
 });

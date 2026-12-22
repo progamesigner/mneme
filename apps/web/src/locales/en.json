@@ -1,9 +1,7 @@
 {
   "table": {
     "value": "Value",
-    "result": "Result",
-    "sort": "Sort by",
-    "direction": "Sort direction"
+    "result": "Result"
   },
   "title": "Mneme · Combat Review",
   "settings": {
@@ -40,7 +38,6 @@
   "partSep": "; ",
   "nameSep": " / ",
   "nameColon": ": ",
-  "sentenceSep": " ",
   "seconds": "{s} s",
   "unknownJob": "Unknown",
   "notRecorded": "Not recorded",
@@ -300,46 +297,49 @@
     "deaths": "Deaths",
     "buffNote": "The columns on the right are party buff uptimes. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses.",
     "givenOutside": "Another {dps} DPS came from party buffs given by actors not in this list.",
-    "adpsTip": "DPS without single-target buffs from others (such as cards or a dance partner).",
-    "ndpsTip": "DPS without any buffs from teammates or debuffs on enemies: what you dealt on your own.",
-    "rdpsTip": "nDPS plus the damage your buffs added to teammates: your contribution to the team.",
-    "tipOf": "What is {name}?",
     "gcd": "GCD uptime",
-    "history": "DPS by pull",
-    "historyRank": "DPS by pull; this pull ranks {rank} of {n}",
-    "historyNone": "No other pulls for this member",
     "shareOf": "{p}% of total",
     "overhealOf": "{p} overheal",
     "buffs": "Party buff uptime",
     "player": "Member",
-    "sorted": "Sorted by {column}, {direction}",
-    "ascending": "ascending",
-    "descending": "descending",
-    "nothingToSplit": "No buff column in this pull merges more than one ID.",
-    "splitTip": "Self and party versions of a buff get their own columns"
+    "onlyRange": "Counting {range} only",
+    "wholePull": "Whole pull: the log has no damage taken or healing per moment",
+    "legendRaid": "Raidwides",
+    "legendOther": "Other",
+    "legendHeal": "Healing",
+    "legendOverheal": "Overheal (estimate)",
+    "takenHead": "Taken · from raidwides",
+    "biggestHead": "Biggest raidwide hit",
+    "mitigatedHead": "Raidwides with mitigation",
+    "healHead": "Healing · overheal",
+    "perSecond": "Healing per second",
+    "raidOf": "raidwides {amount}",
+    "mitigatedOf": "{n} / {hits}",
+    "oldAnalysis": "The older analysis did not keep this. Open the log again to get it.",
+    "deathCount": "Deaths: {n}"
   },
   "events": {
     "none": "No deaths, revivals or untargetable stretches in this window; there is only one phase.",
     "jump": "View {at} on the timeline",
     "recap": "Death recap",
     "phases": "Phases are split at stretches where no enemy can be targeted (ACT line 34, nameplate hidden); a fight without transitions has only one phase.",
-    "phasesLead": "P1, P2 on the timeline are phases.",
     "phasesTip": "How phases are split",
     "kind": {
       "phase": "Phase",
       "downtime": "Downtime",
       "death": "Death",
-      "revive": "Revive"
-    }
+      "revive": "Revive",
+      "raidwide": "Raidwide"
+    },
+    "filter": "Which events",
+    "filterRaid": "Raidwides",
+    "filterDeath": "Deaths and revives",
+    "filterPhase": "Phases",
+    "lowest": "lowest {p} HP left",
+    "noneInRange": "No events in the chosen stretch.",
+    "noneChosen": "No kind of event is chosen."
   },
   "raidwide": {
-    "title": "Raidwides",
-    "none": "No enemy action in this pull hit at least three quarters of the members.",
-    "time": "Time",
-    "action": "Action",
-    "average": "Average damage",
-    "lowest": "Lowest HP left",
-    "cover": "Mitigation and barriers",
     "bare": "Unmitigated",
     "count": "{name} {n}/{hit}",
     "note": "Lists enemy actions that hit at least three quarters of the members (21/22 lines with the same source, action and sequence). Mitigation and barriers are the statuses members had at the hit whose game description says they reduce damage taken or put up a barrier, plus statuses players put on the enemy to reduce its damage (such as Reprisal, Feint and Addle), each with how many members had it. A hit is marked unmitigated when none of them covered at least half the members hit. Lowest HP left is the HP before the hit minus its damage.",
@@ -385,14 +385,11 @@
     "sources": "Data:"
   },
   "timeline": {
-    "show": "Show",
     "team": "Party",
     "legend": "Bars are average DPS per {s} s, up to {max}.",
     "legendHp": "The line is the boss's HP (0–100%).",
     "cursorLabel": "Time cursor (arrow keys move it, Shift moves 10 s; [ and ] set the range start and end)",
     "returnTo": "Back to where you were",
-    "rankUp": "up {n} place | up {n} places",
-    "rankDown": "down {n} place | down {n} places",
     "noCursor": "No cursor placed",
     "plotTitle": "Damage per second: {who}",
     "deathMarker": "{player} died at {at}; see what led to it",
@@ -403,15 +400,9 @@
     "statusShare": "{name}: {share}% of the time",
     "hiddenStatuses": "{n} more status not drawn; the full list is under \"Status uptime\" in the personal analysis. | {n} more statuses not drawn; the full list is under \"Status uptime\" in the personal analysis.",
     "gaps": "Not drawn: {list}.",
-    "range": "Range (s)",
     "rangeStart": "Range start (s)",
     "rangeEnd": "Range end (s)",
-    "start": "Start",
-    "end": "End",
     "clearRange": "Clear range",
-    "member": "Member",
-    "damage": "Damage",
-    "share": "Share",
     "castTime": " ({s} s cast)",
     "cursorCasting": "Enemy casting {list}",
     "cursorBuffs": "Party buffs {list}",
@@ -454,9 +445,9 @@
     "gaugesTip": "Reading the gauge rows",
     "gaugesNote": "Rebuilt from casts with level 100 rules; red dots are overcap, red stretches are a timer running out.",
     "tipDeaths": "Died: {list}",
-    "rangeStatsTitle": "Range",
-    "rangeTip": "How the range is counted",
-    "rangeNote": "Counted in whole seconds: both ends round to a second, and the last one stops at the fight's end."
+    "only": "Only {range}",
+    "dragHint": "Drag on the chart to pick a stretch",
+    "onlyWho": "Only show"
   },
   "gap": {
     "hpNone": "Enemy HP line: no enemy was hit by a player",
@@ -470,12 +461,10 @@
   "nav": {
     "label": "Current view",
     "home": "Mneme home",
-    "pull": "Pull",
     "player": "Member"
   },
   "session": {
     "range": "{from} – {to}",
-    "pullCount": "{n} pull | {n} pulls",
     "where": "Where wipes ended",
     "phase": "P{n}",
     "pull": "Pull {n}",
@@ -483,22 +472,25 @@
     "idle": "{n} more window has no damage data (a town or the open world) and is not listed. | {n} more windows have no damage data (towns or the open world) and are not listed."
   },
   "pull": {
-    "rail": "Pulls of this fight",
     "bossHp": "Boss HP left",
-    "best": "Best of the fight",
     "details": "Details",
     "tab": {
       "members": "Members",
-      "raid": "Raidwides",
       "events": "Events"
     },
-    "title": "{boss} pull {n}",
     "bossHpShort": "Boss HP",
-    "clearCount": "{n} cleared",
     "first": "Previous",
     "last": "Next",
     "teamDpsLabel": "Team DPS",
-    "raidwides": "Raidwides"
+    "scale": "Compare by",
+    "scaleTaken": "Damage taken",
+    "scaleHeal": "Healing",
+    "startedAt": "Started {at}",
+    "lasted": "lasted {time}",
+    "standing": {
+      "firstClear": "First clear",
+      "closestWipe": "Closest wipe"
+    }
   },
   "finding": {
     "title": "Highlights",
@@ -517,8 +509,8 @@
     "kickerGcd": "GCD",
     "burstDetail": "Own burst not used during party buffs",
     "toPerson": "Open personal view",
-    "toRaidwides": "See raidwides",
-    "toRecap": "See death recap"
+    "toRecap": "See death recap",
+    "toEvents": "See events"
   },
   "home": {
     "support": "Support",
@@ -1593,15 +1585,6 @@
       }
     }
   },
-  "bottom": {
-    "label": "Quick actions",
-    "team": "Team",
-    "pulls": "Pulls",
-    "prev": "Prev",
-    "next": "Next",
-    "members": "Members",
-    "sections": "Sections"
-  },
   "saved": {
     "note": "Mneme keeps each finished report in this browser only. It does not keep the log itself, and a report leaves this browser only if you share it. Delete reports here, or clear this site's data in your browser settings.",
     "unavailable": "This browser is not keeping reports, for example in a private window or with site data blocked. Reading logs still works.",
@@ -1620,7 +1603,6 @@
     "banner": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}). Open its log again to update it.",
     "mixed": "Pulls marked with an analysis version were computed by an older version, so their numbers may differ from the current version ({now}). Open their logs again to update them.",
     "mark": "Analysis v{v}",
-    "history": "Striped pulls were computed by an older analysis version.",
     "shared": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now})."
   },
   "share": {
@@ -1746,5 +1728,10 @@
     "home": "Go to the home page",
     "opening": "Opening the report…",
     "noFightsBody": "No fights were found in these logs. Check that you chose ACT’s Network_….log."
+  },
+  "summary": {
+    "bare": "Raidwides without mitigation",
+    "bareOf": "{n} / {all}",
+    "noRaidwides": "No raidwides"
   }
 }

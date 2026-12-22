@@ -905,7 +905,7 @@ onBeforeUnmount(() => {
     @go="go"
     @settings="settingsOpen = true"
   >
-    <template #end>
+    <template #end="{ narrow }">
       <SendButton
         v-if="
           !viewing &&
@@ -913,6 +913,7 @@ onBeforeUnmount(() => {
           (shareChoices.length > 0 || shareBlocked.length > 0)
         "
         :label="t('share.button')"
+        :icon-only="narrow"
         @click="shareDialog?.open()"
       />
       <button
@@ -1052,7 +1053,6 @@ onBeforeUnmount(() => {
         :fights="fights"
         :label="label"
         @select="select"
-        @overview="showFights()"
       />
       <p v-else-if="current.status === 'no-skill-data'" class="note">
         {{ t("noSkillData") }}
@@ -1071,6 +1071,8 @@ onBeforeUnmount(() => {
   <SettingsSheet
     v-model:language="language"
     v-model:scheme="scheme"
+    v-model:names="showNames"
+    :players="view !== 'home' && !routeProblem"
     :open="settingsOpen"
     :browser-locale="browserLocale"
     :system-dark="systemDark"
