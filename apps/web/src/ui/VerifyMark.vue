@@ -44,4 +44,9 @@ const why = computed(() =>
   align-items: center;
   gap: 2px;
 }
+.tag {
+  border-color: color-mix(in srgb, currentColor 50%, var(--panel));
+  font-size: 13px;
+  font-weight: 400;
+}
 </style>
