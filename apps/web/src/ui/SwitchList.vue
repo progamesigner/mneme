@@ -59,7 +59,8 @@ onMounted(() => {
   gap: 8px;
   min-width: 0;
 }
-.step {
+/* .btn.icon is 36 wide; the arrows keep the full 44px target. */
+.btn.step {
   flex: none;
   width: var(--hit);
   min-height: var(--hit);

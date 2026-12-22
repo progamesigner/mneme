@@ -323,25 +323,42 @@ test("a crowded attempt strip keeps every bar, thins its words only when bars ge
   expect(stripFit(0, 6, 40, "card")).toEqual({
     scrolls: false,
     crowded: false,
+    tight: false,
   });
   // Nine attempts in a 730px card: 76px each, every word shown.
   expect(stripFit(730, 6, 9, "card")).toEqual({
     scrolls: false,
     crowded: false,
+    tight: false,
   });
-  // Forty in 1000px: 19px each, under 22, so the strip scrolls and only key bars keep words.
+  // Forty in 1000px: 19.1px with 6px gaps, but 22.1px with 3px gaps, so they close up instead of scrolling.
   expect(stripFit(1000, 6, 40, "card")).toEqual({
+    scrolls: false,
+    crowded: true,
+    tight: true,
+  });
+  // Forty in 900px: under 22 even with 3px gaps, so the strip scrolls and only key bars keep words.
+  expect(stripFit(900, 6, 40, "card")).toEqual({
     scrolls: true,
     crowded: true,
+    tight: true,
+  });
+  // Forty in the 1104px band of a 1280 screen: 21.75px with 6px gaps, 24.7px with 3px gaps.
+  expect(stripFit(1104, 6, 40, "band")).toEqual({
+    scrolls: false,
+    crowded: true,
+    tight: true,
   });
   // Forty in 1300px: 27px each, they fit but the words do not.
   expect(stripFit(1300, 6, 40, "card")).toEqual({
     scrolls: false,
     crowded: true,
+    tight: false,
   });
   expect(stripFit(1300, 6, 9, "band")).toEqual({
     scrolls: false,
     crowded: false,
+    tight: false,
   });
 });
 

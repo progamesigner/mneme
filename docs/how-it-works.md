@@ -57,7 +57,7 @@ The game writes a victory signal on a clear and a fade-out on a wipe. These sign
 
 ### Grouping
 
-Pulls are grouped by visit: every pull between two zone changes belongs to the same visit. Across visits and files, pulls with the same zone and the same main target count as the same fight, which is how trends and "best wipe" are built. The zone alone is not enough, because one duty can have several bosses.
+Pulls are grouped by visit: every pull between two zone changes belongs to the same visit. Across visits and files, pulls with the same zone and the same main target count as the same fight, which is how trends and "best wipe" are built. The zone alone is not enough, because one duty can have several bosses. A fight is named after its zone; the main target's name is added only when another fight on the page has the same zone.
 
 ### Boss HP and progress
 

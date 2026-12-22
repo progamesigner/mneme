@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { type FileWindow, groupWindows } from "./report";
-import { fightTrends, listFights } from "./trends";
+import { fightName, fightTrends, listFights } from "./trends";
 
 const w = (
   key: string,
@@ -151,4 +151,23 @@ test("a wipe without the boss's HP has no remaining share and is no best wipe", 
     [undefined],
     [0.4, undefined],
   ]);
+});
+
+test("a fight is named by its zone, and by its target too only when the zone has another fight", () => {
+  const fights = listFights(
+    groupWindows([
+      w("0:1", 10, 1, "wipe", ["Boss", 80], 7),
+      w("0:2", 20, 2, "wipe", ["Left", 50], 8),
+      w("0:3", 30, 3, "clear", ["Right", 0], 8),
+      w("0:4", 40, 4, "unknown", undefined, 9),
+    ]),
+  );
+  expect(fights.map((f) => fightName(f, fights, "?", ": "))).toEqual([
+    "Z7",
+    "Z8: Left",
+    "Z8: Right",
+    "Z9",
+  ]);
+  const zoneless = { ...fights[0], zone: undefined } as (typeof fights)[0];
+  expect(fightName(zoneless, [zoneless], "?", ": ")).toBe("?");
 });

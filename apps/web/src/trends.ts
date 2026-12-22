@@ -24,6 +24,20 @@ export type FightTrend<W> = Readonly<{
   firstClear: number | undefined;
 }>;
 
+// A fight's name is its zone; the main target is added only when another fight shares the zone.
+export function fightName<W extends Pull>(
+  fight: FightTrend<W>,
+  fights: readonly FightTrend<W>[],
+  unknownZone: string,
+  colon: string,
+): string {
+  const zone = fight.zone?.name || unknownZone;
+  const shared = fights.some(
+    (f) => f !== fight && f.zone?.id === fight.zone?.id,
+  );
+  return shared && fight.target ? zone + colon + fight.target : zone;
+}
+
 // A fight is a zone and a main target; its pulls are summarized windows across files and visits.
 // Every fight with at least one pull, in the order of its first pull; a pull without a zone or main target
 // is its own fight (key from the window). Pulls are numbered from firstPull, which a shared pull sets to its number.

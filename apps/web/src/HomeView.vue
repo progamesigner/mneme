@@ -707,13 +707,14 @@ input[type="file"] {
   .drop-actions {
     flex-direction: column;
     align-self: stretch;
+    gap: 14px;
   }
   .drop-actions .btn {
     box-sizing: border-box;
     justify-content: center;
     width: 100%;
   }
-  .choose {
+  .drop-actions .choose {
     min-height: 52px;
     font-size: 17px;
   }

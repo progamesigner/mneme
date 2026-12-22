@@ -6,7 +6,7 @@ import type { FileWindow } from "./report";
 import type { Support } from "./support";
 import { standout } from "./team";
 import { windowPhases } from "./timeline";
-import type { FightTrend } from "./trends";
+import { type FightTrend, fightName as nameOf } from "./trends";
 import AttemptStrip from "./ui/AttemptStrip.vue";
 import StackBar from "./ui/StackBar.vue";
 import StaleMark from "./ui/StaleMark.vue";
@@ -31,9 +31,7 @@ const cards = computed(() => props.fights.filter(hasCard));
 const others = computed(() => props.fights.filter((f) => !hasCard(f)));
 
 const fightName = (f: Fight) =>
-  [f.zone?.name || t("groups.unknownZone"), f.target]
-    .filter(Boolean)
-    .join(t("nameColon"));
+  nameOf(f, props.fights, t("groups.unknownZone"), t("nameColon"));
 const meta = (f: Fight) => {
   const clears = f.pulls.filter((p) => p.window.outcome === "clear").length;
   return [
@@ -82,10 +80,13 @@ const where = (f: Fight) => {
     text: string;
     value: number;
     tone: "muted" | "hold" | "good";
+    pale?: boolean;
   }[] = [...counts.entries()].map(([i, n = 0]) => ({
     text: t("session.phase", { n: i + 1 }),
     value: n,
+    // P1 hold, P2 muted, P3 and P4 a shade lighter of each, then again from P1.
     tone: i % 2 ? "muted" : "hold",
+    pale: i % 4 > 1,
   }));
   const clears = f.pulls.filter((p) => p.window.outcome === "clear").length;
   if (clears)
@@ -145,7 +146,8 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
           />
           <p class="legend" aria-hidden="true">
             <span v-for="part in where(f)" :key="part.text"
-              ><i :class="part.tone"></i>{{ part.text }} {{ part.value }}</span
+              ><i :class="[part.tone, { pale: part.pale }]"></i>{{ part.text }}
+              {{ part.value }}</span
             >
           </p>
         </div>
@@ -282,6 +284,12 @@ h2::before {
 }
 .legend .good {
   background: var(--good);
+}
+.legend .hold.pale {
+  background: color-mix(in srgb, var(--hold) 40%, var(--panel));
+}
+.legend .muted.pale {
+  background: color-mix(in srgb, var(--muted) 40%, var(--panel));
 }
 .others {
   display: grid;

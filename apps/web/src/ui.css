@@ -7,6 +7,12 @@
   --motion-base: 200ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
+/* A short page still puts its footer at the bottom of the window. */
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 body {
   margin: 0;
   background: var(--bg);

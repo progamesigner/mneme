@@ -4,7 +4,10 @@ const SIZES = {
   card: { min: 22, words: 40 },
   band: { min: 22, words: 36 },
 };
-// Whether n bars in a strip room wide (0: not measured yet) must scroll, and whether only key bars keep words.
+// The gap bars close up to before the strip scrolls.
+const TIGHT = 3;
+// For n bars in a strip room wide (0: not measured yet) and their usual gap: whether they close up to TIGHT,
+// whether they must scroll even so, and whether only key bars keep words.
 export function stripFit(
   room: number,
   gap: number,
@@ -12,10 +15,13 @@ export function stripFit(
   size: "card" | "band",
 ) {
   const s = SIZES[size];
-  const width = n ? (room - gap * (n - 1)) / n : s.min;
+  const width = (g: number) => (n ? (room - g * (n - 1)) / n : s.min);
+  const tight = room > 0 && gap > TIGHT && width(gap) < s.min;
+  const w = width(tight ? TIGHT : gap);
   return {
-    scrolls: room > 0 && width < s.min,
-    crowded: room > 0 && width < s.words,
+    scrolls: room > 0 && w < s.min,
+    crowded: room > 0 && w < s.words,
+    tight,
   };
 }
 </script>
@@ -112,13 +118,27 @@ const reveal = () => {
   ol.scrollLeft =
     li.offsetLeft - ol.offsetLeft - (ol.clientWidth - li.offsetWidth) / 2;
 };
+// Which ends have bars scrolled out of view, to fade that side.
+const more = ref({ start: false, end: false });
+const edges = () => {
+  const ol = list.value;
+  if (!ol || !fit.value.scrolls) {
+    more.value = { start: false, end: false };
+    return;
+  }
+  const left = Math.abs(ol.scrollLeft);
+  more.value = {
+    start: left > 1,
+    end: left + ol.clientWidth < ol.scrollWidth - 1,
+  };
+};
 let observer: ResizeObserver | undefined;
 onMounted(() => {
   const ol = list.value;
   if (!ol) return;
   const measure = () => {
     const style = getComputedStyle(ol);
-    gap.value = Number.parseFloat(style.columnGap) || 0;
+    gap.value = Number.parseFloat(style.getPropertyValue("--gap")) || 0;
     room.value = ol.clientWidth;
   };
   observer = new ResizeObserver(measure);
@@ -126,17 +146,32 @@ onMounted(() => {
   measure();
 });
 onBeforeUnmount(() => observer?.disconnect());
-watch([() => props.current, () => fit.value.scrolls], reveal, {
-  flush: "post",
-});
+watch(
+  [() => props.current, () => fit.value.scrolls],
+  () => {
+    reveal();
+    edges();
+  },
+  { flush: "post" },
+);
 </script>
 
 <template>
   <ol
     ref="list"
     class="attempts"
-    :class="[size ?? 'card', { scrolls: fit.scrolls, crowded: fit.crowded }]"
+    :class="[
+      size ?? 'card',
+      {
+        scrolls: fit.scrolls,
+        crowded: fit.crowded,
+        tight: fit.tight,
+        'more-start': more.start,
+        'more-end': more.end,
+      },
+    ]"
     :aria-label="label"
+    @scroll.passive="edges"
   >
     <li
       v-for="(b, i) in bars"
@@ -167,10 +202,11 @@ watch([() => props.current, () => fit.value.scrolls], reveal, {
   --tall: 100px;
   --words: 12px;
   --line-h: 20px;
+  --gap: 6px;
   display: flex;
   flex: 1;
   min-width: 0;
-  gap: 6px;
+  gap: var(--gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -179,12 +215,35 @@ watch([() => props.current, () => fit.value.scrolls], reveal, {
     linear-gradient(var(--line), var(--line)) 0 calc(100% - var(--line-h)) /
     100% var(--bw) no-repeat;
 }
-/* Only a strip too long for its box clips and scrolls; the padding keeps the end words whole. */
+.tight {
+  gap: 3px;
+}
+/* Only a strip too long for its box clips and scrolls; the padding keeps the end words whole. Its scrollbar is
+   hidden (keys, touch and the arrows still scroll it); a side with more bars fades out instead. */
 .scrolls {
+  --fade-start: 0px;
+  --fade-end: 0px;
   padding-inline: 16px;
   overflow-x: auto;
+  scrollbar-width: none;
   background-size: calc(100% - 32px) var(--bw);
   background-position-x: 16px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+.scrolls::-webkit-scrollbar {
+  display: none;
+}
+.more-start {
+  --fade-start: 32px;
+}
+.more-end {
+  --fade-end: 32px;
 }
 li {
   display: flex;
@@ -279,7 +338,7 @@ li {
     --tall: 40px;
     --words: 10px;
     --line-h: 15px;
-    gap: 3px;
+    --gap: 3px;
   }
 }
 </style>

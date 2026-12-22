@@ -83,7 +83,11 @@ import {
   SCHEME_KEY,
   type Scheme,
 } from "./theme";
-import { type FightTrend, listFights } from "./trends";
+import {
+  type FightTrend,
+  fightName as fightNameIn,
+  listFights,
+} from "./trends";
 import LinkActions from "./ui/LinkActions.vue";
 import SendButton from "./ui/SendButton.vue";
 import StatusCard from "./ui/StatusCard.vue";
@@ -277,9 +281,7 @@ const fight = computed(() =>
 );
 const label = computed(() => labelIn(fight.value));
 const fightName = (f: Fight) =>
-  [f.zone?.name || t("groups.unknownZone"), f.target]
-    .filter(Boolean)
-    .join(t("nameColon"));
+  fightNameIn(f, fights.value, t("groups.unknownZone"), t("nameColon"));
 const supportIn = (file: number) => {
   const e = entries.value[file];
   return e?.header ? supportOf(e.header, e.region, e.version) : undefined;
@@ -1261,6 +1263,7 @@ onBeforeUnmount(() => {
 /* Widths from the boards, padding included: home 1000, fights 1120, a pull and a member 1200. */
 main {
   box-sizing: border-box;
+  flex: 1 0 auto;
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
