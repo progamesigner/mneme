@@ -159,7 +159,12 @@
     "potionColumn": "Potion",
     "late": "{s} late",
     "unused": "not used",
-    "usedAt": "used {at}"
+    "usedAt": "used {at}",
+    "windowStart": "Party buffs from",
+    "alignment": "Alignment",
+    "during": "Used during {name}",
+    "allUsed": "All used",
+    "otherWindows": "Other job buff windows"
   },
   "event": {
     "phase": "Phase {n} begins",
@@ -270,7 +275,8 @@
       "burst": "Burst",
       "rotation": "Rotation",
       "sources": "Damage sources"
-    }
+    },
+    "orderedBy": "By {scale}"
   },
   "members": {
     "splitIds": "Split by ID",

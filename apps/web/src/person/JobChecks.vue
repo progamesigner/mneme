@@ -126,6 +126,11 @@ const passed = computed(() =>
 const met = computed(() => passed.value.filter((p) => !p.observed).length);
 const observed = computed(() => passed.value.length - met.value);
 const open = ref(false);
+// The closed row names the first few checks met, ending in "…" when there are more.
+const passedNames = computed(() => {
+  const names = passed.value.map((p) => p.name);
+  return names.slice(0, 3).join(t("listSep")) + (names.length > 3 ? "…" : "");
+});
 
 // The card time pressed now; it lets go once the range is changed some other way.
 const picked = shallowRef<{ id: string; i: number; range: [number, number] }>();
@@ -155,14 +160,16 @@ const level = computed(() => props.analysis.row.level ?? 100);
           t("jobResult.basis")
         }}</InfoTip>
       </template>
-      <span v-if="cards.length || passed.length" class="count">
-        <b v-if="cards.length">{{
-          t("check.todoCount", { n: cards.length }, cards.length)
-        }}</b><template v-if="cards.length && met">{{ t("partSep") }}</template
-        ><template v-if="met">{{
-          t("check.metCount", { n: met }, met)
-        }}</template>
-      </span>
+      <template v-if="cards.length || passed.length" #note>
+        <span class="count">
+          <b v-if="cards.length">{{
+            t("check.todoCount", { n: cards.length }, cards.length)
+          }}</b><template v-if="cards.length && met">{{ t("dotSep") }}</template
+          ><template v-if="met">{{
+            t("check.metCount", { n: met }, met)
+          }}</template>
+        </span>
+      </template>
     </SectionTitle>
     <p v-if="!analysis.job" class="note">
       {{
@@ -176,7 +183,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
       }}
     </p>
     <p v-if="cards.length === 0" class="note">{{ t("jobResult.none") }}</p>
-    <div v-else class="cards">
+    <div v-else class="cards" :style="{ '--n': Math.min(3, cards.length) }">
       <JobCheckCard
         v-for="x in cards"
         :key="x.id"
@@ -194,7 +201,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
         @pick="(i) => pick(x.id, i, x.c.occurrences[i] as Occurrence)"
       />
     </div>
-    <template v-if="passed.length">
+    <div v-if="passed.length" class="fold-box">
       <button
         type="button"
         class="fold"
@@ -205,12 +212,15 @@ const level = computed(() => props.analysis.row.level ?? 100);
         <span class="ok" aria-hidden="true">✓</span>
         <span
           >{{ met ? t("check.passed", { n: met }, met) : ""
-          }}<template v-if="met && observed">{{ t("partSep") }}</template
-          ><template v-if="observed">{{
-            t("check.observed", { n: observed }, observed)
-          }}</template></span
+          }}<template v-if="met && observed">{{ t("partSep") }}</template></span
+        ><span class="more"
+          ><template v-if="observed"
+            >{{ t("partSep") }}{{
+              t("check.observed", { n: observed }, observed)
+            }}</template
+          ><span class="names">{{ passedNames }}</span></span
         >
-        <span aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
+        <span class="arrow" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
       </button>
       <ul v-show="open" id="job-checks-passed" class="passed">
         <li v-for="p in passed" :key="p.key">
@@ -224,7 +234,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
           }}</span>
         </li>
       </ul>
-    </template>
+    </div>
   </section>
 </template>
 
@@ -244,24 +254,49 @@ const level = computed(() => props.analysis.row.level ?? 100);
   color: var(--hold);
   font-weight: 600;
 }
+/* Up to three equal columns filling the row, as the board. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  align-items: start;
-  gap: 10px;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 12px;
+}
+@media (width < 720px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The checks met: one full-width row naming the first few, opening into the list. */
+.fold-box {
+  border: var(--bw) solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
 }
 .fold {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-self: start;
   gap: 8px;
+  width: 100%;
   min-height: var(--hit);
-  padding: 0 12px;
-  border: var(--bw) solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--good);
   font-size: 14px;
+  text-align: start;
+}
+.more {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.names {
+  margin-inline-start: 1em;
+}
+.arrow {
+  margin-inline-start: auto;
 }
 .ok {
   color: var(--good);
@@ -273,7 +308,6 @@ const level = computed(() => props.analysis.row.level ?? 100);
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--hair);
 }
 .passed li {
   display: flex;
@@ -281,8 +315,8 @@ const level = computed(() => props.analysis.row.level ?? 100);
   align-items: center;
   gap: 4px 12px;
   min-height: var(--hit);
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--hair);
+  padding: 8px 16px;
+  border-top: 1px solid var(--hair);
   font-size: 14px;
 }
 .name {

@@ -45,11 +45,11 @@ const all = ref(false);
           t("rotation.unverifiedTip")
         }}</InfoTip></span
       >
-      <span v-if="value" class="value">
-        <EstimateMark v-if="estimated">{{ value }}</EstimateMark>
-        <b v-else>{{ value }}</b>
-        <span v-if="target" class="target">{{ target }}</span>
-      </span>
+    </p>
+    <p v-if="value" class="value" :class="tone">
+      <EstimateMark v-if="estimated">{{ value }}</EstimateMark>
+      <b v-else>{{ value }}</b>
+      <span v-if="target" class="target">{{ target }}</span>
     </p>
     <h3 class="title">{{ title }}</h3>
     <p v-if="missing" class="muted">{{ t("jobResult.missing") }}</p>
@@ -78,19 +78,19 @@ const all = ref(false);
 </template>
 
 <style scoped>
+/* As the board: the kind, then the number large in its tone with the target beside it, then the title. */
 .check {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px 16px;
   background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
+  border: 2px solid var(--hair);
+  border-radius: 12px;
 }
 .check.on {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .head {
   display: flex;
@@ -98,16 +98,15 @@ const all = ref(false);
   align-items: center;
   gap: 4px 8px;
   margin: 0;
-  font-size: var(--fs-label);
+  font-size: 12px;
 }
 .kind {
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
-.kind.hold {
+.hold {
   color: var(--hold);
 }
-.kind.buff {
+.buff {
   color: var(--buff);
 }
 .tag {
@@ -119,31 +118,34 @@ const all = ref(false);
   color: var(--muted);
 }
 .value {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: baseline;
   gap: 6px;
-  margin-inline-start: auto;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.value b {
-  font-size: 15px;
 }
 .target {
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
 }
 .title {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .next,
 .muted {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .next b {
-  font-weight: 600;
+  color: var(--muted);
+  font-weight: 400;
 }
 .muted {
   color: var(--muted);

@@ -113,6 +113,32 @@ const held = (spans: readonly (readonly [number, number])[]): Bar[] =>
     title: t("timeline.heldTitle", { from: clock(a), to: clock(b) }),
   }));
 
+// The stretch from the first GCD to the last (plus one GCD) as solid bars, cut where the enemy is away; idle
+// gaps are drawn over them in red.
+const runs = (times: readonly number[]) => {
+  if (!times.length) return [];
+  const gcdMs = props.analysis.idle?.estimateMs ?? 2500;
+  // A loop, not Math.min(...times): a long pull holds more casts than a call can take arguments.
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  for (const at of times) {
+    first = Math.min(first, at);
+    last = Math.max(last, at);
+  }
+  let spans: (readonly [number, number])[] = [
+    [first, Math.min(span.value, last + gcdMs)],
+  ];
+  for (const [a, b] of props.window.downtime)
+    spans = spans.flatMap(([f, e]) =>
+      b <= f || a >= e
+        ? [[f, e] as const]
+        : [
+            ...(a > f ? [[f, a] as const] : []),
+            ...(b < e ? [[b, e] as const] : []),
+          ],
+    );
+  return spans.map(([from, to]) => ({ from, to, kind: "run", title: "" }));
+};
 const gcd = computed<Group>(() => {
   const gcds = row.value.skills
     .filter((k) => k.kind === "gcd")
@@ -129,10 +155,9 @@ const gcd = computed<Group>(() => {
         value: idle
           ? t("timeline.idleValue", { s: seconds(idle.idleMs) })
           : undefined,
-        tone: idle?.gaps.length ? ("hold" as const) : undefined,
-        ticks: gcds.flatMap((k) => k.times),
-        tickKind: "gcd",
+        tone: idle?.gaps.length ? ("bad" as const) : undefined,
         bars: [
+          ...runs(gcds.flatMap((k) => k.times)),
           ...(idle?.gaps ?? []).map((g) => ({
             from: g.offsetMs,
             to: g.offsetMs + g.idleMs,
@@ -529,6 +554,12 @@ const bands = computed(() =>
           class="band"
           :style="{ left: left(a), width: width(a, b) }"
         ></i>
+        <i
+          v-for="([ a, b ], i) in window.downtime"
+          :key="`d${i}`"
+          class="band away"
+          :style="{ left: left(a), width: width(a, b) }"
+        ></i>
       </template>
       <template #lanes="{ left, width }">
         <template v-for="g in groups" :key="g.key">
@@ -613,7 +644,7 @@ const bands = computed(() =>
         <p v-if="extra" class="more">
           <button
             type="button"
-            class="link"
+            class="btn outline small"
             :aria-expanded="all"
             @click="all = !all"
           >
@@ -622,6 +653,7 @@ const bands = computed(() =>
                 ? t("timeline.fewerRows")
                 : t("timeline.moreRows", { n: extra }, extra)
             }}
+            <span aria-hidden="true">{{ all ? "▴" : "▾" }}</span>
           </button>
         </p>
       </template>
@@ -630,10 +662,11 @@ const bands = computed(() =>
 </template>
 
 <style scoped>
-/* Room for each row's name and its number. */
+/* As the board: the row's name on the left, its number in a column on the right. */
 @container (width >= 520px) {
   .person-timeline :deep(.frame) {
-    --label: 210px;
+    --label: 200px;
+    --value: 160px;
   }
 }
 .key {
@@ -654,6 +687,14 @@ const bands = computed(() =>
   inset-block: 0;
   background: color-mix(in srgb, var(--buff) 12%, transparent);
 }
+/* The enemy away (a transition): hatched through every row. */
+.band.away {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--hair) 0 4px,
+    transparent 4px 8px
+  );
+}
 .group {
   grid-column: 1 / -1;
   display: flex;
@@ -668,18 +709,25 @@ const bands = computed(() =>
 .row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
 }
 .name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.value {
-  flex: none;
-  margin-inline-start: auto;
+/* In the frame's value column at the right, on the row's line. */
+.value,
+.row :deep(.not-logged) {
+  position: absolute;
+  right: 0;
   color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .value.hold {
   color: var(--hold);
@@ -687,12 +735,9 @@ const bands = computed(() =>
 .value.bad {
   color: var(--bad);
 }
-.row :deep(.not-logged) {
-  margin-inline-start: auto;
-}
 .lane {
   position: relative;
-  height: 14px;
+  height: 20px;
   /* Both axes, as the margin needs: a mark at either end keeps its whole shape. */
   overflow: clip;
   overflow-clip-margin: 8px;
@@ -704,14 +749,14 @@ const bands = computed(() =>
   position: absolute;
 }
 .lane b {
-  top: 2px;
+  top: 5px;
   height: 10px;
   border-radius: 2px;
 }
 .tick {
-  top: 1px;
+  top: 3px;
   width: 2px;
-  height: 12px;
+  height: 14px;
   margin-inline-start: -1px;
   background: var(--accent);
 }
@@ -724,14 +769,20 @@ const bands = computed(() =>
 .tick.other {
   background: var(--muted);
 }
-b.idle {
-  top: 0;
+b.run {
+  top: 3px;
   height: 14px;
-  background: var(--hold);
-  opacity: 0.5;
+  border-radius: 0;
+  background: var(--accent);
+}
+b.idle {
+  top: 1px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--bad);
 }
 b.weave {
-  top: 12px;
+  top: 18px;
   height: 2px;
   background: var(--weave);
 }
@@ -765,10 +816,10 @@ b.down {
   opacity: 0.45;
 }
 .hit {
-  top: 2px;
+  top: 4px;
   box-sizing: border-box;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   translate: -50% 0;
   rotate: 45deg;
   border: 2px solid var(--muted);
@@ -779,9 +830,9 @@ b.down {
 }
 .gauge svg {
   position: absolute;
-  inset: 1px 0;
+  inset: 2px 0;
   width: 100%;
-  height: 12px;
+  height: 16px;
   overflow: visible;
 }
 .gauge path {
@@ -791,7 +842,7 @@ b.down {
   vector-effect: non-scaling-stroke;
 }
 .waste {
-  top: 2px;
+  top: 7px;
   width: 6px;
   height: 6px;
   margin-inline-start: -3px;

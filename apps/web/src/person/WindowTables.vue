@@ -5,15 +5,28 @@ import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { VERIFIED } from "../rotation/jobs";
-import type { Count, RuleResult } from "../rotation/windows";
+import type { Count, RuleResult, WindowResult } from "../rotation/windows";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 
 // The job's own buff windows: each window down, its GCD count and expected actions across (actual / expected).
-const props = defineProps<{ analysis: PersonalAnalysis }>();
+const props = defineProps<{
+  analysis: PersonalAnalysis;
+  // Windows already shown with their party buff window; a rule left with none is not listed again.
+  matched?: (r: RuleResult, w: WindowResult) => boolean;
+}>();
 const { t } = useI18n();
 const { elapsed, skillName, jobName } = useFormat();
 const { review } = usePull();
-const checks = computed(() => props.analysis.jobWindows);
+const checks = computed(() => {
+  const all = props.analysis.jobWindows;
+  const matched = props.matched;
+  if (!Array.isArray(all) || !matched) return all;
+  return all.flatMap((r) => {
+    const windows = r.windows.filter((w) => !matched(r, w));
+    if (r.windows.length && !windows.length) return [];
+    return [{ ...r, windows, whole: windows.length === r.windows.length }];
+  });
+});
 const groupName = (g: { actions: readonly number[]; per: number }) => {
   const names = g.actions.map((id) => skillName(id, ""));
   return names.length === 1
@@ -74,7 +87,7 @@ const titleOf = (r: RuleResult) =>
               t("rotation.unverified")
             }}</span
           >
-          <small v-if="r.windows.length"
+          <small v-if="r.windows.length && ('whole' in r ? r.whole : true)"
             >{{
               t("rotation.summary", {
                 n: r.windows.length,
@@ -172,6 +185,10 @@ const titleOf = (r: RuleResult) =>
 </template>
 
 <style scoped>
+.windows {
+  display: grid;
+  gap: 16px;
+}
 .allgood {
   display: none;
 }

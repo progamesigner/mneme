@@ -166,6 +166,8 @@ Mneme first checked each burst use against party buffs, but 60-second cooldowns 
 
 Potions are checked on their own, because a 270-second cooldown cannot match every window.
 
+The burst tab draws each party buff window on the same scale, from 5 seconds before it starts to 30 seconds after, so a late use lines up with the others. Each burst status is drawn for as long as it was up. A job buff window (such as Raging Strikes) is shown in the row of the party buff window it overlaps, with its GCDs and anything that fell short; job buff windows that overlap no party buff window are listed below.
+
 ## Job gauges and job checks
 
 ### Gauges
@@ -265,7 +267,7 @@ Each page of your own reports has its own address, so a reload, Back and Forward
 
 - **The member list.** Opened from the members table, the list keeps that table's order on its current scale (DPS, damage taken or healing). Opened from an address, it lists the members in role order.
 - **The DPS split.** Own DPS (nDPS) leaves out what other players' buffs added to your hits. The pale part is that added damage, and the purple part is what your buffs added to other players. DPS is the first two together, and rDPS is the first and the last.
-- **The timeline rows.** Each row ends with its number: GCD idle time, burst windows hit, uses against the most uses possible, DoT uptime, how often a proc was gained and wasted, and gauge overcap. By default the page draws only the rows a check looks at: every GCD, burst statuses, cooldowns, the defensives that have a cooldown, raidwides, DoTs, procs and mitigation on the player, and gauges. The other skills and statuses open with the button under the rows. The purple background is when the player had party buffs.
+- **The timeline rows.** Each row ends with its number: GCD idle time, burst windows hit, uses against the most uses possible, DoT uptime, how often a proc was gained and wasted, and gauge overcap. By default the page draws only the rows a check looks at: every GCD, burst statuses, cooldowns, the defensives that have a cooldown, raidwides, DoTs, procs and mitigation on the player, and gauges. The other skills and statuses open with the button under the rows. The purple background is when the player had party buffs. The every-GCD row is one solid bar from the first GCD to one GCD after the last, broken where the enemy is away; red marks the idle gaps. Hatching across all rows marks the time the enemy was away.
 - **Zooming in.** With a range selected, "This stretch only" shows the range with 15 seconds on each side, so you can see what led into it. Dragging inside the zoomed view picks a new range without moving the view. Jumping from a card or a table moves the view to the new range.
 - **The GCD chart.** The rotation tab's small chart counts the gaps between the player's GCDs, from 1.5 to 3.5 seconds in steps of 0.1 seconds. The dark bar is the estimated GCD, so you can see how much the estimate rests on.
 - **Estimates.** A number that comes from a model rather than the log (the GCD length, rebuilt gauges, uses possible when a cooldown came back early) carries the 估 mark. When the log does not show something, the row says so instead of showing a number.

@@ -319,6 +319,7 @@ li {
 }
 /* The band across a pull: smaller words, the shown attempt named in bold. */
 .band {
+  height: 84px;
   --tall: 44px;
   --words: 11px;
   --line-h: 17px;
@@ -335,6 +336,7 @@ li {
 }
 @media (width < 720px) {
   .band {
+    height: 70px;
     --tall: 40px;
     --words: 10px;
     --line-h: 15px;

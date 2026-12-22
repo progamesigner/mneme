@@ -502,6 +502,8 @@ h2:focus {
 }
 .frame {
   --label: 108px;
+  /* A column after the lanes for each row's number; a timeline that has one sets it. */
+  --value: 0px;
   position: relative;
   padding: 16px 20px;
   background: var(--panel);
@@ -527,6 +529,7 @@ h2:focus {
   grid-template-columns: var(--label) minmax(0, 1fr);
   align-items: center;
   row-gap: 6px;
+  padding-inline-end: var(--value);
   touch-action: pan-y;
   user-select: none;
 }
@@ -564,13 +567,13 @@ h2:focus {
 }
 .over {
   position: absolute;
-  inset: 0 0 0 var(--label);
+  inset: 0 var(--value) 0 var(--label);
   pointer-events: none;
 }
 /* Marks across every lane, label rows included, so a stretch reads as one band at any width. */
 .bands {
   position: absolute;
-  inset: 0 0 20px var(--label);
+  inset: 0 var(--value) 20px var(--label);
   z-index: 2;
   overflow: clip;
   pointer-events: none;
@@ -634,7 +637,7 @@ h2:focus {
 /* The handles ride on the range's edges; each is a 44 px target around a slim grip. */
 .grips {
   position: absolute;
-  inset: 0 0 20px var(--label);
+  inset: 0 var(--value) 20px var(--label);
   pointer-events: none;
 }
 .grip {
@@ -670,6 +673,7 @@ h2:focus {
 @container (width < 520px) {
   .frame {
     --label: 0px;
+    --value: 0px;
   }
   .lanes {
     grid-template-columns: minmax(0, 1fr);

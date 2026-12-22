@@ -1,7 +1,11 @@
 <script setup lang="ts">
 // A section heading drawn like a game window's title bar: gold diamond, title, hairline; actions sit at the end.
 defineProps<{ id?: string; title: string }>();
-const slots = defineSlots<{ default?: () => unknown; tip?: () => unknown }>();
+const slots = defineSlots<{
+  default?: () => unknown;
+  tip?: () => unknown;
+  note?: () => unknown;
+}>();
 </script>
 
 <template>
@@ -9,6 +13,7 @@ const slots = defineSlots<{ default?: () => unknown; tip?: () => unknown }>();
     <span class="diamond" aria-hidden="true"></span>
     <h2 :id="id">{{ title }}</h2>
     <slot name="tip" />
+    <slot name="note" />
     <span class="rule" aria-hidden="true"></span>
     <slot v-if="slots.default" />
   </div>

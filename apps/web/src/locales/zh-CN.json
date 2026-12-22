@@ -159,7 +159,12 @@
     "potionColumn": "爆发药",
     "late": "晚 {s}",
     "unused": "没开",
-    "usedAt": "{at} 才开"
+    "usedAt": "{at} 才开",
+    "windowStart": "团队增益开始",
+    "alignment": "对齐",
+    "during": "{name}期间打了什么",
+    "allUsed": "全部打满",
+    "otherWindows": "其他职业增益时段"
   },
   "event": {
     "phase": "第 {n} 阶段开始",
@@ -270,7 +275,8 @@
       "burst": "爆发",
       "rotation": "循环",
       "sources": "伤害来源"
-    }
+    },
+    "orderedBy": "按 {scale} 排"
   },
   "members": {
     "splitIds": "按 ID 分栏",

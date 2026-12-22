@@ -159,7 +159,12 @@
     "potionColumn": "爆發藥",
     "late": "晚 {s}",
     "unused": "沒開",
-    "usedAt": "{at} 才開"
+    "usedAt": "{at} 才開",
+    "windowStart": "團隊增益開始",
+    "alignment": "對齊",
+    "during": "{name}期間打了什麼",
+    "allUsed": "全部打滿",
+    "otherWindows": "其他職業增益時段"
   },
   "event": {
     "phase": "第 {n} 階段開始",
@@ -270,7 +275,8 @@
       "burst": "爆發",
       "rotation": "循環",
       "sources": "傷害來源"
-    }
+    },
+    "orderedBy": "依 {scale} 排"
   },
   "members": {
     "splitIds": "依 ID 分欄",

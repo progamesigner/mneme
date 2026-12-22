@@ -5,19 +5,24 @@ import type { BurstCell } from "../burst";
 import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
+import type { RuleResult, WindowResult } from "../rotation/windows";
 import InfoTip from "../ui/InfoTip.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import WindowTables from "./WindowTables.vue";
 
-// The burst tab: each party buff window down, with a small time chart per burst status (the window in purple, the
-// use as a tick) and the result; potions that missed every window; then the job's own buff windows.
+// The burst tab: one row per party buff window on a shared time scale, the span of each burst status in it, the
+// job buff window it overlaps (its GCDs and what fell short) and the result; then potions that missed every window
+// and the job buff windows that overlap no party buff window.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const { elapsed, seconds, skillName } = useFormat();
 const { review } = usePull();
-// The chart runs from shortly before the window to well after it, so a late use still shows.
+// The chart runs from 5 s before each party buff window to 30 s after it starts, the same for every window.
 const BEFORE_MS = 5000;
-const AFTER_MS = 15000;
+const AFTER_MS = 30000;
+const SPAN_MS = BEFORE_MS + AFTER_MS;
+const AXIS = [-5, 0, 10, 20, 30];
+const TONES = ["var(--self)", "var(--hold)", "var(--gold)", "var(--guard)"];
 const table = computed(() => props.analysis.burstRows);
 const potionsMissed = computed(
   () => props.analysis.burst?.potions.filter((p) => p.coveredMs === 0) ?? [],
@@ -27,10 +32,10 @@ const statusName = (s: { actionId: number; name: string }) =>
 const text = (c: BurstCell) => {
   if (c.kind === "hit") return { tone: "good", text: t("check.onTime") };
   if (c.kind === "late")
-    return { tone: "hold", text: t("burst.late", { s: seconds(c.lateMs) }) };
+    return { tone: "bad", text: t("burst.late", { s: seconds(c.lateMs) }) };
   if (c.kind === "miss")
     return {
-      tone: "hold",
+      tone: "bad",
       text:
         c.atMs === undefined
           ? t("burst.unused")
@@ -38,33 +43,118 @@ const text = (c: BurstCell) => {
     };
   return { tone: "muted", text: "—" };
 };
+const pct = (ms: number) => `${(ms / SPAN_MS) * 100}%`;
+const axis = AXIS.map((s, i) => ({
+  left: pct(s * 1000 + BEFORE_MS),
+  text: s > 0 ? `+${s}` : s < 0 ? `−${-s}` : "0",
+  end: i === AXIS.length - 1,
+}));
+const statuses = computed(() =>
+  (table.value?.statuses ?? []).map((s, i) => ({
+    name: statusName(s),
+    tone: TONES[i % TONES.length] as string,
+    // The status's own spans; a status never on the player (cast on the enemy) shows its casts instead.
+    spans: props.analysis.row.effects.find((e) => e.effectId === s.effectId)
+      ?.spans,
+    casts:
+      props.analysis.row.skills.find((k) => k.actionId === s.actionId)?.times ??
+      [],
+  })),
+);
+const rules = computed(() =>
+  Array.isArray(props.analysis.jobWindows) ? props.analysis.jobWindows : [],
+);
+const ruleName = (r: RuleResult) =>
+  r.rule.actionId === 0
+    ? t(`rotation.rule.${r.rule.key}`)
+    : skillName(r.rule.actionId, r.rule.key);
+const groupName = (g: { actions: readonly number[]; per: number }) => {
+  const names = g.actions.map((id) => skillName(id, ""));
+  return names.length === 1
+    ? (names[0] ?? "")
+    : t("rotation.anyOf", { name: names[0] ?? "", n: g.per });
+};
+// A job buff window goes with the party buff window it overlaps; the rest are listed below on their own.
+const matchesOf = (fromMs: number, toMs: number) =>
+  rules.value.flatMap((r) =>
+    r.windows
+      .filter((w) => w.fromMs < toMs && w.toMs > fromMs)
+      .map((w) => ({ r, w })),
+  );
+// One square per GCD expected (or cast, if more): filled when cast, hollow red when short.
+const cellsOf = (c: { actual: number; expected: number } | undefined) =>
+  c
+    ? Array.from(
+        { length: Math.max(c.expected, c.actual) },
+        (_, k) => k < c.actual,
+      )
+    : [];
 const rows = computed(() =>
   (table.value?.rows ?? []).map((r) => {
     const from = r.fromMs - BEFORE_MS;
-    const span = r.toMs + AFTER_MS - from;
-    const pos = (ms: number) =>
-      `${(Math.min(span, Math.max(0, ms - from)) / span) * 100}%`;
+    const to = r.fromMs + AFTER_MS;
+    const clip = (a: number, b: number) => {
+      const x = Math.max(a, from);
+      const y = Math.min(b, to);
+      return y > x ? { left: pct(x - from), width: pct(y - x) } : undefined;
+    };
     const worst =
       r.cells.find((c) => c.kind === "miss") ??
       r.cells.find((c) => c.kind === "late") ??
       r.cells.find((c) => c.kind === "hit");
     return {
       r,
-      band: {
-        left: pos(r.fromMs),
-        width: `${((r.toMs - r.fromMs) / span) * 100}%`,
-      },
-      lanes: r.cells.map((c, i) => ({
-        name: statusName(table.value?.statuses[i] ?? { actionId: 0, name: "" }),
-        kind: c.kind,
-        at: c.kind === "none" || c.atMs === undefined ? undefined : pos(c.atMs),
-        ...text(c),
-      })),
+      band: clip(r.fromMs, r.toMs),
+      lanes: statuses.value.map((s, i) => {
+        const cell = r.cells[i];
+        const tone = cell?.kind === "late" ? "var(--bad)" : s.tone;
+        const bars = s.spans
+          ? s.spans.flatMap(([a, b]) => clip(a, b) ?? [])
+          : s.casts.flatMap((at) => clip(at, at + 500) ?? []);
+        return { name: s.name, tone, bars, text: cell ? text(cell).text : "" };
+      }),
+      jobs: matchesOf(r.fromMs, r.toMs).map(({ r: rule, w }) => {
+        const short = w.groups.flatMap((g, i) => {
+          const e = rule.rule.expect?.[i];
+          if (!e || (e.limit ? g.actual <= g.expected : g.actual >= g.expected))
+            return [];
+          return [`${groupName(e)} ${g.actual} / ${g.expected}`];
+        });
+        return {
+          key: `${rule.rule.key}-${w.fromMs}`,
+          name: ruleName(rule),
+          gcds: w.gcds,
+          cells: cellsOf(w.gcds),
+          state: w.state,
+          short,
+        };
+      }),
       result: worst ? text(worst) : { tone: "muted", text: "—" },
       potion: r.potion.kind === "hit",
     };
   }),
 );
+const matched = computed(
+  () => new Set(rows.value.flatMap((x) => x.jobs.map((j) => j.key))),
+);
+// The job column is named after the job buff when every matched window is the same one; else each window is.
+const jobNames = computed(
+  () => new Set(rows.value.flatMap((x) => x.jobs.map((j) => j.name))),
+);
+const oneJob = computed(() => jobNames.value.size === 1);
+const jobHead = computed(() => {
+  const [only] = jobNames.value;
+  return oneJob.value && only
+    ? t("burst.during", { name: only })
+    : t("check.jobWindows");
+});
+const leftover = computed(() =>
+  rules.value.some(
+    (r) => r.windows.length === 0 || r.windows.some((w) => !isMatched(r, w)),
+  ),
+);
+const isMatched = (r: RuleResult, w: WindowResult) =>
+  matched.value.has(`${r.rule.key}-${w.fromMs}`);
 </script>
 
 <template>
@@ -84,37 +174,85 @@ const rows = computed(() =>
       {{ t("burst.none") }}
     </p>
     <template v-else>
-      <ul class="key" aria-hidden="true">
-        <li><i class="band"></i>{{ t("burst.window") }}</li>
-        <li><i class="tick"></i>{{ t("check.used") }}</li>
-        <li><i class="tick late"></i>{{ t("check.usedLate") }}</li>
-      </ul>
-      <ol class="windows">
-        <li v-for="x in rows" :key="x.r.fromMs" class="window">
+      <div class="grid head" aria-hidden="true">
+        <span>{{ t("burst.windowStart") }}</span>
+        <span class="scale">
+          <span class="key">
+            <span v-for="s in statuses" :key="s.name"
+              ><i :style="{ background: s.tone }"></i>{{ s.name }}</span
+            >
+          </span>
+          <span
+            v-for="x in axis"
+            :key="x.text"
+            class="mark"
+            :class="{ end: x.end }"
+            :style="{ left: x.left }"
+            >{{
+              x.text
+            }}</span
+          >
+        </span>
+        <span class="job-col">{{ jobHead }}</span>
+        <span class="end-col">{{ t("burst.alignment") }}</span>
+      </div>
+      <ol class="rows">
+        <li v-for="x in rows" :key="x.r.fromMs" class="grid window">
           <TimeButton
             :from-ms="x.r.fromMs"
             :to-ms="x.r.toMs"
             @pick="review(analysis.row.player, x.r)"
           />
-          <div class="lanes">
-            <div v-for="(l, i) in x.lanes" :key="i" class="lane">
-              <span class="name">{{ l.name }}</span>
-              <span class="chart" aria-hidden="true">
-                <i class="band" :style="x.band"></i>
-                <i
-                  v-if="l.at !== undefined"
-                  class="tick"
-                  :class="{ late: l.kind !== 'hit' }"
-                  :style="{ left: l.at }"
-                ></i>
+          <span
+            class="plot"
+            :style="{ height: `${10 + 10 * x.lanes.length}px` }"
+            role="img"
+            :aria-label="
+              x.lanes.map((l) => `${l.name} ${l.text}`).join(t('listSep'))
+            "
+          >
+            <i v-if="x.band" class="band" :style="x.band"></i>
+            <template v-for="(l, i) in x.lanes" :key="i">
+              <i
+                v-for="(b, k) in l.bars"
+                :key="k"
+                class="bar"
+                :style="{ ...b, top: `${6 + 10 * i}px`, background: l.tone }"
+              ></i>
+            </template>
+          </span>
+          <span class="job-col jobs">
+            <span v-for="j in x.jobs" :key="j.key" class="job">
+              <span v-if="!oneJob" class="job-name">{{ j.name }}</span>
+              <span v-if="j.gcds" class="gcds">
+                <span class="cells" aria-hidden="true"
+                  ><i
+                    v-for="(on, k) in j.cells"
+                    :key="k"
+                    :class="{ on }"
+                  ></i></span
+                >GCD {{ j.gcds.actual }} / {{ j.gcds.expected }}
               </span>
-              <span class="cell" :class="l.tone">{{ l.text }}</span>
-            </div>
-            <p v-if="x.potion" class="potion">
-              {{ t("burst.potionColumn") }}・{{ t("check.onTime") }}
-            </p>
-          </div>
-          <b class="result" :class="x.result.tone">{{ x.result.text }}</b>
+              <span v-if="j.state !== 'counted'" class="muted">{{
+                t(`rotation.state.${j.state}`)
+              }}</span>
+              <span v-else-if="j.short.length" class="hold">{{
+                j.short.join(t("listSep"))
+              }}</span>
+              <span v-else class="good">✓ {{ t("burst.allUsed") }}</span>
+            </span>
+            <span v-if="x.potion" class="muted"
+              >{{ t("burst.potionColumn") }}・{{ t("check.onTime") }}</span
+            >
+          </span>
+          <b
+            class="end-col result"
+            :class="x.result.tone"
+            :title="x.lanes.map((l) => `${l.name} ${l.text}`).join('\n')"
+            >{{
+              x.result.text
+            }}</b
+          >
         </li>
       </ol>
       <p v-for="p in potionsMissed" :key="p.fromMs" class="note">
@@ -139,8 +277,8 @@ const rows = computed(() =>
         }}
       </p>
     </template>
-    <h3 class="sub">{{ t("check.jobWindows") }}</h3>
-    <WindowTables :analysis="analysis" />
+    <h3 v-if="leftover" class="sub">{{ t("burst.otherWindows") }}</h3>
+    <WindowTables :analysis="analysis" :matched="isMatched" />
   </div>
 </template>
 
@@ -157,98 +295,129 @@ const rows = computed(() =>
   color: var(--muted);
   font-size: var(--fs-label);
 }
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: var(--fs-label);
+/* As the board: the start, the shared scale, the job buff window, the result. */
+.grid {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 220px 100px;
+  column-gap: 16px;
+  align-items: center;
 }
-.key li {
+.head {
+  align-items: end;
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.scale {
+  position: relative;
+  height: 34px;
+}
+.key {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  display: flex;
+  gap: 14px;
+  white-space: nowrap;
+}
+.key span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.windows {
+.key i {
+  width: 12px;
+  height: 6px;
+  border-radius: 2px;
+}
+.mark {
+  position: absolute;
+  bottom: 0;
+  translate: -50% 0;
+}
+.mark.end {
+  translate: -100% 0;
+}
+.end-col {
+  text-align: end;
+}
+.rows {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .window {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px 12px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--hair);
 }
-.lanes {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+.window > :first-child {
+  justify-self: start;
 }
-.lane {
-  display: grid;
-  grid-template-columns: minmax(0, 9em) minmax(60px, 1fr) minmax(0, 8em);
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-label);
-}
-.name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chart {
+.plot {
   position: relative;
-  height: 14px;
-  border-radius: 3px;
+  display: block;
+  min-height: 40px;
+  border-radius: 4px;
   background: var(--raise);
 }
 .band {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  display: inline-block;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--buff) 22%, transparent);
+  inset-block: 0;
+  border-inline-start: 1px solid
+    color-mix(in srgb, var(--buff) 50%, transparent);
+  background: color-mix(in srgb, var(--buff) 14%, transparent);
 }
-.tick {
+.bar {
   position: absolute;
-  top: 1px;
-  bottom: 1px;
-  display: inline-block;
-  width: 3px;
-  margin-inline-start: -1px;
-  border-radius: 1px;
-  background: var(--accent);
+  height: 8px;
+  border-radius: 2px;
 }
-/* In the key above the windows, the marks sit in the text. */
-.key .band {
-  width: 14px;
-  height: 10px;
+.jobs {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
 }
-.key .tick {
-  position: static;
+.job {
+  display: grid;
+  gap: 4px;
+}
+.job-name {
+  color: var(--text);
+  font-weight: 600;
+}
+.gcds {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.cells i {
+  box-sizing: border-box;
+  width: 12px;
   height: 12px;
+  border: 1px solid var(--bad);
+  border-radius: 2px;
+  background: var(--panel);
 }
-.tick.late {
-  background: var(--hold);
-}
-.cell {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.cells i.on {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 .good {
   color: var(--good);
 }
 .hold {
   color: var(--hold);
+}
+.bad {
+  color: var(--bad);
 }
 .muted {
   color: var(--muted);
@@ -257,30 +426,42 @@ const rows = computed(() =>
   font-size: 14px;
   white-space: nowrap;
 }
-.potion {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-label);
-}
 .sub {
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   font-size: 15px;
 }
 .note {
   margin: 0;
   color: var(--muted);
 }
-/* Narrow: the result moves under the time, the lanes take the full width. */
-@media (width < 560px) {
-  .window {
-    grid-template-columns: minmax(0, 1fr) auto;
+/* A phone: the time, the scale and the result on one line; the job buff window goes under the scale. */
+@media (width < 720px) {
+  .grid {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    column-gap: 10px;
   }
-  .lanes {
-    grid-column: 1 / -1;
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .head > :not(.scale),
+  .mark {
+    display: none;
+  }
+  .window .job-col {
+    grid-column: 2 / -1;
     grid-row: 2;
+    padding-top: 4px;
   }
-  .lane {
-    grid-template-columns: minmax(0, 6em) minmax(40px, 1fr) minmax(0, 6em);
+  .window .jobs:empty {
+    display: none;
+  }
+  .head .scale {
+    height: auto;
+  }
+  .key {
+    position: static;
+    flex-wrap: wrap;
+    gap: 2px 14px;
   }
 }
 </style>

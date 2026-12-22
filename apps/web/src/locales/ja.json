@@ -159,7 +159,12 @@
     "potionColumn": "薬",
     "late": "{s} 遅れ",
     "unused": "未使用",
-    "usedAt": "{at} に使用"
+    "usedAt": "{at} に使用",
+    "windowStart": "パーティバフ開始",
+    "alignment": "合わせ",
+    "during": "{name}中に使ったもの",
+    "allUsed": "すべて使用",
+    "otherWindows": "ほかのジョブバフ時間"
   },
   "event": {
     "phase": "フェーズ {n} 開始",
@@ -270,7 +275,8 @@
       "burst": "バースト",
       "rotation": "回し",
       "sources": "ダメージの内訳"
-    }
+    },
+    "orderedBy": "{scale} 順"
   },
   "members": {
     "splitIds": "ID ごとに分ける",

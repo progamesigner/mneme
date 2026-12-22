@@ -66,7 +66,8 @@ const reveal = () => {
   if (!ul || !(li instanceof HTMLElement)) return;
   ul.scrollLeft = li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2;
 };
-onMounted(reveal);
+// The list is teleported into the band, which lays out a frame later.
+onMounted(() => requestAnimationFrame(reveal));
 watch(here, reveal, { flush: "post" });
 const step = (by: number) => {
   const next = members.value[here.value + by];
@@ -113,7 +114,7 @@ const tabs = computed(() => [
 <template>
   <div class="person">
     <SwitchList
-      class="strip"
+      band
       :prev-label="t('person.prev')"
       :next-label="t('person.next')"
       :has-prev="here > 0"
@@ -121,6 +122,9 @@ const tabs = computed(() => [
       @prev="step(-1)"
       @next="step(1)"
     >
+      <span v-if="orderBy" class="order" aria-hidden="true">{{
+        t("person.orderedBy", { scale: t(`person.scale.${orderBy}`) })
+      }}</span>
       <ul
         ref="list"
         class="members"
@@ -137,7 +141,7 @@ const tabs = computed(() => [
             :aria-current="m.player === row.player ? 'page' : undefined"
             @click="openPerson(m.player)"
           >
-            <JobIcon :abbreviation="m.abbreviation" :size="20" />
+            <JobIcon :abbreviation="m.abbreviation" :size="32" />
             {{ label(m.player) }}
           </button>
         </li>
@@ -145,7 +149,7 @@ const tabs = computed(() => [
     </SwitchList>
 
     <header class="head">
-      <JobIcon :abbreviation="row.abbreviation" :size="44" />
+      <JobIcon class="title-icon" :abbreviation="row.abbreviation" :size="64" />
       <div class="who">
         <h1 id="person" tabindex="-1">
           {{
@@ -255,9 +259,11 @@ const tabs = computed(() => [
           t("members.shareOf", { p: (row.share * 100).toFixed(1) })
         }}</span>
         <span class="rdps">rDPS <b>{{ number(rdps) }}</b></span>
-        <InfoTip :label="t('person.dpsTipLabel')">{{
-          t("person.dpsTip")
-        }}</InfoTip>
+        <span class="end"
+          ><InfoTip :label="t('person.dpsTipLabel')">{{
+            t("person.dpsTip")
+          }}</InfoTip></span
+        >
       </p>
       <StackBar
         :segments="[
@@ -325,42 +331,63 @@ const tabs = computed(() => [
   gap: 24px;
   min-width: 0;
 }
-.strip {
-  padding-bottom: 12px;
-  border-bottom: var(--bw) solid var(--line);
+/* The band of members, as the board: the order on the left, the members centered between the arrows; when they
+   do not fit, the list scrolls with its scrollbar hidden (the arrows and keys still move through it). */
+.order {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 .members {
   position: relative;
   display: flex;
-  gap: 6px;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
   margin: 0;
   padding: 2px;
   overflow-x: auto;
   list-style: none;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.members::-webkit-scrollbar {
+  display: none;
+}
+.members > :first-child {
+  margin-inline-start: auto;
+}
+.members > :last-child {
+  margin-inline-end: auto;
 }
 .member {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  box-sizing: border-box;
   min-height: var(--hit);
-  padding: 0 12px 0 6px;
-  border: var(--bw) solid var(--line);
-  border-radius: 999px;
+  padding: 0 12px 0 4px;
+  border: 2px solid var(--hair);
+  border-radius: 10px;
   background: var(--panel);
   color: var(--text);
   font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .member[aria-current] {
   border-color: var(--text);
-  background: var(--raise);
-  font-weight: 600;
 }
 .head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 20px;
+}
+/* A phone has the name alone, as its board. */
+@media (width < 720px) {
+  .title-icon {
+    display: none;
+  }
 }
 .who {
   display: grid;
@@ -413,18 +440,26 @@ h1:focus {
 }
 .split {
   display: grid;
-  gap: 8px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 16px 20px;
   border: var(--bw) solid var(--line);
-  border-radius: var(--r);
+  border-radius: 12px;
   background: var(--panel);
 }
+.split :deep(.stack) {
+  height: 14px;
+}
+/* DPS, then rDPS right after it; the (i) at the far end. */
 .split-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: 4px 6px;
   margin: 0;
+}
+.split-head .end {
+  margin-inline-start: auto;
+  align-self: center;
 }
 .label {
   color: var(--muted);
@@ -440,28 +475,31 @@ h1:focus {
   font-size: 14px;
 }
 .rdps {
-  margin-inline-start: auto;
+  margin-inline-start: 22px;
   color: var(--buff);
-  font-size: 14px;
+  font-size: 13px;
+}
+.rdps b {
+  font-size: 20px;
 }
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 4px 20px;
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: var(--fs-label);
+  font-size: 13px;
 }
 .legend b {
-  color: var(--text);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .legend i {
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   margin-inline-end: 6px;
   border-radius: 2px;
   vertical-align: -1px;

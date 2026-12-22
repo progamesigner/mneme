@@ -86,15 +86,13 @@ onMounted(() => {
 .band .items {
   display: flex;
   flex: 1;
-  height: 84px;
+  align-items: center;
+  gap: 12px;
 }
 @media (width < 720px) {
   .band .inner {
     padding: 0 8px 8px;
     gap: 8px;
-  }
-  .band .items {
-    height: 70px;
   }
 }
 </style>
