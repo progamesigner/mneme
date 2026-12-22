@@ -12,20 +12,12 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
+import PersonView from "./PersonView.vue";
 import { personalAnalysis } from "./personal";
-import AdviceCards from "./pull/AdviceCards.vue";
-import BurstPanel from "./pull/BurstPanel.vue";
-import CooldownPanel from "./pull/CooldownPanel.vue";
 import { PULL, type Span } from "./pull/context";
 import DeathSheet from "./pull/DeathSheet.vue";
 import EventList from "./pull/EventList.vue";
-import GaugePanel from "./pull/GaugePanel.vue";
-import JobChecksPanel from "./pull/JobChecksPanel.vue";
-import JobFindingsPanel from "./pull/JobFindingsPanel.vue";
 import MembersTable from "./pull/MembersTable.vue";
-import PersonHeader from "./pull/PersonHeader.vue";
-import RotationPanel from "./pull/RotationPanel.vue";
-import SourcesPanel from "./pull/SourcesPanel.vue";
 import TeamFindings from "./pull/TeamFindings.vue";
 import type { FileWindow } from "./report";
 import {
@@ -63,6 +55,7 @@ const { t } = useI18n();
 const { number, percent, remaining, duration, startWhen } = useFormat();
 const current = computed(() => props.window);
 const timeline = ref<InstanceType<typeof PullTimeline>>();
+const personView = ref<InstanceType<typeof PersonView>>();
 // The stretch chosen on the timeline; the members table and the events count only it.
 const range = ref<[number, number]>();
 
@@ -78,12 +71,6 @@ const openPerson = async (player: number) => {
   const head = document.getElementById("person");
   head?.scrollIntoView({ block: "start" });
   head?.focus({ preventScroll: true });
-};
-const closePerson = async () => {
-  const player = person.value;
-  person.value = undefined;
-  await nextTick();
-  document.getElementById(`member-${player}`)?.focus();
 };
 // Another window keeps the member open when they are in it.
 watch(
@@ -119,7 +106,7 @@ const review = async (span: Span) => {
       ? active
       : lastClicked;
   returnTo.value = { from, scroll: Math.round(scrollY) };
-  timeline.value?.focus(span.fromMs, span.toMs);
+  (timeline.value ?? personView.value)?.focus(span.fromMs, span.toMs);
   await nextTick();
   const head = document.getElementById("timeline");
   head?.scrollIntoView({ block: "start" });
@@ -141,12 +128,18 @@ const openDeath = defineModel<number | undefined>("death");
 const showDeath = (i: number) => {
   openDeath.value = i;
 };
+// The members table's scale a member was opened from orders the person page's member list.
+const orderBy = ref<MemberMetric>();
 provide(PULL, {
   window: current,
   label: (player) => props.label(player),
   review: (_player, span) => void review(span),
   showDeath,
-  openPerson: (player) => void openPerson(player),
+  openPerson: (player) => {
+    if (person.value === undefined)
+      orderBy.value = tab.value === "members" ? metric.value : undefined;
+    void openPerson(player);
+  },
 });
 
 // Per member: GCD uptime and missed party burst windows, from the memoized personal analysis.
@@ -287,10 +280,24 @@ const canSplit = computed(
         @pick="open"
       />
     </SwitchList>
-    <template v-if="analysis">
-      <PersonHeader :analysis="analysis" @back="closePerson" />
-      <AdviceCards :analysis="analysis" />
-    </template>
+    <PersonView
+      v-if="analysis"
+      ref="personView"
+      v-model:range="range"
+      :analysis="analysis"
+      :order-by="orderBy"
+    >
+      <template #tools>
+        <button
+          v-if="returnTo"
+          type="button"
+          class="btn outline small"
+          @click="goBack"
+        >
+          {{ t("timeline.returnTo") }}
+        </button>
+      </template>
+    </PersonView>
     <template v-else>
       <header class="head">
         <ProgressRing
@@ -372,98 +379,84 @@ const canSplit = computed(
         @pick="pick"
         @raidwides="showRaidwides"
       />
-    </template>
-    <PullTimeline
-      ref="timeline"
-      v-model:range="range"
-      :window="current"
-      :label="label"
-      :person="person"
-      @death="showDeath"
-    >
-      <template #tools>
-        <button
-          v-if="returnTo"
-          type="button"
-          class="btn outline small"
-          @click="goBack"
-        >
-          {{ t("timeline.returnTo") }}
-        </button>
-      </template>
-    </PullTimeline>
-    <div v-if="analysis" class="panels">
-      <!-- Tables that need width span both columns; the two short panels share a row. -->
-      <JobFindingsPanel :analysis="analysis" class="wide" />
-      <RotationPanel :analysis="analysis" class="wide" />
-      <BurstPanel :analysis="analysis" class="wide" />
-      <JobChecksPanel :analysis="analysis" class="wide" />
-      <GaugePanel :analysis="analysis" />
-      <ContentCard :title="t('person.deaths')" heading-id="person-deaths">
-        <EventList :player="analysis.row.player" />
-      </ContentCard>
-      <CooldownPanel :analysis="analysis" class="wide" />
-      <SourcesPanel :analysis="analysis" class="wide" />
-    </div>
-    <ContentCard v-else flush tag="section" :aria-label="t('pull.details')">
-      <TabStrip
-        v-model="tab"
-        :tabs="tabs"
-        :label="t('pull.details')"
-        id-prefix="pull"
+      <PullTimeline
+        ref="timeline"
+        v-model:range="range"
+        :window="current"
+        :label="label"
+        @death="showDeath"
       >
         <template #tools>
-          <SegmentedControl
-            v-if="tab === 'members'"
-            v-model="metric"
-            :options="metrics"
-            :label="t('pull.scale')"
-          />
-          <template v-else>
-            <InfoTip :label="t('raidwide.tip')">{{
-              t("raidwide.note")
-            }}</InfoTip>
-            <InfoTip v-if="phases > 1" :label="t('events.phasesTip')">{{
-              t("events.phases")
-            }}</InfoTip>
-          </template>
-        </template>
-      </TabStrip>
-      <div
-        :id="`pull-panel-${tab}`"
-        role="tabpanel"
-        :aria-labelledby="`pull-tab-${tab}`"
-      >
-        <template v-if="tab === 'members'">
-          <MembersTable
-            :metric="metric"
-            :range="range"
-            :checks="checks"
-            :show-buffs="showBuffs"
-            :split-ids="splitIds"
-          />
-          <div
-            v-if="metric === 'dps' && current.mergedBuffs.length"
-            class="buff-switches"
+          <button
+            v-if="returnTo"
+            type="button"
+            class="btn outline small"
+            @click="goBack"
           >
-            <ToggleSwitch v-model="showBuffs" :label="t('members.buffs')" />
-            <ToggleSwitch
-              v-if="showBuffs && canSplit"
-              v-model="splitIds"
-              :label="t('members.splitIds')"
-            />
-          </div>
+            {{ t("timeline.returnTo") }}
+          </button>
         </template>
-        <div v-else class="padded">
-          <FilterChips
-            v-model="filters"
-            :options="filterOptions"
-            :label="t('events.filter')"
-          />
-          <EventList :filters="filters" :range="range" />
+      </PullTimeline>
+      <ContentCard flush tag="section" :aria-label="t('pull.details')">
+        <TabStrip
+          v-model="tab"
+          :tabs="tabs"
+          :label="t('pull.details')"
+          id-prefix="pull"
+        >
+          <template #tools>
+            <SegmentedControl
+              v-if="tab === 'members'"
+              v-model="metric"
+              :options="metrics"
+              :label="t('pull.scale')"
+            />
+            <template v-else>
+              <InfoTip :label="t('raidwide.tip')">{{
+                t("raidwide.note")
+              }}</InfoTip>
+              <InfoTip v-if="phases > 1" :label="t('events.phasesTip')">{{
+                t("events.phases")
+              }}</InfoTip>
+            </template>
+          </template>
+        </TabStrip>
+        <div
+          :id="`pull-panel-${tab}`"
+          role="tabpanel"
+          :aria-labelledby="`pull-tab-${tab}`"
+        >
+          <template v-if="tab === 'members'">
+            <MembersTable
+              :metric="metric"
+              :range="range"
+              :checks="checks"
+              :show-buffs="showBuffs"
+              :split-ids="splitIds"
+            />
+            <div
+              v-if="metric === 'dps' && current.mergedBuffs.length"
+              class="buff-switches"
+            >
+              <ToggleSwitch v-model="showBuffs" :label="t('members.buffs')" />
+              <ToggleSwitch
+                v-if="showBuffs && canSplit"
+                v-model="splitIds"
+                :label="t('members.splitIds')"
+              />
+            </div>
+          </template>
+          <div v-else class="padded">
+            <FilterChips
+              v-model="filters"
+              :options="filterOptions"
+              :label="t('events.filter')"
+            />
+            <EventList :filters="filters" :range="range" />
+          </div>
         </div>
-      </div>
-    </ContentCard>
+      </ContentCard>
+    </template>
     <DeathSheet
       :index="openDeath"
       @show="showDeath"

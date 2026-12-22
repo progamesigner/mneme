@@ -4,14 +4,17 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "../gcd";
 import type { PersonalAnalysis } from "../personal";
+import { usePull } from "../pull/context";
 import { cursorInfo } from "../timeline";
-import ContentCard from "../ui/ContentCard.vue";
+import EstimateMark from "../ui/EstimateMark.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import StatValue from "../ui/StatValue.vue";
-import { usePull } from "./context";
+import GaugeTable from "./GaugeTable.vue";
+import JobDetails from "./JobDetails.vue";
 
-// GCD idle and weaving for one member: three tiles, then the longest gaps and the weaves that delayed a GCD.
+// The rotation tab: GCD idle, weaving and GCD length as three tiles, each with a small chart; the longest gaps and
+// the weaves that delayed a GCD; then the gauges and the job's own tables.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const { elapsed, seconds, skillName, list } = useFormat();
@@ -57,64 +60,137 @@ const during = (fromMs: number, idleMs: number) =>
       skillName(c.actionId, c.action),
     ),
   );
+const span = computed(() => window.value.durationMs ?? 0);
+const at = (ms: number) =>
+  `${span.value ? (Math.min(span.value, Math.max(0, ms)) / span.value) * 100 : 0}%`;
+const wide = (from: number, to: number) =>
+  `${span.value ? Math.max(0.3, ((to - from) / span.value) * 100) : 0}%`;
+// Every GCD-to-GCD interval of the player between 1.5 s and 3.5 s, in 0.1 s bins: what the estimate is read from.
+const HIST_FROM = 1500;
+const HIST_BIN = 100;
+const HIST_BINS = 20;
+const histogram = computed(() => {
+  const times = props.analysis.row.skills
+    .filter((k) => k.kind === "gcd" && !k.pet)
+    .flatMap((k) => k.times)
+    .sort((a, b) => a - b);
+  const bins = Array.from({ length: HIST_BINS }, () => 0);
+  for (let i = 1; i < times.length; i++) {
+    const bin = Math.floor(
+      ((times[i] as number) - (times[i - 1] as number) - HIST_FROM) / HIST_BIN,
+    );
+    if (bin >= 0 && bin < HIST_BINS) bins[bin] = (bins[bin] ?? 0) + 1;
+  }
+  const max = Math.max(1, ...bins);
+  const estimate = props.analysis.idle?.estimateMs;
+  const mark =
+    estimate === undefined ? -1 : Math.floor((estimate - HIST_FROM) / HIST_BIN);
+  return bins.map((n, i) => ({
+    height: `${(n / max) * 100}%`,
+    on: i === mark,
+  }));
+});
 const jump = (fromMs: number, toMs: number) =>
   review(player.value, { fromMs: fromMs - 5000, toMs: toMs + 5000 });
 </script>
 
 <template>
-  <ContentCard :title="t('person.rotation')" heading-id="rotation-title">
-    <template #tip>
+  <div class="rotation">
+    <p class="tip">
       <InfoTip :label="t('person.rotationTip')">
         {{ t("idle.basis") }} {{ t("weave.basis") }}
         <template v-if="idle">{{ idle.basis }}</template>
       </InfoTip>
-    </template>
+      {{ t("person.rotationTip") }}
+    </p>
     <p v-if="!idle" class="note">{{ t("idle.none") }}</p>
     <template v-else>
       <div class="tiles">
-        <StatValue
-          tile
-          :label="t('idle.title')"
-          :value="seconds(idle.idleMs)"
-          :sub="
-            t(
-              'person.idleShare',
-              { share: idle.share, n: idle.missed },
-              idle.missed,
-            )
-          "
-        />
-        <StatValue
-          tile
-          :label="t('weave.title')"
-          :value="
-            weaves.count
-              ? t('person.weaveCount', { n: weaves.count }, weaves.count)
-              : t('person.weaveOk')
-          "
-          :tone="weaves.count ? 'hold' : 'good'"
-          :sub="
-            weaves.count
-              ? t('person.weaveDelay', { s: seconds(weaves.delayMs) })
-              : t('person.weaveFine')
-          "
-        />
-        <StatValue
-          tile
-          :label="t('person.gcdLength')"
-          :value="
-            analysis.idle?.estimateMs === undefined
-              ? '—'
-              : t('seconds', {
+        <div class="tile">
+          <StatValue
+            :label="t('idle.title')"
+            :value="seconds(idle.idleMs)"
+            :sub="
+              t(
+                'person.idleShare',
+                { share: idle.share, n: idle.missed },
+                idle.missed,
+              )
+            "
+          />
+          <div class="strip" aria-hidden="true">
+            <i
+              v-for="g in analysis.idle?.gaps ?? []"
+              :key="g.offsetMs"
+              class="gap"
+              :style="{
+                left: at(g.offsetMs),
+                width: wide(g.offsetMs, g.offsetMs + g.idleMs),
+              }"
+            ></i>
+          </div>
+        </div>
+        <div class="tile">
+          <StatValue
+            :label="t('weave.title')"
+            :value="
+              weaves.count
+                ? t('person.weaveCount', { n: weaves.count }, weaves.count)
+                : t('person.weaveOk')
+            "
+            :tone="weaves.count ? 'hold' : 'good'"
+            :sub="
+              weaves.count
+                ? t('person.weaveDelay', { s: seconds(weaves.delayMs) })
+                : t('person.weaveFine')
+            "
+          />
+          <div class="strip" aria-hidden="true">
+            <i
+              v-for="b in analysis.weaves.filter((w) => !w.long)"
+              :key="b.fromMs"
+              class="weave"
+              :style="{ left: at(b.fromMs), width: wide(b.fromMs, b.toMs) }"
+            ></i>
+          </div>
+        </div>
+        <div class="tile">
+          <StatValue
+            :label="t('person.gcdLength')"
+            :value="
+              analysis.idle?.estimateMs === undefined
+                ? '—'
+                : t('seconds', {
+                    s: (analysis.idle.estimateMs / 1000).toFixed(2),
+                  })
+            "
+            :sub="
+              analysis.idle?.estimateMs === undefined
+                ? t('person.gcdBase')
+                : t('person.gcdEstimated')
+            "
+          >
+            <template v-if="analysis.idle?.estimateMs !== undefined" #value>
+              <EstimateMark>{{
+                t("seconds", {
                   s: (analysis.idle.estimateMs / 1000).toFixed(2),
                 })
-          "
-          :sub="
-            analysis.idle?.estimateMs === undefined
-              ? t('person.gcdBase')
-              : t('person.gcdEstimated')
-          "
-        />
+              }}</EstimateMark>
+            </template>
+          </StatValue>
+          <div
+            class="histogram"
+            role="img"
+            :aria-label="t('person.gcdHistogram')"
+          >
+            <i
+              v-for="(b, i) in histogram"
+              :key="i"
+              :class="{ on: b.on }"
+              :style="{ height: b.height }"
+            ></i>
+          </div>
+        </div>
       </div>
       <div class="pair">
         <ScrollRegion
@@ -191,14 +267,69 @@ const jump = (fromMs: number, toMs: number) =>
         {{ t("weave.long", { n: weaves.long }, weaves.long) }}
       </p>
     </template>
-  </ContentCard>
+    <GaugeTable :analysis="analysis" />
+    <JobDetails :analysis="analysis" />
+  </div>
 </template>
 
 <style scoped>
+.rotation {
+  display: grid;
+  gap: 16px;
+}
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 8px;
+}
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+}
+/* The whole pull, left to right; each mark sits at its time. */
+.strip {
+  position: relative;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--raise);
+}
+.strip i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+}
+.gap {
+  background: var(--hold);
+}
+.weave {
+  background: var(--warn);
+}
+.histogram {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 32px;
+}
+.histogram i {
+  flex: 1;
+  min-height: 1px;
+  background: color-mix(in srgb, var(--accent) 40%, var(--panel));
+}
+.histogram i.on {
+  background: var(--accent);
 }
 /* The two tables sit side by side when the card is wide enough. */
 .pair {

@@ -2,8 +2,6 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
-import { actionIcon } from "../icons";
-import { personalAnalysis } from "../personal";
 import type { EnemyCast, ReviveReport, WindowReport } from "../report";
 import { roleOf } from "../roles";
 import {
@@ -11,27 +9,39 @@ import {
   clock,
   cursorInfo,
   mergeCasts,
-  place,
+  scaleOf,
   timelineGaps,
+  type View,
   windowPhases,
 } from "../timeline";
 import FilterChips from "../ui/FilterChips.vue";
-import GameIcon from "../ui/GameIcon.vue";
-import InfoTip from "../ui/InfoTip.vue";
 import TimelineFrame from "./TimelineFrame.vue";
 
 // The pull on one time axis: DPS and boss HP, phases, enemy casts, raidwides, deaths and party buffs, for the team
-// or only the members chosen; with person set, that member's casts, statuses and gauges below.
+// or only the members chosen. With person set it shows that member's DPS and deaths, and the person page adds
+// their own lanes (the lanes slot) and party buff stretches (the bands slot) in place of the team's buff rows.
 const props = defineProps<{
   window: WindowReport;
   label: (player: number) => string;
   person?: number | undefined;
+  // The stretch the axis shows when zoomed in.
+  view?: View | undefined;
 }>();
 const range = defineModel<[number, number] | undefined>("range", {
   required: true,
 });
 const emit = defineEmits<{ death: [index: number] }>();
-defineSlots<{ tools?: () => unknown }>();
+type Place = {
+  left: (ms: number) => string;
+  width: (from: number, to: number) => string;
+};
+defineSlots<{
+  tools?: () => unknown;
+  // A member's own lanes under the fight's, and marks across every lane; both placed on this axis.
+  lanes?: (p: Place) => unknown;
+  bands?: (p: Place) => unknown;
+  tip?: () => unknown;
+}>();
 const { t } = useI18n();
 const { number, list, skillName, npcName, percent, jobName } = useFormat();
 
@@ -87,9 +97,9 @@ const span = computed(() => {
   return props.window.durationMs ?? (s ? s.total.length * s.bucketMs : 0);
 });
 // Position and width along the axis as CSS percentages; a death after the end sits at the right edge.
-const left = (offsetMs: number) => place(offsetMs, span.value);
-const width = (from: number, to: number) =>
-  `${Math.max(0, ((Math.min(to, span.value) - from) / span.value) * 100)}%`;
+const scale = computed(() => scaleOf(span.value, props.view));
+const left = (offsetMs: number) => scale.value.left(offsetMs);
+const width = (from: number, to: number) => scale.value.width(from, to);
 // Damage per series bucket of whoever the lanes show, summed over the chosen members.
 const buckets = computed(() => {
   const s = props.window.series;
@@ -241,153 +251,10 @@ const whoOptions = computed(() =>
   })),
 );
 
-// The chosen player's casts: one row of all GCDs, then one row per skill (GCDs, abilities, others; most cast
-// first within each); rows past MAX_SKILLS are counted, not drawn.
-const MAX_SKILLS = 14;
-const KIND_ORDER = { gcd: 0, ogcd: 1, other: 2 } as const;
-const track = computed(() => {
-  if (props.person === undefined) return undefined;
-  const mine = personalAnalysis(props.window, props.person);
-  if (mine === undefined) return undefined;
-  const skills = [...mine.row.skills].sort(
-    (a, b) =>
-      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
-      b.casts - a.casts ||
-      a.actionId - b.actionId,
-  );
-  const gcds = skills.filter((k) => k.kind === "gcd");
-  const all = gcds.flatMap((k) => k.times);
-  // Idle gaps of at least GAP_LIST_MS and GCDs with too many abilities, drawn on the all-GCD row.
-  const idle = (mine.idle?.gaps ?? []).map((g) => ({
-    left: left(g.offsetMs),
-    width: width(g.offsetMs, g.offsetMs + g.idleMs),
-    title:
-      t("timeline.idleTitle", {
-        at: clock(g.offsetMs),
-        s: (g.idleMs / 1000).toFixed(1),
-      }) + (g.long ? t("timeline.idleLong") : ""),
-  }));
-  const weaves = mine.weaves.map((w) => ({
-    left: left(w.fromMs),
-    width: width(w.fromMs, w.toMs),
-    title:
-      t(
-        "timeline.weaveTitle",
-        {
-          at: clock(w.fromMs),
-          weaves: w.weaves,
-          allowed: w.allowed,
-          s: (w.delayMs / 1000).toFixed(1),
-        },
-        w.weaves,
-      ) + (w.long ? t("timeline.weaveLong") : ""),
-  }));
-  // Stretches where a cooldown sat ready; every action of a shared group shows the group's.
-  const held = new Map(
-    mine.cooldowns.flatMap((u) => {
-      const spans = u.held.map(([a, b]) => ({
-        left: left(a),
-        width: width(a, b),
-        title: t("timeline.heldTitle", { from: clock(a), to: clock(b) }),
-      }));
-      return u.actionIds.map((id) => [id, spans] as const);
-    }),
-  );
-  return {
-    rows: [
-      ...(gcds.length > 1
-        ? [
-            {
-              key: "all-gcd",
-              icon: undefined,
-              name: t("timeline.allGcd"),
-              type: "gcd",
-              casts: all.length,
-              held: [],
-              idle,
-              weaves,
-              ticks: all.map(left),
-            },
-          ]
-        : []),
-      ...skills.slice(0, MAX_SKILLS).map((k) => ({
-        key: `${k.pet}:${k.actionId}`,
-        icon: k.pet ? undefined : actionIcon(k.actionId),
-        name: skillName(k.actionId, k.name) + (k.pet ? t("pet") : ""),
-        type: k.kind,
-        casts: k.casts,
-        held: k.pet ? [] : (held.get(k.actionId) ?? []),
-        idle: [],
-        weaves: [],
-        ticks: k.times.map(left),
-      })),
-    ],
-    hidden: skills.length - MAX_SKILLS,
-    statuses: mine.statuses,
-  };
-});
-// The chosen player's rebuilt job gauges: a step line per counter gauge (viewBox 1000 x 10), waste marks,
-// and for a timer gauge the stretches where it had run out.
-const gaugeAmount = (n: number) => (Number.isInteger(n) ? n : n.toFixed(1));
-const gauges = computed(() => {
-  if (props.person === undefined || span.value <= 0) return undefined;
-  const g = personalAnalysis(props.window, props.person)?.gauges;
-  if (!g) return undefined;
-  const x = (at: number) =>
-    (Math.min(span.value, Math.max(0, at)) / span.value) * 1000;
-  return {
-    missing:
-      g.missing &&
-      t(`gaugeMissing.${g.missing.key}`, { level: g.missing.level }),
-    rows: g.tracks.map((track) => {
-      const y = (v: number) => 10 - (v / track.max) * 10;
-      const [first, ...rest] = track.steps;
-      const unit = track.timer ? t("timeline.secondUnit") : "";
-      const amount = (n: number) =>
-        gaugeAmount(track.timer ? Math.round(n / 1000) : n);
-      const name = t(`gauge.${track.key}`);
-      return {
-        key: track.key,
-        name,
-        timer: track.timer,
-        d: track.timer
-          ? ""
-          : `M0 ${y(first?.[1] ?? 0)}${rest.map(([at, v]) => ` H${x(at)} V${y(v)}`).join("")} H1000`,
-        title:
-          t("timeline.gaugeGenerated", {
-            name,
-            n: amount(track.generated),
-            unit,
-          }) +
-          (track.timer ? "" : t("timeline.gaugeSpent", { n: track.spent })) +
-          t("timeline.gaugeWastedPart", { n: amount(track.wasted), unit }) +
-          (track.shortfall > 0
-            ? t("timeline.gaugeShortfall", { n: track.shortfall })
-            : ""),
-        wastes: track.wastes.map(([at, n]) => ({
-          left: left(at),
-          title: `${clock(at)} ${t("timeline.gaugeWasted", { n: amount(n), unit })}`,
-        })),
-        down: track.down.map(([a, b]) => ({
-          left: left(a),
-          width: width(a, b),
-          title: t("timeline.gaugeDown", {
-            from: clock(a),
-            to: clock(b),
-            name,
-          }),
-        })),
-      };
-    }),
-  };
-});
-// Rows left out and why (timelineGaps), plus the gauge rows for a job without rules; listed in the tip.
-const gaps = computed(() => {
-  const player = props.person;
-  const keys = timelineGaps(props.window, player).map((k) => t(`gap.${k}`));
-  if (player !== undefined && !gauges.value) keys.push(t("timeline.noGauge"));
-  return keys;
-});
+// Rows left out and why (timelineGaps); listed in the tip.
+const gaps = computed(() =>
+  timelineGaps(props.window, props.person).map((k) => t(`gap.${k}`)),
+);
 const plotTitle = computed(() =>
   t("timeline.plotTitle", {
     who:
@@ -409,6 +276,7 @@ const plotTitle = computed(() =>
     :span-ms="span"
     :value-text="infoText"
     :tip="t('timeline.tip')"
+    :view="view"
   >
     <template #tip>
       {{
@@ -423,8 +291,12 @@ const plotTitle = computed(() =>
       <template v-if="gaps.length">
         <br>{{ t("timeline.gaps", { list: gaps.join(t("partSep")) }) }}
       </template>
+      <slot name="tip" />
     </template>
     <template #tools><slot name="tools" /></template>
+    <template #bands
+      ><slot name="bands" :left="left" :width="width" /></template
+    >
     <template v-if="person === undefined && window.rows.length > 1" #above>
       <div class="who">
         <span class="who-label" aria-hidden="true">{{
@@ -437,11 +309,19 @@ const plotTitle = computed(() =>
         />
       </div>
     </template>
+    <span v-if="person !== undefined" class="group">{{
+      t("timeline.group.fight")
+    }}</span>
     <span class="label">{{
       who === "team" ? t("timeline.lane.dps") : "DPS"
     }}</span>
     <div class="cell plot">
-      <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img">
+      <svg
+        :viewBox="`0 0 ${W} ${H}`"
+        preserveAspectRatio="none"
+        role="img"
+        :style="view ? { left: left(0), width: width(0, span) } : undefined"
+      >
         <title>{{ plotTitle }}</title>
         <rect
           v-for="(bar, i) in chart.bars"
@@ -543,7 +423,10 @@ const plotTitle = computed(() =>
       </div>
     </template>
 
-    <template v-for="b in window.buffBands" :key="b.name">
+    <template
+      v-for="b in person === undefined ? window.buffBands : []"
+      :key="b.name"
+    >
       <span class="label" :title="b.name">{{ b.name }}</span>
       <div class="cell bars" aria-hidden="true">
         <b
@@ -556,125 +439,7 @@ const plotTitle = computed(() =>
       </div>
     </template>
 
-    <template v-if="track">
-      <span class="group">
-        {{ t("timeline.lane.castsOf", { player: label(person as number) }) }}
-        <InfoTip :label="t('timeline.castsTip')">{{
-          t("timeline.castsNote")
-        }}</InfoTip>
-      </span>
-      <template v-for="r in track.rows" :key="r.key">
-        <span class="label skill" :title="`${r.name} · ${r.casts}`"
-          ><GameIcon :src="r.icon" :name="r.name" :size="14" /><span>{{
-            r.name
-          }}</span></span
-        >
-        <div class="cell bars ticks" :class="r.type" aria-hidden="true">
-          <b
-            v-for="(g, i) in r.idle"
-            :key="`idle${i}`"
-            class="idle"
-            :style="{ left: g.left, width: g.width }"
-            :title="g.title"
-          ></b>
-          <b
-            v-for="(w, i) in r.weaves"
-            :key="`weave${i}`"
-            class="weave"
-            :style="{ left: w.left, width: w.width }"
-            :title="w.title"
-          ></b>
-          <b
-            v-for="(h, i) in r.held"
-            :key="`held${i}`"
-            class="held"
-            :style="{ left: h.left, width: h.width }"
-            :title="h.title"
-          ></b>
-          <i v-for="(x, i) in r.ticks" :key="i" :style="{ left: x }"></i>
-        </div>
-      </template>
-      <p v-if="track.hidden > 0" class="more">
-        {{ t("timeline.hiddenSkills", { n: track.hidden }, track.hidden) }}
-      </p>
-      <template v-if="track.statuses.list.length">
-        <span class="group">
-          {{
-            t("timeline.lane.statusesOf", { player: label(person as number) })
-          }}
-          <InfoTip :label="t('timeline.statusesTip')">{{
-            t("timeline.statusesNote")
-          }}</InfoTip>
-        </span>
-        <template v-for="st in track.statuses.list" :key="st.effectId">
-          <span
-            class="label"
-            :title="
-              t('timeline.statusShare', {
-                name: st.name,
-                share: Math.round(st.share * 100),
-              })
-            "
-            >{{
-              st.name || t("noName")
-            }}</span
-          >
-          <div class="cell bars" aria-hidden="true">
-            <b
-              v-for="([ from, to ], i) in st.spans"
-              :key="i"
-              :class="st.mitigation ? 'guard' : 'self'"
-              :style="{ left: left(from), width: width(from, to) }"
-              :title="`${st.name} ${clock(from)}–${clock(to)}`"
-            ></b>
-          </div>
-        </template>
-        <p v-if="track.statuses.hidden > 0" class="more">
-          {{
-            t(
-              "timeline.hiddenStatuses",
-              { n: track.statuses.hidden },
-              track.statuses.hidden,
-            )
-          }}
-        </p>
-      </template>
-      <template v-if="gauges?.rows.length">
-        <span class="group">
-          {{ t("timeline.lane.gaugesOf", { player: label(person as number) }) }}
-          <InfoTip :label="t('timeline.gaugesTip')">{{
-            t("timeline.gaugesNote")
-          }}</InfoTip>
-        </span>
-        <template v-for="g in gauges.rows" :key="g.key">
-          <span class="label" :title="g.title">{{ g.name }}</span>
-          <div class="cell bars gauge" aria-hidden="true">
-            <svg
-              v-if="!g.timer"
-              aria-hidden="true"
-              viewBox="0 0 1000 10"
-              preserveAspectRatio="none"
-            >
-              <path :d="g.d" />
-            </svg>
-            <b
-              v-for="(d, i) in g.down"
-              :key="`down${i}`"
-              class="down"
-              :style="{ left: d.left, width: d.width }"
-              :title="d.title"
-            ></b>
-            <i
-              v-for="(w, i) in g.wastes"
-              :key="i"
-              class="waste"
-              :style="{ left: w.left }"
-              :title="w.title"
-            ></i>
-          </div>
-        </template>
-      </template>
-    </template>
+    <slot name="lanes" :left="left" :width="width" />
 
     <template #hover>
       <template v-if="info">
@@ -709,17 +474,7 @@ const plotTitle = computed(() =>
   color: var(--muted);
   font-size: 13px;
 }
-.label.skill {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.label.skill span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.group,
-.more {
+.group {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -730,16 +485,10 @@ const plotTitle = computed(() =>
   font-size: 12px;
   font-weight: 600;
 }
-.more {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--muted);
-  font-weight: 400;
-}
 .cell {
   position: relative;
   height: 14px;
+  overflow-x: clip;
   cursor: crosshair;
 }
 .cell b,
@@ -751,6 +500,8 @@ const plotTitle = computed(() =>
   border-bottom: 1px solid var(--line);
 }
 .plot svg {
+  position: absolute;
+  inset-block: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -853,68 +604,6 @@ const plotTitle = computed(() =>
 .buff {
   background: var(--gold);
   opacity: 0.7;
-}
-.guard {
-  background: var(--guard);
-  opacity: 0.6;
-}
-.self {
-  background: var(--self);
-  opacity: 0.45;
-}
-.ticks {
-  border-bottom: 1px solid var(--hair);
-}
-.ticks i {
-  top: 1px;
-  width: 2px;
-  height: 12px;
-  margin-inline-start: -1px;
-  background: var(--accent);
-}
-.ticks.ogcd i {
-  background: var(--weave);
-}
-.ticks.other i {
-  background: var(--muted);
-}
-.ticks b.idle {
-  background: var(--bad);
-  opacity: 0.35;
-}
-.ticks b.weave {
-  top: 12px;
-  height: 2px;
-  background: var(--weave);
-}
-.ticks b.held {
-  background: var(--hold);
-  opacity: 0.45;
-}
-.gauge svg {
-  position: absolute;
-  inset: 1px 0;
-  width: 100%;
-  height: 12px;
-  overflow: visible;
-}
-.gauge path {
-  fill: none;
-  stroke: var(--gauge);
-  stroke-width: 1.5px;
-  vector-effect: non-scaling-stroke;
-}
-.gauge b.down {
-  background: var(--alert);
-  opacity: 0.45;
-}
-.gauge i.waste {
-  top: 2px;
-  width: 6px;
-  height: 6px;
-  margin-inline-start: -3px;
-  border-radius: 50%;
-  background: var(--alert);
 }
 .hover p {
   margin: 0;

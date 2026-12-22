@@ -316,6 +316,51 @@ export const clock = (ms: number) =>
 export const place = (ms: number, spanMs: number) =>
   `${spanMs > 0 ? Math.min(100, Math.max(0, (ms / spanMs) * 100)) : 0}%`;
 
+// A stretch of the pull the axis shows instead of the whole span, ms from the window start.
+export type View = readonly [number, number];
+
+// Zooming to a range shows it with this much on each side, so what led into it stays in sight.
+export const VIEW_PAD_MS = 15000;
+
+export const viewOf = (
+  range: readonly [number, number],
+  spanMs: number,
+): View => [
+  Math.max(0, range[0] - VIEW_PAD_MS),
+  Math.min(spanMs, range[1] + VIEW_PAD_MS),
+];
+
+// Positions along the axis for the whole span or a view of it. In a view, places outside it fall outside 0–100%
+// (lanes clip them); the whole span keeps every place on the axis.
+export function scaleOf(spanMs: number, view?: View | undefined) {
+  const from = view?.[0] ?? 0;
+  const length = Math.max(1, (view?.[1] ?? spanMs) - from);
+  const share = (ms: number) => ((ms - from) / length) * 100;
+  return {
+    from,
+    length,
+    left: (ms: number) => (view ? `${share(ms)}%` : place(ms, spanMs)),
+    width: (a: number, b: number) =>
+      `${Math.max(0, ((Math.min(b, spanMs) - a) / length) * 100)}%`,
+    // The ms under a share (0–1) of the axis.
+    at: (fraction: number) =>
+      from + Math.min(1, Math.max(0, fraction)) * length,
+    // Round axis labels inside the view, at most max of them.
+    ticks: (max: number) => {
+      if (!view) return axisTicks(spanMs, max);
+      const [, step = length] = axisTicks(length, max);
+      const out: number[] = [];
+      for (
+        let ms = Math.ceil(from / step) * step;
+        ms <= from + length;
+        ms += step
+      )
+        out.push(ms);
+      return out;
+    },
+  };
+}
+
 export type TimelineState = Readonly<{
   cursor: number | undefined;
   range: readonly [number, number] | undefined;

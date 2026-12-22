@@ -53,7 +53,7 @@ const LOOKS = {
   // Overheal is an estimate, so its part is striped.
   heal: [
     { tone: "good", key: "legendHeal" },
-    { tone: "good", striped: true, key: "legendOverheal" },
+    { tone: "good", striped: true, estimate: true, key: "legendOverheal" },
   ],
 } as const;
 type Look = {
@@ -61,6 +61,7 @@ type Look = {
   key: string;
   pale?: boolean;
   striped?: boolean;
+  estimate?: boolean;
 };
 const looks = computed<readonly Look[]>(() => LOOKS[props.metric]);
 const segments = (parts: readonly number[]) =>
@@ -134,7 +135,8 @@ const rowClick = (player: number, event: MouseEvent) => {
             class="swatch"
             :class="[l.tone, { pale: l.pale, striped: l.striped }]"
             aria-hidden="true"
-          ></span>{{ l.label }}
+          ></span><EstimateMark v-if="l.estimate">{{ l.label }}</EstimateMark
+          ><template v-else>{{ l.label }}</template>
         </li>
       </ul>
     </div>

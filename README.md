@@ -33,7 +33,7 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 - Pull overview. DPS with rDPS for party buffs, damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
 - Timeline. Party or personal damage per second, boss HP, enemy casts, buff windows, deaths and raises, and downtime. Drag across it, or use the keyboard, to pick a time range; the members' DPS then counts only that range.
 - Death recap. The hits and heals before each death, HP before each hit, and the statuses the player had.
-- Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.
+- Person page. GCD uptime, burst alignment, deaths and the DPS split at the top; one card per kind of problem, each with a time button for every time it happened; a personal timeline that can zoom in on a range; and burst, rotation and damage source tabs. The job checks cover all 21 combat jobs and follow xivanalysis rules.
 - Trends. Each boss's pulls side by side as bars, across files, with the phase each wipe ended in.
 - Saved reports. A log read to the end is kept as a report in this browser, so you can open it again without the file.
 - Share links. Send one pull or a whole log as an encrypted link that expires after 7, 30 or 90 days. Whoever opens it sees the same pages, read-only. "My shares" lists the links you made, so you can delete them sooner.

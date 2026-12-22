@@ -3,12 +3,14 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
-import ContentCard from "../ui/ContentCard.vue";
+import { usePull } from "../pull/context";
+import EstimateMark from "../ui/EstimateMark.vue";
 import InfoTip from "../ui/InfoTip.vue";
+import NotLogged from "../ui/NotLogged.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
-import { usePull } from "./context";
 
-// The member's rebuilt job gauges: generated, spent and overcapped, with when it overcapped.
+// The member's rebuilt job gauges: generated, spent and overcapped, with when it overcapped. The log has no gauge
+// values, so every amount is an estimate from the casts.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const { elapsed } = useFormat();
@@ -53,12 +55,13 @@ const view = computed(() => {
 </script>
 
 <template>
-  <ContentCard :title="t('person.gaugeTitle')" heading-id="gauge-title">
-    <template #tip>
+  <section class="gauges" aria-labelledby="gauge-title">
+    <h3 id="gauge-title">
+      {{ t("person.gaugeTitle") }}
       <InfoTip v-if="view" :label="t('person.gaugeTip')">
         {{ t("person.gaugeBasis") }} {{ t("person.gaugeNext") }}
       </InfoTip>
-    </template>
+    </h3>
     <p v-if="!view" class="note">{{ t("person.noGauge") }}</p>
     <template v-else>
       <ScrollRegion
@@ -83,15 +86,18 @@ const view = computed(() => {
                 <small v-if="g.note">{{ g.note }}</small>
               </th>
               <td :data-label="t('person.generated')" class="num">
-                {{ g.generated }}
+                <EstimateMark>{{ g.generated }}</EstimateMark>
               </td>
-              <td :data-label="t('person.spent')" class="num">{{ g.spent }}</td>
+              <td :data-label="t('person.spent')" class="num">
+                <EstimateMark v-if="g.spent !== '—'">{{ g.spent }}</EstimateMark
+                ><template v-else>—</template>
+              </td>
               <td
                 :data-label="t('person.wasted')"
                 class="num"
                 :class="{ over: g.over }"
               >
-                {{ g.wasted }}
+                <EstimateMark>{{ g.wasted }}</EstimateMark>
               </td>
               <td :data-label="t('person.wasteTimes')">
                 <span v-if="g.times.length" class="times">
@@ -118,12 +124,25 @@ const view = computed(() => {
           </tbody>
         </table>
       </ScrollRegion>
-      <p v-if="view.missing" class="note">{{ view.missing }}</p>
+      <p v-if="view.missing" class="note">
+        <NotLogged :reason="view.missing" />
+      </p>
     </template>
-  </ContentCard>
+  </section>
 </template>
 
 <style scoped>
+.gauges {
+  display: grid;
+  gap: 8px;
+}
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
 .over {
   color: var(--hold);
   font-weight: 700;

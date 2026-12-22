@@ -17,6 +17,7 @@ const emit = defineEmits<{ open: [] }>();
 defineSlots<{
   ring?: () => unknown;
   tip?: () => unknown;
+  value?: () => unknown;
 }>();
 </script>
 
@@ -31,7 +32,9 @@ defineSlots<{
     <slot name="ring" />
     <span class="text">
       <span class="label">{{ label }}</span>
-      <span class="value" :class="tone">{{ value }}</span>
+      <span class="value" :class="tone"
+        ><slot name="value">{{ value }}</slot></span
+      >
       <span v-if="sub" class="sub">{{ sub }}</span>
     </span>
     <span class="go" aria-hidden="true">›</span>
@@ -40,7 +43,9 @@ defineSlots<{
     <slot name="ring" />
     <dl class="text">
       <dt class="label">{{ label }}<slot name="tip" /></dt>
-      <dd class="value" :class="tone">{{ value }}</dd>
+      <dd class="value" :class="tone">
+        <slot name="value">{{ value }}</slot>
+      </dd>
       <dd v-if="sub" class="sub">{{ sub }}</dd>
     </dl>
   </div>

@@ -10,13 +10,13 @@ import {
 } from "vue";
 import { useI18n } from "vue-i18n";
 import {
-  axisTicks,
   clock,
   isTap,
   moveEdge,
   panRange,
-  place,
+  scaleOf,
   timelineKey,
+  type View,
   zoomRange,
 } from "../timeline";
 import InfoTip from "../ui/InfoTip.vue";
@@ -30,6 +30,8 @@ const props = defineProps<{
   valueText: string;
   // The heading's (i): what the lanes show.
   tip: string;
+  // The stretch the axis shows when zoomed in; the whole span when undefined.
+  view?: View | undefined;
 }>();
 // The chosen range in ms from the window start, while dragging too; undefined when none.
 const range = defineModel<[number, number] | undefined>("range", {
@@ -45,13 +47,15 @@ const slots = defineSlots<{
   tools?: () => unknown;
   tip?: () => unknown;
   hover?: (p: { side: "before" | "after" }) => unknown;
+  // Marks across every lane behind the range, such as party buff stretches.
+  bands?: () => unknown;
 }>();
 const { t } = useI18n();
 
-const left = (ms: number) => place(ms, props.spanMs);
-const width = (from: number, to: number) =>
-  `${Math.max(0, ((Math.min(to, props.spanMs) - from) / props.spanMs) * 100)}%`;
-const ticks = computed(() => axisTicks(props.spanMs, 8));
+const scale = computed(() => scaleOf(props.spanMs, props.view));
+const left = (ms: number) => scale.value.left(ms);
+const width = (from: number, to: number) => scale.value.width(from, to);
+const ticks = computed(() => scale.value.ticks(8));
 const rangeText = computed(() =>
   range.value ? `${clock(range.value[0])}–${clock(range.value[1])}` : "",
 );
@@ -76,9 +80,7 @@ let anchor: number | undefined;
 const msAtX = (clientX: number) => {
   const box = area.value?.getBoundingClientRect();
   if (!box || box.width === 0) return 0;
-  return (
-    Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * props.spanMs
-  );
+  return scale.value.at((clientX - box.left) / box.width);
 };
 // True while a drag, pan or pinch is reshaping the range.
 const dragging = ref(false);
@@ -165,7 +167,7 @@ const touchMove = (event: PointerEvent) => {
     range.value = panRange(
       gesture.base,
       props.spanMs,
-      (-(event.clientX - gesture.x) / box.width) * props.spanMs,
+      (-(event.clientX - gesture.x) / box.width) * scale.value.length,
     );
   } else if (gesture.kind === "select" && anchor !== undefined) {
     const at = msAtX(event.clientX);
@@ -298,10 +300,12 @@ const clear = () => {
 };
 // The hover card sits beside the cursor, on the side with more room.
 const side = computed(() =>
-  (cursor.value ?? 0) > props.spanMs * 0.6 ? "before" : "after",
+  (cursor.value ?? 0) - scale.value.from > scale.value.length * 0.6
+    ? "before"
+    : "after",
 );
 watch(
-  () => props.spanMs,
+  () => [props.spanMs, props.view],
   () => {
     hovering.value = false;
   },
@@ -366,15 +370,25 @@ watch(
         </div>
         <!-- One layer over every lane's time column: range, cursor line and the hover card. -->
         <div ref="area" class="over" aria-hidden="true">
-          <div
-            v-if="range"
-            :key="isFocused ? flash : 'range'"
-            class="selection"
-            :class="{ focused: isFocused }"
-            :style="{ left: left(range[0]), width: width(range[0], range[1]) }"
-          ></div>
+          <div class="clip">
+            <slot name="bands" />
+            <div
+              v-if="range"
+              :key="isFocused ? flash : 'range'"
+              class="selection"
+              :class="{ focused: isFocused }"
+              :style="{
+                left: left(range[0]),
+                width: width(range[0], range[1]),
+              }"
+            ></div>
+            <div
+              v-if="cursor !== undefined"
+              class="cursor"
+              :style="{ left: left(cursor) }"
+            ></div>
+          </div>
           <template v-if="cursor !== undefined">
-            <div class="cursor" :style="{ left: left(cursor) }"></div>
             <div
               v-if="hovering && slots.hover"
               class="hover"
@@ -536,6 +550,12 @@ h2:focus {
   position: absolute;
   inset: 0 0 0 var(--label);
   pointer-events: none;
+}
+/* In a zoomed view the range and the bands can reach past the axis; they stop at its ends. */
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
 }
 .selection {
   position: absolute;

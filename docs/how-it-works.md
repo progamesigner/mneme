@@ -146,9 +146,17 @@ For every action with a recast of 20 seconds or more, Mneme simulates charges an
 
 For each defensive action from xivanalysis's lists, the page shows how many times it was used and the most it could have been used. It does not judge whether that was right.
 
-### "Review these first"
+### The job checks list
 
-The personal page picks up to three moments: the longest time spent dead, the longest GCD gap under 10 seconds, and the longest time a damage cooldown sat ready (at least 10 seconds). They are ordered by how certain they are, not by length. A held cooldown may have been held on purpose for a party buff, so it comes last.
+The person page turns each kind of problem into one card. Every time the problem happened gets its own time button on the card.
+
+- Missed party buff windows make one card, with one time per window missed.
+- GCD gaps of 2 seconds or more make one card, with one time per gap. Gaps of 10 seconds or more are listed too, but they may be a mechanic.
+- A job rule's target and its findings share a name and make one card. The card shows the value against the target. A rule that met its target and found nothing is folded into the "met" line under the cards. So is the potion, which is only recorded, never scored.
+- Combo mistakes make one card, with each mistake shown from 10 seconds before it.
+- The damage cooldown held ready the longest (at least 10 seconds) makes the last card. It may have been held on purpose for a party buff.
+
+Cards are ordered by how sure and how costly the problem is: missed burst windows first, then GCD gaps, then the job rules (most severe first), combos, and the held cooldown. A card whose rule lacks the data it needs says what is missing and gives no advice. A death has no card; the deaths number at the top opens the death recap.
 
 ## Burst alignment
 
@@ -252,6 +260,15 @@ Each page of your own reports has its own address, so a reload, Back and Forward
 - **The members table and a time range.** With a range selected on the timeline, the DPS scale counts only the damage dealt in that range, the same numbers as the range's own stats. Damage taken and healing always cover the whole pull, and the table says so, because the report keeps them per pull, not per second.
 - **Damage taken columns.** Raidwide damage, the biggest raidwide hit and the raidwides taken with mitigation come from the raidwides alone, as described under Healing and damage taken. A report saved or shared before the analysis kept each player's raidwide hits has no such data. The table then says the data is missing and that reading the log again fills it in, instead of showing zeros.
 - **Choosing a range without a mouse.** The timeline is a slider. The arrow keys move the cursor 1 second, or 10 seconds with Shift, and Home and End jump to the ends. `[` and `]` set the start and end of the range at the cursor, and Escape clears it. Once a range is set, each edge has its own handle that the arrow keys move.
+
+## The person page
+
+- **The member list.** Opened from the members table, the list keeps that table's order on its current scale (DPS, damage taken or healing). Opened from an address, it lists the members in role order.
+- **The DPS split.** Own DPS (nDPS) leaves out what other players' buffs added to your hits. The pale part is that added damage, and the purple part is what your buffs added to other players. DPS is the first two together, and rDPS is the first and the last.
+- **The timeline rows.** Each row ends with its number: GCD idle time, burst windows hit, uses against the most uses possible, DoT uptime, how often a proc was gained and wasted, and gauge overcap. By default the page draws only the rows a check looks at: every GCD, burst statuses, cooldowns, the defensives that have a cooldown, raidwides, DoTs, procs and mitigation on the player, and gauges. The other skills and statuses open with the button under the rows. The purple background is when the player had party buffs.
+- **Zooming in.** With a range selected, "This stretch only" shows the range with 15 seconds on each side, so you can see what led into it. Dragging inside the zoomed view picks a new range without moving the view. Jumping from a card or a table moves the view to the new range.
+- **The GCD chart.** The rotation tab's small chart counts the gaps between the player's GCDs, from 1.5 to 3.5 seconds in steps of 0.1 seconds. The dark bar is the estimated GCD, so you can see how much the estimate rests on.
+- **Estimates.** A number that comes from a model rather than the log (the GCD length, rebuilt gauges, uses possible when a cooldown came back early) carries the 估 mark. When the log does not show something, the row says so instead of showing a number.
 
 ## Where the detail lives
 

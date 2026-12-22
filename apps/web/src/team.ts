@@ -1,6 +1,6 @@
 import type { BurstCheck } from "./burst";
 import type { GcdIdle } from "./gcd";
-import type { RaidwideReport } from "./raidwides";
+import type { RaidwideReport, RaidwideTarget } from "./raidwides";
 import type { DeathReport, FileWindow, SkillRow, WindowReport } from "./report";
 import { rangeStats } from "./timeline";
 
@@ -126,6 +126,12 @@ export type MemberScale = Readonly<{
   raidwides: MemberRaidwides | undefined;
 }>;
 
+// A debuff on the enemy (Reprisal, Feint) lowers the hit on everyone, though no one hit carries it.
+export const hitMitigated = (
+  r: Pick<RaidwideReport, "coverage">,
+  target: Pick<RaidwideTarget, "mitigation">,
+) => r.coverage.some((c) => c.kind === "d") || target.mitigation.length > 0;
+
 // Each member's raidwide figures, or undefined for every member when a raidwide lacks its targets.
 export function memberRaidwides(
   raidwides: readonly RaidwideReport[],
@@ -133,8 +139,6 @@ export function memberRaidwides(
   if (raidwides.some((r) => r.targets === undefined)) return undefined;
   const out = new Map<number, MemberRaidwides>();
   for (const r of raidwides) {
-    // A debuff on the enemy (Reprisal, Feint) lowers the hit on everyone, though no one hit carries it.
-    const onEnemy = r.coverage.some((c) => c.kind === "d");
     for (const t of r.targets ?? []) {
       const was = out.get(t.player);
       const bigger = !was?.biggest || t.damage > was.biggest.damage;
@@ -144,8 +148,7 @@ export function memberRaidwides(
         biggest: bigger
           ? { damage: t.damage, actionId: r.actionId, action: r.action }
           : was?.biggest,
-        mitigated:
-          (was?.mitigated ?? 0) + (onEnemy || t.mitigation.length > 0 ? 1 : 0),
+        mitigated: (was?.mitigated ?? 0) + (hitMitigated(r, t) ? 1 : 0),
       });
     }
   }

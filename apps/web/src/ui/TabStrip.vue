@@ -5,7 +5,11 @@ import { nextTick } from "vue";
 // The parent renders each panel with id `${idPrefix}-panel-${key}` and role="tabpanel".
 const props = defineProps<{
   // A badge is a count or a short score (3/4) that needs a look; 0 or empty shows none.
-  tabs: readonly { key: string; label: string; badge?: number | string }[];
+  tabs: readonly {
+    key: string;
+    label: string;
+    badge?: number | string | undefined;
+  }[];
   label: string;
   idPrefix: string;
 }>();

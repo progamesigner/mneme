@@ -4,14 +4,14 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import { actionIcon } from "../icons";
 import type { PersonalAnalysis } from "../personal";
+import { usePull } from "../pull/context";
 import { damageSources } from "../team";
-import ContentCard from "../ui/ContentCard.vue";
 import GameIcon from "../ui/GameIcon.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
-import { usePull } from "./context";
 
-// Where the member's damage came from: a stacked bar, the top skills, then every skill and status on request.
+// Where the member's damage came from: a stacked bar of the top skills, every damaging skill with its average
+// per cast, then every skill and status on request.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const { number, percent, skillName, list, kindText, recastText } = useFormat();
@@ -27,17 +27,18 @@ const effectName = (e: { effectId: number; name: string }) =>
   window.value.partyBuffs.find((c) => c.effectId === e.effectId)?.name ||
   e.name ||
   t("noName");
+const dealt = computed(() =>
+  row.value.skills
+    .filter((k) => k.damage > 0)
+    .sort((a, b) => b.damage - a.damage),
+);
 const effects = computed(() =>
   [...row.value.effects].sort((a, b) => b.share - a.share),
 );
 </script>
 
 <template>
-  <ContentCard
-    :title="t('person.sources')"
-    heading-id="sources-title"
-    class="sources"
-  >
+  <div class="sources">
     <p v-if="sources.top.length === 0" class="note">
       {{ t("person.noSkills") }}
     </p>
@@ -59,54 +60,46 @@ const effects = computed(() =>
           :style="{ flexGrow: share(sources.rest.damage) }"
         ></span>
       </div>
-      <ul class="top">
-        <li v-for="k in sources.top" :key="`${k.pet}:${k.actionId}`">
-          <GameIcon
-            :src="k.pet ? undefined : actionIcon(k.actionId)"
-            :name="name(k)"
-            :size="24"
-          />
-          <span class="name">{{ name(k) }}</span>
-          <span class="value"
-            ><b>{{ percent(share(k.damage)) }}</b>・{{
-              t("person.castCount", { n: k.casts }, k.casts)
-            }}</span
-          >
-          <span class="bar" aria-hidden="true"
-            ><span
-              :style="{
-                width: `${(k.damage / (sources.top[0]?.damage || 1)) * 100}%`,
-              }"
-            ></span></span
-          >
-        </li>
-        <li v-if="sources.rest.count" class="rest-row">
-          <GameIcon :src="undefined" :size="24" />
-          <span class="name">{{
-            t(
-              "person.otherSkills",
-              { n: sources.rest.count },
-              sources.rest.count,
-            )
-          }}</span>
-          <span class="value"
-            ><b>{{ percent(share(sources.rest.damage)) }}</b>・{{
-              t(
-                "person.castCount",
-                { n: sources.rest.casts },
-                sources.rest.casts,
-              )
-            }}</span
-          >
-          <span class="bar" aria-hidden="true"
-            ><span
-              :style="{
-                width: `${(sources.rest.damage / (sources.top[0]?.damage || 1)) * 100}%`,
-              }"
-            ></span></span
-          >
-        </li>
-      </ul>
+      <ScrollRegion cards :label="t('person.sources')">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">{{ t("person.skill") }}</th>
+              <th scope="col" class="num">{{ t("person.casts") }}</th>
+              <th scope="col" class="num">{{ t("person.average") }}</th>
+              <th scope="col">{{ t("person.share") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="k in dealt" :key="`${k.pet}:${k.actionId}`">
+              <th scope="row">
+                <span class="skill">
+                  <GameIcon
+                    :src="k.pet ? undefined : actionIcon(k.actionId)"
+                    :name="name(k)"
+                    :size="22"
+                  />
+                  {{ name(k) }}
+                </span>
+              </th>
+              <td :data-label="t('person.casts')" class="num">{{ k.casts }}</td>
+              <td :data-label="t('person.average')" class="num">
+                {{ k.casts ? number(k.damage / k.casts) : "—" }}
+              </td>
+              <td :data-label="t('person.share')">
+                <ShareMeter
+                  :value="share(k.damage)"
+                  tone="accent"
+                  width="80px"
+                  >{{
+                    percent(share(k.damage))
+                  }}</ShareMeter
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </ScrollRegion>
     </template>
     <details v-if="row.skills.length" class="more">
       <summary>
@@ -191,10 +184,14 @@ const effects = computed(() =>
         </li>
       </ul>
     </details>
-  </ContentCard>
+  </div>
 </template>
 
 <style scoped>
+.sources {
+  display: grid;
+  gap: 12px;
+}
 .stack {
   display: flex;
   gap: 2px;
@@ -208,51 +205,6 @@ const effects = computed(() =>
 }
 .stack .rest {
   background: var(--line);
-}
-.top {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 10px 24px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.top li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 10px;
-}
-.name {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.value {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-  white-space: nowrap;
-}
-.value b {
-  color: var(--text);
-}
-.bar {
-  grid-column: 2 / -1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--hair);
-}
-.bar span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.rest-row .bar span {
-  background: var(--muted);
 }
 .skill {
   display: inline-flex;

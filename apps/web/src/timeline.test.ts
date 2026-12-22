@@ -152,3 +152,25 @@ test("a handle moves its own end and stops short of the other", () => {
   expect(moveEdge([10000, 20000], 0, -5, 60000)).toEqual([0, 20000]);
   expect(moveEdge([10000, 20000], 1, 70000, 60000)).toEqual([10000, 60000]);
 });
+
+test("a view places times inside it on its own axis and leaves the rest outside", async () => {
+  const { scaleOf, viewOf } = await import("./timeline");
+  const view = viewOf([393000, 425000], 522000);
+  expect(view).toEqual([378000, 440000]);
+  const scale = scaleOf(522000, view);
+  expect(scale.left(378000)).toBe("0%");
+  expect(scale.left(440000)).toBe("100%");
+  expect(Number.parseFloat(scale.left(10000))).toBeLessThan(0);
+  expect(scale.at(0.5)).toBe(409000);
+  expect(scale.ticks(8)).toEqual([390000, 405000, 420000, 435000]);
+  // Near the edges the view stops at the pull.
+  expect(viewOf([3000, 30000], 522000)).toEqual([0, 45000]);
+});
+
+test("without a view the scale is the whole span, every place kept on the axis", async () => {
+  const { scaleOf, axisTicks } = await import("./timeline");
+  const scale = scaleOf(522000);
+  expect(scale.left(600000)).toBe("100%");
+  expect(scale.at(1)).toBe(522000);
+  expect(scale.ticks(10)).toEqual(axisTicks(522000, 10));
+});
