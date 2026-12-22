@@ -8,6 +8,7 @@ import RotationTab from "./person/RotationTab.vue";
 import SourcesTab from "./person/SourcesTab.vue";
 import type { PersonalAnalysis } from "./personal";
 import { usePull, usePullText } from "./pull/context";
+import { wipeTaken } from "./raidwides";
 import {
   burstAligned,
   GCD_UPTIME_WARN,
@@ -47,6 +48,11 @@ defineExpose({
 });
 
 const row = computed(() => props.analysis.row);
+// Damage taken past wipe attacks, as the members table counts it.
+const wiped = computed(() =>
+  wipeTaken(window.value.raidwides, row.value.player),
+);
+const taken = computed(() => Math.max(0, row.value.taken - wiped.value));
 const members = computed(() => {
   const rows = window.value.rows;
   if (props.orderBy === undefined) return rows;
@@ -234,10 +240,12 @@ const tabs = computed(() => [
         <StatValue
           tile
           :label="t('members.taken')"
-          :value="row.taken ? compact(row.taken) : '—'"
+          :value="taken ? compact(taken) : '—'"
           :sub="
-            row.taken
-              ? t('person.perSecond', { n: number(perSecond(row.taken)) })
+            taken
+              ? t(wiped ? 'person.perSecondNoWipe' : 'person.perSecond', {
+                  n: number(perSecond(taken)),
+                })
               : undefined
           "
         />

@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { mergeSpans } from "../cooldowns";
 import { useFormat } from "../format";
+import { isWipe } from "../raidwides";
 import type { EnemyCast, ReviveReport, WindowReport } from "../report";
 import { roleOf } from "../roles";
 import {
@@ -399,9 +400,9 @@ const plotTitle = computed(() =>
           v-for="(r, i) in window.raidwides"
           :key="i"
           class="raidwide"
-          :class="{ bare: r.unmitigated }"
+          :class="isWipe(r) ? 'wipe' : { bare: r.unmitigated }"
           :style="{ left: left(r.offsetMs) }"
-          :title="`${clock(r.offsetMs)} ${skillName(r.actionId, r.action)}`"
+          :title="`${clock(r.offsetMs)} ${skillName(r.actionId, r.action)}${isWipe(r) ? `・${t('raidwide.wipe')}` : ''}`"
         ></i>
       </div>
     </template>
@@ -587,6 +588,13 @@ const plotTitle = computed(() =>
 .raidwide.bare {
   border-color: var(--bad);
   background: var(--bad);
+}
+/* A wipe attack: an × in the text color, apart from both diamonds (EventMark draws it the same). */
+.raidwide.wipe {
+  border: none;
+  background:
+    linear-gradient(var(--text) 0 0) center / 100% 3px no-repeat,
+    linear-gradient(var(--text) 0 0) center / 3px 100% no-repeat;
 }
 /* A hollow green ring: someone back up. */
 .revive {

@@ -86,3 +86,15 @@ test("a member's own list has only their deaths and revives", async () => {
     ].sort(),
   );
 });
+
+test("a wipe attack is its own kind of raidwide row: its tag and mark, no mitigation verdict", async () => {
+  const wipes = window.raidwides.filter((r) => r.wipe);
+  expect(wipes.length).toBeGreaterThan(0);
+  const raids = (await rows()).filter((r) => r.kind === "raidwide");
+  const marked = raids.filter((r) => r.text.includes(en.raidwide.wipe));
+  expect(marked).toHaveLength(wipes.length);
+  for (const r of marked) {
+    expect(r.body).toMatch(/event-mark[^"]*\bwipe\b/);
+    expect(r.text).not.toContain(en.raidwide.bare);
+  }
+});

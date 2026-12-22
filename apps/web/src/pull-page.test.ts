@@ -80,3 +80,17 @@ test("a new report fills the same columns from the raidwides' targets", async ()
   expect(text).toMatch(/\d+ \/ \d+/);
   expect(text).toContain("raidwides ");
 });
+
+test("damage taken names the wipe attacks it leaves out, under the table and on no other scale", async () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const windows = groupFiles([report])[0]?.windows ?? [];
+  const wiped = windows.find((w) => w.raidwides.some((r) => r.wipe));
+  const clean = windows.find(
+    (w) => w.raidwides.length > 0 && !w.raidwides.some((r) => r.wipe),
+  );
+  if (!wiped || !clean) throw new Error("no pull with and without a wipe");
+  const note = en.members.wipeNote.replace("{names}", "Doom");
+  expect((await table(wiped, "taken")).text).toContain(note);
+  expect((await table(wiped, "dps")).text).not.toContain(note);
+  expect((await table(clean, "taken")).text).not.toContain("Doom");
+});

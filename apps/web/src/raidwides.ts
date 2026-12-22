@@ -6,6 +6,8 @@ import {
 
 // An enemy action counts as raidwide when it hits at least this share of the window's members.
 export const RAIDWIDE_SHARE = 0.75;
+// A raidwide is a wipe attack when over half the members with max HP logged took at least this many times it.
+export const WIPE_MULTIPLE = 5;
 
 export type RaidwideCoverage = Readonly<{
   id: number;
@@ -38,7 +40,43 @@ export type RaidwideReport = Readonly<{
   unmitigated: boolean;
   // Each member hit, by player; missing in reports saved or shared by analysis version 2 and older.
   targets?: readonly RaidwideTarget[];
+  // A wipe attack (WIPE_MULTIPLE); missing on other hits and in reports by analysis version 3 and older.
+  wipe?: true;
 }>;
+
+// Wipe attacks kill whatever the party does, so mitigation counts and damage taken leave them out.
+export const isWipe = (r: Pick<RaidwideReport, "wipe">) => r.wipe === true;
+export const wipeAttacks = <T extends Pick<RaidwideReport, "wipe">>(
+  raidwides: readonly T[],
+) => raidwides.filter(isWipe);
+export const countedRaidwides = <T extends Pick<RaidwideReport, "wipe">>(
+  raidwides: readonly T[],
+) => raidwides.filter((r) => !isWipe(r));
+// The wipe attack behind one member's hit (a death's recap line): same action, same moment, and it hit them.
+export const wipeAttackAt = (
+  raidwides: readonly RaidwideReport[],
+  player: number,
+  offsetMs: number,
+  actionId: number,
+) =>
+  wipeAttacks(raidwides).find(
+    (r) =>
+      r.actionId === actionId &&
+      Math.abs(r.offsetMs - offsetMs) <= WIPE_HIT_SLACK_MS &&
+      r.targets?.some((t) => t.player === player),
+  );
+// A raidwide's time is its first line's; the lines of one hit can be logged a little apart.
+const WIPE_HIT_SLACK_MS = 100;
+// What a member took from wipe attacks, to take off their logged total.
+export const wipeTaken = (
+  raidwides: readonly Pick<RaidwideReport, "wipe" | "targets">[],
+  player: number,
+) =>
+  wipeAttacks(raidwides).reduce(
+    (sum, r) =>
+      sum + (r.targets?.find((t) => t.player === player)?.damage ?? 0),
+    0,
+  );
 
 // Raidwide hits of a window: enemy actions that hit at least RAIDWIDE_SHARE of members (player ids), counting members only.
 export function raidwidesOf(
@@ -84,6 +122,10 @@ export function raidwidesOf(
       }),
     );
     const left = each.flatMap((t) => (t.left === undefined ? [] : [t.left]));
+    const sized = targets.filter((t) => t.maxHp);
+    const huge = sized.filter(
+      (t) => t.damage >= WIPE_MULTIPLE * (t.maxHp ?? 0),
+    );
     out.push(
       Object.freeze({
         offsetMs: h.timeMs - startMs,
@@ -95,6 +137,7 @@ export function raidwidesOf(
         coverage: Object.freeze(coverage),
         unmitigated: !coverage.some((c) => c.count * 2 >= targets.length),
         targets: Object.freeze(each),
+        ...(huge.length * 2 > sized.length ? { wipe: true as const } : {}),
       }),
     );
   }

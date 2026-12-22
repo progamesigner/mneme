@@ -6,6 +6,7 @@ import { useFormat } from "../format";
 import { actionIcon } from "../icons";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
+import { isWipe } from "../raidwides";
 import type { WindowReport } from "../report";
 import { mitigationNames, personalStatuses } from "../statuses";
 import { hitMitigated } from "../team";
@@ -85,7 +86,12 @@ type Row = Readonly<{
   ticks?: readonly number[];
   tickKind?: string;
   bars?: readonly Bar[];
-  marks?: readonly Readonly<{ at: number; bad: boolean; title: string }>[];
+  marks?: readonly Readonly<{
+    at: number;
+    bad: boolean;
+    wipe: boolean;
+    title: string;
+  }>[];
   gauge?: Readonly<{ d: string; wastes: readonly number[] }> | undefined;
   // Drawn only when every row is shown.
   extra?: boolean;
@@ -303,7 +309,7 @@ const cooldowns = computed<Group>(() => {
   };
 });
 
-// Mitigation: the job's defensives, then each raidwide that hit this member, hollow when mitigated.
+// Mitigation: the job's defensives, then each raidwide that hit this member, hollow when mitigated, × if a wipe.
 const mitigation = computed<Group>(() => {
   const hits = props.window.raidwides;
   const lacking = hits.some((r) => r.targets === undefined);
@@ -313,8 +319,9 @@ const mitigation = computed<Group>(() => {
       ? [
           {
             at: r.offsetMs,
-            bad: !hitMitigated(r, target),
-            title: `${clock(r.offsetMs)} ${skillName(r.actionId, r.action)}`,
+            bad: !isWipe(r) && !hitMitigated(r, target),
+            wipe: isWipe(r),
+            title: `${clock(r.offsetMs)} ${skillName(r.actionId, r.action)}${isWipe(r) ? `・${t("raidwide.wipe")}` : ""}`,
           },
         ]
       : [];
@@ -638,7 +645,7 @@ const bands = computed(() =>
                 v-for="(m, i) in r.marks ?? []"
                 :key="`m${i}`"
                 class="hit"
-                :class="{ bare: m.bad }"
+                :class="{ bare: m.bad, wipe: m.wipe }"
                 :style="{ left: left(m.at) }"
                 :title="m.title"
               ></i>
@@ -863,6 +870,12 @@ b.down {
 .hit.bare {
   border-color: var(--bad);
   background: var(--bad);
+}
+.hit.wipe {
+  border: none;
+  background:
+    linear-gradient(var(--text) 0 0) center / 100% 3px no-repeat,
+    linear-gradient(var(--text) 0 0) center / 3px 100% no-repeat;
 }
 .gauge svg {
   position: absolute;

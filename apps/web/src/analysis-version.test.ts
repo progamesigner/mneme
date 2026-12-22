@@ -7,8 +7,8 @@ import { syntheticLog } from "./synthetic-log";
 // buildReport's JSON for the logs below, as of ANALYSIS_VERSION. A saved report says which version made it, so a
 // change to that JSON needs a new version, or old saved reports would pass for current ones.
 const PINNED = {
-  version: 3,
-  digest: "af5d2b0e1e78a91801226da0d39814dd34a76080e4e5ce87c8363bbfa82ae7c6",
+  version: 4,
+  digest: "f1aa00447480b562bf10adb65342dc145739b617eb5f78d0d39a7d38f90148cc",
 };
 
 const SEEDS = 300;
@@ -65,6 +65,10 @@ test("the logs reach every part of the report", () => {
     "enemyDeaths",
   ] as const)
     count(windows.filter((w) => w[key].length > 0).length, key);
+  count(
+    windows.flatMap((w) => w.raidwides).filter((r) => r.wipe).length,
+    "wipe attacks",
+  );
   count(
     windows.flatMap((w) => w.deaths).filter((d) => d.recap.length).length,
     "recaps",

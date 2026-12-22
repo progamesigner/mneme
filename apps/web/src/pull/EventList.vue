@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
-import type { RaidwideReport } from "../raidwides";
+import { isWipe, type RaidwideReport } from "../raidwides";
 import { type WindowEvent, windowEvents } from "../timeline";
 import EventMark from "../ui/EventMark.vue";
 import TimeButton from "../ui/TimeButton.vue";
@@ -47,7 +47,13 @@ const events = computed<readonly Row[]>(() => {
     .sort((a, b) => a.offsetMs - b.offsetMs);
 });
 const mark = (e: Row) =>
-  e.kind === "raidwide" ? (e.raid.unmitigated ? "bare" : "covered") : e.kind;
+  e.kind !== "raidwide"
+    ? e.kind
+    : isWipe(e.raid)
+      ? "wipe"
+      : e.raid.unmitigated
+        ? "bare"
+        : "covered";
 // The death a revive ends: that player's last death before it.
 const downFor = (e: Extract<Row, { kind: "revive" }>) =>
   window.value.deaths.findLast(
@@ -145,7 +151,10 @@ const empty = computed(() =>
         </span>
         <span class="end">
           <span v-if="afterEnd(e)" class="tag">{{ t("deaths.afterEnd") }}</span>
-          <template v-if="e.kind === 'raidwide'">
+          <span v-if="e.kind === 'raidwide' && isWipe(e.raid)" class="tag">{{
+            t("raidwide.wipe")
+          }}</span>
+          <template v-else-if="e.kind === 'raidwide'">
             <span v-if="e.raid.unmitigated" class="tag bad">{{
               t("raidwide.bare")
             }}</span>

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // A mark of the timeline, by shape first and color second, so a card or a list row can point at its lane.
 // death: filled circle; revive: ring; bare: raidwide without mitigation, filled diamond; covered: hollow diamond;
-// buff: party buff bar; self: the player's own burst bar; phase: accent square; downtime: hatched square.
+// wipe: wipe attack, an ×; buff: party buff bar; self: the player's own burst bar; phase: accent square;
+// downtime: hatched square.
 defineProps<{
   kind:
     | "death"
     | "revive"
     | "bare"
     | "covered"
+    | "wipe"
     | "buff"
     | "self"
     | "phase"
@@ -50,6 +52,14 @@ defineProps<{
 }
 .covered {
   border: 2px solid var(--muted);
+}
+.wipe {
+  width: 10px;
+  height: 10px;
+  rotate: 45deg;
+  background:
+    linear-gradient(var(--text) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--text) 0 0) center / 2px 100% no-repeat;
 }
 .buff,
 .self {

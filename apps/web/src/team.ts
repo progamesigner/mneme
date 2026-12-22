@@ -1,6 +1,11 @@
 import type { BurstCheck } from "./burst";
 import type { GcdIdle } from "./gcd";
-import type { RaidwideReport, RaidwideTarget } from "./raidwides";
+import {
+  countedRaidwides,
+  type RaidwideReport,
+  type RaidwideTarget,
+  wipeTaken,
+} from "./raidwides";
 import type { DeathReport, FileWindow, SkillRow, WindowReport } from "./report";
 import { rangeStats } from "./timeline";
 
@@ -47,7 +52,7 @@ export function teamFindings(
   const death = window.deaths.findIndex((d) => !d.afterEnd);
   const first = window.deaths[death];
   if (first) out.push({ kind: "death", death: first, deathIndex: death });
-  const bare = window.raidwides.filter((r) => r.unmitigated);
+  const bare = countedRaidwides(window.raidwides).filter((r) => r.unmitigated);
   if (bare[0])
     out.push({
       kind: "raidwide",
@@ -132,13 +137,13 @@ export const hitMitigated = (
   target: Pick<RaidwideTarget, "mitigation">,
 ) => r.coverage.some((c) => c.kind === "d") || target.mitigation.length > 0;
 
-// Each member's raidwide figures, or undefined for every member when a raidwide lacks its targets.
+// Each member's raidwide figures past wipe attacks, or undefined for all when a raidwide lacks its targets.
 export function memberRaidwides(
   raidwides: readonly RaidwideReport[],
 ): ReadonlyMap<number, MemberRaidwides> | undefined {
   if (raidwides.some((r) => r.targets === undefined)) return undefined;
   const out = new Map<number, MemberRaidwides>();
-  for (const r of raidwides) {
+  for (const r of countedRaidwides(raidwides)) {
     for (const t of r.targets ?? []) {
       const was = out.get(t.player);
       const bigger = !was?.biggest || t.damage > was.biggest.damage;
@@ -200,11 +205,16 @@ export function memberScale(
       };
     }
     if (metric === "taken") {
-      const from = Math.min(row.taken, mine?.damage ?? 0);
+      // row.taken is the log's total; wipe attacks come off it here, from the raidwides' targets.
+      const taken = Math.max(
+        0,
+        row.taken - wipeTaken(window.raidwides, row.player),
+      );
+      const from = Math.min(taken, mine?.damage ?? 0);
       return {
         player: row.player,
-        value: row.taken,
-        parts: mine ? [from, row.taken - from] : [row.taken],
+        value: taken,
+        parts: mine ? [from, taken - from] : [taken],
         rdps: undefined,
         raidwides: mine,
       };
@@ -228,12 +238,13 @@ const none: MemberRaidwides = {
 };
 
 // The headline numbers of one pull, for its summary cards: team DPS, deaths before the end, and raidwides with no
-// mitigation out of all (their share is undefined without raidwides, so such pulls are not ranked by it).
+// mitigation out of all past wipe attacks (the share is undefined without any, so such pulls are not ranked by it).
 export function pullSummary(
   window: Pick<WindowReport, "dps" | "deaths" | "raidwides">,
 ) {
-  const bare = window.raidwides.filter((r) => r.unmitigated).length;
-  const all = window.raidwides.length;
+  const counted = countedRaidwides(window.raidwides);
+  const bare = counted.filter((r) => r.unmitigated).length;
+  const all = counted.length;
   return {
     dps: window.dps,
     deaths: window.deaths.filter((d) => !d.afterEnd).length,

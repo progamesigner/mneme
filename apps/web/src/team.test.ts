@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import type { RaidwideReport } from "./raidwides";
+import {
+  countedRaidwides,
+  type RaidwideReport,
+  wipeAttacks,
+  wipeTaken,
+} from "./raidwides";
 import {
   buildReport,
   type DeathReport,
@@ -172,20 +177,23 @@ test("DPS over the whole pull splits into own, others' buffs and buffs given, wi
   expect(given).toBeGreaterThan(0);
 });
 
-test("damage taken splits each member's total into raidwides and the rest, from the raidwides' targets", () => {
+test("damage taken splits each member's total past wipe attacks into raidwides and the rest, from the targets", () => {
+  expect(pulled.some((w) => wipeAttacks(w.raidwides).length > 0)).toBe(true);
   for (const w of pulled) {
     const rows = memberScale(w, "taken");
+    const counted = countedRaidwides(w.raidwides);
     for (const r of rows) {
       const row = w.rows.find((x) => x.player === r.player);
-      const mine = w.raidwides.flatMap((x) =>
+      const taken = (row?.taken ?? 0) - wipeTaken(w.raidwides, r.player);
+      const mine = counted.flatMap((x) =>
         (x.targets ?? []).filter((t) => t.player === r.player),
       );
-      expect(r.value).toBe(row?.taken);
-      expect(r.parts.reduce((a, b) => a + b, 0)).toBe(row?.taken);
+      expect(r.value).toBe(taken);
+      expect(r.parts.reduce((a, b) => a + b, 0)).toBe(taken);
       expect(r.raidwides?.hits).toBe(mine.length);
       expect(r.raidwides?.damage).toBe(mine.reduce((a, t) => a + t.damage, 0));
       expect(r.raidwides?.mitigated).toBe(
-        w.raidwides.filter((x) =>
+        counted.filter((x) =>
           (x.targets ?? []).some(
             (t) =>
               t.player === r.player &&
@@ -224,7 +232,7 @@ test("a raidwide under a debuff on the enemy counts as mitigated for everyone it
     ))
       for (const t of r.targets ?? []) {
         const mine = scale.find((m) => m.player === t.player)?.raidwides;
-        const hitBy = w.raidwides.filter((x) =>
+        const hitBy = countedRaidwides(w.raidwides).filter((x) =>
           x.targets?.some((y) => y.player === t.player),
         ).length;
         expect(mine?.hits).toBe(hitBy);
@@ -335,4 +343,79 @@ test("a key card points at the stretch its finding is about", () => {
   expect(
     findingSpan({ kind: "burst", player: 1, missed: 1 }, undefined),
   ).toBeUndefined();
+});
+
+const hitOn = (
+  offsetMs: number,
+  damage: Record<number, number>,
+  extra: Partial<RaidwideReport> = {},
+): RaidwideReport => ({
+  offsetMs,
+  actionId: offsetMs,
+  action: `Hit ${offsetMs}`,
+  hit: Object.keys(damage).length,
+  damage: Object.values(damage).reduce((a, b) => a + b, 0),
+  lowest: undefined,
+  coverage: [],
+  unmitigated: true,
+  targets: Object.entries(damage).map(([p, d]) => ({
+    player: Number(p),
+    damage: d,
+    left: undefined,
+    mitigation: [],
+  })),
+  ...extra,
+});
+
+test("wipe attacks stay out of the unmitigated count, the findings and each member's damage taken", () => {
+  const plain = hitOn(1000, { 1: 100, 2: 200 });
+  const wipe = hitOn(9000, { 1: 900000, 2: 800000 }, { wipe: true });
+  const window = {
+    dps: 1,
+    deaths: [],
+    raidwides: [plain, wipe],
+    rows: [
+      {
+        player: 1,
+        taken: 1000100,
+        dps: 0,
+        external: 0,
+        given: 0,
+        damage: 0,
+        healing: 0,
+        overheal: 0,
+      },
+      {
+        player: 2,
+        taken: 800300,
+        dps: 0,
+        external: 0,
+        given: 0,
+        damage: 0,
+        healing: 0,
+        overheal: 0,
+      },
+    ],
+    series: undefined,
+    durationMs: 10000,
+  } as never;
+  expect(pullSummary(window)).toMatchObject({ bare: 1, raidwides: 1 });
+  expect(teamFindings(window, [])).toEqual([
+    { kind: "raidwide", count: 1, offsetMs: 1000 },
+  ]);
+  const taken = memberScale(window, "taken");
+  expect(taken.map((m) => [m.player, m.value, m.parts])).toEqual([
+    [1, 100100, [100, 100000]],
+    [2, 300, [200, 100]],
+  ]);
+  expect(taken[0]?.raidwides).toMatchObject({
+    hits: 1,
+    damage: 100,
+    biggest: { damage: 100 },
+  });
+  expect(wipeAttacks([plain, wipe])).toEqual([wipe]);
+  // A report from before wipe attacks has no such field and reads as it did.
+  expect(pullSummary({ dps: 1, deaths: [], raidwides: [plain] })).toMatchObject(
+    { bare: 1, raidwides: 1 },
+  );
 });

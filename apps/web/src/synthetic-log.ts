@@ -1,7 +1,7 @@
 // A made-up ACT log for tests and the home page's sample report: no real player's data. Two pulls of one boss at
 // level 100 (a wipe, then a clear with one member swapped), then a level-synced pull in another zone. Each pull has
 // party buffs, pets, heals, HoT and DoT ticks, an enemy cast and raidwide, an add that dies, untargetable time, a cast
-// cancel, deaths and a Raise.
+// cancel, deaths and a Raise; the wipe ends with a wipe attack.
 
 type Member = Readonly<{ id: string; job: number; name: string }>;
 
@@ -104,10 +104,22 @@ function action(
   tail[21] = String(o.index ?? 0);
   tail[22] = String(o.count ?? 1);
   tail[23] = o.owner ?? "00";
+  // Past 0xFFFF, ACT sets 0x4000 and splits the amount over the bytes (amountOf in source-act).
+  const amount = (n: number) =>
+    n > 0xffff
+      ? (
+          ((n >> 8) & 0xff) * 0x1000000 +
+          (n & 0xff) * 0x10000 +
+          0x4000 +
+          (n >> 16)
+        )
+          .toString(16)
+          .padStart(8, "0")
+      : `${n.toString(16)}0000`;
   const pair = o.heal
-    ? ["4", `${o.heal.toString(16)}0000`]
+    ? ["4", amount(o.heal)]
     : o.damage
-      ? ["3", `${o.damage.toString(16)}0000`]
+      ? ["3", amount(o.damage)]
       : ["0", "0"];
   // A landed combo step has effect type 1B with bit 100.
   const combo = o.combo ? ["11B", "0"] : ["0", "0"];
@@ -361,6 +373,20 @@ function pull({ start, members, from, to, outcome, level }: Pull): string[] {
   add(t(42), `34|${at(t(42))}|${BOSS}|Boss|${BOSS}|Boss|00|c`);
   add(t(47), `34|${at(t(47))}|${BOSS}|Boss|${BOSS}|Boss|01|c`);
   if (outcome === "wipe") {
+    // A wipe attack: one hit on every member for six times their max HP.
+    sequence++;
+    for (const [i, m] of members.entries())
+      add(
+        t(LENGTH - 1),
+        action(t(LENGTH - 1), BOSS, [0x7a3, "Doom"], m.id, {
+          damage: 6 * MEMBER_HP,
+          hp: MEMBER_HP,
+          maxHp: MEMBER_HP,
+          seq: sequence,
+          index: i,
+          count: members.length,
+        }),
+      );
     for (const m of members)
       add(t(LENGTH - 0.5), death(t(LENGTH - 0.5), m.id, BOSS));
     add(t(LENGTH), director(t(LENGTH), "40000005"));

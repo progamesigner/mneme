@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
+import { wipeAttackAt } from "../raidwides";
 import type { RecapReport } from "../report";
 import { mitigationNames } from "../statuses";
 import { hpSteps, killingBlow, statusesAt } from "../timeline";
@@ -54,6 +55,21 @@ const statuses = computed(() => {
   return statusesAt(row, at, mitigationNames(window.value.rows));
 });
 const covered = computed(() => statuses.value.some((s) => s.mitigation));
+// A wipe attack kills through any mitigation, so the sheet says so instead of asking for mitigation.
+const wipe = computed(() => {
+  const d = death.value;
+  const b = blow.value;
+  return (
+    d !== undefined &&
+    b !== undefined &&
+    wipeAttackAt(
+      window.value.raidwides,
+      d.player,
+      d.offsetMs + b.offsetMs,
+      b.actionId,
+    ) !== undefined
+  );
+});
 // The logged HP is from before the line's effects, so damage at or above it can be the killing blow.
 const lethal = (e: RecapReport) =>
   e.hp !== undefined && e.damage >= e.hp && e.damage > 0;
@@ -178,7 +194,8 @@ const toTimeline = () => {
         <p class="blow-sub">
           <span class="visually-hidden">{{ t("deaths.lastBlow") }}</span>{{
             blowLine
-          }}<span v-if="!covered" class="tag">{{
+          }}<span v-if="wipe" class="tag wipe">{{ t("raidwide.wipe") }}</span
+          ><span v-else-if="!covered" class="tag">{{
             t("deaths.noMitigation")
           }}</span>
         </p>
@@ -273,7 +290,7 @@ const toTimeline = () => {
       </div>
       <div class="next">
         <span class="kicker">{{ t("deaths.tryNext") }}</span>
-        <p>{{ t("deaths.next") }}</p>
+        <p>{{ t(wipe ? "deaths.nextWipe" : "deaths.next") }}</p>
       </div>
       <p class="actions">
         <button
@@ -374,6 +391,10 @@ p {
   border: 1px solid var(--bad);
   border-radius: 999px;
   color: var(--bad);
+}
+.blow-sub .tag.wipe {
+  border-color: var(--line);
+  color: var(--text);
 }
 .kicker {
   color: var(--bad);

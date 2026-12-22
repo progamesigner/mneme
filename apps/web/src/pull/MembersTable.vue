@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
+import { wipeAttacks } from "../raidwides";
 import {
   GCD_UPTIME_WARN,
   type MemberCheck,
@@ -35,6 +36,14 @@ const { jobOf, perSecond, abbreviationOf } = usePullText();
 const scale = computed(() =>
   memberScale(window.value, props.metric, props.range),
 );
+// Damage taken leaves wipe attacks out; the note under the table names them.
+const wipes = computed(() => [
+  ...new Set(
+    wipeAttacks(window.value.raidwides).map((r) =>
+      skillName(r.actionId, r.action),
+    ),
+  ),
+]);
 // The bars share one scale: the longest bar, which for DPS includes the damage given to others.
 const max = computed(() =>
   Math.max(0, ...scale.value.map((s) => s.parts.reduce((a, b) => a + b, 0))),
@@ -324,6 +333,9 @@ const rowClick = (player: number, event: MouseEvent) => {
           dps: number(perSecond(window.givenOutside)),
         })
       }}
+    </p>
+    <p v-if="wipes.length && metric === 'taken'" class="note foot">
+      {{ t("members.wipeNote", { names: wipes.join(t("listSep")) }) }}
     </p>
   </div>
 </template>

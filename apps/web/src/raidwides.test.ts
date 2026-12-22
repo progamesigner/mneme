@@ -174,3 +174,84 @@ test("a report's raidwides list each member hit by their member number", () => {
   }
   expect(seen).toBeGreaterThan(0);
 });
+
+// One hit on the four members with the given damage to each, all at 100,000 max HP unless set.
+const hitWith = (hits: readonly (readonly [number, number | undefined])[]) =>
+  raidwidesOf(
+    {
+      windowId: 1,
+      startMs: 0,
+      endMs: 9000,
+      statuses: [],
+      hits: [
+        {
+          timeMs: 10,
+          lineNumber: 2,
+          sourceId: "40000001",
+          actionId: 1,
+          actionName: "Raid",
+          targets: hits.map(([damage, maxHp], i) => ({
+            ...target(`1000000${i + 1}`, damage, []),
+            maxHp,
+          })),
+          enemy: [],
+        },
+      ],
+    },
+    0,
+    members,
+  )[0];
+
+test("a wipe attack is a raidwide that dealt over half the members with max HP at least five times it", () => {
+  expect(
+    hitWith([
+      [500000, 100000],
+      [500000, 100000],
+      [500000, 100000],
+      [500000, 100000],
+    ])?.wipe,
+  ).toBe(true);
+  expect(
+    hitWith([
+      [499999, 100000],
+      [499999, 100000],
+      [499999, 100000],
+      [499999, 100000],
+    ])?.wipe,
+  ).toBeUndefined();
+  // One immune member takes nothing; the rest still make a majority.
+  expect(
+    hitWith([
+      [0, 100000],
+      [600000, 100000],
+      [600000, 100000],
+      [600000, 100000],
+    ])?.wipe,
+  ).toBe(true);
+  // Exactly half is not over half.
+  expect(
+    hitWith([
+      [0, 100000],
+      [0, 100000],
+      [600000, 100000],
+      [600000, 100000],
+    ])?.wipe,
+  ).toBeUndefined();
+  // Members with no max HP logged are left out of the count, and with none logged nothing is a wipe attack.
+  expect(
+    hitWith([
+      [0, undefined],
+      [0, 0],
+      [600000, 100000],
+      [600000, 100000],
+    ])?.wipe,
+  ).toBe(true);
+  expect(
+    hitWith([
+      [600000, undefined],
+      [600000, undefined],
+      [600000, undefined],
+      [600000, 0],
+    ])?.wipe,
+  ).toBeUndefined();
+});
