@@ -6,6 +6,7 @@ import { type FetchedShare, ShareApiError } from "./share-api";
 import {
   createShare,
   openShare,
+  preparedShares,
   prepareShare,
   shareEntry,
   shareLink,
@@ -312,6 +313,22 @@ test("a share prepared to show its size is the one sent, with its key in the lin
   expect(made.ok && made.share.key).toBe(prepared.key);
   expect(api.uploads[0]?.[0]).toBe(prepared.blob);
   expect(prepared.blob.length).toBeGreaterThan(0);
+});
+
+test("a measured share is kept until it is sent; the next link gets its own key and data", async () => {
+  const cache = preparedShares();
+  const make = () => prepareShare(options);
+  const first = await cache.get("pull|false", report, make);
+  expect(await cache.get("pull|false", report, make)).toBe(first);
+  // Another report under the same choice (another log read as file-0) is encrypted again.
+  const other = buildReport([new TextEncoder().encode(syntheticLog())]);
+  expect(await cache.get("pull|false", other, make)).not.toBe(first);
+  const sent = await cache.get("pull|false", report, make);
+  cache.sent(sent);
+  const again = await cache.get("pull|false", report, make);
+  expect(again).not.toBe(sent);
+  expect(again.key).not.toBe(sent.key);
+  expect(again.blob).not.toEqual(sent.blob);
 });
 
 test("a refused upload gives its reason and no link", async () => {

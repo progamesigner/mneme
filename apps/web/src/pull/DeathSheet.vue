@@ -194,7 +194,12 @@ const toTimeline = () => {
                 <th scope="col" class="num">{{ t("deaths.offset") }}</th>
                 <th scope="col">{{ t("deaths.skill") }}</th>
                 <th scope="col" class="num">{{ t("deaths.value") }}</th>
-                <th scope="col">{{ t("deaths.hp") }}</th>
+                <th scope="col">
+                  <span class="long">{{ t("deaths.hp") }}</span
+                  ><span class="short" aria-hidden="true">{{
+                    t("deaths.hpShort")
+                  }}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -416,12 +421,27 @@ figcaption {
   width: 72px;
 }
 .recap th:nth-child(4) {
-  width: 92px;
+  width: 132px;
+}
+.short {
+  display: none;
 }
 /* On a phone the HP before is its number alone, which leaves the skill room for its name. */
 @media (width < 720px) {
   .recap th:nth-child(4) {
     width: 52px;
+  }
+  /* Still read aloud: the short heading is hidden from screen readers instead. */
+  .recap .long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .recap .short {
+    display: inline;
   }
   .recap :deep(.track) {
     display: none;

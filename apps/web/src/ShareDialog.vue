@@ -10,6 +10,7 @@ import { useFormat } from "./format";
 import type { MyShare } from "./my-shares";
 import type { SharingProblem } from "./share-flow";
 import type { PreviewMember } from "./share-preview";
+import { shareSize } from "./share-size";
 import JobIcon from "./ui/JobIcon.vue";
 import LinkActions from "./ui/LinkActions.vue";
 import SegmentedControl from "./ui/SegmentedControl.vue";
@@ -77,15 +78,9 @@ const dayKey = computed({
     retention.value = Number(v) as RetentionDays;
   },
 });
-// The size waits for the choices to settle; a later answer for other choices is dropped.
-const size = ref<number>();
-let asked = 0;
-watch([choice, names, () => state.value === "form"], async ([c, n, form]) => {
-  if (!form || !c || !props.measure) return;
-  const ask = ++asked;
-  size.value = undefined;
-  const bytes = await props.measure(c, n);
-  if (ask === asked) size.value = bytes;
+const { size, update: measureSize } = shareSize(() => props.measure);
+watch([choice, names], ([c, n]) => {
+  if (state.value === "form") void measureSize(c, n);
 });
 const sizeText = computed(() => {
   const b = size.value;
@@ -104,6 +99,7 @@ function open(first?: string) {
   state.value = "form";
   problem.value = undefined;
   made.value = undefined;
+  void measureSize(choice.value, names.value);
   dialog.value?.showModal();
 }
 defineExpose({ open });
@@ -129,6 +125,7 @@ function again() {
   state.value = "form";
   made.value = undefined;
   problem.value = undefined;
+  void measureSize(choice.value, names.value);
 }
 async function deleteMade() {
   if (!made.value || state.value !== "done") return;

@@ -127,6 +127,29 @@ export const prepareShare = (
     ),
   );
 
+// The share the dialog last measured, kept to send as it is; once sent it is dropped, so every link gets its own key.
+// key names the choices that made it (the scope and names); report is the report it came from.
+export function preparedShares() {
+  let last:
+    | { key: string; report: Report; share: Promise<PreparedShare> }
+    | undefined;
+  return {
+    get(
+      key: string,
+      report: Report,
+      make: () => Promise<PreparedShare>,
+    ): Promise<PreparedShare> {
+      if (last?.key === key && last.report === report) return last.share;
+      const share = make();
+      last = { key, report, share };
+      return share;
+    },
+    sent(share: PreparedShare | undefined) {
+      if (share) last = undefined;
+    },
+  };
+}
+
 // prepared: the same options already encrypted by prepareShare, sent as they are.
 export async function createShare(
   options: ShareOptions,

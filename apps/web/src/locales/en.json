@@ -249,7 +249,7 @@
     "average": "Per cast",
     "burstAll": "All aligned",
     "burstMissed": "{n} missed",
-    "deathRecap": "See what led up to it",
+    "deathRecap": "How it happened",
     "details": "Details",
     "dpsParts": "DPS breakdown",
     "dpsTipLabel": "DPS, rDPS, nDPS and aDPS",
@@ -368,7 +368,8 @@
     "tryNext": "Next time",
     "review": "View {from}–{to} on the timeline",
     "seconds": "{s} s",
-    "fullHp": "Full HP"
+    "fullHp": "Full HP",
+    "hpShort": "HP"
   },
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",

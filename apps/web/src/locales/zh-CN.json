@@ -75,7 +75,7 @@
   },
   "revive": {
     "after": "{s} 秒后复活",
-    "afterBy": "{s} 秒后由{raiser} 复活"
+    "afterBy": "{s} 秒后由 {raiser} 复活"
   },
   "gauge": {
     "oath": "忠义量谱",
@@ -249,7 +249,7 @@
     "average": "每次平均",
     "burstAll": "全部对上",
     "burstMissed": "没对上 {n} 次",
-    "deathRecap": "看死前经过",
+    "deathRecap": "看经过",
     "details": "细节",
     "dpsParts": "DPS 组成",
     "dpsTipLabel": "DPS、rDPS、nDPS、aDPS 的区别",
@@ -368,7 +368,8 @@
     "tryNext": "下次可试",
     "review": "在时间轴上看 {from}–{to}",
     "seconds": "{s} 秒",
-    "fullHp": "满血"
+    "fullHp": "满血",
+    "hpShort": "之前 HP"
   },
   "noSkillData": "这场没有任何玩家造成伤害的记录（日志中没有玩家的伤害行 21／22，例如过场或没有出手的时段）。",
   "invalid": "这场缺少有效的开始或结束时间，无法计算 DPS。",
@@ -1621,7 +1622,7 @@
     "deleted": "已删除。这个链接再也打不开了。",
     "blockedReading": "「{file}」还在读取，读完之后才能分享。",
     "blockedIncomplete": "「{file}」没有读到最后（已停止或读取失败），报表不完整，所以不能分享。",
-    "namesHint": "不勾的话，名字会换成玩家编号。只影响分享出去的页面。",
+    "namesHint": "关掉时，名字会换成玩家编号。只影响分享出去的页面。",
     "preview": "分享出去的页面会这样显示成员",
     "sendTo": "发送到 {host}",
     "sizeKb": "约 {n} KB",

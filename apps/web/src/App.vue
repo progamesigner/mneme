@@ -37,7 +37,6 @@ import {
   type FileWindow,
   groupFiles,
   numberReport,
-  type Report,
 } from "./report";
 import type { SliceScope } from "./report-slice";
 import { isRef, parseRoute, type Route, routePath, SAMPLE_REF } from "./route";
@@ -65,7 +64,7 @@ import {
   createShare,
   firstPullOf,
   openShare,
-  type PreparedShare,
+  preparedShares,
   prepareShare,
   type SharePlace,
   shareEntry,
@@ -373,36 +372,23 @@ const shareChoices = computed(() => {
   return out;
 });
 // The share as it would be sent, encrypted once for its size and kept to send as it is.
-let prepared:
-  | {
-      id: string;
-      names: boolean;
-      report: Report;
-      share: Promise<PreparedShare>;
-    }
-  | undefined;
+const prepared = preparedShares();
 function prepare(choice: Choice, names: boolean) {
   const report = entries.value[choice.file]?.report;
   if (!report) return Promise.reject(Error("no report"));
-  if (
-    prepared?.id === choice.id &&
-    prepared.names === names &&
-    prepared.report === report
-  )
-    return prepared.share;
-  const share = afterPaint().then(() =>
-    prepareShare({
-      report,
-      scope: choice.scope,
-      names,
-      analysisVersion: entries.value[choice.file]?.stale ?? ANALYSIS_VERSION,
-      ...(choice.pullNumber === undefined
-        ? {}
-        : { pullNumber: choice.pullNumber }),
-    }),
+  return prepared.get(`${choice.id}|${names}`, report, () =>
+    afterPaint().then(() =>
+      prepareShare({
+        report,
+        scope: choice.scope,
+        names,
+        analysisVersion: entries.value[choice.file]?.stale ?? ANALYSIS_VERSION,
+        ...(choice.pullNumber === undefined
+          ? {}
+          : { pullNumber: choice.pullNumber }),
+      }),
+    ),
   );
-  prepared = { id: choice.id, names, report, share };
-  return share;
 }
 const measureShare = async (id: string, names: boolean) => {
   const choice = shareChoices.value.find((c) => c.id === id);
@@ -434,6 +420,7 @@ async function makeShare(
   const entry = choice && entries.value[choice.file];
   if (!choice || !entry?.report || !myShares)
     return { ok: false, problem: "failed" };
+  const ready = await prepare(choice, names).catch(() => undefined);
   const made = await createShare(
     {
       report: entry.report,
@@ -447,12 +434,10 @@ async function makeShare(
       label: choice.label,
       origin: location.origin,
     },
-    {
-      paint: afterPaint,
-      prepared: await prepare(choice, names).catch(() => undefined),
-    },
+    { paint: afterPaint, prepared: ready },
   );
   if (!made.ok) return made;
+  prepared.sent(ready);
   return { ...made, kept: await myShares.add(made.share) };
 }
 const removeShare = (id: string) =>

@@ -75,7 +75,7 @@
   },
   "revive": {
     "after": "{s} 秒後復活",
-    "afterBy": "{s} 秒後由{raiser} 復活"
+    "afterBy": "{s} 秒後由 {raiser} 復活"
   },
   "gauge": {
     "oath": "忠義量譜",
@@ -249,7 +249,7 @@
     "average": "每次平均",
     "burstAll": "全部對上",
     "burstMissed": "沒對上 {n} 次",
-    "deathRecap": "看死前經過",
+    "deathRecap": "看經過",
     "details": "細節",
     "dpsParts": "DPS 組成",
     "dpsTipLabel": "DPS、rDPS、nDPS、aDPS 的差別",
@@ -368,7 +368,8 @@
     "tryNext": "下次可試",
     "review": "在時間軸上看 {from}–{to}",
     "seconds": "{s} 秒",
-    "fullHp": "滿血"
+    "fullHp": "滿血",
+    "hpShort": "之前 HP"
   },
   "noSkillData": "這場沒有任何玩家造成傷害的紀錄（紀錄裡沒有玩家的傷害行 21／22，例如過場或沒有出手的時段）。",
   "invalid": "這場缺少有效的開始或結束時間，無法計算 DPS。",
@@ -1621,7 +1622,7 @@
     "deleted": "已刪除。這個連結再也打不開了。",
     "blockedReading": "「{file}」還在讀取，讀完之後才能分享。",
     "blockedIncomplete": "「{file}」沒有讀到最後（已停止或讀取失敗），報表不完整，所以不能分享。",
-    "namesHint": "不勾的話，名字會換成玩家編號。只影響分享出去的頁面。",
+    "namesHint": "關掉時，名字會換成玩家編號。只影響分享出去的頁面。",
     "preview": "分享出去的頁面會這樣顯示成員",
     "sendTo": "送到 {host}",
     "sizeKb": "約 {n} KB",
