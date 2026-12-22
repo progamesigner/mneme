@@ -4,6 +4,8 @@ defineProps<{
   label: string;
   disabled?: boolean;
   title?: string | undefined;
+  // The words are shown next to it elsewhere; they stay for screen readers.
+  labelHidden?: boolean;
 }>();
 const on = defineModel<boolean>({ required: true });
 </script>
@@ -18,7 +20,7 @@ const on = defineModel<boolean>({ required: true });
       :aria-checked="on"
       :disabled="disabled"
     >
-    {{ label }}
+    <span :class="{ 'visually-hidden': labelHidden }">{{ label }}</span>
   </label>
 </template>
 

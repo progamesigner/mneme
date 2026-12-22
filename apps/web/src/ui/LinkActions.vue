@@ -30,6 +30,7 @@ defineExpose({ run });
 
 <template>
   <span class="actions">
+    <CopyButton ref="copier" :text="link" :regular="regular" />
     <button
       v-if="sheet"
       type="button"
@@ -39,7 +40,6 @@ defineExpose({ run });
     >
       {{ t("share.button") }}
     </button>
-    <CopyButton ref="copier" :text="link" :regular="regular" />
     <span class="result" role="status">{{
       refused ? t("share.sheetRefused") : ""
     }}</span>

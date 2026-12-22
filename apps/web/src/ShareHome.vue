@@ -42,7 +42,7 @@ const reload = () => location.reload();
       </button>
       <a class="btn" href="/">{{ t("viewer.tryOwn") }}</a>
     </StatusCard>
-    <StatusCard v-else :title="t('viewer.loading')" />
+    <StatusCard v-else tone="quiet" :title="t('viewer.loading')" />
   </div>
 </template>
 

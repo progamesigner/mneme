@@ -149,6 +149,11 @@ const onCancel = (event: Event) => {
     @cancel="onCancel"
   >
     <header class="head">
+      <svg class="cloud" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5" />
+        <path d="M12 12v8" />
+        <path d="m9 15 3-3 3 3" />
+      </svg>
       <h1 id="share-title">{{ t("share.title") }}</h1>
       <button
         type="button"
@@ -178,6 +183,7 @@ const onCancel = (event: Event) => {
           <label v-for="c in choices" :key="c.id" class="scope">
             <input
               v-model="choice"
+              class="visually-hidden"
               type="radio"
               name="share-scope"
               :value="c.id"
@@ -193,12 +199,18 @@ const onCancel = (event: Event) => {
           </label>
         </fieldset>
         <div class="names">
-          <ToggleSwitch
-            v-model="names"
-            :label="t('share.names')"
-            :disabled="state === 'preparing'"
-          />
-          <p class="hint">{{ t("share.namesHint") }}</p>
+          <div class="names-head">
+            <p>
+              <b id="share-names">{{ t("share.names") }}</b>
+              <span class="hint">{{ t("share.namesHint") }}</span>
+            </p>
+            <ToggleSwitch
+              v-model="names"
+              :label="t('share.names')"
+              label-hidden
+              :disabled="state === 'preparing'"
+            />
+          </div>
           <ul
             v-if="members.length"
             class="preview"
@@ -223,6 +235,10 @@ const onCancel = (event: Event) => {
           />
         </div>
         <div class="where">
+          <svg class="lock" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
           <p>
             <b>{{ t("share.sendTo", { host }) }}</b>{{ t("members.dpsSep") }}{{
               sizeText
@@ -324,14 +340,18 @@ const onCancel = (event: Event) => {
 </template>
 
 <style scoped>
+p {
+  margin: 0;
+}
+/* As the board: a white panel; the title and the buttons are set off by rules across it. */
 .share {
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 24px));
+  width: min(520px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
-  padding: 20px;
+  padding: 0;
   border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: var(--bg);
+  border-radius: 16px;
+  background: var(--panel);
   color: var(--text);
 }
 .share:modal {
@@ -345,18 +365,32 @@ const onCancel = (event: Event) => {
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: var(--bw) solid var(--hair);
+}
+.cloud,
+.lock {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 h1 {
+  flex: 1;
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 700;
 }
 .form,
 .done {
   display: grid;
-  gap: 16px;
+  gap: 20px;
+  padding: 20px 20px 0;
 }
 fieldset {
   margin: 0;
@@ -382,7 +416,7 @@ legend,
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  border: var(--bw) solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--r);
   background: var(--panel);
   cursor: pointer;
@@ -391,8 +425,9 @@ legend,
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--panel));
 }
-.scope input {
-  margin-top: 3px;
+.scope:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .scope small {
   display: block;
@@ -402,6 +437,16 @@ legend,
 .names {
   display: grid;
   gap: 8px;
+}
+.names-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.names-head > p {
+  display: grid;
+  flex: 1;
+  gap: 2px;
 }
 .preview {
   display: flex;
@@ -427,22 +472,29 @@ legend,
 }
 .where {
   display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: var(--r);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 14px 18px;
+  border: var(--bw) solid color-mix(in srgb, var(--accent) 25%, var(--panel));
+  border-radius: 10px;
   background: var(--soft);
   font-size: 14px;
 }
-.hint,
-.status:empty {
+.where .lock {
+  grid-row: 1 / 3;
+  width: 20px;
+  margin-top: 2px;
+}
+.hint {
   margin: 0;
+}
+/* An empty live region stays in the page for screen readers but takes no room. */
+.status:empty {
+  position: absolute;
 }
 .hint {
   color: var(--muted);
   font-size: 13px;
-}
-p {
-  margin: 0;
 }
 .made {
   font-weight: 600;
@@ -466,6 +518,9 @@ p {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 16px 20px;
+  border-top: var(--bw) solid var(--hair);
 }
 </style>

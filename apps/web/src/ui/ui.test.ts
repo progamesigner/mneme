@@ -372,7 +372,10 @@ test("a status card has a heading, its words and its actions", async () => {
     },
     "action",
   );
-  expect(s).toContain("<h2>This report is not here</h2>");
+  // The tone's mark sits in the heading but is hidden, so the heading reads as the title alone.
+  expect(s).toMatch(
+    /<h2><span class="mark" aria-hidden="true">!<\/span>This report is not here<\/h2>/,
+  );
   expect(text(s)).toContain("It was saved in another browser. action");
   expect(s).toContain("status hold");
 });

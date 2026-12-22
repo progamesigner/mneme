@@ -8,7 +8,6 @@ import { hpSteps, killingBlow, statusesAt } from "../timeline";
 import InfoTip from "../ui/InfoTip.vue";
 import JobIcon from "../ui/JobIcon.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
-import SectionTitle from "../ui/SectionTitle.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
 import SideSheet from "../ui/SideSheet.vue";
 import { usePull, usePullText } from "./context";
@@ -57,10 +56,7 @@ const lethal = (e: RecapReport) =>
 const blowLine = computed(() => {
   const b = blow.value;
   if (!b) return "";
-  return [
-    t("deaths.blowFrom", { source: sourceText(b.source), hp: hpText(b) }),
-    covered.value ? "" : t("deaths.bareBlow"),
-  ]
+  return [t("deaths.blowFrom", { source: sourceText(b.source), hp: hpText(b) })]
     .filter(Boolean)
     .join("・");
 });
@@ -79,15 +75,12 @@ const toTimeline = () => {
     edge="auto"
     @close="emit('close')"
   >
-    <template v-if="death && index !== undefined">
+    <template v-if="death && index !== undefined" #head>
       <header class="head">
         <h2 id="death-title">{{ t("deaths.recap") }}</h2>
         <InfoTip :label="t('deaths.recapTip')">{{
           t("deaths.recapNote")
         }}</InfoTip>
-        <span class="count">{{
-          t("deaths.position", { i: index + 1, n: window.deaths.length })
-        }}</span>
         <span class="grow"></span>
         <button
           type="button"
@@ -98,6 +91,9 @@ const toTimeline = () => {
         >
           ‹
         </button>
+        <span class="count">{{
+          t("deaths.position", { i: index + 1, n: window.deaths.length })
+        }}</span>
         <button
           type="button"
           class="btn icon"
@@ -116,46 +112,28 @@ const toTimeline = () => {
           ✕
         </button>
       </header>
+    </template>
+    <template v-if="death && index !== undefined">
       <div class="who">
-        <JobIcon :abbreviation="abbreviationOf(death.player)" :size="40" />
+        <JobIcon :abbreviation="abbreviationOf(death.player)" :size="48" />
         <div>
           <p class="name">
             {{
               t("deaths.who", {
                 player: label(death.player),
+                job: jobOf(death.player),
                 at: elapsed(death.offsetMs),
               })
             }}
           </p>
           <p class="sub">
-            {{ jobOf(death.player) }}・{{
-              reviveOf(index) ?? t("deaths.noRevive")
+            {{ reviveOf(index) ?? t("deaths.noRevive")
             }}<template v-if="death.afterEnd"
               >・{{ t("deaths.afterEnd") }}</template
             >
           </p>
         </div>
       </div>
-      <div v-if="blow" class="blow">
-        <span class="kicker">{{ t("deaths.lastBlow") }}</span>
-        <strong>{{ recapName(blow) }} {{ number(blow.damage) }}</strong>
-        <span class="sub">{{ blowLine }}</span>
-      </div>
-      <ul
-        v-if="statuses.length || blow"
-        class="chips"
-        :aria-label="t('deaths.statuses')"
-      >
-        <li
-          v-for="s in statuses"
-          :key="s.effectId"
-          :class="{ guard: s.mitigation }"
-        >
-          {{ s.name || t("noName") }}
-        </li>
-        <li v-if="!covered" class="none">{{ t("deaths.noMitigation") }}</li>
-      </ul>
-      <SectionTitle id="death-window" :title="t('deaths.window')" />
       <p v-if="death.recap.length === 0" class="note">
         {{ t("deaths.noRecap") }}
       </p>
@@ -187,6 +165,21 @@ const toTimeline = () => {
             <span>{{ t("deaths.chartEnd") }}</span>
           </figcaption>
         </figure>
+      </template>
+      <div v-if="blow" class="blow">
+        <p class="blow-head">
+          <strong>{{ recapName(blow) }}</strong>
+          <b class="hit">−{{ number(blow.damage) }}</b>
+        </p>
+        <p class="blow-sub">
+          <span class="visually-hidden">{{ t("deaths.lastBlow") }}</span>{{
+            blowLine
+          }}<span v-if="!covered" class="tag">{{
+            t("deaths.noMitigation")
+          }}</span>
+        </p>
+      </div>
+      <template v-if="death.recap.length">
         <ScrollRegion :label="t('deaths.window')">
           <table class="data recap">
             <thead>
@@ -251,22 +244,31 @@ const toTimeline = () => {
           </table>
         </ScrollRegion>
       </template>
+      <div v-if="statuses.length || (!blow && !covered)" class="on-them">
+        <span class="label" id="death-statuses">{{
+          t("deaths.statuses")
+        }}</span>
+        <ul class="chips" aria-labelledby="death-statuses">
+          <li
+            v-for="s in statuses"
+            :key="s.effectId"
+            :class="{ guard: s.mitigation }"
+          >
+            {{ s.name || t("noName") }}
+          </li>
+          <li v-if="!blow && !covered" class="none">
+            {{ t("deaths.noMitigation") }}
+          </li>
+        </ul>
+      </div>
       <div class="next">
         <span class="kicker">{{ t("deaths.tryNext") }}</span>
         <p>{{ t("deaths.next") }}</p>
       </div>
       <p class="actions">
-        <button type="button" class="btn outline" @click="toTimeline">
-          {{
-            t("deaths.review", {
-              from: elapsed(Math.max(0, death.offsetMs - RECAP_MS)),
-              to: elapsed(death.offsetMs + 2000),
-            })
-          }}
-        </button>
         <button
           type="button"
-          class="btn"
+          class="btn outline"
           @click="
             emit('close');
             openPerson(death.player);
@@ -276,6 +278,17 @@ const toTimeline = () => {
         </button>
       </p>
     </template>
+    <template v-if="death && index !== undefined" #foot>
+      <button type="button" class="btn primary review" @click="toTimeline">
+        <span aria-hidden="true">⌖</span>
+        {{
+          t("deaths.review", {
+            from: elapsed(Math.max(0, death.offsetMs - RECAP_MS)),
+            to: elapsed(death.offsetMs + 2000),
+          })
+        }}
+      </button>
+    </template>
   </SideSheet>
 </template>
 
@@ -283,14 +296,13 @@ const toTimeline = () => {
 .head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 h2 {
   font-size: 18px;
   font-weight: 700;
 }
 .count {
-  margin-inline-start: 6px;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -307,27 +319,68 @@ p {
   gap: 12px;
 }
 .name {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
 }
 .sub {
   color: var(--muted);
   font-size: 13px;
 }
+/* The killing blow: its name with the damage at the far end, what was known about it underneath. */
 .blow {
   display: grid;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: 8px;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 10px;
   background: var(--badsoft);
+}
+.blow-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.blow-head strong {
+  flex: 1;
+  font-size: 17px;
+}
+.hit {
+  color: var(--bad);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.blow-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.blow-sub .tag {
+  padding: 0 8px;
+  border: 1px solid var(--bad);
+  border-radius: 999px;
+  color: var(--bad);
 }
 .kicker {
   color: var(--bad);
   font-size: 12px;
   font-weight: 600;
 }
-.blow strong {
-  font-size: 16px;
+.on-them {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.on-them .label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.review {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
 }
 .chips {
   display: flex;

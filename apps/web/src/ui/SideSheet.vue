@@ -9,6 +9,11 @@ const props = defineProps<{
   edge?: "end" | "bottom" | "auto";
 }>();
 const emit = defineEmits<{ close: [] }>();
+const slots = defineSlots<{
+  default?: () => unknown;
+  head?: () => unknown;
+  foot?: () => unknown;
+}>();
 const dialog = ref<HTMLDialogElement>();
 const sync = () => {
   const d = dialog.value;
@@ -39,7 +44,9 @@ const outside = (event: MouseEvent) => {
     @close="emit('close')"
     @click="outside"
   >
+    <div v-if="slots.head" class="top"><slot name="head" /></div>
     <div class="body"><slot /></div>
+    <div v-if="slots.foot" class="foot"><slot name="foot" /></div>
   </dialog>
 </template>
 
@@ -47,7 +54,7 @@ const outside = (event: MouseEvent) => {
 .sheet {
   box-sizing: border-box;
   /* 100% of the viewport leaves out a classic scrollbar; 100vw would push the sheet under it. */
-  width: min(560px, 100%);
+  width: min(520px, 100%);
   max-width: 100%;
   height: 100dvh;
   max-height: 100dvh;
@@ -56,14 +63,16 @@ const outside = (event: MouseEvent) => {
   padding: 0;
   border: 0;
   border-inline-start: var(--bw) solid var(--line);
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* top: auto lets the dialog's height follow its content while it stays at the bottom edge. */
 .sheet.edge-bottom {
   width: 100%;
-  height: fit-content;
+  inset-block-start: auto;
+  height: auto;
   max-height: min(80dvh, 640px);
   margin: auto 0 0;
   border-inline-start: 0;
@@ -75,7 +84,8 @@ const outside = (event: MouseEvent) => {
 @media (width < 720px) {
   .sheet.edge-auto {
     width: 100%;
-    height: fit-content;
+    inset-block-start: auto;
+    height: auto;
     max-height: 90dvh;
     margin: auto 0 0;
     border-inline-start: 0;
@@ -91,5 +101,31 @@ const outside = (event: MouseEvent) => {
   display: grid;
   gap: 16px;
   padding: clamp(16px, 4vw, 24px);
+}
+/* The header and footer span the sheet with a rule between them and the body; the footer stays in view. */
+.top,
+.foot {
+  padding: 12px clamp(16px, 4vw, 24px);
+  background: var(--panel);
+}
+.top {
+  border-bottom: var(--bw) solid var(--line);
+}
+.foot {
+  position: sticky;
+  bottom: 0;
+  border-top: var(--bw) solid var(--line);
+}
+/* A full-height sheet keeps its footer at the bottom even when the body is short. */
+.sheet:not(.edge-bottom) {
+  display: none;
+  flex-direction: column;
+}
+.sheet:not(.edge-bottom)[open] {
+  display: flex;
+}
+.sheet:not(.edge-bottom) .body {
+  flex: 1 0 auto;
+  align-content: start;
 }
 </style>

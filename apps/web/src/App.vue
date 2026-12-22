@@ -1063,7 +1063,7 @@ onBeforeUnmount(() => {
         :icon-only="narrow"
         @click="shareDialog?.open()"
       />
-      <LinkActions v-if="opened" :link="here" />
+      <LinkActions v-if="opened" :link="here" regular />
     </template>
   </TopBar>
   <div id="band"></div>

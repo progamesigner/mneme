@@ -29,6 +29,10 @@ const facts = computed(() => {
 
 <template>
   <aside class="banner" :aria-label="t('viewer.bannerTitle')">
+    <svg class="eye" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
     <strong>{{ t("viewer.bannerTitle") }}</strong>
     <span class="facts"
       >{{ facts }}
@@ -55,17 +59,18 @@ const facts = computed(() => {
       </InfoTip></span
     >
     <span class="grow"></span>
-    <a href="/">{{ t("viewer.tryOwn") }}</a>
+    <a class="btn primary" href="/">{{ t("viewer.tryOwn") }}</a>
   </aside>
 </template>
 
 <style scoped>
+/* As the board: an eye and who shared it on the left, a filled button to try your own log on the right. */
 .banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  padding: 8px clamp(12px, 3vw, 24px);
+  gap: 8px 12px;
+  padding: 10px clamp(12px, 3vw, 24px);
   border-bottom: var(--bw) solid var(--line);
   background: var(--soft);
   font-size: 13px;
@@ -80,9 +85,18 @@ const facts = computed(() => {
 .grow {
   flex: 1;
 }
-a {
+.eye {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+strong {
   color: var(--accent);
-  font-weight: 600;
-  text-underline-offset: 3px;
+}
+a.btn {
+  text-decoration: none;
 }
 </style>

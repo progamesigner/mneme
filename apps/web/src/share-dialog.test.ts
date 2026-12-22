@@ -40,15 +40,15 @@ test("the share dialog explains why a log cannot be shared", async () => {
   );
   expect(none).toContain("a.log is still being read");
   expect(none).toContain("b.log was not read to the end");
-  expect(none).not.toContain("What to share");
-  expect(none).not.toContain("Keep for");
+  expect(none).not.toContain("What to send");
+  expect(none).not.toContain("Link expires after");
   expect(none).toContain("Close");
 
   const some = await dialogText(
     [{ id: "file-0", kind: "file", label: "c.log" }],
     [{ file: "b.log", reason: "incomplete" }],
   );
-  expect(some).toContain("What to share");
+  expect(some).toContain("What to send");
   expect(some).toContain("b.log was not read to the end");
 
   const all = await dialogText(

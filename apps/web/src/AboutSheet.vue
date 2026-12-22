@@ -27,17 +27,19 @@ const TITLES = {
     labelledby="about-title"
     @close="emit('close')"
   >
-    <div class="head">
-      <h2 id="about-title">{{ topic ? t(TITLES[topic]) : "" }}</h2>
-      <button
-        type="button"
-        class="close"
-        :aria-label="t('settings.close')"
-        @click="emit('close')"
-      >
-        ✕
-      </button>
-    </div>
+    <template #head>
+      <div class="head">
+        <h2 id="about-title">{{ topic ? t(TITLES[topic]) : "" }}</h2>
+        <button
+          type="button"
+          class="close"
+          :aria-label="t('settings.close')"
+          @click="emit('close')"
+        >
+          ✕
+        </button>
+      </div>
+    </template>
     <template v-if="topic === 'privacy'">
       <p class="text">{{ t("home.privacyText") }}</p>
       <p class="text">{{ t("saved.note") }}</p>

@@ -71,18 +71,20 @@ watch(
 
 <template>
   <SideSheet :open="open" labelledby="settings-title" @close="emit('close')">
-    <div class="head">
-      <h2 id="settings-title">{{ t("settings.open") }}</h2>
-      <button
-        ref="close"
-        type="button"
-        class="close"
-        :aria-label="t('settings.close')"
-        @click="emit('close')"
-      >
-        ✕
-      </button>
-    </div>
+    <template #head>
+      <div class="head">
+        <h2 id="settings-title">{{ t("settings.open") }}</h2>
+        <button
+          ref="close"
+          type="button"
+          class="close"
+          :aria-label="t('settings.close')"
+          @click="emit('close')"
+        >
+          ✕
+        </button>
+      </div>
+    </template>
     <div v-if="players" class="field names">
       <ToggleSwitch v-model="names" :label="t('settings.names')" />
     </div>
@@ -136,7 +138,6 @@ watch(
         {{ t("settings.clear") }}
       </button>
     </section>
-    <p class="version muted" lang="en">{{ APP_VERSION }}</p>
     <ConfirmDialog
       ref="confirm"
       :body="
@@ -146,6 +147,9 @@ watch(
       :cancel="t('saved.cancel')"
       @confirm="emit('clear')"
     />
+    <template #foot>
+      <p class="version muted" lang="en">{{ APP_VERSION }}</p>
+    </template>
   </SideSheet>
 </template>
 
@@ -184,7 +188,7 @@ select {
   min-height: var(--hit);
 }
 .looks {
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .looks legend {
   margin-bottom: 8px;
@@ -197,6 +201,7 @@ select {
   border: 2px solid var(--hair);
   border-radius: 10px;
   font-size: 13px;
+  text-align: center;
   cursor: pointer;
 }
 .look:has(input:checked) {
