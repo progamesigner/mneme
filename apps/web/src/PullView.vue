@@ -60,7 +60,7 @@ const props = defineProps<{
 const person = defineModel<number | undefined>("person");
 const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
-const { number, remaining, duration, startWhen } = useFormat();
+const { number, percent, remaining, duration, startWhen } = useFormat();
 const current = computed(() => props.window);
 const timeline = ref<InstanceType<typeof PullTimeline>>();
 // The stretch chosen on the timeline; the members table and the events count only it.
@@ -187,7 +187,7 @@ const index = computed(() =>
 const attempts = computed(() =>
   pulls.value.map((p) => ({
     number: p.number,
-    remaining: p.window.progress ? p.remaining : undefined,
+    remaining: p.remaining,
     clear: p.window.outcome === "clear",
   })),
 );
@@ -345,19 +345,24 @@ const canSplit = computed(
             :series="summaries.map((s) => s.deaths)"
             :current="here"
             better="low"
-            tone="bad"
+            :tone="mine.deaths ? 'bad' : 'text'"
           />
           <SummaryCard
             :label="t('summary.bare')"
-            :value="
+            :short-label="t('summary.bareShort')"
+            :value="mine.raidwides ? String(mine.bare) : '—'"
+            :unit="
               mine.raidwides
-                ? t('summary.bareOf', { n: mine.bare, all: mine.raidwides })
+                ? t('summary.bareUnit', { all: mine.raidwides })
                 : t('summary.noRaidwides')
+            "
+            :lead="
+              mine.bareShare === undefined ? undefined : percent(mine.bareShare)
             "
             :series="summaries.map((s) => s.bareShare)"
             :current="here"
             better="low"
-            tone="hold"
+            :tone="mine.bare ? 'hold' : 'text'"
           />
         </div>
       </header>
@@ -531,15 +536,13 @@ h1 {
 .cards > * {
   flex: 1 1 140px;
 }
-/* Narrow: the three cards side by side in a row of their own that scrolls, not three full-width rows. */
+/* Narrow: the three cards side by side in three equal columns, each in its short form. */
 @media (width < 560px) {
   .cards {
     display: grid;
     flex-basis: 100%;
-    grid-auto-columns: minmax(150px, 1fr);
-    grid-auto-flow: column;
-    overflow-x: auto;
-    padding-bottom: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 .panels {

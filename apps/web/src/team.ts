@@ -6,7 +6,8 @@ import { rangeStats } from "./timeline";
 
 // Members below this GCD uptime are flagged in the table and may become a finding.
 export const GCD_UPTIME_WARN = 0.95;
-export const MAX_FINDINGS = 4;
+// One row of key cards; the rest show in the events list and on the member pages.
+export const MAX_FINDINGS = 3;
 
 // Share of the active time between a player's first and last GCD (no downtime, no pairs around a death) that a GCD
 // was rolling; undefined without two GCDs.
@@ -116,8 +117,11 @@ export type MemberRaidwides = Readonly<{
 export type MemberScale = Readonly<{
   player: number;
   value: number;
-  // dps: [damage per second]; taken: [raidwides, the rest]; heal: [healing past overheal, overheal].
+  // dps: [own, added by others' buffs, added to others by own buffs] per second, or [range DPS] over a range;
+  // taken: [raidwides, the rest]; heal: [healing past overheal, overheal].
   parts: readonly number[];
+  // rDPS over the whole pull; undefined over a range, which has no buff split, and on the other scales.
+  rdps: number | undefined;
   // undefined when the report predates per-member raidwide figures.
   raidwides: MemberRaidwides | undefined;
 }>;
@@ -128,7 +132,9 @@ export function memberRaidwides(
 ): ReadonlyMap<number, MemberRaidwides> | undefined {
   if (raidwides.some((r) => r.targets === undefined)) return undefined;
   const out = new Map<number, MemberRaidwides>();
-  for (const r of raidwides)
+  for (const r of raidwides) {
+    // A debuff on the enemy (Reprisal, Feint) lowers the hit on everyone, though no one hit carries it.
+    const onEnemy = r.coverage.some((c) => c.kind === "d");
     for (const t of r.targets ?? []) {
       const was = out.get(t.player);
       const bigger = !was?.biggest || t.damage > was.biggest.damage;
@@ -138,9 +144,11 @@ export function memberRaidwides(
         biggest: bigger
           ? { damage: t.damage, actionId: r.actionId, action: r.action }
           : was?.biggest,
-        mitigated: (was?.mitigated ?? 0) + (t.mitigation.length > 0 ? 1 : 0),
+        mitigated:
+          (was?.mitigated ?? 0) + (onEnemy || t.mitigation.length > 0 ? 1 : 0),
       });
     }
+  }
   return out;
 }
 
@@ -164,11 +172,29 @@ export function memberScale(
         )
       : undefined;
   const raid = memberRaidwides(window.raidwides);
+  const seconds = (window.durationMs ?? 0) / 1000;
+  const perSecond = (damage: number) => (seconds ? damage / seconds : 0);
   const rows = window.rows.map((row) => {
     const mine = raid && (raid.get(row.player) ?? none);
     if (metric === "dps") {
-      const value = ranged ? (ranged.get(row.player) ?? 0) : row.dps;
-      return { player: row.player, value, parts: [value], raidwides: mine };
+      if (ranged) {
+        const value = ranged.get(row.player) ?? 0;
+        return {
+          player: row.player,
+          value,
+          parts: [value],
+          rdps: undefined,
+          raidwides: mine,
+        };
+      }
+      const gained = Math.min(row.dps, perSecond(row.external));
+      return {
+        player: row.player,
+        value: row.dps,
+        parts: [row.dps - gained, gained, perSecond(row.given)],
+        rdps: perSecond(row.damage - row.external + row.given),
+        raidwides: mine,
+      };
     }
     if (metric === "taken") {
       const from = Math.min(row.taken, mine?.damage ?? 0);
@@ -176,6 +202,7 @@ export function memberScale(
         player: row.player,
         value: row.taken,
         parts: mine ? [from, row.taken - from] : [row.taken],
+        rdps: undefined,
         raidwides: mine,
       };
     }
@@ -184,6 +211,7 @@ export function memberScale(
       player: row.player,
       value: row.healing,
       parts: [row.healing - over, over],
+      rdps: undefined,
       raidwides: mine,
     };
   });

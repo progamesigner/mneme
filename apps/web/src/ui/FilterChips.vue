@@ -1,8 +1,16 @@
 <script setup lang="ts">
+import type { Role } from "../roles";
+
 // Filter chips: any number on at once, each shows or hides one kind of thing. Each is a toggle button;
-// an on chip also says so with a ✓, not by color alone.
+// an on chip also says so with a ✓, not by color alone. A player's chip has their role's color as a small
+// square, and detail (their job) only for screen readers, to keep chips short.
 defineProps<{
-  options: readonly { key: string; label: string }[];
+  options: readonly {
+    key: string;
+    label: string;
+    role?: Role | undefined;
+    detail?: string | undefined;
+  }[];
   label: string;
 }>();
 const model = defineModel<readonly string[]>({ required: true });
@@ -25,7 +33,14 @@ const flip = (key: string) => {
       @click="flip(o.key)"
     >
       <span v-if="model.includes(o.key)" aria-hidden="true">✓</span>
-      {{ o.label }}
+      <span
+        v-if="o.role"
+        class="role"
+        :class="o.role"
+        aria-hidden="true"
+      ></span>
+      {{ o.label
+      }}<span v-if="o.detail" class="visually-hidden">{{ o.detail }}</span>
     </button>
   </fieldset>
 </template>
@@ -56,6 +71,30 @@ const flip = (key: string) => {
   content: "";
   position: absolute;
   inset: calc((32px - var(--hit)) / 2) -3px;
+}
+.role {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.tank {
+  background: var(--tank);
+}
+.healer {
+  background: var(--healer);
+}
+.dps {
+  background: var(--dps);
+}
+/* A phone: three short chips to a row. */
+@media (width < 560px) {
+  .chips {
+    gap: 4px;
+  }
+  .chip {
+    padding: 0 7px;
+    font-size: 12px;
+  }
 }
 .chip[aria-pressed="true"] {
   border-color: var(--accent);

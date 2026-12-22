@@ -16,6 +16,8 @@ const props = defineProps<{
       | "self"
       | "muted";
     striped?: boolean;
+    // A lighter shade of the tone, for a part that belongs with the one before it.
+    pale?: boolean;
   }[];
   max: number;
   label: string;
@@ -36,7 +38,7 @@ const parts = computed(() =>
       v-for="(s, i) in parts"
       :key="i"
       class="part"
-      :class="[s.tone, { striped: s.striped }]"
+      :class="[s.tone, { striped: s.striped, pale: s.pale }]"
       :style="{ width: s.width }"
     ></span>
   </span>
@@ -83,6 +85,9 @@ const parts = computed(() =>
 }
 .muted {
   --tone: var(--muted);
+}
+.pale {
+  background: color-mix(in srgb, var(--tone) 40%, var(--panel));
 }
 .striped {
   background: repeating-linear-gradient(

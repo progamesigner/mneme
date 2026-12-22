@@ -122,10 +122,11 @@ p {
 }
 .act {
   margin-top: auto;
-  padding-top: 4px;
   font-size: 13px;
 }
+/* The full touch height, without its empty half showing as space under the words. */
 .act .link {
   min-height: var(--hit);
+  margin-block: -10px -12px;
 }
 </style>

@@ -166,9 +166,11 @@ test("the summary counts the pulls of boss fights, their clears and the closest 
   );
   expect(s.bestWipe).toBe(
     Math.min(
-      ...pulls
-        .filter((p) => p.window.outcome === "wipe")
-        .map((p) => p.remaining),
+      ...pulls.flatMap((p) =>
+        p.window.outcome === "wipe" && p.remaining !== undefined
+          ? [p.remaining]
+          : [],
+      ),
     ),
   );
   expect(s.zones.length).toBeGreaterThan(0);
@@ -196,15 +198,14 @@ test("a report saved before addresses gets a ref when listed, and keeps it", asy
     head: "",
   };
   await store.save(old, { actors: done.actors });
+  // ready, not a count of timer ticks: fake-indexeddb steps on setImmediate, which a 0 ms timer may beat.
   const first = useSaved(() => openSaved(factory));
-  await settle();
-  await settle();
+  await first.ready;
   const ref = first.list.value[0]?.ref;
   expect(ref).toMatch(/^[a-z2-7]{10}$/);
   expect(first.list.value[0]?.summary).toBeUndefined();
   const again = useSaved(() => openSaved(factory));
-  await settle();
-  await settle();
+  await again.ready;
   expect(again.list.value[0]?.ref).toBe(ref);
   first.dispose();
   again.dispose();

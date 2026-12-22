@@ -5,6 +5,7 @@ import { useFormat } from "../format";
 import { actionIcon } from "../icons";
 import { personalAnalysis } from "../personal";
 import type { EnemyCast, ReviveReport, WindowReport } from "../report";
+import { roleOf } from "../roles";
 import {
   binSeries,
   clock,
@@ -234,7 +235,9 @@ const infoText = computed(() => {
 const whoOptions = computed(() =>
   props.window.rows.map((r) => ({
     key: String(r.player),
-    label: `${props.label(r.player)}・${jobName(r.abbreviation)}`,
+    label: props.label(r.player),
+    role: roleOf(r.abbreviation),
+    detail: `${t("partSep")}${jobName(r.abbreviation)}`,
   })),
 );
 
@@ -805,7 +808,14 @@ const plotTitle = computed(() =>
   rotate: 45deg;
   background: var(--muted);
 }
+/* Hollow when mitigated, filled when not, as EventMark draws them in the lists. */
+.raidwide {
+  box-sizing: border-box;
+  border: 2px solid var(--muted);
+  background: none;
+}
 .raidwide.bare {
+  border-color: var(--bad);
   background: var(--bad);
 }
 .revive {

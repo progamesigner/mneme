@@ -295,13 +295,11 @@
     "taken": "被ダメージ",
     "healing": "回復",
     "deaths": "戦闘不能",
-    "buffNote": "右側の列はパーティバフの付与率です。メンバーを選ぶと個人分析（アドバイス、GCD の空き、アビリティの挟み込み、リキャスト、軽減、スキル、ステータス）を開きます。",
     "givenOutside": "さらに {dps} DPS は、この一覧にいない対象のパーティバフによるものです。",
     "gcd": "GCD 稼働率",
     "shareOf": "全体の {p}%",
     "overhealOf": "オーバーヒール {p}",
     "buffs": "パーティバフの付与率",
-    "player": "メンバー",
     "onlyRange": "{range} のみ集計",
     "wholePull": "戦闘全体の数値：ログには時間ごとの被ダメージと回復がありません",
     "legendRaid": "全体攻撃",
@@ -316,7 +314,14 @@
     "raidOf": "全体攻撃 {amount}",
     "mitigatedOf": "{n} ／ {hits} 回",
     "oldAnalysis": "旧バージョンの分析にはこのデータがありません。ログを読み込み直すと表示されます",
-    "deathCount": "戦闘不能 {n} 回"
+    "deathCount": "戦闘不能 {n} 回",
+    "legendOwn": "自分",
+    "legendGained": "味方のバフ",
+    "legendGiven": "味方へ",
+    "dpsSep": "・",
+    "rdpsTipLabel": "rDPS とは",
+    "rdpsTip": "rDPS は DPS から味方のバフで増えた分を引き、自分のバフで味方が増やした分を足したもので、パーティへの貢献を表します。バーの紫の部分が味方に与えた分です。",
+    "rdpsRange": "バフによる増加はプル全体でしか分けられないため、範囲を選ぶと rDPS は出せません"
   },
   "events": {
     "none": "この区間には戦闘不能、蘇生、敵がすべてターゲット不可の時間帯がなく、フェーズは 1 つだけです。",
@@ -1703,12 +1708,25 @@
     "left": "残り {p}",
     "attempt": "{pull}、{state}",
     "attemptUnknown": "{pull}、ボスの残り HP はログにない",
-    "rankHigh": "{n} 回中 {r} 番目に高い",
-    "rankLow": "{n} 回中 {r} 番目に低い",
-    "rankTiedHigh": "{n} 回中 {r} 番目に高い（同率）",
-    "rankTiedLow": "{n} 回中 {r} 番目に低い（同率）",
-    "rankBestHigh": "{n} 回中で最高",
-    "rankBestLow": "{n} 回中で最低"
+    "rankOf": "{n} 回中{rank}",
+    "rankSame": "毎回同じ",
+    "rankLead": "{lead}・{rank}",
+    "rankHigh": "{r} 番目に高い",
+    "rankTiedHigh": "{r} 番目に高い（同率）",
+    "rankBestHigh": "最高",
+    "rankLow": "{r} 番目に低い",
+    "rankTiedLow": "{r} 番目に低い（同率）",
+    "rankBestLow": "最低",
+    "rankFew": "{r} 番目に少ない",
+    "rankTiedFew": "{r} 番目に少ない（同率）",
+    "rankBestFew": "最少",
+    "rankMany": "{r} 番目に多い",
+    "rankTiedMany": "{r} 番目に多い（同率）",
+    "rankBestMany": "最多",
+    "rankTiedBestHigh": "最高（同率）",
+    "rankTiedBestLow": "最低（同率）",
+    "rankTiedBestFew": "最少（同率）",
+    "rankTiedBestMany": "最多（同率）"
   },
   "fights": {
     "firstClear": "初クリアを見る（{n} 回目）",
@@ -1732,6 +1750,8 @@
   "summary": {
     "bare": "軽減なしの全体攻撃",
     "bareOf": "{n} ／ {all} 回",
-    "noRaidwides": "全体攻撃なし"
+    "noRaidwides": "全体攻撃なし",
+    "bareShort": "軽減なし",
+    "bareUnit": " ／ {all} 回"
   }
 }

@@ -11,6 +11,7 @@ import {
 import { clock } from "../timeline";
 import EstimateMark from "../ui/EstimateMark.vue";
 import EventMark from "../ui/EventMark.vue";
+import InfoTip from "../ui/InfoTip.vue";
 import JobIcon from "../ui/JobIcon.vue";
 import NotLogged from "../ui/NotLogged.vue";
 import ProgressRing from "../ui/ProgressRing.vue";
@@ -34,19 +35,44 @@ const { jobOf, perSecond, abbreviationOf } = usePullText();
 const scale = computed(() =>
   memberScale(window.value, props.metric, props.range),
 );
-const max = computed(() => Math.max(0, ...scale.value.map((s) => s.value)));
-const TONES = {
-  dps: ["accent"],
-  taken: ["hold", "muted"],
-  heal: ["good", "good"],
+// The bars share one scale: the longest bar, which for DPS includes the damage given to others.
+const max = computed(() =>
+  Math.max(0, ...scale.value.map((s) => s.parts.reduce((a, b) => a + b, 0))),
+);
+// Each part's look, shared by the bars and the legend so the two always match.
+const LOOKS = {
+  dps: [
+    { tone: "accent", key: "legendOwn" },
+    { tone: "accent", pale: true, key: "legendGained" },
+    { tone: "buff", key: "legendGiven" },
+  ],
+  taken: [
+    { tone: "hold", key: "legendRaid" },
+    { tone: "hold", pale: true, key: "legendOther" },
+  ],
+  // Overheal is an estimate, so its part is striped.
+  heal: [
+    { tone: "good", key: "legendHeal" },
+    { tone: "good", striped: true, key: "legendOverheal" },
+  ],
 } as const;
+type Look = {
+  tone: "accent" | "hold" | "good" | "buff";
+  key: string;
+  pale?: boolean;
+  striped?: boolean;
+};
+const looks = computed<readonly Look[]>(() => LOOKS[props.metric]);
 const segments = (parts: readonly number[]) =>
-  parts.map((value, i) => ({
-    value,
-    tone: TONES[props.metric][i] ?? "muted",
-    // Overheal is an estimate, so its part is striped.
-    striped: props.metric === "heal" && i === 1,
-  }));
+  parts.map((value, i) => {
+    const look = looks.value[i] ?? looks.value[0];
+    return {
+      value,
+      tone: look?.tone ?? "accent",
+      pale: look?.pale ?? false,
+      striped: look?.striped ?? false,
+    };
+  });
 const uptimeOf = (player: number) =>
   props.checks.find((c) => c.player === player)?.uptime;
 const deathsOf = (player: number) =>
@@ -61,18 +87,11 @@ const rangeNote = computed(() => {
     ? t("members.onlyRange", { range: `${clock(r[0])}–${clock(r[1])}` })
     : t("members.wholePull");
 });
+// A range has DPS alone, with no buff split, so its bars have one part and need no legend.
 const legend = computed(() =>
-  props.metric === "taken"
-    ? [
-        { key: "raid", tone: "hold", label: t("members.legendRaid") },
-        { key: "other", tone: "muted", label: t("members.legendOther") },
-      ]
-    : props.metric === "heal"
-      ? [
-          { key: "heal", tone: "good", label: t("members.legendHeal") },
-          { key: "over", tone: "over", label: t("members.legendOverheal") },
-        ]
-      : [],
+  props.metric === "dps" && props.range
+    ? []
+    : looks.value.map((l) => ({ ...l, label: t(`members.${l.key}`) })),
 );
 const heads = computed(() => {
   if (props.metric === "taken")
@@ -83,7 +102,7 @@ const heads = computed(() => {
     ];
   if (props.metric === "heal")
     return [t("members.healHead"), "", t("members.perSecond")];
-  return ["DPS", "", t("members.gcd")];
+  return [`DPS${t("members.dpsSep")}rDPS`, "", t("members.gcd")];
 });
 const buffColumns = computed(() =>
   (props.splitIds ? window.value.partyBuffs : window.value.mergedBuffs).map(
@@ -111,9 +130,11 @@ const rowClick = (player: number, event: MouseEvent) => {
       >
       <ul v-if="legend.length" class="legend">
         <li v-for="l in legend" :key="l.key">
-          <span class="swatch" :class="l.tone" aria-hidden="true"></span>{{
-            l.label
-          }}
+          <span
+            class="swatch"
+            :class="[l.tone, { pale: l.pale, striped: l.striped }]"
+            aria-hidden="true"
+          ></span>{{ l.label }}
         </li>
       </ul>
     </div>
@@ -124,7 +145,14 @@ const rowClick = (player: number, event: MouseEvent) => {
           <th scope="col" class="bar-col">
             <span class="visually-hidden">{{ heads[0] }}</span>
           </th>
-          <th scope="col" class="num">{{ heads[0] }}</th>
+          <th v-if="metric === 'dps'" scope="col" class="num">
+            DPS<span aria-hidden="true">{{ t("members.dpsSep") }}</span
+            ><span class="rdps">rDPS</span>
+            <InfoTip :label="t('members.rdpsTipLabel')">{{
+              t("members.rdpsTip")
+            }}</InfoTip>
+          </th>
+          <th v-else scope="col" class="num">{{ heads[0] }}</th>
           <th v-if="heads[1]" scope="col" class="num">{{ heads[1] }}</th>
           <th scope="col" class="num">{{ heads[2] }}</th>
           <template v-if="showBuffs && metric === 'dps'">
@@ -187,6 +215,14 @@ const rowClick = (player: number, event: MouseEvent) => {
           <td class="num value">
             <template v-if="metric === 'dps'">
               <b>{{ number(s.value) }}</b>
+              <small v-if="s.rdps !== undefined" class="rdps"
+                ><span class="visually-hidden">rDPS </span>{{
+                  number(s.rdps)
+                }}</small
+              >
+              <small v-else
+                ><NotLogged :reason="t('members.rdpsRange')" /></small
+              >
             </template>
             <template v-else-if="metric === 'taken'">
               <b>{{ s.value ? compact(s.value) : "—" }}</b>
@@ -318,22 +354,34 @@ const rowClick = (player: number, event: MouseEvent) => {
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  &.hold {
-    background: var(--hold);
+  background: var(--tone);
+  &.accent {
+    --tone: var(--accent);
   }
-  &.muted {
-    background: color-mix(in srgb, var(--muted) 45%, var(--panel));
+  &.hold {
+    --tone: var(--hold);
   }
   &.good {
-    background: var(--good);
+    --tone: var(--good);
   }
-  &.over {
+  &.buff {
+    --tone: var(--buff);
+  }
+  /* The same shade and stripes as StackBar's parts. */
+  &.pale {
+    background: color-mix(in srgb, var(--tone) 40%, var(--panel));
+  }
+  &.striped {
     background: repeating-linear-gradient(
       135deg,
-      var(--good) 0 2px,
-      transparent 2px 4px
+      var(--tone) 0 3px,
+      color-mix(in srgb, var(--tone) 35%, transparent) 3px 6px
     );
   }
+}
+.rdps,
+td.value small.rdps {
+  color: var(--buff);
 }
 table {
   width: 100%;

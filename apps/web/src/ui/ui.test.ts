@@ -233,30 +233,69 @@ test("an attempt strip says how much was left or that it was cleared, and marks 
   );
 });
 
-test("a summary card ranks the shown attempt from the better end, saying ties", async () => {
+// A rank in the worse half counts from the worse end, so 9 deaths, the most of two pulls, never reads as "2nd".
+test("a summary card ranks from the nearer end, says ties, and says when every pull is the same", async () => {
   const rank = async (
     series: (number | undefined)[],
     current: number,
     better: "high" | "low",
-  ) =>
-    text(
-      await html(SummaryCard, {
-        label: "DPS",
-        value: "x",
-        series,
-        current,
-        better,
-      }),
-    );
-  expect(await rank([10, 30, 20, undefined], 2, "high")).toContain(
+    lead?: string,
+  ) => {
+    const s = await html(SummaryCard, {
+      label: "Deaths",
+      shortLabel: "D",
+      value: "x",
+      series,
+      current,
+      better,
+      ...(lead ? { lead } : {}),
+    });
+    const long =
+      /<span class="long">([^<]*)<\/span><span class="short"[^>]*>([^<]*)<\/span><\/p>/.exec(
+        s,
+      );
+    return [long?.[1], long?.[2]];
+  };
+  expect(await rank([10, 30, 20, undefined], 2, "high")).toEqual([
     "#2 highest of 3",
-  );
-  expect(await rank([10, 30, 20], 1, "high")).toContain("Highest of 3");
-  expect(await rank([10, 30, 20], 0, "low")).toContain("Lowest of 3");
-  expect(await rank([10, 20, 20], 1, "high")).toContain("Tied #1 highest of 3");
-  expect(await rank([10, 20, 20], 2, "low")).toContain("Tied #2 lowest of 3");
-  expect(await rank([10], 0, "high")).not.toContain("of 1");
-  expect(await rank([10, undefined], 1, "high")).not.toContain("of");
+    "#2 highest",
+  ]);
+  expect(await rank([10, 30, 20], 1, "high")).toEqual([
+    "Highest of 3",
+    "Highest",
+  ]);
+  expect(await rank([10, 30, 20], 0, "high")).toEqual([
+    "Lowest of 3",
+    "Lowest",
+  ]);
+  expect(await rank([9, 4], 0, "low")).toEqual(["Most of 2", "Most"]);
+  expect(await rank([9, 4], 1, "low")).toEqual(["Fewest of 2", "Fewest"]);
+  expect(await rank([5, 4, 6, 3, 2, 0], 4, "low")).toEqual([
+    "#2 fewest of 6",
+    "#2 fewest",
+  ]);
+  expect(await rank([5, 4, 6, 3, 2, 0], 1, "low")).toEqual([
+    "#3 most of 6",
+    "#3 most",
+  ]);
+  expect(await rank([10, 20, 20], 1, "high")).toEqual([
+    "Tied highest of 3",
+    "Tied highest",
+  ]);
+  expect(await rank([9, 9, 4], 0, "low")).toEqual([
+    "Tied most of 3",
+    "Tied most",
+  ]);
+  expect(await rank([0.4, 0.2, 0.4, 0.6], 0, "low", "40%")).toEqual([
+    "Tied #2 fewest of 4",
+    "40% · Tied #2 fewest",
+  ]);
+  expect(await rank([0, 0, 0], 1, "low")).toEqual([
+    "Same in every pull",
+    "Same in every pull",
+  ]);
+  expect((await rank([10], 0, "high"))[0]).toBeUndefined();
+  expect((await rank([10, undefined], 1, "high"))[0]).toBeUndefined();
 });
 
 // Forty attempts keep every bar a button with its exact name, but words only on the key three; the strip itself

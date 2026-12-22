@@ -67,7 +67,7 @@ const lead = (f: Fight) => {
 const attempts = (f: Fight) =>
   f.pulls.map((p) => ({
     number: p.number,
-    remaining: p.window.progress ? p.remaining : undefined,
+    remaining: p.remaining,
     clear: p.window.outcome === "clear",
   }));
 // Wipes by the phase they ended in (phases split at untargetable stretches), then clears.

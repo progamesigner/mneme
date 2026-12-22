@@ -13,7 +13,7 @@ import {
   type SavedStore,
   type SavedSummary,
 } from "./saved";
-import { listFights } from "./trends";
+import { listFights, lowestWipe } from "./trends";
 import { APP_VERSION } from "./version";
 
 // Tabs of this site tell each other to read the list again after a change.
@@ -181,7 +181,6 @@ export function summarize(report: Report): SavedSummary {
   const fights = listFights(groupFiles([report]));
   const bosses = fights.filter((f) => f.target !== "");
   const pulls = bosses.flatMap((f) => f.pulls);
-  const wipes = pulls.filter((p) => p.window.outcome === "wipe");
   const zones = (bosses.length ? bosses : fights).flatMap((f) =>
     f.zone?.name ? [f.zone.name] : [],
   );
@@ -189,9 +188,7 @@ export function summarize(report: Report): SavedSummary {
     zones: [...new Set(zones)],
     pulls: pulls.length,
     clears: pulls.filter((p) => p.window.outcome === "clear").length,
-    bestWipe: wipes.length
-      ? Math.min(...wipes.map((p) => p.remaining))
-      : undefined,
+    bestWipe: lowestWipe(pulls),
     startMs: fights[0]?.pulls[0]?.window.startMs,
   };
 }

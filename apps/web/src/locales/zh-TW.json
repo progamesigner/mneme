@@ -295,13 +295,11 @@
     "taken": "承傷",
     "healing": "治療",
     "deaths": "死亡",
-    "buffNote": "右側欄是團隊增益的覆蓋率；點選成員進入個人分析：建議、GCD 空轉、插入能力技、冷卻、減傷、技能與狀態。",
     "givenOutside": "另有 {dps} DPS 來自不在名單上的對象給的團隊增益。",
     "gcd": "GCD 運轉率",
     "shareOf": "占 {p}%",
     "overhealOf": "溢補 {p}",
     "buffs": "團隊增益覆蓋率",
-    "player": "成員",
     "onlyRange": "只算 {range}",
     "wholePull": "整場的數字：紀錄沒有分時段的承受傷害和治療",
     "legendRaid": "全團傷害",
@@ -316,7 +314,14 @@
     "raidOf": "全團傷害 {amount}",
     "mitigatedOf": "{n} ／ {hits} 次",
     "oldAnalysis": "舊版分析沒有這項資料，重新放一次紀錄就會有",
-    "deathCount": "死亡 {n} 次"
+    "deathCount": "死亡 {n} 次",
+    "legendOwn": "自己",
+    "legendGained": "隊友增益",
+    "legendGiven": "給隊友",
+    "dpsSep": "・",
+    "rdpsTipLabel": "rDPS 是什麼",
+    "rdpsTip": "rDPS 是 DPS 扣掉隊友增益讓你多打的傷害，再加上你的增益讓隊友多打的傷害，代表你對全隊的貢獻。長條紫色的那段就是給隊友的部分。",
+    "rdpsRange": "增益帶來的傷害只能整場一起算，選了範圍就算不出 rDPS"
   },
   "events": {
     "none": "這場沒有死亡、復活或敵人都無法選取的時段，只有一個階段。",
@@ -1703,12 +1708,25 @@
     "left": "剩 {p}",
     "attempt": "{pull}，{state}",
     "attemptUnknown": "{pull}，紀錄沒有王的剩餘血量",
-    "rankHigh": "{n} 次裡第 {r} 高",
-    "rankLow": "{n} 次裡第 {r} 低",
-    "rankTiedHigh": "{n} 次裡並列第 {r} 高",
-    "rankTiedLow": "{n} 次裡並列第 {r} 低",
-    "rankBestHigh": "{n} 次裡最高",
-    "rankBestLow": "{n} 次裡最低"
+    "rankOf": "{n} 次裡{rank}",
+    "rankSame": "每次都一樣",
+    "rankLead": "{lead}・{rank}",
+    "rankHigh": "第 {r} 高",
+    "rankTiedHigh": "並列第 {r} 高",
+    "rankBestHigh": "最高",
+    "rankLow": "第 {r} 低",
+    "rankTiedLow": "並列第 {r} 低",
+    "rankBestLow": "最低",
+    "rankFew": "第 {r} 少",
+    "rankTiedFew": "並列第 {r} 少",
+    "rankBestFew": "最少",
+    "rankMany": "第 {r} 多",
+    "rankTiedMany": "並列第 {r} 多",
+    "rankBestMany": "最多",
+    "rankTiedBestHigh": "並列最高",
+    "rankTiedBestLow": "並列最低",
+    "rankTiedBestFew": "並列最少",
+    "rankTiedBestMany": "並列最多"
   },
   "fights": {
     "firstClear": "看第一次通關（第 {n} 次）",
@@ -1732,6 +1750,8 @@
   "summary": {
     "bare": "沒減傷的全團傷害",
     "bareOf": "{n} ／ {all} 次",
-    "noRaidwides": "沒有全團傷害"
+    "noRaidwides": "沒有全團傷害",
+    "bareShort": "沒減傷",
+    "bareUnit": " ／ {all} 次"
   }
 }

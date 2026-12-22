@@ -131,3 +131,24 @@ test("a fight list narrowed to one file keeps only that file's pulls and drops e
   expect(one[0]?.pulls.map((p) => p.number)).toEqual([2]);
   expect(onlyFile(fights, undefined)).toBe(fights);
 });
+
+// A wipe the log shows no boss HP for was not a wipe at 0% left; it must not become the fight's best wipe.
+test("a wipe without the boss's HP has no remaining share and is no best wipe", () => {
+  const noHp = (key: string, startMs: number) =>
+    ({
+      ...w(key, startMs, 1, "wipe", ["Boss", 0]),
+      progress: { name: "Boss", hp: 0, maxHp: 0 },
+    }) as unknown as FileWindow;
+  const fights = listFights(
+    groupWindows([
+      w("a", 1, 1, "wipe"),
+      w("b", 2, 1, "wipe", ["Boss", 40]),
+      noHp("c", 3),
+    ]),
+  );
+  expect(fights.map((f) => f.bestWipe)).toEqual([undefined, 0.4]);
+  expect(fights.map((f) => f.pulls.map((p) => p.remaining))).toEqual([
+    [undefined],
+    [0.4, undefined],
+  ]);
+});

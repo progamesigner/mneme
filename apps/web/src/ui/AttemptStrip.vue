@@ -106,8 +106,10 @@ watch(() => props.current, reveal, { flush: "post" });
 
 <style scoped>
 .attempts {
-  container-type: inline-size;
   display: flex;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
   align-items: stretch;
   gap: 6px;
   margin: 0;
@@ -116,10 +118,12 @@ watch(() => props.current, reveal, { flush: "post" });
   overflow-x: auto;
   list-style: none;
 }
+/* Fixed slots: the strip is as wide as its attempts (no wider than its box, past which it scrolls). */
 li {
-  flex: 1 1 0;
-  min-width: 24px;
-  max-width: 56px;
+  flex: 0 0 56px;
+}
+.crowded li {
+  flex-basis: 24px;
 }
 .attempt {
   display: grid;
@@ -199,7 +203,8 @@ li:last-child :is(.top, .name) {
 .crowded li:not(.key) :is(.top, .name) {
   visibility: hidden;
 }
-@container (max-width: 480px) {
+/* A phone: the page width, as the strip now sizes to its attempts and cannot be a size container. */
+@media (width < 560px) {
   li:not(.key) :is(.top, .name) {
     visibility: hidden;
   }

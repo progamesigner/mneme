@@ -10,8 +10,8 @@ export type TrendPull<W> = Readonly<{
   window: W;
   // 1-based place among the fight's pulls.
   number: number;
-  // The main target's remaining HP share at the window's end.
-  remaining: number;
+  // The main target's remaining HP share at the window's end; undefined when the log shows no HP for it.
+  remaining: number | undefined;
 }>;
 
 export type FightTrend<W> = Readonly<{
@@ -48,19 +48,16 @@ export function listFights<W extends Pull>(
         Object.freeze({
           window,
           number: firstPull + i,
-          remaining: window.progress
+          remaining: window.progress?.maxHp
             ? window.progress.hp / window.progress.maxHp
-            : 0,
+            : undefined,
         }),
       );
-      const wipes = pulls.filter((p) => p.window.outcome === "wipe");
       return Object.freeze({
         zone: windows[0]?.zone,
         target: windows[0]?.progress?.name ?? "",
         pulls: Object.freeze(pulls),
-        bestWipe: wipes.length
-          ? Math.min(...wipes.map((p) => p.remaining))
-          : undefined,
+        bestWipe: lowestWipe(pulls),
         firstClear: pulls.find((p) => p.window.outcome === "clear")?.number,
       });
     })
@@ -68,6 +65,21 @@ export function listFights<W extends Pull>(
       (a, b) =>
         (a.pulls[0]?.window.startMs ?? 0) - (b.pulls[0]?.window.startMs ?? 0),
     );
+}
+
+// The least HP left among the wipes whose HP the log shows; undefined when there is none.
+export function lowestWipe(
+  pulls: readonly Readonly<{
+    window: Pick<Pull, "outcome">;
+    remaining: number | undefined;
+  }>[],
+): number | undefined {
+  const left = pulls.flatMap((p) =>
+    p.window.outcome === "wipe" && p.remaining !== undefined
+      ? [p.remaining]
+      : [],
+  );
+  return left.length ? Math.min(...left) : undefined;
 }
 
 // The fights with a zone, a main target and two or more pulls, keyed by each pull's window key.

@@ -295,13 +295,11 @@
     "taken": "Damage taken",
     "healing": "Healing",
     "deaths": "Deaths",
-    "buffNote": "The columns on the right are party buff uptimes. Select a member for a personal analysis: advice, GCD idle time, oGCD weaving, cooldowns, mitigation, skills and statuses.",
     "givenOutside": "Another {dps} DPS came from party buffs given by actors not in this list.",
     "gcd": "GCD uptime",
     "shareOf": "{p}% of total",
     "overhealOf": "{p} overheal",
     "buffs": "Party buff uptime",
-    "player": "Member",
     "onlyRange": "Counting {range} only",
     "wholePull": "Whole pull: the log has no damage taken or healing per moment",
     "legendRaid": "Raidwides",
@@ -316,7 +314,14 @@
     "raidOf": "raidwides {amount}",
     "mitigatedOf": "{n} / {hits}",
     "oldAnalysis": "The older analysis did not keep this. Open the log again to get it.",
-    "deathCount": "Deaths: {n}"
+    "deathCount": "Deaths: {n}",
+    "legendOwn": "Own",
+    "legendGained": "From others' buffs",
+    "legendGiven": "Given to others",
+    "dpsSep": " · ",
+    "rdpsTipLabel": "What rDPS is",
+    "rdpsTip": "rDPS is DPS minus the damage others' buffs added to your hits, plus the damage your buffs added to theirs: what you brought to the party. The purple part of the bar is what you gave.",
+    "rdpsRange": "Buff damage is only split for the whole pull, so a range has no rDPS"
   },
   "events": {
     "none": "No deaths, revivals or untargetable stretches in this window; there is only one phase.",
@@ -1703,12 +1708,25 @@
     "left": "{p} left",
     "attempt": "{pull}, {state}",
     "attemptUnknown": "{pull}, boss HP left not in the log",
-    "rankHigh": "#{r} highest of {n}",
-    "rankLow": "#{r} lowest of {n}",
-    "rankTiedHigh": "Tied #{r} highest of {n}",
-    "rankTiedLow": "Tied #{r} lowest of {n}",
-    "rankBestHigh": "Highest of {n}",
-    "rankBestLow": "Lowest of {n}"
+    "rankOf": "{rank} of {n}",
+    "rankSame": "Same in every pull",
+    "rankLead": "{lead} · {rank}",
+    "rankHigh": "#{r} highest",
+    "rankTiedHigh": "Tied #{r} highest",
+    "rankBestHigh": "Highest",
+    "rankLow": "#{r} lowest",
+    "rankTiedLow": "Tied #{r} lowest",
+    "rankBestLow": "Lowest",
+    "rankFew": "#{r} fewest",
+    "rankTiedFew": "Tied #{r} fewest",
+    "rankBestFew": "Fewest",
+    "rankMany": "#{r} most",
+    "rankTiedMany": "Tied #{r} most",
+    "rankBestMany": "Most",
+    "rankTiedBestHigh": "Tied highest",
+    "rankTiedBestLow": "Tied lowest",
+    "rankTiedBestFew": "Tied fewest",
+    "rankTiedBestMany": "Tied most"
   },
   "fights": {
     "firstClear": "See the first clear (pull {n})",
@@ -1732,6 +1750,8 @@
   "summary": {
     "bare": "Raidwides without mitigation",
     "bareOf": "{n} / {all}",
-    "noRaidwides": "No raidwides"
+    "noRaidwides": "No raidwides",
+    "bareShort": "Unmitigated",
+    "bareUnit": " / {all}"
   }
 }

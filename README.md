@@ -30,7 +30,7 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 ## What you get
 
 - Files and sessions. Open one or more logs. Pulls are grouped by duty and visit, with clear or wipe, the boss HP left at a wipe, and the first clear or the closest wipe.
-- Pull overview. DPS, damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
+- Pull overview. DPS with rDPS for party buffs, damage taken, healing and overheal, deaths, raidwide damage and mitigation, and the main events of the fight.
 - Timeline. Party or personal damage per second, boss HP, enemy casts, buff windows, deaths and raises, and downtime. Drag across it, or use the keyboard, to pick a time range; the members' DPS then counts only that range.
 - Death recap. The hits and heals before each death, HP before each hit, and the statuses the player had.
 - Personal analysis. GCD uptime, cooldown drift, weaving, burst alignment, defensives, job gauges, and job-specific checks for all 21 combat jobs, based on xivanalysis rules.

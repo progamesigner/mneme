@@ -12,7 +12,7 @@ import { APP_VERSION } from "./version";
 // reports only; the tokens that delete shares early stay under My shares, where deleting one asks first.
 const language = defineModel<LocaleChoice>("language", { required: true });
 const scheme = defineModel<Scheme>("scheme", { required: true });
-// Shown on pages with players, where the narrow top bar has no room for the switch.
+// On pages with players and narrow screens only: wider, the top bar has the switch.
 const names = defineModel<boolean>("names", { required: true });
 const props = defineProps<{
   open: boolean;
@@ -83,7 +83,7 @@ watch(
         ✕
       </button>
     </div>
-    <div v-if="players" class="field">
+    <div v-if="players" class="field names">
       <ToggleSwitch v-model="names" :label="t('settings.names')" />
     </div>
     <label class="field">
@@ -271,5 +271,11 @@ select {
 .version {
   margin: 0;
   font-size: 13px;
+}
+/* The top bar shows the names switch from this width (TopBar's narrow query). */
+@media (width >= 720px) {
+  .names {
+    display: none;
+  }
 }
 </style>

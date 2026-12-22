@@ -49,28 +49,29 @@ test("missed burst windows add up over statuses", () => {
   ).toBe(3);
 });
 
-test("findings: first death inside the window, bare raidwides, most missed bursts, lowest uptime under 95%", () => {
+test("findings: first death inside the window, bare raidwides, most missed bursts, lowest uptime under 95%, three at most", () => {
+  const members = [
+    { player: 1, uptime: 0.99, idleMs: 100, missed: 1 },
+    { player: 2, uptime: 0.9, idleMs: 9000, missed: 2 },
+    { player: 4, uptime: 0.93, idleMs: 7000, missed: 2 },
+  ];
   const found = teamFindings(
     {
       deaths: [death(3, true), death(5), death(2)],
       raidwides: [raid(10, false), raid(20, true), raid(30, true)],
     },
-    [
-      { player: 1, uptime: 0.99, idleMs: 100, missed: 1 },
-      { player: 2, uptime: 0.9, idleMs: 9000, missed: 2 },
-      { player: 4, uptime: 0.93, idleMs: 7000, missed: 2 },
-    ],
+    members,
   );
-  expect(found.map((f) => f.kind)).toEqual([
-    "death",
-    "raidwide",
-    "burst",
-    "gcd",
-  ]);
+  expect(found.map((f) => f.kind)).toEqual(["death", "raidwide", "burst"]);
   expect(found[0]).toMatchObject({ deathIndex: 1 });
   expect(found[1]).toMatchObject({ count: 2, offsetMs: 20 });
   expect(found[2]).toMatchObject({ player: 2, missed: 2 });
-  expect(found[3]).toMatchObject({ player: 2, uptime: 0.9 });
+  const noDeaths = teamFindings(
+    { deaths: [], raidwides: [raid(20, true)] },
+    members,
+  );
+  expect(noDeaths.map((f) => f.kind)).toEqual(["raidwide", "burst", "gcd"]);
+  expect(noDeaths[2]).toMatchObject({ player: 2, uptime: 0.9 });
 });
 
 test("a clean pull has no findings", () => {
@@ -147,6 +148,30 @@ test("the members table on a range counts only that range, like rangeStats", () 
   }
 });
 
+test("DPS over the whole pull splits into own, others' buffs and buffs given, with rDPS beside it", () => {
+  let given = 0;
+  for (const w of pulled) {
+    const seconds = (w.durationMs ?? 0) / 1000;
+    for (const m of memberScale(w, "dps")) {
+      const row = w.rows.find((r) => r.player === m.player);
+      if (!row) throw new Error("no row");
+      const [own = 0, gained = 0, out = 0] = m.parts;
+      expect(own + gained).toBeCloseTo(row.dps, 6);
+      expect(gained).toBeCloseTo(row.external / seconds, 6);
+      expect(out).toBeCloseTo(row.given / seconds, 6);
+      expect(m.rdps).toBeCloseTo(
+        (row.damage - row.external + row.given) / seconds,
+        6,
+      );
+      given += out;
+    }
+    // A range has no buff split, so it shows no rDPS rather than the whole pull's.
+    for (const m of memberScale(w, "dps", [0, 10000]))
+      expect([m.parts.length, m.rdps]).toEqual([1, undefined]);
+  }
+  expect(given).toBeGreaterThan(0);
+});
+
 test("damage taken splits each member's total into raidwides and the rest, from the raidwides' targets", () => {
   for (const w of pulled) {
     const rows = memberScale(w, "taken");
@@ -160,7 +185,14 @@ test("damage taken splits each member's total into raidwides and the rest, from 
       expect(r.raidwides?.hits).toBe(mine.length);
       expect(r.raidwides?.damage).toBe(mine.reduce((a, t) => a + t.damage, 0));
       expect(r.raidwides?.mitigated).toBe(
-        mine.filter((t) => t.mitigation.length > 0).length,
+        w.raidwides.filter((x) =>
+          (x.targets ?? []).some(
+            (t) =>
+              t.player === r.player &&
+              (t.mitigation.length > 0 ||
+                x.coverage.some((c) => c.kind === "d")),
+          ),
+        ).length,
       );
       expect(r.raidwides?.biggest?.damage).toBe(
         mine.length ? Math.max(...mine.map((t) => t.damage)) : undefined,
@@ -177,6 +209,28 @@ test("damage taken splits each member's total into raidwides and the rest, from 
       expect(r.raidwides).toBeUndefined();
       expect(r.parts).toEqual([r.value]);
     }
+});
+
+// Reprisal or Feint is on the enemy, not on anyone hit, yet it lowers every hit of that raidwide.
+test("a raidwide under a debuff on the enemy counts as mitigated for everyone it hit", () => {
+  const debuffed = pulled.flatMap((w) =>
+    w.raidwides.filter((r) => r.coverage.some((c) => c.kind === "d")),
+  );
+  expect(debuffed.length).toBeGreaterThan(0);
+  for (const w of pulled) {
+    const scale = memberScale(w, "taken");
+    for (const r of w.raidwides.filter((x) =>
+      x.coverage.some((c) => c.kind === "d"),
+    ))
+      for (const t of r.targets ?? []) {
+        const mine = scale.find((m) => m.player === t.player)?.raidwides;
+        const hitBy = w.raidwides.filter((x) =>
+          x.targets?.some((y) => y.player === t.player),
+        ).length;
+        expect(mine?.hits).toBe(hitBy);
+        expect(mine?.mitigated).toBeGreaterThan(0);
+      }
+  }
 });
 
 test("a pull with no raidwides has no share of them, so it is not ranked by it", () => {

@@ -295,13 +295,11 @@
     "taken": "承伤",
     "healing": "治疗",
     "deaths": "死亡",
-    "buffNote": "右侧栏是团队增益的覆盖率；点击成员进入个人分析：建议、GCD 空转、插入能力技、冷却、减伤、技能与状态。",
     "givenOutside": "另有 {dps} DPS 来自不在名单上的对象给予的团队增益。",
     "gcd": "GCD 运转率",
     "shareOf": "占 {p}%",
     "overhealOf": "过量治疗 {p}",
     "buffs": "团队增益覆盖率",
-    "player": "成员",
     "onlyRange": "只算 {range}",
     "wholePull": "整场的数字：记录没有分时段的承受伤害和治疗",
     "legendRaid": "全团伤害",
@@ -316,7 +314,14 @@
     "raidOf": "全团伤害 {amount}",
     "mitigatedOf": "{n} ／ {hits} 次",
     "oldAnalysis": "旧版分析没有这项数据，重新放一次记录就会有",
-    "deathCount": "死亡 {n} 次"
+    "deathCount": "死亡 {n} 次",
+    "legendOwn": "自己",
+    "legendGained": "队友增益",
+    "legendGiven": "给队友",
+    "dpsSep": "・",
+    "rdpsTipLabel": "rDPS 是什么",
+    "rdpsTip": "rDPS 是 DPS 减去队友增益让你多打的伤害，再加上你的增益让队友多打的伤害，代表你对全队的贡献。长条紫色的那段就是给队友的部分。",
+    "rdpsRange": "增益带来的伤害只能整场一起算，选了范围就算不出 rDPS"
   },
   "events": {
     "none": "这场没有死亡、复活或敌人都无法选择的时段，只有一个阶段。",
@@ -1703,12 +1708,25 @@
     "left": "剩 {p}",
     "attempt": "{pull}，{state}",
     "attemptUnknown": "{pull}，记录里没有 Boss 的剩余血量",
-    "rankHigh": "{n} 次中第 {r} 高",
-    "rankLow": "{n} 次中第 {r} 低",
-    "rankTiedHigh": "{n} 次中并列第 {r} 高",
-    "rankTiedLow": "{n} 次中并列第 {r} 低",
-    "rankBestHigh": "{n} 次中最高",
-    "rankBestLow": "{n} 次中最低"
+    "rankOf": "{n} 次中{rank}",
+    "rankSame": "每次都一样",
+    "rankLead": "{lead}・{rank}",
+    "rankHigh": "第 {r} 高",
+    "rankTiedHigh": "并列第 {r} 高",
+    "rankBestHigh": "最高",
+    "rankLow": "第 {r} 低",
+    "rankTiedLow": "并列第 {r} 低",
+    "rankBestLow": "最低",
+    "rankFew": "第 {r} 少",
+    "rankTiedFew": "并列第 {r} 少",
+    "rankBestFew": "最少",
+    "rankMany": "第 {r} 多",
+    "rankTiedMany": "并列第 {r} 多",
+    "rankBestMany": "最多",
+    "rankTiedBestHigh": "并列最高",
+    "rankTiedBestLow": "并列最低",
+    "rankTiedBestFew": "并列最少",
+    "rankTiedBestMany": "并列最多"
   },
   "fights": {
     "firstClear": "看第一次通关（第 {n} 次）",
@@ -1732,6 +1750,8 @@
   "summary": {
     "bare": "没减伤的全团伤害",
     "bareOf": "{n} ／ {all} 次",
-    "noRaidwides": "没有全团伤害"
+    "noRaidwides": "没有全团伤害",
+    "bareShort": "没减伤",
+    "bareUnit": " ／ {all} 次"
   }
 }

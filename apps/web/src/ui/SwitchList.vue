@@ -47,8 +47,9 @@ defineSlots<{ default: () => unknown }>();
   min-height: var(--hit);
   font-size: 20px;
 }
+/* As wide as its items, so › follows a short list; a long one shrinks and scrolls inside. */
 .items {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
 }
 </style>
