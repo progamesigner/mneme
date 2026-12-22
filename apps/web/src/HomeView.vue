@@ -14,6 +14,7 @@ import { routePath } from "./route";
 import { freshness, readable, type SavedMeta, summaryOf } from "./saved";
 import { summarize } from "./saved-state";
 import { OTHER_VERSION, supportOf, VERSIONS } from "./support";
+import IconButton from "./ui/IconButton.vue";
 import TabStrip from "./ui/TabStrip.vue";
 import VerifyMark from "./ui/VerifyMark.vue";
 
@@ -403,78 +404,116 @@ onBeforeUnmount(() => clearTimeout(timer));
         </div>
         <ul v-else class="rows" :class="{ picking, editing }">
           <li v-for="r in rows" :key="r.key" class="row">
-            <input
-              v-if="picking && r.openable"
-              type="checkbox"
-              class="check"
-              :checked="picked.includes(r.key)"
-              :aria-label="t('home.pickOf', { title: r.title })"
-              @change="togglePick(r.key)"
-            >
-            <span v-else-if="picking" class="check"></span>
-            <span class="date" aria-hidden="true">
-              <template v-if="r.when !== undefined">
-                <small>{{ monthDay(r.when).month }}</small>
-                <b>{{ monthDay(r.when).day }}</b>
-              </template>
-            </span>
-            <div class="main">
-              <a
-                v-if="r.openable && r.href && !picking"
-                class="open"
-                :href="r.href"
-                @click="openRow($event, r)"
-                >{{
-                  r.title
-                }}</a
+            <div class="zone">
+              <input
+                v-if="picking && r.openable"
+                :id="`pick-${r.key}`"
+                type="checkbox"
+                class="check"
+                :checked="picked.includes(r.key)"
+                :aria-label="t('home.pickOf', { title: r.title })"
+                @change="togglePick(r.key)"
               >
-              <button
-                v-else-if="r.openable && !picking"
-                type="button"
-                class="open"
-                @click="emit('show', [r.key])"
-              >
-                {{ r.title }}
-              </button>
-              <span v-else class="open">{{ r.title }}</span>
-              <span v-if="r.progress !== undefined" class="reading">
-                <span class="track" aria-hidden="true"
-                  ><span
-                    :style="{ width: `${r.progress * 100}%` }"
-                  ></span></span
-                >
-                {{ t("home.reading", { p: Math.floor(r.progress * 100) }) }}
+              <span v-else-if="picking" class="check"></span>
+              <span class="date" aria-hidden="true">
+                <template v-if="r.when !== undefined">
+                  <small>{{ monthDay(r.when).month }}</small>
+                  <b>{{ monthDay(r.when).day }}</b>
+                </template>
               </span>
-              <span v-if="r.chips.length || r.note" class="chips">
-                <span
-                  v-for="c in r.chips"
-                  :key="c.text"
-                  class="chip"
-                  :class="c.tone"
+              <div class="main">
+                <label
+                  v-if="picking && r.openable"
+                  class="open"
+                  :for="`pick-${r.key}`"
                   >{{
-                    c.text
-                  }}</span
+                    r.title
+                  }}</label
                 >
-                <span
-                  v-if="r.note"
-                  class="row-note"
-                  :class="r.note.tone"
-                  :role="r.note.tone === 'bad' ? 'alert' : undefined"
+                <a
+                  v-else-if="r.openable && r.href && !picking"
+                  class="open"
+                  :href="r.href"
+                  @click="openRow($event, r)"
                   >{{
-                    r.note.text
-                  }}</span
+                    r.title
+                  }}</a
                 >
-              </span>
-              <span v-if="r.header" class="sub">
-                <span>{{ subline(r) }}</span>
-                <VerifyMark v-if="r.version" :support="support(r)" />
+                <button
+                  v-else-if="r.openable && !picking"
+                  type="button"
+                  class="open"
+                  @click="emit('show', [r.key])"
+                >
+                  {{ r.title }}
+                </button>
+                <span v-else class="open">{{ r.title }}</span>
+                <span v-if="r.progress !== undefined" class="reading">
+                  <span class="track" aria-hidden="true"
+                    ><span
+                      :style="{ width: `${r.progress * 100}%` }"
+                    ></span></span
+                  >
+                  {{ t("home.reading", { p: Math.floor(r.progress * 100) }) }}
+                </span>
+                <span v-if="r.chips.length || r.note" class="chips">
+                  <span
+                    v-for="c in r.chips"
+                    :key="c.text"
+                    class="chip"
+                    :class="c.tone"
+                    >{{
+                      c.text
+                    }}</span
+                  >
+                  <span
+                    v-if="r.note"
+                    class="row-note"
+                    :class="r.note.tone"
+                    :role="r.note.tone === 'bad' ? 'alert' : undefined"
+                    >{{
+                      r.note.text
+                    }}</span
+                  >
+                </span>
+                <span v-if="r.header" class="sub">
+                  <span>{{ subline(r) }}</span>
+                  <VerifyMark
+                    v-if="r.version"
+                    :support="support(r)"
+                    place="row"
+                  />
+                  <select
+                    v-else
+                    class="ask small"
+                    :aria-label="t('files.versionOf', { file: r.title })"
+                    @change="pickGame(r, $event)"
+                  >
+                    <option value="">{{ t("home.needVersion") }} ▾</option>
+                    <template v-for="g in games(r)" :key="g.region">
+                      <option
+                        v-for="o in g.options"
+                        :key="o.value"
+                        :value="o.value"
+                      >
+                        {{ o.text }}
+                      </option>
+                    </template>
+                  </select>
+                </span>
+              </div>
+              <span v-if="r.header" class="game">
+                <template v-if="r.version">
+                  <span>{{ gameText(r) }}</span>
+                  <VerifyMark :support="support(r)" place="row" />
+                </template>
                 <select
                   v-else
-                  class="ask small"
+                  class="ask"
                   :aria-label="t('files.versionOf', { file: r.title })"
                   @change="pickGame(r, $event)"
                 >
-                  <option value="">{{ t("home.needVersion") }} ▾</option>
+                  <option value="">{{ t("home.pickVersion") }} ▾</option>
                   <template v-for="g in games(r)" :key="g.region">
                     <option
                       v-for="o in g.options"
@@ -486,60 +525,40 @@ onBeforeUnmount(() => clearTimeout(timer));
                   </template>
                 </select>
               </span>
+              <span v-else class="game"></span>
+              <span v-if="r.openable && !picking" class="go" aria-hidden="true"
+                >›</span
+              >
             </div>
-            <span v-if="r.header" class="game">
-              <span v-if="r.version">{{ gameText(r) }}</span>
-              <select
-                v-else
-                class="ask"
-                :aria-label="t('files.versionOf', { file: r.title })"
-                @change="pickGame(r, $event)"
+            <span v-if="r.action" class="act" :class="r.action">
+              <IconButton
+                :tone="r.action === 'delete' ? 'delete' : undefined"
+                :label="actionLabel(r)"
+                :disabled="r.action === 'delete' && savedStatus !== 'ready'"
+                @click="remove(r)"
               >
-                <option value="">{{ t("home.pickVersion") }} ▾</option>
-                <template v-for="g in games(r)" :key="g.region">
-                  <option
-                    v-for="o in g.options"
-                    :key="o.value"
-                    :value="o.value"
-                  >
-                    {{ o.text }}
-                  </option>
-                </template>
-              </select>
+                <svg
+                  v-if="r.action === 'stop'"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <rect x="9" y="9" width="6" height="6" rx="1" class="fill" />
+                </svg>
+                <svg
+                  v-else-if="r.action === 'delete'"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
+                  />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </IconButton>
             </span>
-            <span v-else class="game"></span>
-            <span class="verify">
-              <VerifyMark v-if="r.header && r.version" :support="support(r)" />
-            </span>
-            <button
-              v-if="r.action"
-              type="button"
-              class="icon"
-              :class="r.action"
-              :aria-label="actionLabel(r)"
-              :disabled="r.action === 'delete' && savedStatus !== 'ready'"
-              @click="remove(r)"
-            >
-              <svg
-                v-if="r.action === 'stop'"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <rect x="9" y="9" width="6" height="6" rx="1" class="fill" />
-              </svg>
-              <svg
-                v-else-if="r.action === 'delete'"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-              </svg>
-              <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-            <span v-if="r.openable" class="go" aria-hidden="true">›</span>
           </li>
         </ul>
       </div>
@@ -567,16 +586,11 @@ onBeforeUnmount(() => clearTimeout(timer));
       >
         {{ t("home.undo") }}
       </button>
-      <button
-        type="button"
-        class="icon"
-        :aria-label="t('home.later')"
-        @click="emit('forget')"
-      >
+      <IconButton :label="t('home.later')" @click="emit('forget')">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>
-      </button>
+      </IconButton>
     </div>
   </div>
 </template>
@@ -752,27 +766,42 @@ input[type="file"] {
   border-radius: 12px;
   overflow: hidden;
 }
+/* Two zones that never overlap: the left opens the report, the right holds its one action. */
 .row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 110px 84px var(--hit);
-  grid-template-areas: "date main game verify act";
-  align-items: center;
-  column-gap: 14px;
-  box-sizing: border-box;
-  min-height: 76px;
-  padding: 12px 16px;
+  display: flex;
+  align-items: stretch;
   border-bottom: 1px solid var(--hair);
 }
 .row:last-child {
   border-bottom: 0;
 }
-.row:hover {
+.zone {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 52px minmax(0, 1fr) 120px 12px;
+  grid-template-areas: "date main game go";
+  align-items: center;
+  column-gap: 14px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 76px;
+  padding: 12px 16px;
+}
+.picking .zone {
+  grid-template-columns: 24px 52px minmax(0, 1fr) 120px;
+  grid-template-areas: "check date main game";
+}
+.zone:has(.open:is(a, button, label)):hover {
   background: var(--raise);
 }
-.picking .row {
-  grid-template-columns: 24px 52px minmax(0, 1fr) 110px 84px var(--hit);
-  grid-template-areas: "check date main game verify act";
+.act {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-block: 16px;
+  padding-inline: 8px;
+  border-inline-start: 1px solid var(--hair);
 }
 .check {
   grid-area: check;
@@ -813,19 +842,21 @@ input[type="file"] {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-a.open:hover,
-button.open:hover {
+.zone:hover :is(a, button).open {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* The title opens the row, and the whole row is its target. */
-:is(a, button).open::after {
+/* The title's target is its whole zone, never the action beside it. */
+:is(a, button, label).open::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.row :is(select, .icon, .verify, input) {
+label.open {
+  cursor: pointer;
+}
+.zone :is(select, input) {
   position: relative;
   z-index: 1;
 }
@@ -876,6 +907,10 @@ button.open:hover {
   background: var(--panel);
   color: var(--hold);
 }
+/* The zone's hover fill is the neutral chip's own, so the chip steps back to the panel. */
+.zone:hover .chip:not(.good, .bad, .warn, .hold) {
+  background: var(--panel);
+}
 .row-note {
   color: var(--muted);
   font-size: 13px;
@@ -888,6 +923,10 @@ button.open:hover {
 }
 .game {
   grid-area: game;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
   color: var(--muted);
   font-size: 14px;
   white-space: nowrap;
@@ -913,12 +952,16 @@ select.ask.small {
   font-size: 12px;
   font-weight: 400;
 }
-.row > .verify {
-  grid-area: verify;
-  justify-self: center;
+.go {
+  grid-area: go;
+  justify-self: end;
+  color: var(--muted);
+  font-size: 22px;
+}
+.zone:hover .go {
+  color: var(--accent);
 }
 .sub,
-.go,
 .edit {
   display: none;
 }
@@ -930,41 +973,21 @@ select.ask.small {
     display: none;
   }
 }
-.icon {
-  grid-area: act;
-  display: inline-grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  border-radius: 10px;
-  color: var(--muted);
-}
-.icon:hover:not(:disabled) {
-  background: var(--raise);
-  color: var(--text);
-}
-.icon svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.icon .fill {
-  fill: currentColor;
-  stroke: none;
-}
 /* A phone: one link a row, "繁中 7.3・12 次" under the title and › at the end. Managing swaps › for delete. */
 @container (max-width: 560px) {
-  .row,
-  .picking .row {
-    grid-template-columns: 44px minmax(0, 1fr) var(--hit);
-    grid-template-areas: "date main act";
+  .zone {
+    grid-template-columns: 44px minmax(0, 1fr) 12px;
+    grid-template-areas: "date main go";
     column-gap: 14px;
     min-height: 72px;
     padding: 14px 16px;
+  }
+  .picking .zone {
+    grid-template-columns: 24px 44px minmax(0, 1fr);
+    grid-template-areas: "check date main";
+  }
+  .act {
+    padding-inline: 4px;
   }
   .date b {
     font-size: 21px;
@@ -973,8 +996,7 @@ select.ask.small {
     font-size: 15px;
   }
   .chips,
-  .game,
-  .row > .verify {
+  .game {
     display: none;
   }
   .sub {
@@ -989,18 +1011,7 @@ select.ask.small {
     padding: 0 8px;
     font-size: 12px;
   }
-  .go {
-    grid-area: act;
-    display: block;
-    justify-self: center;
-    color: var(--muted);
-    font-size: 22px;
-  }
-  .rows:not(.editing) .icon.delete,
-  .rows:not(.editing) .icon.dismiss {
-    display: none;
-  }
-  .editing .go {
+  .rows:not(.editing) .act:is(.delete, .dismiss) {
     display: none;
   }
 }

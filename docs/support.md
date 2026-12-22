@@ -15,6 +15,8 @@ Every analysis matched the independent scripts exactly on these logs. The number
 
 The Global and Chinese regions, and other Traditional Chinese versions, have no samples yet. Their logs open and are analysed, and the page marks the results unverified.
 
+The page marks only the exception. The home list and the fights page label a log that is not verified and say nothing about a verified one. The pull page puts a small green check beside the title of a verified log. The check, and the label on the fights and pull pages, open what was checked or what is missing.
+
 ## Known limits
 
 These apply even to the verified combination:

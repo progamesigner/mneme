@@ -4,11 +4,13 @@ import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
 import en from "../locales/en.json";
 import AttemptStrip, { stripFit } from "./AttemptStrip.vue";
+import BrandMark from "./BrandMark.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import EstimateMark from "./EstimateMark.vue";
 import EventMark from "./EventMark.vue";
 import FilterChips from "./FilterChips.vue";
 import GameIcon from "./GameIcon.vue";
+import IconButton from "./IconButton.vue";
 import KeyCard from "./KeyCard.vue";
 import NotLogged from "./NotLogged.vue";
 import PathBar from "./PathBar.vue";
@@ -73,22 +75,60 @@ test("what the log does not show is said, with its reason behind an (i)", async 
   expect(why).toContain('aria-label="Why the log does not show this"');
 });
 
-test("the verify mark says verified or what is missing", async () => {
-  const ok = await html(VerifyMark, {
+// Normal needs no saying: lists show only an unverified log, and only the pull title marks a verified one.
+test("the verify mark shows only the exception, and is itself the button that says why", async () => {
+  const ok = {
     support: { verified: true, region: "Global", version: "7.2", missing: [] },
-  });
-  expect(ok).toMatch(/class="(good tag|tag good)"/);
-  expect(text(ok)).toContain("Verified");
-  const no = await html(VerifyMark, {
+  };
+  const no = {
     support: {
       verified: false,
       region: undefined,
       version: undefined,
       missing: ["plugin", "version"],
     },
-  });
-  expect(no).toMatch(/class="(warn tag|tag warn)"/);
-  expect(text(no)).toContain(en.home.unverified);
+  };
+  for (const place of ["row", "list"])
+    expect(text(await html(VerifyMark, { ...ok, place }))).toBe("");
+  const row = await html(VerifyMark, { ...no, place: "row" });
+  expect(row).not.toContain("<button");
+  expect(row).toMatch(/class="(warn tag|tag warn)"/);
+  expect(text(row)).toBe(en.home.unverified);
+  for (const place of ["list", "title"]) {
+    const s = await html(VerifyMark, { ...no, place });
+    expect(s.match(/<button/g)).toHaveLength(1);
+    expect(s).toMatch(
+      /<button[^>]*aria-label="Not verified, see why"[^>]*>\s*<span class="(warn tag|tag warn)"/,
+    );
+    expect(s).toContain("Not verified: plugin version not found");
+  }
+  const title = await html(VerifyMark, { ...ok, place: "title" });
+  expect(title.match(/<button/g)).toHaveLength(1);
+  expect(title).toContain('aria-label="Verified, see why"');
+  expect(title).toContain("<svg");
+  expect(text(title)).toBe("Verified (Global 7.2)");
+});
+
+test("an icon button is one named button holding its icon, toned for delete", async () => {
+  const s = await html(
+    IconButton,
+    { label: "Delete Pull 1", tone: "delete" },
+    "×",
+  );
+  expect(s).toMatch(
+    /^<button type="button" class="(icon-button delete|delete icon-button)" aria-label="Delete Pull 1">×<\/button>$/,
+  );
+  const plain = await html(IconButton, { label: "Close", disabled: true });
+  expect(plain).toContain('class="icon-button"');
+  expect(plain).toContain("disabled");
+});
+
+test("the brand is the gold crystal before MNEME", async () => {
+  const s = await html(BrandMark);
+  expect(s).toMatch(
+    /<svg[^>]*aria-hidden="true"[^>]*viewBox="0 0 16 26"[^>]*width="15" height="24"/,
+  );
+  expect(text(s)).toBe("MNEME");
 });
 
 test("an event mark is decorative and names its shape", async () => {

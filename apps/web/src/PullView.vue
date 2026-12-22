@@ -347,7 +347,7 @@ const canSplit = computed(
                 >・{{ t("session.phase", { n: phases }) }}</template
               ></span
             >
-            <VerifyMark v-if="support" :support="support" />
+            <VerifyMark v-if="support" :support="support" place="title" />
           </div>
           <p class="meta">
             <span class="day">{{ meta.day }}{{ t("dotSep") }}</span>{{

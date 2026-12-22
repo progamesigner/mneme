@@ -117,6 +117,7 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
             <VerifyMark
               v-if="support(f.pulls[0]?.window.file ?? -1)"
               :support="support(f.pulls[0]?.window.file ?? -1) as Support"
+              place="list"
             />
             <StaleMark v-for="file in files(f)" :key="file" :file="file" />
           </p>

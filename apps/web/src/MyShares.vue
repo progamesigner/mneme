@@ -6,6 +6,7 @@ import type { MyShare } from "./my-shares";
 import { type SharingProblem, shareLink } from "./share-flow";
 import ConfirmDialog from "./ui/ConfirmDialog.vue";
 import CopyButton from "./ui/CopyButton.vue";
+import IconButton from "./ui/IconButton.vue";
 import ShareMeter from "./ui/ShareMeter.vue";
 
 // The shares made in this browser: copy a link again, delete one (on the server, then here), or delete them all;
@@ -144,11 +145,10 @@ async function onConfirm() {
             :text="link(s)"
             :label="named('myShares.copyOf', s)"
           />
-          <button
-            type="button"
-            class="icon delete"
+          <IconButton
+            tone="delete"
             :disabled="busy || status !== 'ready'"
-            :aria-label="
+            :label="
               named(expired(s) ? 'myShares.removeOf' : 'myShares.deleteOf', s)
             "
             @click="askOne(s)"
@@ -156,7 +156,7 @@ async function onConfirm() {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
             </svg>
-          </button>
+          </IconButton>
         </span>
       </li>
     </ul>
@@ -251,30 +251,12 @@ li.gone {
 .problem {
   color: var(--bad);
 }
+/* The actions sit apart from the share's facts, as on the home rows. */
 .actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.icon {
-  display: inline-grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  border-radius: 10px;
-  color: var(--muted);
-}
-.icon:hover:not(:disabled) {
-  background: var(--raise);
-  color: var(--text);
-}
-.icon svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--hair);
 }
 </style>

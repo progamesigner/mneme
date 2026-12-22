@@ -6,9 +6,11 @@ import { useFormat } from "../format";
 import type { Support } from "../support";
 import InfoTip from "./InfoTip.vue";
 
-// Whether the numbers of a log can be trusted: verified when its region, game version and plugin were checked
-// against real logs. The (i) says which, or what is missing.
-const props = defineProps<{ support: Support }>();
+// Lists mark only an unverified log (row: words, list: a button); the title also checks a verified one.
+const props = defineProps<{
+  support: Support;
+  place: "row" | "list" | "title";
+}>();
 const { t } = useI18n();
 const { list } = useFormat();
 const regionText = (region: string | undefined) =>
@@ -30,23 +32,41 @@ const why = computed(() =>
 </script>
 
 <template>
-  <span class="verify">
-    <span class="tag" :class="support.verified ? 'good' : 'warn'">{{
-      t(support.verified ? "home.verified" : "home.unverified")
-    }}</span>
-    <InfoTip :label="t('ui.verifyWhy')">{{ why }}</InfoTip>
-  </span>
+  <span v-if="!support.verified && place === 'row'" class="tag warn">{{
+    t("home.unverified")
+  }}</span>
+  <InfoTip
+    v-else-if="!support.verified || place === 'title'"
+    :label="t(support.verified ? 'ui.verifiedWhy' : 'ui.unverifiedWhy')"
+  >
+    <template #trigger>
+      <svg
+        v-if="support.verified"
+        class="ok"
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+      >
+        <circle cx="10" cy="10" r="9" />
+        <path d="m6 10.5 2.6 2.5L14 7.5" />
+      </svg>
+      <span v-else class="tag warn">{{ t("home.unverified") }}</span>
+    </template>
+    {{ why }}
+  </InfoTip>
 </template>
 
 <style scoped>
-.verify {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
 .tag {
   border-color: color-mix(in srgb, currentColor 50%, var(--panel));
-  font-size: 13px;
   font-weight: 400;
+}
+.ok {
+  width: 20px;
+  height: 20px;
+  fill: color-mix(in srgb, var(--good) 16%, transparent);
+  stroke: var(--good);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 </style>

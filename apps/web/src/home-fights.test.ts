@@ -155,3 +155,53 @@ test("a missing game version is asked for by one red outlined button, as the boa
   const body = rule.slice(0, rule.indexOf("}"));
   expect(body).toContain("var(--bad)");
 });
+
+// Opening and deleting never share a target: the link covers only its zone, and the trash sits outside it.
+test("a row is two zones: the title and › open it, the trash beside them only deletes, title first in tab order", async () => {
+  const { html, text } = await home([
+    meta({ ref: "abcdefghij", summary: summarize(report) }),
+  ]);
+  const zone = html.indexOf('class="zone"');
+  const act = html.search(/class="[^"]*\bact\b/);
+  const link = html.indexOf('href="/r/abcdefghij"');
+  const go = html.indexOf('class="go"');
+  const trash = html.indexOf('aria-label="Delete ');
+  expect(zone).toBeGreaterThan(-1);
+  expect([zone, link, go, act, trash]).toEqual(
+    [zone, link, go, act, trash].toSorted((a, b) => a - b),
+  );
+  expect(html.slice(link, act)).toContain("</a>");
+  expect(html.slice(zone, act).match(/<(a|button|select|input)\b/g)).toEqual([
+    "<a",
+  ]);
+  expect(text).not.toContain(en.home.verified);
+  const source = readFileSync(
+    new URL("./HomeView.vue", import.meta.url),
+    "utf8",
+  );
+  const rule = (selector: string) => {
+    const at = source.indexOf(`\n${selector} {`);
+    return source.slice(at, source.indexOf("}", at));
+  };
+  expect(rule(".zone")).toContain("position: relative");
+  expect(rule(".row")).not.toContain("position: relative");
+  expect(rule(".zone:has(.open:is(a, button, label)):hover")).toContain(
+    "background",
+  );
+});
+
+test("a row says only when a log is not verified, as words that do not open anything", async () => {
+  const { html, text } = await home([
+    meta({
+      ref: "abcdefghij",
+      summary: summarize(report),
+      header: { ...header, plugin: "2.9.9.9" },
+    }),
+  ]);
+  expect(text).toContain(en.home.unverified);
+  const zone = html.slice(
+    html.indexOf('class="zone"'),
+    html.search(/class="[^"]*\bact\b/),
+  );
+  expect(zone.match(/<(a|button|select|input)\b/g)).toEqual(["<a"]);
+});

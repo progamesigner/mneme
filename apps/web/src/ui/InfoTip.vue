@@ -55,6 +55,15 @@ const id = useId();
   min-width: 24px;
   min-height: 24px;
   vertical-align: middle;
+  position: relative;
+}
+.custom::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - var(--hit)) / 2));
+}
+.custom:hover :slotted(.tag) {
+  background: var(--raise);
 }
 .tip {
   width: min(300px, calc(100vw - 24px));
