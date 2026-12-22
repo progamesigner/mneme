@@ -307,7 +307,10 @@ onBeforeUnmount(() => clearTimeout(timer));
         :label="t('home.lists')"
         id-prefix="home"
       >
-        <template v-if="tab === 'logs' && rows.some((r) => r.openable)" #tools>
+        <template
+          v-if="tab === 'logs' && rows.filter((r) => r.openable).length > 1"
+          #tools
+        >
           <button
             v-if="!picking"
             type="button"
@@ -826,8 +829,8 @@ button.open:hover {
 select.ask {
   min-height: var(--hit);
   max-width: 9em;
-  border: 1.5px solid var(--bad);
-  color: var(--bad);
+  border: 1.5px solid var(--hold);
+  color: var(--hold);
   font-weight: 600;
 }
 .verify {

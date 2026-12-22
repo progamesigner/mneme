@@ -207,12 +207,22 @@ test("an attempt strip says how much was left or that it was cleared, and marks 
     { remaining: 0.123, clear: false },
     { remaining: 0, clear: true },
     { remaining: 0.3, clear: false },
+    { remaining: 0.004, clear: false },
   ].map((a, i) => ({ ...a, number: i + 3 }));
   const s = await html(AttemptStrip, { attempts, current: 2, label: "Pulls" });
   const words = text(s);
-  expect(words).toContain("42.0% left");
-  expect(words).toContain("12.3% left");
+  // Whole percents above the bars; the exact share is in each bar's name.
+  expect(words).toContain("42% left");
+  expect(words).toContain("12% left");
+  expect(words).not.toContain("12.3% left");
+  expect(s).toContain("&lt;1% left");
   expect(words).toContain("Clear");
+  // The closest wipe has the bold label, and no bar draws the HP that was left.
+  expect(s.match(/class="[^"]*\bclosest\b/g)).toHaveLength(1);
+  expect(s).toMatch(
+    /class="[^"]*\bclosest\b[^"]*"[^>]*aria-label="Pull 8, 0.4% left"/,
+  );
+  expect(s).not.toContain("well");
   expect(s).toContain('aria-label="Pull 4, boss HP left not in the log"');
   expect(s).toContain('aria-label="Pull 5, 12.3% left"');
   expect(s.match(/aria-current="true"/g)).toHaveLength(1);

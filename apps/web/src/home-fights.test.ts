@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { type Component, createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
@@ -129,4 +130,29 @@ test("the fights page opens the first clear, the closest wipe or the latest pull
   const unknown = await text(withOutcomes(() => "unknown"));
   expect(unknown).toContain("See the latest pull (pull 2)");
   expect(unknown).not.toMatch(/closest|first clear/);
+});
+
+test("picking logs to see together is offered only when there are two to pick", async () => {
+  const one = meta({ ref: "abcdefghij", summary: summarize(report) });
+  const two = {
+    ...one,
+    id: "Network_30307_20261208.log|10|7",
+    ref: "bcdefghijk",
+  };
+  expect((await home([one])).text).not.toContain(en.home.pick);
+  expect((await home([one, two])).text).toContain(en.home.pick);
+});
+
+// Red is for deaths and errors; a choice still to make is something to look at, so it is hold.
+test("a missing region or version is asked for in the hold color, not the error red", async () => {
+  const { html } = await home([meta({ version: "", ref: "abcdefghij" })]);
+  expect(html).toContain('<select class="ask"');
+  const source = readFileSync(
+    new URL("./HomeView.vue", import.meta.url),
+    "utf8",
+  );
+  const rule = source.slice(source.indexOf("select.ask {"));
+  const body = rule.slice(0, rule.indexOf("}"));
+  expect(body).toContain("var(--hold)");
+  expect(body).not.toContain("var(--bad)");
 });
