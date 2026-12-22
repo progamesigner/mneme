@@ -122,9 +122,6 @@ const tabs = computed(() => [
       @prev="step(-1)"
       @next="step(1)"
     >
-      <span v-if="orderBy" class="order" aria-hidden="true">{{
-        t("person.orderedBy", { scale: t(`person.scale.${orderBy}`) })
-      }}</span>
       <ul
         ref="list"
         class="members"
@@ -141,156 +138,166 @@ const tabs = computed(() => [
             :aria-current="m.player === row.player ? 'page' : undefined"
             @click="openPerson(m.player)"
           >
-            <JobIcon :abbreviation="m.abbreviation" :size="32" />
+            <JobIcon :abbreviation="m.abbreviation" :size="28" />
             {{ label(m.player) }}
           </button>
         </li>
       </ul>
     </SwitchList>
 
-    <header class="head">
-      <JobIcon class="title-icon" :abbreviation="row.abbreviation" :size="64" />
-      <div class="who">
-        <h1 id="person" tabindex="-1">
-          {{
-            t("person.title", {
-              player: label(row.player),
-              job: jobOf(row.player),
-            })
-          }}
-        </h1>
-        <p class="sub">
-          <span v-if="analysis.pvp"
-            >{{ t("person.pvp") }}{{ t("members.dpsSep") }}</span
-          >{{ level
-          }}<template v-if="analysis.idle?.estimateMs !== undefined"
-            >{{ t("members.dpsSep") }}GCD
-            <EstimateMark>{{
-              t("seconds", { s: (analysis.idle.estimateMs / 1000).toFixed(2) })
-            }}</EstimateMark></template
+    <div class="top">
+      <header class="head">
+        <JobIcon
+          class="title-icon"
+          :abbreviation="row.abbreviation"
+          :size="64"
+        />
+        <div class="who">
+          <h1 id="person" tabindex="-1">
+            {{
+              t("person.title", {
+                player: label(row.player),
+                job: jobOf(row.player),
+              })
+            }}
+          </h1>
+          <p class="sub">
+            <span v-if="analysis.pvp"
+              >{{ t("person.pvp") }}{{ t("members.dpsSep") }}</span
+            >{{ level
+            }}<template v-if="analysis.idle?.estimateMs !== undefined"
+              >{{ t("members.dpsSep") }}GCD
+              <EstimateMark>{{
+                t("seconds", {
+                  s: (analysis.idle.estimateMs / 1000).toFixed(2),
+                })
+              }}</EstimateMark></template
+            >
+          </p>
+        </div>
+      </header>
+
+      <section class="stats" :aria-label="t('person.numbers')">
+        <StatValue
+          v-if="uptime !== undefined"
+          tile
+          :label="t('members.gcd')"
+          :value="percent(uptime)"
+          :sub="t('person.idleSub', { s: seconds(analysis.idle?.idleMs ?? 0) })"
+          :tone="uptime < GCD_UPTIME_WARN ? 'hold' : undefined"
+        >
+          <template #ring>
+            <ProgressRing
+              :value="uptime"
+              :label="t('members.gcd')"
+              :value-text="percent(uptime)"
+              size="m"
+              :tone="uptime < GCD_UPTIME_WARN ? 'hold' : 'accent'"
+            />
+          </template>
+        </StatValue>
+        <StatValue
+          v-if="burst.total > 0"
+          tile
+          :label="t('burst.title')"
+          :value="t('person.burstOf', { hit: burst.hit, total: burst.total })"
+          :sub="
+            burst.hit < burst.total
+              ? t('person.burstMissed', { n: burst.total - burst.hit })
+              : t('person.burstAll')
+          "
+          :tone="burst.hit < burst.total ? 'hold' : undefined"
+        >
+          <template #ring>
+            <ProgressRing
+              :value="burst.hit"
+              :max="burst.total"
+              :label="t('burst.title')"
+              :value-text="
+                t('person.burstOf', { hit: burst.hit, total: burst.total })
+              "
+              size="m"
+              :segments="Math.min(burst.total, 12)"
+              :tone="burst.hit < burst.total ? 'hold' : 'good'"
+            />
+          </template>
+        </StatValue>
+        <StatValue
+          tile
+          :opens="deaths > 0"
+          :label="t('members.deaths')"
+          :value="String(deaths)"
+          :tone="deaths ? 'bad' : undefined"
+          :sub="deaths ? t('person.deathRecap') : t('person.noDeath')"
+          @open="showDeath(firstDeath)"
+        />
+        <StatValue
+          tile
+          :label="t('members.taken')"
+          :value="row.taken ? compact(row.taken) : '—'"
+          :sub="
+            row.taken
+              ? t('person.perSecond', { n: number(perSecond(row.taken)) })
+              : undefined
+          "
+        />
+        <StatValue
+          tile
+          :label="t('members.healing')"
+          :value="row.healing ? compact(row.healing) : '—'"
+          :sub="
+            row.healing
+              ? t('members.overhealOf', {
+                  p: percent(row.overheal / row.healing),
+                })
+              : undefined
+          "
+        />
+      </section>
+
+      <section class="split" :aria-label="t('person.dpsParts')">
+        <p class="split-head">
+          <span class="label">DPS</span>
+          <b class="big">{{ number(row.dps) }}</b>
+          <span class="share">{{
+            t("members.shareOf", { p: (row.share * 100).toFixed(1) })
+          }}</span>
+          <span class="rdps">rDPS <b>{{ number(rdps) }}</b></span>
+          <span class="end"
+            ><InfoTip :label="t('person.dpsTipLabel')">{{
+              t("person.dpsTip")
+            }}</InfoTip></span
           >
         </p>
-      </div>
-    </header>
-
-    <section class="stats" :aria-label="t('person.numbers')">
-      <StatValue
-        v-if="uptime !== undefined"
-        tile
-        :label="t('members.gcd')"
-        :value="percent(uptime)"
-        :sub="t('person.idleSub', { s: seconds(analysis.idle?.idleMs ?? 0) })"
-        :tone="uptime < GCD_UPTIME_WARN ? 'hold' : undefined"
-      >
-        <template #ring>
-          <ProgressRing
-            :value="uptime"
-            :label="t('members.gcd')"
-            :value-text="percent(uptime)"
-            size="m"
-            :tone="uptime < GCD_UPTIME_WARN ? 'hold' : 'accent'"
-          />
-        </template>
-      </StatValue>
-      <StatValue
-        v-if="burst.total > 0"
-        tile
-        :label="t('burst.title')"
-        :value="t('person.burstOf', { hit: burst.hit, total: burst.total })"
-        :sub="
-          burst.hit < burst.total
-            ? t('person.burstMissed', { n: burst.total - burst.hit })
-            : t('person.burstAll')
-        "
-        :tone="burst.hit < burst.total ? 'hold' : undefined"
-      >
-        <template #ring>
-          <ProgressRing
-            :value="burst.hit"
-            :max="burst.total"
-            :label="t('burst.title')"
-            :value-text="
-              t('person.burstOf', { hit: burst.hit, total: burst.total })
-            "
-            size="m"
-            :segments="Math.min(burst.total, 12)"
-            :tone="burst.hit < burst.total ? 'hold' : 'good'"
-          />
-        </template>
-      </StatValue>
-      <StatValue
-        tile
-        :opens="deaths > 0"
-        :label="t('members.deaths')"
-        :value="String(deaths)"
-        :tone="deaths ? 'bad' : undefined"
-        :sub="deaths ? t('person.deathRecap') : t('person.noDeath')"
-        @open="showDeath(firstDeath)"
-      />
-      <StatValue
-        tile
-        :label="t('members.taken')"
-        :value="row.taken ? compact(row.taken) : '—'"
-        :sub="
-          row.taken
-            ? t('person.perSecond', { n: number(perSecond(row.taken)) })
-            : undefined
-        "
-      />
-      <StatValue
-        tile
-        :label="t('members.healing')"
-        :value="row.healing ? compact(row.healing) : '—'"
-        :sub="
-          row.healing
-            ? t('members.overhealOf', {
-                p: percent(row.overheal / row.healing),
-              })
-            : undefined
-        "
-      />
-    </section>
-
-    <section class="split" :aria-label="t('person.dpsParts')">
-      <p class="split-head">
-        <span class="label">DPS</span>
-        <b class="big">{{ number(row.dps) }}</b>
-        <span class="share">{{
-          t("members.shareOf", { p: (row.share * 100).toFixed(1) })
-        }}</span>
-        <span class="rdps">rDPS <b>{{ number(rdps) }}</b></span>
-        <span class="end"
-          ><InfoTip :label="t('person.dpsTipLabel')">{{
-            t("person.dpsTip")
-          }}</InfoTip></span
-        >
-      </p>
-      <StackBar
-        :segments="[
-          { value: dps[0] ?? 0, tone: 'accent' },
-          { value: dps[1] ?? 0, tone: 'accent', pale: true },
-          { value: dps[2] ?? 0, tone: 'buff' },
-        ]"
-        :max="(dps[0] ?? 0) + (dps[1] ?? 0) + (dps[2] ?? 0)"
-        :label="t('person.dpsParts')"
-      />
-      <ul class="legend">
-        <li>
-          <i class="own" aria-hidden="true"></i>{{ t("person.legendOwn") }}
-          <b>{{ number(dps[0] ?? 0) }}</b>
-        </li>
-        <li>
-          <i class="gained" aria-hidden="true"></i>{{
-            t("members.legendGained")
-          }}
-          <b>+{{ number(dps[1] ?? 0) }}</b>
-        </li>
-        <li>
-          <i class="given" aria-hidden="true"></i>{{ t("members.legendGiven") }}
-          <b>+{{ number(dps[2] ?? 0) }}</b>
-        </li>
-      </ul>
-    </section>
+        <StackBar
+          :segments="[
+            { value: dps[0] ?? 0, tone: 'accent' },
+            { value: dps[1] ?? 0, tone: 'accent', pale: true },
+            { value: dps[2] ?? 0, tone: 'buff' },
+          ]"
+          :max="(dps[0] ?? 0) + (dps[1] ?? 0) + (dps[2] ?? 0)"
+          :label="t('person.dpsParts')"
+        />
+        <ul class="legend">
+          <li>
+            <i class="own" aria-hidden="true"></i>{{ t("person.legendOwn") }}
+            <b>{{ number(dps[0] ?? 0) }}</b>
+          </li>
+          <li>
+            <i class="gained" aria-hidden="true"></i>{{
+              t("members.legendGained")
+            }}
+            <b>+{{ number(dps[1] ?? 0) }}</b>
+          </li>
+          <li>
+            <i class="given" aria-hidden="true"></i>{{
+              t("members.legendGiven")
+            }}
+            <b>+{{ number(dps[2] ?? 0) }}</b>
+          </li>
+        </ul>
+      </section>
+    </div>
 
     <JobChecks :analysis="analysis" :range="range" @clear="range = undefined" />
 
@@ -326,24 +333,41 @@ const tabs = computed(() => [
 
 <style scoped>
 .person {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   min-width: 0;
 }
-/* The band of members, as the board: the order on the left, the members centered between the arrows; when they
-   do not fit, the list scrolls with its scrollbar hidden (the arrows and keys still move through it). */
-.order {
-  flex: none;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
+/* The name, the numbers, then the DPS parts; wide enough for the longest name and job, DPS sits beside the name. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "stats" "split";
+  gap: 24px;
 }
+.head {
+  grid-area: head;
+}
+.stats {
+  grid-area: stats;
+}
+.split {
+  grid-area: split;
+}
+@container (width >= 1040px) {
+  .top {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "head split" "stats stats";
+    align-items: center;
+  }
+}
+/* The band is all nameplates, centered between the arrows; if they do not fit, it scrolls (arrows and keys too). */
 .members {
   position: relative;
   display: flex;
   flex: 1;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   margin: 0;
   padding: 2px;
@@ -360,18 +384,19 @@ const tabs = computed(() => [
 .members > :last-child {
   margin-inline-end: auto;
 }
+/* Sized so eight plates with six-character names fit the band at 1280. */
 .member {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   box-sizing: border-box;
   min-height: var(--hit);
-  padding: 0 12px 0 4px;
+  padding: 0 10px 0 3px;
   border: 2px solid var(--hair);
   border-radius: 10px;
   background: var(--panel);
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }

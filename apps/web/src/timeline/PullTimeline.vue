@@ -55,6 +55,7 @@ defineSlots<{
   lanes?: (p: Place) => unknown;
   bands?: (p: Place) => unknown;
   tip?: () => unknown;
+  below?: () => unknown;
 }>();
 const { t } = useI18n();
 const { number, list, skillName, npcName, percent, jobName } = useFormat();
@@ -309,6 +310,7 @@ const plotTitle = computed(() =>
       <slot name="tip" />
     </template>
     <template #tools><slot name="tools" /></template>
+    <template #below><slot name="below" /></template>
     <template #bands
       ><slot name="bands" :left="left" :width="width" /></template
     >

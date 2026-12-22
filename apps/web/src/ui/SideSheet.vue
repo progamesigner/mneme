@@ -97,6 +97,46 @@ const outside = (event: MouseEvent) => {
 .sheet::backdrop {
   background: var(--overlay);
 }
+/* It slides in from its edge and back out, the backdrop fading with it; without support it simply appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet,
+  .sheet::backdrop {
+    transition:
+      translate var(--motion-base) var(--ease-out),
+      opacity var(--motion-base) var(--ease-out),
+      overlay var(--motion-base) allow-discrete,
+      display var(--motion-base) allow-discrete;
+  }
+  .sheet {
+    --away: 100% 0;
+    translate: var(--away);
+  }
+  .sheet.edge-bottom {
+    --away: 0 100%;
+  }
+  .sheet[open] {
+    translate: 0 0;
+  }
+  .sheet::backdrop {
+    opacity: 0;
+  }
+  .sheet[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .sheet[open] {
+      translate: var(--away);
+    }
+    .sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (width < 720px) {
+  .sheet.edge-auto {
+    --away: 0 100%;
+  }
+}
 .body {
   display: grid;
   gap: 16px;

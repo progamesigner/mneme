@@ -8,9 +8,7 @@ import EventMark from "../ui/EventMark.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import { usePull, usePullText } from "./context";
 
-// The pull's events in time order: raidwides (with what mitigated them), deaths (with who raised them and when),
-// phases and downtime. filters keeps only some kinds; range keeps only that stretch; player narrows the list to
-// one member's deaths.
+// Events in time order: time, mark, what over its detail, a tag or action; filters, range and player narrow it.
 const props = defineProps<{
   player?: number;
   filters?: readonly string[] | undefined;
@@ -19,21 +17,23 @@ const props = defineProps<{
 const { t } = useI18n();
 const { number, elapsed, percent, skillName } = useFormat();
 const { window, label, review, showDeath } = usePull();
-const { jobOf, sourceText, recapName, reviveOf } = usePullText();
+const { jobOf, sourceText, recapName } = usePullText();
 type Row =
   WindowEvent | { kind: "raidwide"; offsetMs: number; raid: RaidwideReport };
 const FILTER = {
   raidwide: "raid",
   death: "death",
+  revive: "death",
   phase: "phase",
   downtime: "phase",
-  revive: "death",
 } as const;
-// Revives are told on their death's row, so they get no row of their own.
 const events = computed<readonly Row[]>(() => {
+  const all = windowEvents(window.value);
   if (props.player !== undefined)
-    return windowEvents(window.value).filter(
-      (e) => e.kind === "death" && e.player === props.player,
+    return all.filter(
+      (e) =>
+        (e.kind === "death" || e.kind === "revive") &&
+        e.player === props.player,
     );
   const raids: Row[] = window.value.raidwides.map((raid) => ({
     kind: "raidwide",
@@ -41,31 +41,35 @@ const events = computed<readonly Row[]>(() => {
     raid,
   }));
   const r = props.range;
-  return [
-    ...windowEvents(window.value).filter((e) => e.kind !== "revive"),
-    ...raids,
-  ]
+  return [...all, ...raids]
     .filter((e) => !props.filters || props.filters.includes(FILTER[e.kind]))
     .filter((e) => !r || (e.offsetMs >= r[0] && e.offsetMs <= r[1]))
     .sort((a, b) => a.offsetMs - b.offsetMs);
 });
 const mark = (e: Row) =>
-  e.kind === "death"
-    ? "death"
-    : e.kind === "raidwide"
-      ? e.raid.unmitigated
-        ? "bare"
-        : "covered"
-      : undefined;
-const kind = (e: Row) => t(`events.kind.${e.kind}`);
-const text = (e: Row) => {
+  e.kind === "raidwide" ? (e.raid.unmitigated ? "bare" : "covered") : e.kind;
+// The death a revive ends: that player's last death before it.
+const downFor = (e: Extract<Row, { kind: "revive" }>) =>
+  window.value.deaths.findLast(
+    (d) => d.player === e.player && d.offsetMs <= e.offsetMs,
+  );
+const title = (e: Row) => {
   if (e.kind === "phase") return t("event.phase", { n: e.phase });
+  if (e.kind === "downtime") return t("event.downtimeTitle");
+  if (e.kind === "raidwide") return skillName(e.raid.actionId, e.raid.action);
+  if (e.kind === "revive")
+    return t("event.reviveTitle", { player: label(e.player) });
+  return t("event.deathTitle", {
+    player: label(e.player),
+    job: jobOf(e.player),
+  });
+};
+const detail = (e: Row) => {
+  if (e.kind === "phase") return "";
   if (e.kind === "downtime")
     return t("event.downtime", { to: elapsed(e.toMs) });
-  if (e.kind === "revive") return "";
   if (e.kind === "raidwide")
     return [
-      skillName(e.raid.actionId, e.raid.action),
       t("raidwide.hitCount", { n: e.raid.hit }),
       e.raid.lowest === undefined
         ? ""
@@ -73,29 +77,40 @@ const text = (e: Row) => {
     ]
       .filter(Boolean)
       .join(t("partSep"));
+  if (e.kind === "revive") {
+    const down = downFor(e);
+    return [
+      e.raiser === undefined
+        ? ""
+        : t("event.raisedBy", { raiser: label(e.raiser) }),
+      down
+        ? t("event.downFor", {
+            s: ((e.offsetMs - down.offsetMs) / 1000).toFixed(1),
+          })
+        : "",
+    ]
+      .filter(Boolean)
+      .join(t("partSep"));
+  }
   const b = e.blow;
-  const blow = b
-    ? t("event.blow", {
-        source:
-          b.source.kind === "none"
-            ? ""
-            : t("event.blowSource", { source: sourceText(b.source) }),
-        action: recapName(b),
-        damage: number(b.damage),
-        hp: b.hp === undefined ? "" : t("event.blowHp", { hp: number(b.hp) }),
-      })
-    : t("event.noBlow");
-  return t("event.death", {
-    player: label(e.player),
-    job: jobOf(e.player),
-    blow,
-  });
+  if (!b) return t("event.noBlow");
+  return [
+    b.source.kind === "none"
+      ? recapName(b)
+      : t("event.blowBy", {
+          source: sourceText(b.source),
+          action: recapName(b),
+        }),
+    `−${number(b.damage)}`,
+    b.hp === undefined ? "" : t("event.blowHp", { hp: number(b.hp) }),
+  ]
+    .filter(Boolean)
+    .join(t("partSep"));
 };
-// Mitigation on a raidwide, most members covered first, each with how many of those hit it covered.
 const cover = (r: RaidwideReport) =>
-  r.coverage
-    .map((c) => t("raidwide.count", { name: c.name, n: c.count, hit: r.hit }))
-    .join(t("listSep"));
+  r.coverage.map((c) =>
+    t("raidwide.count", { name: c.name, n: c.count, hit: r.hit }),
+  );
 const span = (e: Row) => ({
   fromMs: e.kind === "death" ? e.offsetMs - 10000 : e.offsetMs,
   toMs: e.kind === "downtime" ? e.toMs : e.offsetMs + 2000,
@@ -123,48 +138,48 @@ const empty = computed(() =>
           :from-ms="e.offsetMs"
           @pick="review(player ?? 'team', span(e))"
         />
-        <span class="kind"
-          ><EventMark v-if="mark(e)" :kind="mark(e) ?? 'death'" />{{
-            kind(e)
-          }}</span
-        >
-        <span class="text">
-          {{ text(e) }}
+        <EventMark class="mark" :kind="mark(e)" />
+        <span class="what">
+          <b>{{ title(e) }}</b>
+          <small v-if="detail(e)">{{ detail(e) }}</small>
+        </span>
+        <span class="end">
           <span v-if="afterEnd(e)" class="tag">{{ t("deaths.afterEnd") }}</span>
-          <span
-            v-if="e.kind === 'death' && reviveOf(e.deathIndex)"
-            class="revived"
-            >{{
-              reviveOf(e.deathIndex)
-            }}</span
-          >
           <template v-if="e.kind === 'raidwide'">
             <span v-if="e.raid.unmitigated" class="tag bad">{{
               t("raidwide.bare")
             }}</span>
-            <span v-if="e.raid.coverage.length" class="cover">{{
-              cover(e.raid)
-            }}</span>
+            <span
+              v-for="c in e.raid.unmitigated ? [] : cover(e.raid)"
+              :key="c"
+              class="tag good"
+              >{{
+                c
+              }}</span
+            >
           </template>
+          <span v-else-if="e.kind === 'downtime'" class="tag">{{
+            t("event.noGcd")
+          }}</span>
+          <button
+            v-else-if="e.kind === 'death'"
+            type="button"
+            class="link"
+            aria-haspopup="dialog"
+            @click="showDeath(e.deathIndex)"
+          >
+            {{ t("event.recap") }}
+          </button>
         </span>
-        <button
-          v-if="e.kind === 'death'"
-          type="button"
-          class="btn small"
-          aria-haspopup="dialog"
-          @click="showDeath(e.deathIndex)"
-        >
-          {{ t("events.recap") }}
-        </button>
       </li>
     </ol>
   </div>
 </template>
 
 <style scoped>
-.events {
-  display: grid;
-  gap: 8px;
+.note {
+  margin: 0;
+  padding: 12px 16px;
 }
 ol {
   margin: 0;
@@ -173,11 +188,12 @@ ol {
 }
 li {
   display: grid;
-  grid-template-columns: 5.5em 7.5em minmax(0, 1fr) auto;
+  grid-template-columns: 4.5em 14px minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
-  min-height: 44px;
-  padding: 6px 0;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--hair);
   font-size: 14px;
 }
@@ -187,48 +203,48 @@ li:last-child {
 .time {
   justify-self: start;
 }
-.kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
+.mark {
+  justify-self: center;
 }
-.death .kind {
-  color: var(--bad);
-}
-.phase .kind {
-  color: var(--accent);
-}
-.downtime .kind,
-.raidwide .kind {
-  color: var(--muted);
-}
-.text {
+.what {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.revived {
-  color: var(--good);
-  font-size: 13px;
+.what b {
   font-weight: 600;
 }
-.cover {
-  color: var(--good);
+.what small {
+  color: var(--muted);
   font-size: 13px;
+}
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 22em;
+}
+.end .tag {
+  white-space: normal;
+}
+.end .link {
+  min-height: var(--hit);
+  white-space: nowrap;
 }
 @media (width < 560px) {
   li {
-    grid-template-columns: 5.5em minmax(0, 1fr);
+    grid-template-columns: 4.5em 14px minmax(0, 1fr);
   }
-  .text,
-  li > .btn {
-    grid-column: 2;
+  .end {
+    grid-column: 3;
+    justify-content: flex-start;
+    max-width: none;
   }
-  li > .btn {
-    justify-self: start;
+  .end:empty {
+    display: none;
   }
 }
 </style>

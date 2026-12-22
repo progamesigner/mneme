@@ -197,3 +197,22 @@ test("every message key written out in the code exists", async () => {
   );
   expect(missing).toEqual([]);
 });
+
+// One way to name a member everywhere: "name・job" (en "name · job"), never "name (job)".
+test("every text that names a member with their job writes name・job", async () => {
+  const sep = { en: " · ", ja: "・", "zh-TW": "・", "zh-CN": "・" } as const;
+  for (const [locale, mark] of Object.entries(sep)) {
+    const messages = (await import(`./locales/${locale}.json`)).default;
+    const texts: string[] = [];
+    const walk = (v: unknown) =>
+      typeof v === "string"
+        ? texts.push(v)
+        : v && typeof v === "object" && Object.values(v).forEach(walk);
+    walk(messages);
+    const both = texts.filter(
+      (s) => s.includes("{player}") && s.includes("{job}"),
+    );
+    expect(both.length).toBeGreaterThan(2);
+    for (const s of both) expect(s).toContain(`{player}${mark}{job}`);
+  }
+});

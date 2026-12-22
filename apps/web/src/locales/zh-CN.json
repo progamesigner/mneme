@@ -144,7 +144,8 @@
     "data": "冷却与充能取自 xivanalysis 整理的满等数值，少数与游戏数据不符的改用游戏数据；共用充能的技能合并计算。游戏说明里写明的缩短冷却（例如机工士的烈焰弹、战士的裂石飞环）已算进去；其他还没收录的缩短效果会让技能「比数据表早用」，这类技能会标成不确定。",
     "next": "下次可试：转好就先用掉一层，或把它排进固定的爆发时间，不要等到下一次爆发才一起用。",
     "chargeCount": "{n} 次充能",
-    "supportTag": "非伤害"
+    "supportTag": "非伤害",
+    "none": "这场没有冷却 20 秒以上、转好后没马上用的技能。"
   },
   "burst": {
     "title": "爆发对齐",
@@ -174,11 +175,16 @@
   "event": {
     "phase": "第 {n} 阶段开始",
     "downtime": "敌人都无法选择，到 {to}",
-    "blowSource": "{source}的",
-    "blowHp": "，当时 HP {hp}",
-    "blow": "，致命一击可能是{source}{action}（{damage}{hp}）",
-    "noBlow": "，死前 15 秒内没有受到伤害的记录",
-    "death": "{player}（{job}）死亡{blow}"
+    "deathTitle": "{player}・{job} 倒地",
+    "reviveTitle": "{player} 复活",
+    "raisedBy": "由 {raiser} 救起",
+    "downFor": "倒地 {s} 秒",
+    "blowBy": "{source}的{action}",
+    "blowHp": "打之前 HP {hp}",
+    "noBlow": "死前 15 秒内没有受到伤害的记录",
+    "noGcd": "不计入 GCD",
+    "recap": "看经过 →",
+    "downtimeTitle": "转场"
   },
   "recap": {
     "dot": "持续伤害",
@@ -281,7 +287,16 @@
       "rotation": "循环",
       "sources": "伤害来源"
     },
-    "orderedBy": "按 {scale} 排"
+    "cooldownTip": "冷却延迟怎么判断",
+    "defensiveTitle": "减伤与防御技能",
+    "defensiveTip": "防御技能怎么计算",
+    "defensivePvp": "这是 PvP 对战；防御技能清单是 PvE 技能的，因此不检查。",
+    "noDefensive": "这个职业没有在清单中的防御技能。",
+    "usedOf": "使用 / 可用",
+    "held": "转好后放着",
+    "useTimes": "使用时间",
+    "longestAt": "最长一段从 {at} 起 {s}，在时间轴上看",
+    "uncertainOf": "{name} 的数据不确定"
   },
   "members": {
     "splitIds": "按 ID 分栏",
@@ -306,7 +321,7 @@
     "healHead": "治疗・过量治疗",
     "perSecond": "每秒治疗",
     "raidOf": "全团伤害 {amount}",
-    "mitigatedOf": "{n} ／ {hits} 次",
+    "mitigatedOf": "{n} / {hits}",
     "oldAnalysis": "旧版分析没有这项数据，重新放一次记录就会有",
     "deathCount": "死亡 {n} 次",
     "legendOwn": "自己",
@@ -320,16 +335,8 @@
   "events": {
     "none": "这场没有死亡、复活或敌人都无法选择的时段，只有一个阶段。",
     "jump": "在时间轴上看 {at}",
-    "recap": "死前经过",
     "phases": "阶段以敌人都无法选择的时段切分（ACT 34 行，名牌隐藏）；没有转场的战斗只有一个阶段。",
-    "phasesTip": "阶段怎么划分",
-    "kind": {
-      "phase": "阶段",
-      "downtime": "转场",
-      "death": "死亡",
-      "revive": "复活",
-      "raidwide": "全团伤害"
-    },
+    "tip": "事件怎么判断",
     "filter": "显示哪些事件",
     "filterRaid": "全团伤害",
     "filterDeath": "死亡・复活",
@@ -342,7 +349,6 @@
     "bare": "无减伤",
     "count": "{name} {n}/{hit}",
     "note": "列出命中至少四分之三成员的敌方招式（同一来源、同一招式、同一序号的 21/22 行）。减伤与护盾是命中时成员身上、游戏说明写明减少受到伤害或产生护盾的状态，以及玩家施加在敌人身上的降低伤害状态（例如雪仇、牵制、昏乱），后面是拥有该状态的人数。没有任何一项覆盖至少一半被命中的人时标为“无减伤”。最低剩余 HP 用命中前的 HP 减去这一下的伤害估算。",
-    "tip": "全团伤害怎么判断",
     "hitCount": "命中 {n} 人"
   },
   "timelineTitle": "时间轴",
@@ -362,7 +368,7 @@
     "prev": "上一次死亡",
     "next": "找出致死的那一下：下次提前开减伤、补血，或避开它。",
     "close": "关闭",
-    "who": "{player}（{job}）在 {at} 倒地",
+    "who": "{player}・{job} 在 {at} 倒地",
     "noRevive": "到战斗结束都没有复活",
     "lastBlow": "致命一击",
     "blowFrom": "来源：{source}・命中前 HP {hp}",
@@ -510,7 +516,7 @@
   "finding": {
     "title": "重点",
     "none": "这次没有明显的问题。",
-    "death": "{player}（{job}）在 {at} 倒地",
+    "death": "{player}・{job} 在 {at} 倒地",
     "blow": "{action} {damage}",
     "raidwide": "{n} 次全团伤害没有减伤",
     "firstAt": "第一次在 {at}",

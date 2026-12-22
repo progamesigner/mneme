@@ -135,11 +135,12 @@ p {
   font: 700 20px / 1.3 var(--display);
   white-space: nowrap;
 }
-/* Every pull keeps a bar: with many pulls they close up and narrow until the card holds them all. */
+/* Every pull keeps a bar, against the card's end edge; many pulls close up and narrow to fit. */
 .bars {
   display: flex;
   flex: 1 1 0;
   align-items: flex-end;
+  justify-content: flex-end;
   gap: 2px;
   min-width: 0;
   height: 20px;

@@ -14,6 +14,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import PersonView from "./PersonView.vue";
 import { personalAnalysis } from "./personal";
+import BuffSwitches from "./pull/BuffSwitches.vue";
 import { PULL, type Span } from "./pull/context";
 import DeathSheet from "./pull/DeathSheet.vue";
 import EventList from "./pull/EventList.vue";
@@ -41,7 +42,6 @@ import SegmentedControl from "./ui/SegmentedControl.vue";
 import SummaryCard from "./ui/SummaryCard.vue";
 import SwitchList from "./ui/SwitchList.vue";
 import TabStrip from "./ui/TabStrip.vue";
-import ToggleSwitch from "./ui/ToggleSwitch.vue";
 import VerifyMark from "./ui/VerifyMark.vue";
 
 // One summarized window: the team overview, or one member's personal analysis when person is set.
@@ -426,19 +426,32 @@ const canSplit = computed(
           id-prefix="pull"
         >
           <template #tools>
-            <SegmentedControl
-              v-if="tab === 'members'"
-              v-model="metric"
-              :options="metrics"
-              :label="t('pull.scale')"
-            />
+            <template v-if="tab === 'members'">
+              <BuffSwitches
+                v-if="current.mergedBuffs.length"
+                v-model:show="showBuffs"
+                v-model:split="splitIds"
+                :active="metric === 'dps'"
+                :can-split="canSplit"
+              />
+              <SegmentedControl
+                v-model="metric"
+                :options="metrics"
+                :label="t('pull.scale')"
+              />
+            </template>
             <template v-else>
-              <InfoTip :label="t('raidwide.tip')">{{
-                t("raidwide.note")
-              }}</InfoTip>
-              <InfoTip v-if="phases > 1" :label="t('events.phasesTip')">{{
-                t("events.phases")
-              }}</InfoTip>
+              <FilterChips
+                v-model="filters"
+                :options="filterOptions"
+                :label="t('events.filter')"
+              />
+              <InfoTip :label="t('events.tip')"
+                ><p class="tip-p">{{ t("raidwide.note") }}</p>
+                <p v-if="phases > 1" class="tip-p">
+                  {{ t("events.phases") }}
+                </p></InfoTip
+              >
             </template>
           </template>
         </TabStrip>
@@ -455,26 +468,8 @@ const canSplit = computed(
               :show-buffs="showBuffs"
               :split-ids="splitIds"
             />
-            <div
-              v-if="metric === 'dps' && current.mergedBuffs.length"
-              class="buff-switches"
-            >
-              <ToggleSwitch v-model="showBuffs" :label="t('members.buffs')" />
-              <ToggleSwitch
-                v-if="showBuffs && canSplit"
-                v-model="splitIds"
-                :label="t('members.splitIds')"
-              />
-            </div>
           </template>
-          <div v-else class="padded">
-            <FilterChips
-              v-model="filters"
-              :options="filterOptions"
-              :label="t('events.filter')"
-            />
-            <EventList :filters="filters" :range="range" />
-          </div>
+          <EventList v-else :filters="filters" :range="range" />
         </div>
       </ContentCard>
     </template>
@@ -570,15 +565,10 @@ h1 {
     display: none;
   }
 }
-.buff-switches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 4px 16px 12px;
+.tip-p {
+  margin: 0;
 }
-.padded {
-  display: grid;
-  gap: 8px;
-  padding: 12px 16px;
+.tip-p + .tip-p {
+  margin-top: 8px;
 }
 </style>

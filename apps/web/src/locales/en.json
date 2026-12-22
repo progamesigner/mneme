@@ -144,7 +144,8 @@
     "data": "Cooldowns and charges are level-cap values compiled by xivanalysis, with game data used where the two differ; skills sharing charges are counted together. Cooldown reductions stated in game tooltips (such as Machinist's Blazing Shot and Warrior's Fell Cleave) are included; other reductions not yet included make a skill look \"used earlier than the data\", and such skills are marked uncertain.",
     "next": "Next time, try: spend a charge as soon as it is ready, or plan it into a fixed burst window instead of waiting for the next burst.",
     "chargeCount": "{n} charge | {n} charges",
-    "supportTag": "No damage"
+    "supportTag": "No damage",
+    "none": "No skill with a cooldown of 20 s or more sat ready unused in this window."
   },
   "burst": {
     "title": "Burst alignment",
@@ -174,11 +175,16 @@
   "event": {
     "phase": "Phase {n} begins",
     "downtime": "No enemy can be targeted, until {to}",
-    "blowSource": "{source}'s ",
-    "blowHp": ", HP then {hp}",
-    "blow": "; likely killing blow: {source}{action} ({damage}{hp})",
-    "noBlow": "; no damage recorded in the 15 s before death",
-    "death": "{player} ({job}) died{blow}"
+    "deathTitle": "{player} · {job} died",
+    "reviveTitle": "{player} revived",
+    "raisedBy": "raised by {raiser}",
+    "downFor": "down {s} s",
+    "blowBy": "{source}’s {action}",
+    "blowHp": "HP {hp} before it",
+    "noBlow": "No damage logged in the 15 s before",
+    "noGcd": "Not counted in GCD",
+    "recap": "See the lead-up →",
+    "downtimeTitle": "Downtime"
   },
   "recap": {
     "dot": "Damage over time",
@@ -281,7 +287,16 @@
       "rotation": "Rotation",
       "sources": "Damage sources"
     },
-    "orderedBy": "By {scale}"
+    "cooldownTip": "How cooldown holds are found",
+    "defensiveTitle": "Mitigation and defensive skills",
+    "defensiveTip": "How defensives are counted",
+    "defensivePvp": "This is a PvP match; the defensive list is for PvE skills, so it is not checked.",
+    "noDefensive": "This job has no defensive skills on the list.",
+    "usedOf": "Used / possible",
+    "held": "Held while ready",
+    "useTimes": "Use times",
+    "longestAt": "Longest stretch from {at}, {s}; show on the timeline",
+    "uncertainOf": "{name}: uncertain data"
   },
   "members": {
     "splitIds": "Split by ID",
@@ -320,16 +335,8 @@
   "events": {
     "none": "No deaths, revivals or untargetable stretches in this window; there is only one phase.",
     "jump": "View {at} on the timeline",
-    "recap": "Death recap",
     "phases": "Phases are split at stretches where no enemy can be targeted (ACT line 34, nameplate hidden); a fight without transitions has only one phase.",
-    "phasesTip": "How phases are split",
-    "kind": {
-      "phase": "Phase",
-      "downtime": "Downtime",
-      "death": "Death",
-      "revive": "Revive",
-      "raidwide": "Raidwide"
-    },
+    "tip": "What the events show",
     "filter": "Which events",
     "filterRaid": "Raidwides",
     "filterDeath": "Deaths and revives",
@@ -342,7 +349,6 @@
     "bare": "Unmitigated",
     "count": "{name} {n}/{hit}",
     "note": "Lists enemy actions that hit at least three quarters of the members (21/22 lines with the same source, action and sequence). Mitigation and barriers are the statuses members had at the hit whose game description says they reduce damage taken or put up a barrier, plus statuses players put on the enemy to reduce its damage (such as Reprisal, Feint and Addle), each with how many members had it. A hit is marked unmitigated when none of them covered at least half the members hit. Lowest HP left is the HP before the hit minus its damage.",
-    "tip": "How raidwides are found",
     "hitCount": "hit {n}"
   },
   "timelineTitle": "Timeline",
@@ -362,7 +368,7 @@
     "prev": "Previous death",
     "next": "Find the hit that killed: next time mitigate or heal before it, or dodge it.",
     "close": "Close",
-    "who": "{player} ({job}) died at {at}",
+    "who": "{player} · {job} died at {at}",
     "noRevive": "Not raised before the pull ended",
     "lastBlow": "Killing blow",
     "blowFrom": "From {source} · HP before {hp}",
@@ -510,7 +516,7 @@
   "finding": {
     "title": "Highlights",
     "none": "Nothing stands out in this pull.",
-    "death": "{player} ({job}) died at {at}",
+    "death": "{player} · {job} died at {at}",
     "blow": "{action} {damage}",
     "raidwide": "{n} raidwide with no mitigation | {n} raidwides with no mitigation",
     "firstAt": "First at {at}",

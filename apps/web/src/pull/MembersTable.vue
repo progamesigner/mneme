@@ -278,12 +278,25 @@ const rowClick = (player: number, event: MouseEvent) => {
             </template>
             <template v-else-if="metric === 'taken'">
               <NotLogged v-if="!s.raidwides" :reason="t(OLD)" />
-              <template v-else-if="s.raidwides.hits">{{
-                t("members.mitigatedOf", {
-                  n: s.raidwides.mitigated,
-                  hits: s.raidwides.hits,
-                })
-              }}</template>
+              <span v-else-if="s.raidwides.hits" class="gcd">
+                <ProgressRing
+                  :value="s.raidwides.mitigated / s.raidwides.hits"
+                  :label="t('members.mitigatedHead')"
+                  :value-text="
+                    t('members.mitigatedOf', {
+                      n: s.raidwides.mitigated,
+                      hits: s.raidwides.hits,
+                    })
+                  "
+                  size="s"
+                />
+                {{
+                  t("members.mitigatedOf", {
+                    n: s.raidwides.mitigated,
+                    hits: s.raidwides.hits,
+                  })
+                }}
+              </span>
               <span v-else class="muted">—</span>
             </template>
             <template v-else>{{
@@ -560,7 +573,7 @@ small.raid {
   /* The details sit under the bar, each prefixed with its column's name. */
   td.num:not(.value) {
     grid-column: 1 / 3;
-    /* Clear of the bar above: the GCD ring is taller than the line of text. */
+    /* Clear of the bar above: the rings are taller than the line of text. */
     margin-block-start: 6px;
     padding-inline-start: 54px;
     color: var(--muted);

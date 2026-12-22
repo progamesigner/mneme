@@ -3,6 +3,7 @@ import { type Component, createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
 import en from "../locales/en.json";
+import AmountText from "./AmountText.vue";
 import AttemptStrip, { stripFit } from "./AttemptStrip.vue";
 import BrandMark from "./BrandMark.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
@@ -497,4 +498,14 @@ test("a game icon without a picture shows the name's first character", async () 
   expect(img).not.toContain("letter");
   const none = await html(GameIcon, { src: undefined });
   expect(none).not.toContain("letter");
+});
+
+test("an amount of a million or more is short on the page and whole in its title and for screen readers", async () => {
+  const big = await html(AmountText, { value: 9_984_852, sign: "−" });
+  expect(big).toContain('title="−9,984,852"');
+  expect(big).toMatch(/aria-hidden="true">−9\.98M</);
+  expect(big).toMatch(/class="visually-hidden">−9,984,852</);
+  const small = await html(AmountText, { value: 998_000, sign: "−" });
+  expect(text(small)).toBe("−998,000");
+  expect(small).not.toContain("title=");
 });

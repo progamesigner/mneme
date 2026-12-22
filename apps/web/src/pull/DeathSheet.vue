@@ -5,8 +5,10 @@ import { useFormat } from "../format";
 import type { RecapReport } from "../report";
 import { mitigationNames } from "../statuses";
 import { hpSteps, killingBlow, statusesAt } from "../timeline";
+import AmountText from "../ui/AmountText.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import JobIcon from "../ui/JobIcon.vue";
+import { lastShown } from "../ui/last-shown";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
 import SideSheet from "../ui/SideSheet.vue";
@@ -21,8 +23,10 @@ const { window, label, review, openPerson } = usePull();
 const { abbreviationOf, sourceText, recapName, hpText, reviveOf, jobOf } =
   usePullText();
 const RECAP_MS = 15000;
+// The sheet slides out after it closes, so it keeps the last death on screen meanwhile.
+const shown = lastShown(() => props.index);
 const death = computed(() =>
-  props.index === undefined ? undefined : window.value.deaths[props.index],
+  shown.value === undefined ? undefined : window.value.deaths[shown.value],
 );
 const blow = computed(() =>
   death.value ? killingBlow(death.value) : undefined,
@@ -70,12 +74,12 @@ const toTimeline = () => {
 
 <template>
   <SideSheet
-    :open="death !== undefined"
+    :open="index !== undefined && death !== undefined"
     labelledby="death-title"
     edge="auto"
     @close="emit('close')"
   >
-    <template v-if="death && index !== undefined" #head>
+    <template v-if="death && shown !== undefined" #head>
       <header class="head">
         <h2 id="death-title">{{ t("deaths.recap") }}</h2>
         <InfoTip :label="t('deaths.recapTip')">{{
@@ -86,20 +90,20 @@ const toTimeline = () => {
           type="button"
           class="btn icon"
           :aria-label="t('deaths.prev')"
-          :disabled="index === 0"
-          @click="emit('show', index - 1)"
+          :disabled="shown === 0"
+          @click="emit('show', shown - 1)"
         >
           ‹
         </button>
         <span class="count">{{
-          t("deaths.position", { i: index + 1, n: window.deaths.length })
+          t("deaths.position", { i: shown + 1, n: window.deaths.length })
         }}</span>
         <button
           type="button"
           class="btn icon"
           :aria-label="t('deaths.next')"
-          :disabled="index + 1 >= window.deaths.length"
-          @click="emit('show', index + 1)"
+          :disabled="shown + 1 >= window.deaths.length"
+          @click="emit('show', shown + 1)"
         >
           ›
         </button>
@@ -113,7 +117,7 @@ const toTimeline = () => {
         </button>
       </header>
     </template>
-    <template v-if="death && index !== undefined">
+    <template v-if="death && shown !== undefined">
       <div class="who">
         <JobIcon :abbreviation="abbreviationOf(death.player)" :size="48" />
         <div>
@@ -127,7 +131,7 @@ const toTimeline = () => {
             }}
           </p>
           <p class="sub">
-            {{ reviveOf(index) ?? t("deaths.noRevive")
+            {{ reviveOf(shown) ?? t("deaths.noRevive")
             }}<template v-if="death.afterEnd"
               >・{{ t("deaths.afterEnd") }}</template
             >
@@ -217,12 +221,18 @@ const toTimeline = () => {
                   <small>{{ sourceText(e.source) }}</small>
                 </td>
                 <td :data-label="t('deaths.value')" class="num">
-                  <span v-if="e.damage > 0" class="damage"
-                    >−{{ number(e.damage) }}</span
-                  >
-                  <span v-if="e.heal > 0" class="heal"
-                    >+{{ number(e.heal) }}</span
-                  >
+                  <AmountText
+                    v-if="e.damage > 0"
+                    class="damage"
+                    :value="e.damage"
+                    sign="−"
+                  />
+                  <AmountText
+                    v-if="e.heal > 0"
+                    class="heal"
+                    :value="e.heal"
+                    sign="+"
+                  />
                   <span v-if="lethal(e)" class="visually-hidden">{{
                     t("deaths.lethal")
                   }}</span>
@@ -278,7 +288,7 @@ const toTimeline = () => {
         </button>
       </p>
     </template>
-    <template v-if="death && index !== undefined" #foot>
+    <template v-if="death && shown !== undefined" #foot>
       <button type="button" class="btn primary review" @click="toTimeline">
         <svg class="aim" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="7" />

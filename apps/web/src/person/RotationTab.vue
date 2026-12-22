@@ -10,11 +10,12 @@ import EstimateMark from "../ui/EstimateMark.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import StatValue from "../ui/StatValue.vue";
+import CooldownPanel from "./CooldownPanel.vue";
 import GaugeTable from "./GaugeTable.vue";
 import JobDetails from "./JobDetails.vue";
 
 // The rotation tab: GCD idle, weaving and GCD length as three tiles, each with a small chart; the longest gaps and
-// the weaves that delayed a GCD; then the gauges and the job's own tables.
+// the weaves that delayed a GCD; cooldowns and defensives; then the gauges and the job's own tables.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const { elapsed, seconds, skillName, list } = useFormat();
@@ -267,6 +268,7 @@ const jump = (fromMs: number, toMs: number) =>
         {{ t("weave.long", { n: weaves.long }, weaves.long) }}
       </p>
     </template>
+    <CooldownPanel :analysis="analysis" />
     <GaugeTable :analysis="analysis" />
     <JobDetails :analysis="analysis" />
   </div>
@@ -290,9 +292,11 @@ const jump = (fromMs: number, toMs: number) =>
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 8px;
 }
+/* Three tiles of one height, each chart on the tile's floor so their baselines line up. */
 .tile {
   display: grid;
-  align-content: start;
+  grid-template-rows: 1fr auto;
+  align-items: start;
   gap: 8px;
   padding: 10px 12px;
   border: var(--bw) solid var(--line);

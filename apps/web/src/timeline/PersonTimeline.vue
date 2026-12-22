@@ -651,6 +651,8 @@ const bands = computed(() =>
             </div>
           </template>
         </template>
+      </template>
+      <template #below>
         <p v-if="extra" class="more">
           <button
             type="button"
@@ -884,8 +886,7 @@ b.down {
   background: var(--hold);
 }
 .more {
-  grid-column: 1 / -1;
-  margin: 4px 0 0;
+  margin: 0;
 }
 /* Long in some languages: the button wraps rather than widen a narrow page. */
 .more .btn {

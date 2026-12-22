@@ -49,6 +49,8 @@ const slots = defineSlots<{
   hover?: (p: { side: "before" | "after" }) => unknown;
   // Marks across every lane behind the range, such as party buff stretches.
   bands?: () => unknown;
+  // A line under the card, clear of the lanes and the axis.
+  below?: () => unknown;
 }>();
 const { t } = useI18n();
 
@@ -425,6 +427,7 @@ watch(
         >
       </div>
     </div>
+    <slot name="below" />
   </section>
 </template>
 
