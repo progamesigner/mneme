@@ -34,7 +34,9 @@ defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
     >
       <span class="head">
         <span class="kicker" :class="tone"
-          ><EventMark v-if="mark" :kind="mark" />{{ kicker }}</span
+          ><EventMark v-if="mark" :kind="mark" /><span class="kicker-text">{{
+            kicker
+          }}</span></span
         >
         <TimeButton :from-ms="fromMs" :to-ms="toMs" :pressed="pressed" still />
       </span>
@@ -128,5 +130,40 @@ p {
 .act .link {
   min-height: var(--hit);
   margin-block: -10px -12px;
+}
+/* A phone, as its board: the mark, the title and the time on one row, the detail under the title. */
+@media (width < 720px) {
+  .main {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .head {
+    display: contents;
+  }
+  .main .kicker {
+    grid-area: 1 / 1;
+  }
+  .main :deep(.time-chip) {
+    grid-area: 1 / 3;
+  }
+  .main .title {
+    grid-area: 1 / 2;
+  }
+  .main .detail {
+    grid-area: 2 / 2;
+  }
+  .main .kicker-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .main ~ .act {
+    padding-inline-start: 22px;
+  }
 }
 </style>

@@ -17,13 +17,30 @@ const props = withDefaults(
     current: number;
     better: "high" | "low";
     tone?: "accent" | "good" | "bad" | "hold" | "text";
+    // spread: bars run from the lowest attempt to the highest, for amounts that differ by a few percent (DPS).
+    scale?: "zero" | "spread";
   }>(),
-  { tone: "accent", shortLabel: undefined, unit: undefined, lead: undefined },
+  {
+    tone: "text",
+    shortLabel: undefined,
+    unit: undefined,
+    lead: undefined,
+    scale: "zero",
+  },
 );
 const { t } = useI18n();
-const max = computed(() =>
-  Math.max(0, ...props.series.filter((v) => v !== undefined)),
+const known = computed(() =>
+  props.series.filter((v): v is number => v !== undefined),
 );
+const max = computed(() => Math.max(0, ...known.value));
+const min = computed(() => Math.min(...known.value));
+// Bar height in percent; a known value always shows a sliver.
+const height = (v: number | undefined) => {
+  if (v === undefined || max.value === 0) return 0;
+  if (props.scale === "spread" && max.value > min.value)
+    return 10 + ((v - min.value) / (max.value - min.value)) * 90;
+  return Math.max(8, (v / max.value) * 100);
+};
 // Words for each end: high and low for amounts, few and many for counts of problems.
 const ENDS = { high: ["High", "Low"], low: ["Few", "Many"] } as const;
 const rank = computed(() => {
@@ -70,10 +87,8 @@ const rank = computed(() => {
         v-for="(v, i) in series"
         :key="i"
         class="bar"
-        :class="{ on: i === current, [tone]: i === current }"
-        :style="{
-          height: `${v === undefined || max === 0 ? 0 : Math.max(8, (v / max) * 100)}%`,
-        }"
+        :class="{ on: i === current }"
+        :style="{ height: `${height(v)}%` }"
       ></span>
     </span>
     <p v-if="rank" class="rank">
@@ -84,43 +99,55 @@ const rank = computed(() => {
 </template>
 
 <style scoped>
+/* As the board: the label across the top, the number with the attempts' bars beside it (under it when narrow),
+   the rank below. */
 .summary {
   position: relative;
   container-type: inline-size;
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px 14px;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px 14px;
+  box-sizing: border-box;
+  min-width: 150px;
+  padding: 10px 14px;
+  border: var(--bw) solid var(--hair);
+  border-radius: 8px;
   background: var(--panel);
+}
+.label,
+.rank {
+  flex-basis: 100%;
 }
 .label {
   color: var(--muted);
-  font: 500 var(--fs-label) / 1.4 var(--font);
+  font: 400 12px / 1.4 var(--font);
 }
 p {
   margin: 0;
 }
 .value {
-  font: 700 var(--fs-value) / 1.2 var(--display);
+  font: 700 20px / 1.3 var(--display);
   white-space: nowrap;
 }
 .bars {
   display: flex;
+  flex: none;
   align-items: flex-end;
   gap: 2px;
-  height: 24px;
+  height: 20px;
+  padding-bottom: 4px;
 }
 .bar {
-  flex: 1;
-  max-width: 10px;
-  border-radius: 2px;
-  background: var(--line);
+  flex: none;
+  width: 5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 20%, var(--hair));
 }
 .rank {
   color: var(--muted);
-  font-size: var(--fs-label);
+  font-size: 12px;
+  white-space: nowrap;
 }
 .accent {
   --tone: var(--accent);
@@ -147,10 +174,7 @@ p {
   font: 400 var(--fs-label) / 1 var(--font);
 }
 .bar.on {
-  background: var(--tone);
-}
-.bar.on.text {
-  background: var(--muted);
+  background: var(--accent);
 }
 .short {
   display: none;

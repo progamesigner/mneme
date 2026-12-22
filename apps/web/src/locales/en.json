@@ -415,7 +415,8 @@
       "phases": "Phases",
       "casts": "Enemy casts",
       "raidwides": "Raidwides",
-      "deaths": "Deaths"
+      "deaths": "Deaths",
+      "buffs": "Party buffs"
     },
     "castsNote": "The first row is every GCD: red stretches are gaps of 2 s or more, a thin line under them marks too many abilities woven. On ability rows, hatching is time the cooldown sat ready.",
     "statusesNote": "Green is mitigation someone used in this fight, blue is any other status; party buffs and statuses up almost the whole fight are left out.",

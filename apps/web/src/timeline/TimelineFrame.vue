@@ -429,14 +429,11 @@ watch(
 </template>
 
 <style scoped>
+/* As the boards: the title, its tools and the chips above the card; the card holds only the lanes. */
 .timeline {
   container-type: inline-size;
   display: grid;
   gap: 12px;
-  padding: 16px;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
 }
 .head {
   display: flex;
@@ -504,15 +501,32 @@ h2:focus {
   font-size: 13px;
 }
 .frame {
-  --label: 96px;
+  --label: 108px;
   position: relative;
+  padding: 16px 20px;
+  background: var(--panel);
+  border: var(--bw) solid var(--line);
+  border-radius: 12px;
+}
+/* A phone: one card around the title and the lanes. */
+@media (width < 720px) {
+  .timeline {
+    padding: 14px 16px;
+    background: var(--panel);
+    border: var(--bw) solid var(--line);
+    border-radius: 12px;
+  }
+  .frame {
+    padding: 0;
+    border: 0;
+  }
 }
 .lanes {
   position: relative;
   display: grid;
   grid-template-columns: var(--label) minmax(0, 1fr);
   align-items: center;
-  row-gap: 4px;
+  row-gap: 6px;
   touch-action: pan-y;
   user-select: none;
 }
@@ -604,8 +618,8 @@ h2:focus {
   z-index: 3;
   display: grid;
   gap: 4px;
-  width: max-content;
-  max-width: 260px;
+  box-sizing: border-box;
+  width: 220px;
   margin-inline: 10px;
   padding: 10px 12px;
   background: var(--panel);

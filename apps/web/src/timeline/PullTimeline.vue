@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { mergeSpans } from "../cooldowns";
 import { useFormat } from "../format";
 import type { EnemyCast, ReviveReport, WindowReport } from "../report";
 import { roleOf } from "../roles";
@@ -27,6 +28,19 @@ const props = defineProps<{
   // The stretch the axis shows when zoomed in.
   view?: View | undefined;
 }>();
+// Every party buff in one row: their spans joined, each with the buffs in it.
+const teamBuffs = computed(() =>
+  mergeSpans(
+    [],
+    props.window.buffBands.flatMap((b) => b.spans),
+  ).map(([from, to]) => ({
+    from,
+    to,
+    names: props.window.buffBands
+      .filter((b) => b.spans.some(([f, e]) => f < to && e > from))
+      .map((b) => b.name),
+  })),
+);
 const range = defineModel<[number, number] | undefined>("range", {
   required: true,
 });
@@ -271,6 +285,7 @@ const plotTitle = computed(() =>
   <TimelineFrame
     v-if="chart"
     ref="frame"
+    :class="{ team: person === undefined }"
     v-model:range="range"
     v-model:cursor="cursor"
     :span-ms="span"
@@ -359,7 +374,7 @@ const plotTitle = computed(() =>
       <span class="label">{{ t("timeline.lane.casts") }}</span>
       <div
         class="cell casts"
-        :style="{ height: `${casts.lanes * 10 + 4}px` }"
+        :style="{ height: `${Math.max(20, casts.lanes * 10 + 4)}px` }"
         aria-hidden="true"
       >
         <b
@@ -368,7 +383,7 @@ const plotTitle = computed(() =>
           :style="{
             left: c.left,
             width: c.width,
-            top: `${c.lane * 10 + 2}px`,
+            top: `${casts.lanes === 1 ? 6 : c.lane * 10 + 2}px`,
           }"
           :title="c.title"
         ></b>
@@ -423,18 +438,15 @@ const plotTitle = computed(() =>
       </div>
     </template>
 
-    <template
-      v-for="b in person === undefined ? window.buffBands : []"
-      :key="b.name"
-    >
-      <span class="label" :title="b.name">{{ b.name }}</span>
+    <template v-if="person === undefined && teamBuffs.length">
+      <span class="label">{{ t("timeline.lane.buffs") }}</span>
       <div class="cell bars" aria-hidden="true">
         <b
-          v-for="([ from, to ], i) in b.spans"
+          v-for="(b, i) in teamBuffs"
           :key="i"
           class="buff"
-          :style="{ left: left(from), width: width(from, to) }"
-          :title="`${b.name} ${clock(from)}–${clock(to)}`"
+          :style="{ left: left(b.from), width: width(b.from, b.to) }"
+          :title="`${clock(b.from)}–${clock(b.to)} ${list(b.names)}`"
         ></b>
       </div>
     </template>
@@ -464,6 +476,16 @@ const plotTitle = computed(() =>
 </template>
 
 <style scoped>
+/* A phone shows the team's chart, raidwides and deaths only, without row names (as the board). */
+@media (width < 720px) {
+  .team .who,
+  .team .label,
+  .team .phases,
+  .team .casts,
+  .team .bars {
+    display: none;
+  }
+}
 .who {
   display: flex;
   flex-wrap: wrap;
@@ -487,7 +509,7 @@ const plotTitle = computed(() =>
 }
 .cell {
   position: relative;
-  height: 14px;
+  height: 20px;
   /* Both axes, as the margin needs: a mark at either end keeps its whole shape. */
   overflow: clip;
   overflow-clip-margin: 8px;
@@ -498,7 +520,7 @@ const plotTitle = computed(() =>
   position: absolute;
 }
 .plot {
-  height: 150px;
+  height: 110px;
   border-bottom: 1px solid var(--line);
 }
 .plot svg {
@@ -510,8 +532,7 @@ const plotTitle = computed(() =>
   overflow: visible;
 }
 .plot rect {
-  fill: var(--accent);
-  opacity: 0.55;
+  fill: color-mix(in srgb, var(--accent) 40%, var(--panel));
 }
 .plot .hp {
   fill: none;
@@ -545,21 +566,15 @@ const plotTitle = computed(() =>
 }
 .casts b {
   height: 8px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--muted);
-  opacity: 0.8;
 }
-.marks {
-  height: 16px;
-}
-.raidwide,
-.revive {
-  top: 2px;
-  width: 10px;
-  height: 10px;
+.raidwide {
+  top: 4px;
+  width: 12px;
+  height: 12px;
   translate: -50% 0;
   rotate: 45deg;
-  background: var(--muted);
 }
 /* Hollow when mitigated, filled when not, as EventMark draws them in the lists. */
 .raidwide {
@@ -571,15 +586,22 @@ const plotTitle = computed(() =>
   border-color: var(--bad);
   background: var(--bad);
 }
+/* A hollow green ring: someone back up. */
 .revive {
-  background: var(--good);
+  top: 2px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  translate: -50% 0;
+  border: 2px solid var(--good);
+  border-radius: 50%;
 }
 .death {
   position: absolute;
-  top: 1px;
-  width: 14px;
+  top: 0;
+  width: 20px;
   min-width: 0;
-  height: 14px;
+  height: 20px;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -606,13 +628,12 @@ const plotTitle = computed(() =>
   inset: -8px;
 }
 .bars b {
-  top: 2px;
+  top: 5px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 .buff {
-  background: var(--gold);
-  opacity: 0.7;
+  background: var(--buff);
 }
 .hover p {
   margin: 0;

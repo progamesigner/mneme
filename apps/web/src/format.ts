@@ -31,6 +31,11 @@ export function useFormat() {
       second: "2-digit",
       hourCycle: "h23",
     }),
+    minutes: new Intl.DateTimeFormat(locale.value, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }),
     day: new Intl.DateTimeFormat(locale.value, {
       month: "long",
       day: "numeric",
@@ -107,7 +112,9 @@ export function useFormat() {
     );
   };
   const startClock = (ms: number) => (timeOfDay() ? clock(ms) : dateOnly(ms));
-  const startWhen = (ms: number) => (timeOfDay() ? when(ms) : dateOnly(ms));
+  // A pull's start as hours and minutes (21:42); empty when the time of day is not known.
+  const startTime = (ms: number) =>
+    timeOfDay() ? formats.value.minutes.format(ms) : "";
   // Large totals (damage taken, healing) in three significant digits: 2.41M.
   const compact = (n: number) => formats.value.compact.format(n);
   const list = (items: readonly string[]) => items.join(t("listSep"));
@@ -157,7 +164,7 @@ export function useFormat() {
     startDay,
     startDays,
     startClock,
-    startWhen,
+    startTime,
     compact,
     list,
     skillName,

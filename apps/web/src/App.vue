@@ -1192,6 +1192,7 @@ onBeforeUnmount(() => {
         :fight="fight"
         :fights="fights"
         :label="label"
+        :support="supportIn"
         @select="select"
       />
       <p v-else-if="current.status === 'no-skill-data'" class="note">
@@ -1260,6 +1261,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* A phone: the band of attempts or members reads as part of the page bar, with no line between them. */
+@media (width < 720px) {
+  .bar:has(+ #band:not(:empty)) {
+    border-bottom-color: transparent;
+  }
+}
 /* Widths from the boards, padding included: home 1000, fights 1120, a pull and a member 1200. */
 main {
   box-sizing: border-box;

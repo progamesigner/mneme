@@ -20,6 +20,7 @@ import EventList from "./pull/EventList.vue";
 import MembersTable from "./pull/MembersTable.vue";
 import TeamFindings from "./pull/TeamFindings.vue";
 import type { FileWindow } from "./report";
+import type { Support } from "./support";
 import {
   gcdUptime,
   type MemberMetric,
@@ -41,6 +42,7 @@ import SummaryCard from "./ui/SummaryCard.vue";
 import SwitchList from "./ui/SwitchList.vue";
 import TabStrip from "./ui/TabStrip.vue";
 import ToggleSwitch from "./ui/ToggleSwitch.vue";
+import VerifyMark from "./ui/VerifyMark.vue";
 
 // One summarized window: the team overview, or one member's personal analysis when person is set.
 const props = defineProps<{
@@ -48,11 +50,13 @@ const props = defineProps<{
   fight: FightTrend<FileWindow> | undefined;
   fights: readonly FightTrend<FileWindow>[];
   label: (player: number) => string;
+  support?: (file: number) => Support | undefined;
 }>();
 const person = defineModel<number | undefined>("person");
 const emit = defineEmits<{ select: [key: string] }>();
 const { t } = useI18n();
-const { number, percent, remaining, duration, startWhen } = useFormat();
+const { number, percent, remaining, duration, startDay, startTime } =
+  useFormat();
 const current = computed(() => props.window);
 const timeline = ref<InstanceType<typeof PullTimeline>>();
 const personView = ref<InstanceType<typeof PersonView>>();
@@ -210,13 +214,20 @@ const standing = computed(() =>
     current.value.key,
   ),
 );
-const meta = computed(() =>
-  [
-    t("pull.startedAt", { at: startWhen(current.value.startMs) }),
+// "12 月 20 日・21:42 開打・打了 8:42・最接近的一次滅團"; a phone drops the day and puts the standing on its own line.
+const meta = computed(() => ({
+  day: startDay(current.value.startMs),
+  times: [
+    startTime(current.value.startMs)
+      ? t("pull.startedAt", { at: startTime(current.value.startMs) })
+      : "",
     t("pull.lasted", { time: duration(current.value.durationMs) }),
-    standing.value ? t(`pull.standing.${standing.value}`) : "",
-  ].filter(Boolean),
-);
+  ]
+    .filter(Boolean)
+    .join(t("dotSep")),
+  standing: standing.value ? t(`pull.standing.${standing.value}`) : "",
+}));
+const support = computed(() => props.support?.(current.value.file));
 // Each pull's headline numbers; the shown pull's place among them is the card's rank.
 const summaries = computed(() =>
   (pulls.value.length ? pulls.value.map((p) => p.window) : [current.value]).map(
@@ -336,8 +347,17 @@ const canSplit = computed(
                 >・{{ t("session.phase", { n: phases }) }}</template
               ></span
             >
+            <VerifyMark v-if="support" :support="support" />
           </div>
-          <p class="meta">{{ meta.join(t("partSep")) }}</p>
+          <p class="meta">
+            <span class="day">{{ meta.day }}{{ t("dotSep") }}</span>{{
+              meta.times
+            }}<span v-if="meta.standing" class="standing"
+              ><span class="sep">{{ t("dotSep") }}</span>{{
+                meta.standing
+              }}</span
+            >
+          </p>
         </div>
         <div class="cards">
           <SummaryCard
@@ -346,6 +366,7 @@ const canSplit = computed(
             :series="summaries.map((s) => s.dps)"
             :current="here"
             better="high"
+            scale="spread"
           />
           <SummaryCard
             :label="t('members.deaths')"
@@ -370,7 +391,6 @@ const canSplit = computed(
             :series="summaries.map((s) => s.bareShare)"
             :current="here"
             better="low"
-            :tone="mine.bare ? 'hold' : 'text'"
           />
         </div>
       </header>
@@ -480,6 +500,9 @@ const canSplit = computed(
   align-items: center;
   gap: 16px 24px;
 }
+.head :deep(.ring) {
+  flex: none;
+}
 .ring-text {
   display: grid;
   justify-items: center;
@@ -496,7 +519,7 @@ const canSplit = computed(
 .text {
   display: grid;
   gap: 6px;
-  flex: 1 1 160px;
+  flex: 1 1 240px;
   min-width: 0;
 }
 .title {
@@ -515,15 +538,15 @@ h1 {
   color: var(--muted);
   font-size: 14px;
 }
+/* The cards keep the board's width and sit together at the right. */
 .cards {
   display: flex;
-  flex: 2 1 480px;
   flex-wrap: wrap;
   gap: 10px;
   min-width: 0;
 }
 .cards > * {
-  flex: 1 1 140px;
+  width: 180px;
 }
 /* Narrow: the three cards side by side in three equal columns, each in its short form. */
 @media (width < 560px) {
@@ -532,6 +555,19 @@ h1 {
     flex-basis: 100%;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
+  }
+  .cards > * {
+    width: auto;
+    min-width: 0;
+  }
+  .day {
+    display: none;
+  }
+  .standing {
+    display: block;
+  }
+  .standing .sep {
+    display: none;
   }
 }
 .buff-switches {

@@ -120,7 +120,7 @@ const rowClick = (player: number, event: MouseEvent) => {
 
 <template>
   <div class="members-region">
-    <div v-if="rangeNote || legend.length" class="above">
+    <div v-if="rangeNote" class="above">
       <span
         v-if="rangeNote"
         class="scope"
@@ -129,16 +129,6 @@ const rowClick = (player: number, event: MouseEvent) => {
           rangeNote
         }}</span
       >
-      <ul v-if="legend.length" class="legend">
-        <li v-for="l in legend" :key="l.key">
-          <span
-            class="swatch"
-            :class="[l.tone, { pale: l.pale, striped: l.striped }]"
-            aria-hidden="true"
-          ></span><EstimateMark v-if="l.estimate">{{ l.label }}</EstimateMark
-          ><template v-else>{{ l.label }}</template>
-        </li>
-      </ul>
     </div>
     <table class="members" :class="metric">
       <thead>
@@ -146,15 +136,26 @@ const rowClick = (player: number, event: MouseEvent) => {
           <th scope="col" class="lead">{{ t("members.member") }}</th>
           <th scope="col" class="bar-col">
             <span class="visually-hidden">{{ heads[0] }}</span>
+            <ul v-if="legend.length" class="legend" aria-hidden="true">
+              <li v-for="l in legend" :key="l.key">
+                <span
+                  class="swatch"
+                  :class="[l.tone, { pale: l.pale, striped: l.striped }]"
+                  aria-hidden="true"
+                ></span><EstimateMark v-if="l.estimate">{{
+                  l.label
+                }}</EstimateMark><template v-else>{{ l.label }}</template>
+              </li>
+            </ul>
           </th>
-          <th v-if="metric === 'dps'" scope="col" class="num">
+          <th v-if="metric === 'dps'" scope="col" class="num value-head">
             DPS<span aria-hidden="true">{{ t("members.dpsSep") }}</span
             ><span class="rdps">rDPS</span>
             <InfoTip :label="t('members.rdpsTipLabel')">{{
               t("members.rdpsTip")
             }}</InfoTip>
           </th>
-          <th v-else scope="col" class="num">{{ heads[0] }}</th>
+          <th v-else scope="col" class="num value-head">{{ heads[0] }}</th>
           <th v-if="heads[1]" scope="col" class="num">{{ heads[1] }}</th>
           <th scope="col" class="num">{{ heads[2] }}</th>
           <template v-if="showBuffs && metric === 'dps'">
@@ -183,10 +184,10 @@ const rowClick = (player: number, event: MouseEvent) => {
               class="member"
               @click.stop="openPerson(s.player)"
             >
-              <JobIcon :abbreviation="abbreviationOf(s.player)" :size="28" />
-              <span class="who">
+              <JobIcon :abbreviation="abbreviationOf(s.player)" :size="34" />
+              <span class="who" :title="jobOf(s.player)">
                 <span class="name">{{ label(s.player) }}</span>
-                <small>{{ jobOf(s.player) }}</small>
+                <span class="visually-hidden">{{ jobOf(s.player) }}</span>
               </span>
               <span
                 v-if="deathsOf(s.player)"
@@ -449,10 +450,7 @@ tbody th {
   color: var(--accent);
   text-decoration: underline;
 }
-.who small {
-  color: var(--muted);
-  font-size: 12px;
-}
+
 .deaths {
   display: inline-flex;
   align-items: center;
@@ -463,6 +461,9 @@ tbody th {
 .bar-col {
   width: 40%;
   min-width: 80px;
+}
+td.bar-col :deep(.stack) {
+  height: 12px;
 }
 .value b,
 td.num b {
@@ -501,15 +502,36 @@ small.raid {
 }
 /* Narrow: name and bar on one line each, the number at the end, the scale's details below the bar. */
 @container members (width < 560px) {
-  thead {
+  /* The header keeps the legend and the number's name, as the phone board. */
+  thead tr {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 16px;
+    border-bottom: var(--bw) solid var(--hair);
+  }
+  thead th {
     display: none;
+  }
+  thead th.bar-col,
+  thead th.value-head {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 10px 0;
+    border: 0;
+    white-space: normal;
+  }
+  thead th.value-head {
+    padding-inline-end: 32px;
   }
   tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto 24px;
     align-items: center;
     column-gap: 8px;
-    padding: 6px 0 8px;
+    padding: 6px 12px 8px 0;
   }
   tbody th {
     grid-column: 1;
@@ -554,6 +576,10 @@ small.raid {
     margin-inline-end: 6px;
   }
   td.buff {
+    display: none;
+  }
+  /* DPS rows on a phone: no GCD line under the bar. */
+  .dps td.num:not(.value) {
     display: none;
   }
 }
