@@ -4,21 +4,27 @@ import {
   RETENTION_DAYS,
   type RetentionDays,
 } from "@review/api/protocol";
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import type { MyShare } from "./my-shares";
 import type { SharingProblem } from "./share-flow";
-import { hasShareSheet } from "./share-sheet";
+import type { PreviewMember } from "./share-preview";
+import JobIcon from "./ui/JobIcon.vue";
 import LinkActions from "./ui/LinkActions.vue";
+import SegmentedControl from "./ui/SegmentedControl.vue";
+import SendButton from "./ui/SendButton.vue";
+import ToggleSwitch from "./ui/ToggleSwitch.vue";
 
-// Shares a pull or a whole file: what to share, names or numbers, how long to keep it, and what a link means. The
-// page encrypts the report, uploads it and shows the link once; "My shares" on the home page keeps it after that.
-// Both "Share" (the system share menu) and "Copy link" make the link first, then do what they say with it.
+// Shares a pull or a whole file: what to share, names or numbers (with the members as the shared page will show
+// them), how long to keep it, where it goes and how big it is. The page encrypts the report, uploads it and shows the
+// link once; "My shares" on the home page keeps it after that.
 export type ShareChoice = Readonly<{
   id: string;
   kind: "window" | "file";
   label: string;
+  // What it holds, under its kind: the pull, or the log's day and fights.
+  sub?: string | undefined;
 }>;
 // A log the page cannot share yet or at all: its report is still being read, or reading stopped or failed.
 export type ShareBlock = Readonly<{
@@ -38,12 +44,15 @@ const props = defineProps<{
     retention: RetentionDays,
   ) => Promise<ShareResult>;
   remove: (id: string) => Promise<SharingProblem | undefined>;
+  preview?: (choice: string, names: boolean) => readonly PreviewMember[];
+  // The size in bytes of the share as it would be sent, encrypted on this device; undefined when it cannot tell.
+  measure?: (choice: string, names: boolean) => Promise<number | undefined>;
 }>();
 const { t } = useI18n();
-const { date } = useFormat();
+const { date, number } = useFormat();
 const dialog = ref<HTMLDialogElement>();
 const linkField = ref<HTMLInputElement>();
-const choice = ref("");
+const choice = ref(props.choices[0]?.id ?? "");
 const names = ref(false);
 const retention = ref<RetentionDays>(DEFAULT_RETENTION_DAYS);
 const state = ref<"form" | "preparing" | "done" | "deleting" | "deleted">(
@@ -51,8 +60,41 @@ const state = ref<"form" | "preparing" | "done" | "deleting" | "deleted">(
 );
 const problem = ref<SharingProblem>();
 const made = ref<Extract<ShareResult, { ok: true }>>();
-const sheet = hasShareSheet();
-const actions = ref<InstanceType<typeof LinkActions>>();
+const members = computed(() =>
+  choice.value ? (props.preview?.(choice.value, names.value) ?? []) : [],
+);
+const shownName = (m: PreviewMember) =>
+  m.name ?? t("player", { n: m.number ?? m.player });
+const days = computed(() =>
+  RETENTION_DAYS.map((d) => ({
+    key: String(d),
+    label: t("share.days", { n: d }, d),
+  })),
+);
+const dayKey = computed({
+  get: () => String(retention.value),
+  set: (v: string) => {
+    retention.value = Number(v) as RetentionDays;
+  },
+});
+// The size waits for the choices to settle; a later answer for other choices is dropped.
+const size = ref<number>();
+let asked = 0;
+watch([choice, names, () => state.value === "form"], async ([c, n, form]) => {
+  if (!form || !c || !props.measure) return;
+  const ask = ++asked;
+  size.value = undefined;
+  const bytes = await props.measure(c, n);
+  if (ask === asked) size.value = bytes;
+});
+const sizeText = computed(() => {
+  const b = size.value;
+  if (b === undefined) return t("share.sizeUnknown");
+  return b < 1024 * 1024
+    ? t("share.sizeKb", { n: number(Math.max(1, Math.round(b / 1024))) })
+    : t("share.sizeMb", { n: (b / 1024 / 1024).toFixed(1) });
+});
+const host = globalThis.location?.host ?? "";
 
 // Opens on a fresh form with the first choice (the pull on screen, or the file) and names off.
 function open(first?: string) {
@@ -66,13 +108,8 @@ function open(first?: string) {
 }
 defineExpose({ open });
 
-async function submit(event: SubmitEvent) {
+async function submit() {
   if (state.value !== "form") return;
-  const action =
-    event.submitter instanceof HTMLElement &&
-    event.submitter.dataset["action"] === "share"
-      ? "share"
-      : "copy";
   problem.value = undefined;
   state.value = "preparing";
   const result = await props.share(choice.value, names.value, retention.value);
@@ -86,7 +123,12 @@ async function submit(event: SubmitEvent) {
   await nextTick();
   linkField.value?.focus();
   linkField.value?.select();
-  await actions.value?.run(action);
+}
+// Back to the choices, to make another link; the one made stays in "My shares".
+function again() {
+  state.value = "form";
+  made.value = undefined;
+  problem.value = undefined;
 }
 async function deleteMade() {
   if (!made.value || state.value !== "done") return;
@@ -109,7 +151,18 @@ const onCancel = (event: Event) => {
     aria-labelledby="share-title"
     @cancel="onCancel"
   >
-    <h1 id="share-title">{{ t("share.title") }}</h1>
+    <header class="head">
+      <h1 id="share-title">{{ t("share.title") }}</h1>
+      <button
+        type="button"
+        class="btn icon"
+        :aria-label="t('share.close')"
+        :disabled="state === 'preparing' || state === 'deleting'"
+        @click="dialog?.close()"
+      >
+        ✕
+      </button>
+    </header>
     <form
       v-if="state === 'form' || state === 'preparing'"
       class="form"
@@ -123,9 +176,9 @@ const onCancel = (event: Event) => {
         }}
       </p>
       <template v-if="choices.length > 0">
-        <fieldset :disabled="state === 'preparing'">
+        <fieldset :disabled="state === 'preparing'" class="scopes">
           <legend>{{ t("share.scope") }}</legend>
-          <label v-for="c in choices" :key="c.id" class="option">
+          <label v-for="c in choices" :key="c.id" class="scope">
             <input
               v-model="choice"
               type="radio"
@@ -133,42 +186,53 @@ const onCancel = (event: Event) => {
               :value="c.id"
             >
             <span>
-              {{
+              <b>{{
                 c.kind === "window"
                   ? t("share.scopePull")
                   : t("share.scopeFile")
-              }}
-              <small>{{ c.label }}</small>
+              }}</b>
+              <small>{{ c.sub ?? c.label }}</small>
             </span>
           </label>
         </fieldset>
-        <fieldset :disabled="state === 'preparing'">
-          <legend>{{ t("share.namesLegend") }}</legend>
-          <label class="option">
-            <input
-              v-model="names"
-              type="checkbox"
-              aria-describedby="share-names-note"
-            >
-            <span>{{ t("share.names") }}</span>
-          </label>
-          <p id="share-names-note" class="hint">
-            {{ names ? t("share.namesOn") : t("share.namesOff") }}
+        <div class="names">
+          <ToggleSwitch
+            v-model="names"
+            :label="t('share.names')"
+            :disabled="state === 'preparing'"
+          />
+          <p class="hint">{{ t("share.namesHint") }}</p>
+          <ul
+            v-if="members.length"
+            class="preview"
+            :aria-label="t('share.preview')"
+          >
+            <li v-for="m in members" :key="m.player">
+              <JobIcon :abbreviation="m.abbreviation" :size="18" />
+              {{ shownName(m) }}
+            </li>
+          </ul>
+          <p v-if="!names" class="hint">{{ t("share.namesOff") }}</p>
+          <p v-else class="hint">{{ t("share.namesOn") }}</p>
+        </div>
+        <div class="days">
+          <span class="legend" aria-hidden="true">{{
+            t("share.retention")
+          }}</span>
+          <SegmentedControl
+            v-model="dayKey"
+            :options="days"
+            :label="t('share.retention')"
+          />
+        </div>
+        <div class="where">
+          <p>
+            <b>{{ t("share.sendTo", { host }) }}</b>{{ t("members.dpsSep") }}{{
+              sizeText
+            }}
           </p>
-        </fieldset>
-        <fieldset :disabled="state === 'preparing'" class="days">
-          <legend>{{ t("share.retention") }}</legend>
-          <label v-for="d in RETENTION_DAYS" :key="d" class="option">
-            <input
-              v-model="retention"
-              type="radio"
-              name="share-days"
-              :value="d"
-            >
-            {{ t("share.days", { n: d }, d) }}
-          </label>
-        </fieldset>
-        <p class="warning">{{ t("share.warning") }}</p>
+          <p class="hint">{{ t("share.where") }}</p>
+        </div>
         <p v-if="problem" class="problem" role="alert">
           {{ t(`shareError.${problem}`) }}
         </p>
@@ -190,31 +254,27 @@ const onCancel = (event: Event) => {
         >
           {{ t("share.cancel") }}
         </button>
-        <button
+        <SendButton
           type="submit"
-          class="btn"
-          :class="{ primary: !sheet }"
-          data-action="copy"
-          :disabled="state === 'preparing' || !choice"
-          :autofocus="!sheet"
-        >
-          {{ t("share.copy") }}
-        </button>
-        <button
-          v-if="sheet"
-          type="submit"
-          class="btn primary"
-          data-action="share"
+          class="primary"
+          :label="t('share.send')"
           :disabled="state === 'preparing' || !choice"
           autofocus
-        >
-          {{ t("share.submit") }}
-        </button>
+        />
       </div>
     </form>
     <div v-else-if="made && state !== 'deleted'" class="done">
+      <p class="made">
+        {{
+          t(
+            "share.made",
+            { n: made.share.retention, date: date(made.share.expiresAt) },
+            made.share.retention,
+          )
+        }}
+      </p>
       <label class="link">
-        {{ t("share.link") }}
+        <span class="visually-hidden">{{ t("share.link") }}</span>
         <input
           ref="linkField"
           type="text"
@@ -224,8 +284,7 @@ const onCancel = (event: Event) => {
           @focus="($event.target as HTMLInputElement).select()"
         >
       </label>
-      <LinkActions ref="actions" :link="made.link" />
-      <p>{{ t("share.expires", { date: date(made.share.expiresAt) }) }}</p>
+      <LinkActions :link="made.link" regular />
       <p class="warning">{{ t("share.warning") }}</p>
       <p v-if="!made.kept" class="hint">{{ t("share.notKept") }}</p>
       <p v-else class="hint">{{ t("share.kept") }}</p>
@@ -243,11 +302,11 @@ const onCancel = (event: Event) => {
         </button>
         <button
           type="button"
-          class="btn primary"
+          class="btn"
           :disabled="state === 'deleting'"
-          @click="dialog?.close()"
+          @click="again"
         >
-          {{ t("share.close") }}
+          {{ t("share.again") }}
         </button>
       </div>
     </div>
@@ -270,7 +329,7 @@ const onCancel = (event: Event) => {
 <style scoped>
 .share {
   box-sizing: border-box;
-  width: min(480px, calc(100vw - 24px));
+  width: min(560px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 20px;
   border: var(--bw) solid var(--line);
@@ -286,48 +345,96 @@ const onCancel = (event: Event) => {
   overscroll-behavior: contain;
   background: var(--overlay);
 }
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
 h1 {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 18px;
   font-weight: 600;
 }
 .form,
 .done {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 fieldset {
-  display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
-legend {
+legend,
+.legend {
   margin-bottom: 6px;
   padding: 0;
   font-weight: 600;
   font-size: 14px;
 }
-.option {
+/* Each scope is a card; the chosen one takes the accent. */
+.scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px;
+}
+.scope {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  min-height: 24px;
+  padding: 10px 12px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  cursor: pointer;
 }
-.option input {
+.scope:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+.scope input {
   margin-top: 3px;
 }
-.option small {
+.scope small {
   display: block;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.days {
+.names {
+  display: grid;
+  gap: 8px;
+}
+.preview {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 20px;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preview li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 4px;
+  border: var(--bw) solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.days {
+  display: grid;
+  justify-items: start;
+}
+.where {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r);
+  background: var(--soft);
+  font-size: 14px;
 }
 .hint,
 .status:empty {
@@ -340,6 +447,9 @@ legend {
 p {
   margin: 0;
 }
+.made {
+  font-weight: 600;
+}
 .warning {
   padding: 8px 10px;
   border-inline-start: 3px solid var(--hold);
@@ -348,12 +458,6 @@ p {
 }
 .problem {
   color: var(--bad);
-}
-.link {
-  display: grid;
-  gap: 4px;
-  font-weight: 600;
-  font-size: 14px;
 }
 .link input {
   width: 100%;

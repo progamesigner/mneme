@@ -5,8 +5,8 @@ import { onMounted, ref, watch } from "vue";
 const props = defineProps<{
   open: boolean;
   labelledby: string;
-  // "bottom" slides up from the bottom edge, within thumb reach on phones.
-  edge?: "end" | "bottom";
+  // "bottom" slides up from the bottom edge, within thumb reach on phones; "auto" does so only on a phone.
+  edge?: "end" | "bottom" | "auto";
 }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
@@ -70,6 +70,19 @@ const outside = (event: MouseEvent) => {
   border-block-start: var(--bw) solid var(--line);
   border-radius: 16px 16px 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* The same as bottom, on a phone; the width matches where the top bar stops sticking. */
+@media (width < 720px) {
+  .sheet.edge-auto {
+    width: 100%;
+    height: fit-content;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    border-inline-start: 0;
+    border-block-start: var(--bw) solid var(--line);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }
 .sheet::backdrop {
   background: var(--overlay);

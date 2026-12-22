@@ -53,12 +53,41 @@ export function sharingProblem(error: unknown): SharingProblem {
   return "failed";
 }
 
-// A share page's id and key: the path is /s/<id> and the fragment is the key. undefined for any other page.
+// A share page's id and key: the path is /s/<id> and the fragment is the key. A place inside the share adds the
+// fight, the pull and the member, numbered as on the page: /s/<id>/<fight>/<pull>/p<member>. undefined for any
+// other page.
+export type SharePlace = Readonly<{
+  fight: number;
+  pull: number;
+  member?: number;
+}>;
+const COUNT = "([1-9]\\d{0,5})";
+const SHARE_PATH = new RegExp(
+  `^/s/([^/]*)(?:/${COUNT}/${COUNT}(?:/p${COUNT})?)?/?$`,
+);
 export function shareLocation(location: { pathname: string; hash: string }) {
-  const match = /^\/s\/([^/]*)\/?$/.exec(location.pathname);
+  const match = SHARE_PATH.exec(location.pathname);
   if (!match) return undefined;
-  return { id: match[1] ?? "", key: location.hash.replace(/^#/, "") };
+  const [, id = "", fight, pull, member] = match;
+  return {
+    id,
+    key: location.hash.replace(/^#/, ""),
+    ...(fight && pull
+      ? {
+          at: {
+            fight: Number(fight),
+            pull: Number(pull),
+            ...(member ? { member: Number(member) } : {}),
+          },
+        }
+      : {}),
+  };
 }
+
+export const sharePlacePath = (id: string, at: SharePlace | undefined) =>
+  at
+    ? `/s/${id}/${at.fight}/${at.pull}${at.member === undefined ? "" : `/p${at.member}`}`
+    : `/s/${id}`;
 
 export const shareLink = (origin: string, id: string, key: string) =>
   `${origin}/s/${id}#${key}`;
@@ -80,12 +109,32 @@ export type ShareOptions = Readonly<{
   origin: string;
 }>;
 
+export type PreparedShare = Awaited<ReturnType<typeof encodeShare>>;
+// The encrypted share before it is sent, so the dialog can say how big it is. Nothing leaves the page.
+export const prepareShare = (
+  options: Pick<
+    ShareOptions,
+    "report" | "scope" | "names" | "analysisVersion" | "pullNumber"
+  >,
+) =>
+  encodeShare(
+    sharePayload(
+      options.report,
+      options.scope,
+      options.names,
+      options.analysisVersion,
+      options.pullNumber,
+    ),
+  );
+
+// prepared: the same options already encrypted by prepareShare, sent as they are.
 export async function createShare(
   options: ShareOptions,
   deps: {
     paint: () => Promise<void>;
     uploadShare?: typeof uploadShare;
     now?: () => number;
+    prepared?: PreparedShare | undefined;
   },
 ): Promise<
   | { ok: true; link: string; share: MyShare }
@@ -94,15 +143,7 @@ export async function createShare(
   const { paint, now = Date.now } = deps;
   try {
     await paint();
-    const { blob, key } = await encodeShare(
-      sharePayload(
-        options.report,
-        options.scope,
-        options.names,
-        options.analysisVersion,
-        options.pullNumber,
-      ),
-    );
+    const { blob, key } = deps.prepared ?? (await prepareShare(options));
     const uploaded = await (deps.uploadShare ?? uploadShare)(
       blob,
       options.retention,

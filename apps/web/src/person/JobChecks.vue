@@ -92,7 +92,7 @@ const view = (c: JobCheck) => {
         { name, at: elapsed(o?.fromMs ?? 0), uses: u?.uses ?? 0 },
         u?.uses ?? 0,
       ),
-      next: t("advice.cooldownNext"),
+      next: t("check.cooldownNext"),
     };
   }
   const f = c.findings[0];

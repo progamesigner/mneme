@@ -137,7 +137,7 @@ test("plural forms follow the count", async () => {
 // Messages the page calls with a plural count; only these may have "a | b" forms.
 const PLURAL = new Set(
   `file.fights gaugeTable.down idle.skipped weave.long cooldown.chargeCount
-  cooldown.early files.duplicates
+  cooldown.early files.duplicates viewer.bannerFile share.made share.fileSub
   person.idleShare person.weaveCount person.castCount person.allSkills home.sampleCount
   timeline.weaveTitle burst.skipped finding.raidwide
   finding.burst session.idle rotation.blm.summary rotation.triplecast.summary rotation.dance.moves
@@ -171,4 +171,26 @@ test("only messages given a count have plural forms", async () => {
       sources.some((s) => s.includes(`"${key}"`) || s.includes(`'${key}'`)),
       `${key} is used`,
     ).toBe(true);
+});
+
+test("every message key written out in the code exists", async () => {
+  const messages = new Set(keys((await import("./locales/en.json")).default));
+  const sources = import.meta.glob<string>(
+    ["./**/*.vue", "./**/*.ts", "!./**/*.test.ts"],
+    {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    },
+  );
+  const missing = Object.entries(sources).flatMap(([file, s]) =>
+    [...s.matchAll(/\bt\(\s*["'`]([a-zA-Z][\w]*(?:\.[\w]+)+)["'`]/g)]
+      .map((m) => m[1] ?? "")
+      .filter(
+        (k) =>
+          !messages.has(k) && ![...messages].some((m) => m.startsWith(`${k}.`)),
+      )
+      .map((k) => `${file} ${k}`),
+  );
+  expect(missing).toEqual([]);
 });

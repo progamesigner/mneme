@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
@@ -7,10 +7,12 @@ import ShareDialog, {
   type ShareBlock,
   type ShareChoice,
 } from "./ShareDialog.vue";
+import type { PreviewMember } from "./share-preview";
 
 async function dialogText(
   choices: readonly ShareChoice[],
   blocked: readonly ShareBlock[],
+  preview?: (choice: string, names: boolean) => readonly PreviewMember[],
 ) {
   const app = createSSRApp({
     render: () =>
@@ -19,6 +21,7 @@ async function dialogText(
         blocked,
         share: async () => ({ ok: false as const, problem: "failed" as const }),
         remove: async () => undefined,
+        ...(preview ? { preview } : {}),
       }),
   });
   app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
@@ -56,26 +59,26 @@ test("the share dialog explains why a log cannot be shared", async () => {
   expect(all).not.toContain("still being read");
 });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
+// One button sends; copying and the share menu come with the link, after it is made.
+test("the share dialog has one button that sends, and it says so", async () => {
+  const choices = [{ id: "file-0", kind: "file" as const, label: "c.log" }];
+  const text = await dialogText(choices, []);
+  expect(text.slice(text.indexOf("Cancel")).trim()).toBe(
+    "Cancel Send and make a link",
+  );
 });
 
-// Both buttons make the link; "Share" then opens the system share menu, so it is offered only where there is one.
-test("the share dialog offers the share menu only where the browser has one", async () => {
-  const choices = [{ id: "file-0", kind: "file" as const, label: "c.log" }];
-  const buttons = (text: string) =>
-    text
-      .slice(text.indexOf("Cancel"))
-      .trim()
-      .split(/\s+(?=[A-Z])/);
-  expect(buttons(await dialogText(choices, []))).toEqual([
-    "Cancel",
-    "Copy link",
-  ]);
-  vi.stubGlobal("navigator", { share: async () => {} });
-  expect(buttons(await dialogText(choices, []))).toEqual([
-    "Cancel",
-    "Copy link",
-    "Share",
-  ]);
+// The header's "Show names" is the reader's own setting; a share starts with numbers whatever it is.
+test("the share dialog starts with numbers and previews the members as the shared page will", async () => {
+  const choices = [{ id: "pull", kind: "window" as const, label: "Pull 1" }];
+  const asked: boolean[] = [];
+  const text = await dialogText(choices, [], (_, names) => {
+    asked.push(names);
+    return [
+      { player: 7, abbreviation: "WHM", number: 2, name: undefined },
+      { player: 3, abbreviation: "PLD", number: 1, name: undefined },
+    ];
+  });
+  expect(asked).toEqual([false]);
+  expect(text).toContain("Player 2 Player 1");
 });

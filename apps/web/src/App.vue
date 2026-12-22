@@ -37,10 +37,12 @@ import {
   type FileWindow,
   groupFiles,
   numberReport,
+  type Report,
 } from "./report";
 import type { SliceScope } from "./report-slice";
 import { isRef, parseRoute, type Route, routePath, SAMPLE_REF } from "./route";
 import SettingsSheet from "./SettingsSheet.vue";
+import ShareBanner from "./ShareBanner.vue";
 import ShareDialog, {
   type ShareBlock,
   type ShareChoice,
@@ -63,10 +65,14 @@ import {
   createShare,
   firstPullOf,
   openShare,
+  type PreparedShare,
+  prepareShare,
+  type SharePlace,
   shareEntry,
-  shareLink,
   shareLocation,
+  sharePlacePath,
 } from "./share-flow";
+import { sharePreview } from "./share-preview";
 import { STALE, staleNotice } from "./stale";
 import { supportOf } from "./support";
 import TopBar from "./TopBar.vue";
@@ -79,6 +85,7 @@ import {
 } from "./theme";
 import { type FightTrend, listFights } from "./trends";
 import BrandMark from "./ui/BrandMark.vue";
+import LinkActions from "./ui/LinkActions.vue";
 import SendButton from "./ui/SendButton.vue";
 import StatusCard from "./ui/StatusCard.vue";
 import { APP_VERSION } from "./version";
@@ -136,7 +143,6 @@ let worker: Worker | undefined;
 // A share link (/s/<id>#<key>) opens one shared report, read-only; every other address is the page for your own logs.
 const link = shareLocation(location);
 const viewing = link !== undefined;
-const linkOpened = link ? shareLink(location.origin, link.id, link.key) : "";
 const viewer = shallowRef<ViewerState>({ status: "loading" });
 // A share without names keeps each pull's date and not its time of day.
 provide(
@@ -145,13 +151,15 @@ provide(
 );
 async function openLink() {
   if (!link) return;
+  resolving.value = true;
   viewer.value = { status: "loading" };
-  const opened = await openShare(link.id, link.key);
-  if (!opened.ok) {
-    viewer.value = { status: "error", problem: opened.problem };
+  const result = await openShare(link.id, link.key);
+  if (!result.ok) {
+    viewer.value = { status: "error", problem: result.problem };
+    resolving.value = false;
     return;
   }
-  const { ok: _, ...share } = opened;
+  const { ok: _, ...share } = result;
   viewer.value = { status: "ready", share };
   const entry = shareEntry(share.payload);
   entries.value = [entry];
@@ -160,6 +168,27 @@ async function openLink() {
   selected.value = (
     windows.find((w) => w.status === "summary") ?? windows[0]
   )?.key;
+  await showShared(link.at);
+}
+// A place in the share, else the share's own first page: the pull, or the fights of a whole log.
+async function showShared(at: SharePlace | undefined) {
+  // One step in the history: the place opened replaces the one Back came to.
+  resolving.value = true;
+  person.value = undefined;
+  death.value = undefined;
+  const f = at && fights.value[at.fight - 1];
+  const pull = at && f?.pulls.find((p) => p.number === at.pull);
+  if (f && pull) {
+    selected.value = pull.window.key;
+    view.value = "pull";
+    const member = at.member;
+    if (member !== undefined)
+      person.value = [...membersOf(f)].find(([, n]) => n === member)?.[0];
+  } else viewShared();
+  await nextTick();
+  resolving.value = false;
+  addressed = place.value;
+  nav.sync();
 }
 // A shared pull opens on its pull page, a shared file on its fights.
 const viewShared = () => {
@@ -169,6 +198,11 @@ const viewShared = () => {
     select(selected.value);
   else showFights();
 };
+const opened = computed(() =>
+  viewer.value.status === "ready" ? viewer.value.share : undefined,
+);
+// The address of the share's page on screen, for passing on.
+const here = computed(() => `${location.origin}${urlOf(place.value) ?? ""}`);
 // The shares made in this browser; a page opened from a share link neither makes nor lists them.
 const myShares = viewing
   ? undefined
@@ -318,16 +352,79 @@ const shareChoices = computed(() => {
     const e = entries.value[i];
     if (!e || !finished(i)?.windows.some((x) => x.status === "summary"))
       continue;
+    const report = finished(i);
+    const days = report
+      ? [...new Set(report.windows.map((w) => startDay(w.startMs)))]
+      : [];
+    const count = report ? listFights(groupFiles([report])).length : 0;
     out.push({
       id: `file-${i}`,
       kind: "file",
       label: e.file.name,
+      sub: t(
+        "share.fileSub",
+        { days: days.join(t("partSep")), n: count },
+        count,
+      ),
       file: i,
       scope: { kind: "file" },
     });
   }
   return out;
 });
+// The share as it would be sent, encrypted once for its size and kept to send as it is.
+let prepared:
+  | {
+      id: string;
+      names: boolean;
+      report: Report;
+      share: Promise<PreparedShare>;
+    }
+  | undefined;
+function prepare(choice: Choice, names: boolean) {
+  const report = entries.value[choice.file]?.report;
+  if (!report) return Promise.reject(Error("no report"));
+  if (
+    prepared?.id === choice.id &&
+    prepared.names === names &&
+    prepared.report === report
+  )
+    return prepared.share;
+  const share = afterPaint().then(() =>
+    prepareShare({
+      report,
+      scope: choice.scope,
+      names,
+      analysisVersion: entries.value[choice.file]?.stale ?? ANALYSIS_VERSION,
+      ...(choice.pullNumber === undefined
+        ? {}
+        : { pullNumber: choice.pullNumber }),
+    }),
+  );
+  prepared = { id: choice.id, names, report, share };
+  return share;
+}
+const measureShare = async (id: string, names: boolean) => {
+  const choice = shareChoices.value.find((c) => c.id === id);
+  if (!choice) return undefined;
+  try {
+    return (await prepare(choice, names)).blob.length;
+  } catch {
+    return undefined;
+  }
+};
+const previewShare = (id: string, names: boolean) => {
+  const choice = shareChoices.value.find((c) => c.id === id);
+  const report = choice && entries.value[choice.file]?.report;
+  if (!choice || !report) return [];
+  const w = current.value;
+  return sharePreview(
+    report,
+    choice.scope,
+    names,
+    w && w.file === choice.file ? w.windowId : undefined,
+  );
+};
 async function makeShare(
   id: string,
   names: boolean,
@@ -350,7 +447,10 @@ async function makeShare(
       label: choice.label,
       origin: location.origin,
     },
-    { paint: afterPaint },
+    {
+      paint: afterPaint,
+      prepared: await prepare(choice, names).catch(() => undefined),
+    },
   );
   if (!made.ok) return made;
   return { ...made, kept: await myShares.add(made.share) };
@@ -680,9 +780,14 @@ const refs = computed(() => {
   const all = scope.value.map(refOf);
   return all.length && all.every((r) => r !== undefined) ? all : undefined;
 });
-const routeOf = (level: "fights" | "pull" | "person"): Route | undefined => {
-  if (!refs.value) return undefined;
-  const at: Route = { kind: "log", refs: refs.value };
+// shared: the numbers of a share's page, which has no refs.
+const routeOf = (
+  level: "fights" | "pull" | "person",
+  shared = false,
+): Route | undefined => {
+  const listed = shared ? [] : refs.value;
+  if (!listed) return undefined;
+  const at: Route = { kind: "log", refs: listed };
   const f = fight.value;
   const pull = f?.pulls.find((p) => p.window.key === selected.value);
   if (level === "fights" || !f || !pull) return at;
@@ -701,18 +806,29 @@ const hrefOf = (level: "fights" | "pull" | "person") => {
   return route ? routePath(route) : "/";
 };
 // An address that found nothing stays in the address bar, so a reload tries it again.
+// A share's places keep its id and key: /s/<id>/<fight>/<pull>/p<member>#<key>.
+const shareUrlOf = (p: Place) => {
+  if (!link || viewer.value.status !== "ready") return undefined;
+  const route =
+    p.view === "pull"
+      ? routeOf(p.person === undefined ? "pull" : "person", true)
+      : undefined;
+  return `${sharePlacePath(link.id, route?.kind === "log" && route.fight !== undefined && route.pull !== undefined ? { fight: route.fight, pull: route.pull, ...(route.member === undefined ? {} : { member: route.member }) } : undefined)}#${link.key}`;
+};
 const urlOf = (p: Place) =>
-  viewing || resolving.value || routeProblem.value
-    ? undefined
-    : p.view === "home"
-      ? "/"
-      : hrefOf(
-          p.view === "fights"
-            ? "fights"
-            : p.person === undefined
-              ? "pull"
-              : "person",
-        );
+  viewing
+    ? shareUrlOf(p)
+    : resolving.value || routeProblem.value
+      ? undefined
+      : p.view === "home"
+        ? "/"
+        : hrefOf(
+            p.view === "fights"
+              ? "fights"
+              : p.person === undefined
+                ? "pull"
+                : "person",
+          );
 const place = computed<Place>(() => {
   const keys = scope.value.join("\n");
   return view.value === "pull"
@@ -839,6 +955,7 @@ const onPop = async (event: PopStateEvent) => {
   const entry = nav.restore(event.state);
   if (!entry || !restorable(entry.place)) {
     if (!viewing) await openRoute(parseRoute(location.pathname));
+    else if (opened.value) await showShared(shareLocation(location)?.at);
     return;
   }
   const p = entry.place;
@@ -900,8 +1017,10 @@ onBeforeUnmount(() => {
   <TopBar
     v-model:show-names="showNames"
     :crumbs="crumbs"
-    :names="view !== 'home' && !routeProblem"
-    @home="viewing ? (view = 'home') : goHome()"
+    :names="
+      view !== 'home' && !routeProblem && (!opened || opened.payload.names)
+    "
+    @home="viewing ? viewShared() : goHome()"
     @go="go"
     @settings="settingsOpen = true"
   >
@@ -916,16 +1035,10 @@ onBeforeUnmount(() => {
         :icon-only="narrow"
         @click="shareDialog?.open()"
       />
-      <button
-        v-if="viewing && view !== 'home'"
-        type="button"
-        class="btn small"
-        @click="view = 'home'"
-      >
-        {{ t("viewer.about") }}
-      </button>
+      <LinkActions v-if="opened" :link="here" />
     </template>
   </TopBar>
+  <ShareBanner v-if="opened" :share="opened" :fights="fights.length" />
   <div v-if="busy && view !== 'home'" class="reading" role="status">
     <span class="track" aria-hidden="true"
       ><span :style="{ width: `${progress * 100}%` }"></span></span
@@ -963,10 +1076,8 @@ onBeforeUnmount(() => {
   </p>
   <main :class="view" tabindex="-1">
     <ShareHome
-      v-if="viewing && (view === 'home' || fights.length === 0)"
+      v-if="viewing && (!opened || fights.length === 0)"
       :state="viewer"
-      :link="linkOpened"
-      @view="viewShared"
       @retry="openLink"
     />
     <HomeView
@@ -1067,6 +1178,8 @@ onBeforeUnmount(() => {
     :blocked="shareBlocked"
     :share="makeShare"
     :remove="removeShare"
+    :preview="previewShare"
+    :measure="measureShare"
   />
   <SettingsSheet
     v-model:language="language"

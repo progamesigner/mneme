@@ -76,6 +76,7 @@ const toTimeline = () => {
   <SideSheet
     :open="death !== undefined"
     labelledby="death-title"
+    edge="auto"
     @close="emit('close')"
   >
     <template v-if="death && index !== undefined">
@@ -160,6 +161,7 @@ const toTimeline = () => {
       </p>
       <template v-else>
         <figure v-if="steps.length" class="chart">
+          <span class="full" aria-hidden="true">{{ t("deaths.fullHp") }}</span>
           <svg role="img" viewBox="0 0 1000 100" preserveAspectRatio="none">
             <title>
               {{ t("deaths.chart", { hp: percent(steps.at(-2)?.[1] ?? 0) }) }}
@@ -180,10 +182,12 @@ const toTimeline = () => {
           ></span>
           <figcaption>
             <span>{{ t("deaths.chartStart", { s: RECAP_MS / 1000 }) }}</span>
+            <span>−10</span>
+            <span>−5</span>
             <span>{{ t("deaths.chartEnd") }}</span>
           </figcaption>
         </figure>
-        <ScrollRegion cards :label="t('deaths.window')">
+        <ScrollRegion :label="t('deaths.window')">
           <table class="data recap">
             <thead>
               <tr>
@@ -204,7 +208,11 @@ const toTimeline = () => {
                   :data-label="t('deaths.offset')"
                   class="num muted"
                 >
-                  {{ (e.offsetMs / 1000).toFixed(1) }}
+                  {{
+                    t("deaths.seconds", {
+                      s: `${e.offsetMs < 0 ? "−" : ""}${Math.abs(e.offsetMs / 1000).toFixed(1)}`,
+                    })
+                  }}
                 </th>
                 <td :data-label="t('deaths.skill')">
                   {{ recapName(e) }}
@@ -226,7 +234,7 @@ const toTimeline = () => {
                     v-if="e.hp !== undefined && e.maxHp"
                     :value="e.hp / e.maxHp"
                     :tone="e.hp / e.maxHp < 0.3 ? 'bad' : 'good'"
-                    width="56px"
+                    width="auto"
                     >{{
                       percent(e.hp / e.maxHp)
                     }}</ShareMeter
@@ -245,7 +253,7 @@ const toTimeline = () => {
       <p class="actions">
         <button type="button" class="btn outline" @click="toTimeline">
           {{
-            t("advice.review", {
+            t("deaths.review", {
               from: elapsed(Math.max(0, death.offsetMs - RECAP_MS)),
               to: elapsed(death.offsetMs + 2000),
             })
@@ -344,8 +352,19 @@ p {
 .chart {
   position: relative;
   margin: 0 0 22px;
-  height: 96px;
+  height: 120px;
   border-bottom: 1px solid var(--line);
+  /* Full HP is the dashed line at the top. */
+  background:
+    linear-gradient(90deg, var(--hair) 50%, transparent 0) 0 0 / 8px 1px
+    repeat-x;
+}
+.full {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 2px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .chart svg {
   width: 100%;
@@ -375,6 +394,41 @@ figcaption {
   display: flex;
   justify-content: space-between;
   padding-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Four narrow columns, as on a phone the lines still read as a list. */
+.recap {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+.recap td,
+.recap th {
+  padding-inline: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recap th:nth-child(1) {
+  width: 64px;
+}
+.recap th:nth-child(3) {
+  width: 72px;
+}
+.recap th:nth-child(4) {
+  width: 92px;
+}
+/* On a phone the HP before is its number alone, which leaves the skill room for its name. */
+@media (width < 720px) {
+  .recap th:nth-child(4) {
+    width: 52px;
+  }
+  .recap :deep(.track) {
+    display: none;
+  }
+}
+.recap small {
+  display: block;
   color: var(--muted);
   font-size: 12px;
 }

@@ -6,9 +6,11 @@ import { type FetchedShare, ShareApiError } from "./share-api";
 import {
   createShare,
   openShare,
+  prepareShare,
   shareEntry,
   shareLink,
   shareLocation,
+  sharePlacePath,
   sharingProblem,
 } from "./share-flow";
 import { syntheticLog } from "./synthetic-log";
@@ -39,6 +41,34 @@ test("a share page is /s/<id>, and its key is the whole fragment", () => {
   expect(shareLink("https://mneme.example", ID, KEY)).toBe(
     `https://mneme.example/s/${ID}#${KEY}`,
   );
+});
+
+test("a place inside a share is /s/<id>/<fight>/<pull>/p<member>, and only numbers parse as one", () => {
+  for (const at of [
+    undefined,
+    { fight: 1, pull: 7 },
+    { fight: 2, pull: 40, member: 8 },
+  ]) {
+    const pathname = sharePlacePath(ID, at);
+    expect(shareLocation({ pathname, hash: `#${KEY}` })).toEqual({
+      id: ID,
+      key: KEY,
+      ...(at ? { at } : {}),
+    });
+  }
+  expect(sharePlacePath(ID, { fight: 1, pull: 7 })).toBe(`/s/${ID}/1/7`);
+  for (const bad of [
+    "/1",
+    "/1/x",
+    "/0/1",
+    "/1/1/8",
+    "/1/1/p",
+    "/1/1/p1/x",
+    "/Gwen/1",
+  ])
+    expect(
+      shareLocation({ pathname: `/s/${ID}${bad}`, hash: "" }),
+    ).toBeUndefined();
 });
 
 // A share as the server would hand it back, and a fetch that answers with it.
@@ -269,6 +299,19 @@ test("sharing waits for the page to paint, uploads only the blob, and gives the 
   expect(opened.ok && opened.payload).toStrictEqual(
     sharePayload(report, options.scope, false),
   );
+});
+
+test("a share prepared to show its size is the one sent, with its key in the link", async () => {
+  const api = upload();
+  const prepared = await prepareShare(options);
+  const made = await createShare(options, {
+    ...api,
+    paint: async () => {},
+    prepared,
+  });
+  expect(made.ok && made.share.key).toBe(prepared.key);
+  expect(api.uploads[0]?.[0]).toBe(prepared.blob);
+  expect(prepared.blob.length).toBeGreaterThan(0);
 });
 
 test("a refused upload gives its reason and no link", async () => {
