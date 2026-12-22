@@ -164,7 +164,12 @@
     "alignment": "對齊",
     "during": "{name}期間打了什麼",
     "allUsed": "全部打滿",
-    "otherWindows": "其他職業增益時段"
+    "otherWindows": "其他職業增益時段",
+    "oneOff": "{name}：{result}",
+    "manyUnused": "{n} 個沒開",
+    "manyOff": "{n} 個沒對上",
+    "allUsedOf": "{names}：全部打滿",
+    "gcdShort": "少 {n} 個 GCD"
   },
   "event": {
     "phase": "第 {n} 階段開始",
@@ -252,7 +257,7 @@
     "weaveFine": "沒有拖慢 GCD",
     "average": "每次平均",
     "burstAll": "全部對上",
-    "burstMissed": "沒對上 {n} 次",
+    "burstMissed": "{n} 次沒對上",
     "deathRecap": "看經過",
     "details": "細節",
     "dpsParts": "DPS 組成",
@@ -457,7 +462,9 @@
     "personNote": "紫色底是這個人身上有團隊增益的時間；斜線是技能轉好後放著沒用；紅色是 GCD 空轉或沒減傷的全團傷害。",
     "zoom": "時間軸範圍",
     "zoomAll": "整場",
-    "zoomRange": "只看這段"
+    "zoomRange": "只看這段",
+    "legendHeld": "轉好還沒用",
+    "legendProblem": "問題"
   },
   "gap": {
     "hpNone": "敵人 HP 線：沒有被玩家打到的敵人",
@@ -508,7 +515,7 @@
     "blow": "{action} {damage}",
     "raidwide": "{n} 次全團傷害沒有減傷",
     "firstAt": "第一次在 {at}",
-    "burst": "{player} 錯過 {n} 次團隊爆發",
+    "burst": "{player} 有 {n} 次爆發沒對上團隊增益",
     "gcd": "{player} 的 GCD 空了 {s}",
     "uptime": "GCD 運轉率 {p}",
     "noBlow": "死前 15 秒內沒有受到傷害的紀錄",
@@ -636,7 +643,6 @@
     "synced": "同步到 {level} 級；這些規則只適用 100 級。",
     "pvp": "PvP 對戰；這些規則只適用 PvE。",
     "summary": "{n} 個視窗・少 {gcds} 個 GCD、{actions} 次技能",
-    "noWindow": "這場沒有{name}。",
     "window": "視窗",
     "anyOf": "{name} 等 {n} 下",
     "state": {
@@ -766,7 +772,8 @@
     "esteem": {
       "title": "掠影示現",
       "summary": "{total} 輪中 {flagged} 輪不完整"
-    }
+    },
+    "absent": "這場沒有出現：{names}"
   },
   "job": {
     "AST": {
@@ -1766,8 +1773,8 @@
     "target": "目標 {n}",
     "targetMax": "目標 {n} 以內",
     "goalUnmet": "沒有達到目標。",
-    "burstTarget": "個團隊增益時段對齊",
-    "burstWhat": "有 {n} 次團隊增益時段沒有開爆發",
+    "burstTarget": "次爆發對上團隊增益",
+    "burstWhat": "有 {n} 次爆發沒有對上團隊增益",
     "burstNext": "等團隊增益亮起再開爆發技能。",
     "idleWhat": "最長一段在 {at} 空了 {s}，這場共 {n} 段",
     "comboWhat": "有 {n} 次連擊斷掉或沒接上",

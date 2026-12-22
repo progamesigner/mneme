@@ -458,8 +458,9 @@ tbody th {
   color: var(--bad);
   font-size: 11px;
 }
+/* As the board: the bar takes most of the row; the name keeps only what it needs. */
 .bar-col {
-  width: 40%;
+  width: 60%;
   min-width: 80px;
 }
 td.bar-col :deep(.stack) {
@@ -498,7 +499,8 @@ small.raid {
   color: var(--muted);
 }
 .foot {
-  padding: 0 16px 12px;
+  padding: 12px 16px;
+  border-top: var(--bw) solid var(--hair);
 }
 /* Narrow: name and bar on one line each, the number at the end, the scale's details below the bar. */
 @container members (width < 560px) {

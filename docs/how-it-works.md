@@ -150,7 +150,7 @@ For each defensive action from xivanalysis's lists, the page shows how many time
 
 The person page turns each kind of problem into one card. Every time the problem happened gets its own time button on the card.
 
-- Missed party buff windows make one card, with one time per window missed.
+- Missed bursts make one card. Its count is per burst status and window: with three burst statuses and two party buff windows, there are six to line up. The card has one time per window, even when more than one status missed it.
 - GCD gaps of 2 seconds or more make one card, with one time per gap. Gaps of 10 seconds or more are listed too, but they may be a mechanic.
 - A job rule's target and its findings share a name and make one card. The card shows the value against the target. A rule that met its target and found nothing is folded into the "met" line under the cards. So is the potion, which is only recorded, never scored.
 - Combo mistakes make one card, with each mistake shown from 10 seconds before it.
@@ -160,7 +160,7 @@ Cards are ordered by how sure and how costly the problem is: missed burst window
 
 ## Burst alignment
 
-Each party buff window is checked for whether the player used their own burst in it. A burst status counts as used in a window when the two overlap. Windows that start in the last 10 seconds of the fight, or while the player was dead, are left out.
+Each party buff window is checked for whether the player used their own burst in it. A burst status counts as used in a window when the two overlap. Every burst status is counted in every window, so "3 / 6" means three of six bursts lined up, not three of six windows. Windows that start in the last 10 seconds of the fight, or while the player was dead, are left out.
 
 Mneme first checked each burst use against party buffs, but 60-second cooldowns (Blood Weapon, Fight or Flight, Lance Charge) fall outside every other party buff by design, which flagged half of them falsely. So the check now asks of each party buff window whether it was used.
 

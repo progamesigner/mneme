@@ -164,7 +164,12 @@
     "alignment": "合わせ",
     "during": "{name}中に使ったもの",
     "allUsed": "すべて使用",
-    "otherWindows": "ほかのジョブバフ時間"
+    "otherWindows": "ほかのジョブバフ時間",
+    "oneOff": "{name}：{result}",
+    "manyUnused": "{n} 個未使用",
+    "manyOff": "{n} 個ずれ",
+    "allUsedOf": "{names}：すべて使用",
+    "gcdShort": "GCD {n} 回不足"
   },
   "event": {
     "phase": "フェーズ {n} 開始",
@@ -457,7 +462,9 @@
     "personNote": "紫の背景はこのメンバーにパーティバフがかかっていた時間、斜線は使えるのに使っていない時間、赤は GCD の空転と軽減なしの全体攻撃です。",
     "zoom": "表示範囲",
     "zoomAll": "全体",
-    "zoomRange": "この区間だけ"
+    "zoomRange": "この区間だけ",
+    "legendHeld": "使用可能・未使用",
+    "legendProblem": "問題"
   },
   "gap": {
     "hpNone": "敵の HP 線：プレイヤーの攻撃を受けた敵がいません",
@@ -508,7 +515,7 @@
     "blow": "{action} {damage}",
     "raidwide": "軽減なしの全体攻撃 {n} 回",
     "firstAt": "最初は {at}",
-    "burst": "{player} がシナジー {n} 回を逃した",
+    "burst": "{player} のバースト {n} 回がパーティバフに合わなかった",
     "gcd": "{player} の GCD が {s} 止まった",
     "uptime": "GCD 稼働率 {p}",
     "noBlow": "戦闘不能前 15 秒間に被ダメージの記録なし",
@@ -636,7 +643,6 @@
     "synced": "レベル {level} にシンク中。これらの規則はレベル 100 のみ対象です。",
     "pvp": "PvP の試合です。これらの規則は PvE のみ対象です。",
     "summary": "{n} 回・GCD 不足 {gcds}・スキル不足 {actions}",
-    "noWindow": "この戦闘に{name}はありません。",
     "window": "時間",
     "anyOf": "{name} など {n} 回",
     "state": {
@@ -766,7 +772,8 @@
     "esteem": {
       "title": "影身具現",
       "summary": "{total} 回中 {flagged} 回が不完全"
-    }
+    },
+    "absent": "この戦闘ではなし：{names}"
   },
   "job": {
     "AST": {
@@ -1766,8 +1773,8 @@
     "target": "目標 {n}",
     "targetMax": "目標 {n} 以内",
     "goalUnmet": "目標に届いていません。",
-    "burstTarget": "回のバフ時間帯に合わせた",
-    "burstWhat": "{n} 回のバフ時間帯にバーストが入っていません",
+    "burstTarget": "回のバーストがパーティバフに合った",
+    "burstWhat": "{n} 回のバーストがパーティバフに合わなかった",
     "burstNext": "パーティバフが入ってからバーストを始めましょう。",
     "idleWhat": "最長は {at} の {s}、全部で {n} 回",
     "comboWhat": "コンボが {n} 回途切れたかつながりませんでした",

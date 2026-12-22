@@ -164,7 +164,12 @@
     "alignment": "Alignment",
     "during": "Used during {name}",
     "allUsed": "All used",
-    "otherWindows": "Other job buff windows"
+    "otherWindows": "Other job buff windows",
+    "oneOff": "{name}: {result}",
+    "manyUnused": "{n} not used",
+    "manyOff": "{n} missed or late",
+    "allUsedOf": "{names}: all used",
+    "gcdShort": "{n} GCD short"
   },
   "event": {
     "phase": "Phase {n} begins",
@@ -457,7 +462,9 @@
     "personNote": "The purple background is when this member had party buffs; hatching is a skill sitting ready; red is GCD idle time or a raidwide taken without mitigation.",
     "zoom": "Timeline span",
     "zoomAll": "Whole pull",
-    "zoomRange": "This stretch only"
+    "zoomRange": "This stretch only",
+    "legendHeld": "Ready, not used",
+    "legendProblem": "Problem"
   },
   "gap": {
     "hpNone": "Enemy HP line: no enemy was hit by a player",
@@ -508,7 +515,7 @@
     "blow": "{action} {damage}",
     "raidwide": "{n} raidwide with no mitigation | {n} raidwides with no mitigation",
     "firstAt": "First at {at}",
-    "burst": "{player} missed {n} party burst window | {player} missed {n} party burst windows",
+    "burst": "{player}: {n} burst missed the party buffs | {player}: {n} bursts missed the party buffs",
     "gcd": "{player}'s GCD sat idle for {s}",
     "uptime": "GCD uptime {p}",
     "noBlow": "No damage recorded in the 15 s before death",
@@ -636,7 +643,6 @@
     "synced": "Synced to level {level}; these rules apply at level 100 only.",
     "pvp": "PvP match; these rules apply to PvE only.",
     "summary": "Windows: {n} · missed GCDs: {gcds} · missed actions: {actions}",
-    "noWindow": "No {name} in this pull.",
     "window": "Window",
     "anyOf": "{n} of {name} etc.",
     "state": {
@@ -766,7 +772,8 @@
     "esteem": {
       "title": "Living Shadow",
       "summary": "{flagged} of {total} windows short"
-    }
+    },
+    "absent": "Not in this pull: {names}"
   },
   "job": {
     "AST": {
@@ -1766,8 +1773,8 @@
     "target": "target {n}",
     "targetMax": "target at most {n}",
     "goalUnmet": "Below the target.",
-    "burstTarget": "party buff windows aligned",
-    "burstWhat": "Burst missed {n} party buff window | Burst missed {n} party buff windows",
+    "burstTarget": "bursts lined up with party buffs",
+    "burstWhat": "{n} burst missed the party buffs | {n} bursts missed the party buffs",
     "burstNext": "Wait for the party buffs before starting your burst.",
     "idleWhat": "The longest gap was {s} at {at}; {n} gaps in all",
     "comboWhat": "{n} combo broke or went unfinished | {n} combos broke or went unfinished",

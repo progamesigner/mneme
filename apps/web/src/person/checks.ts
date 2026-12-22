@@ -66,7 +66,7 @@ export function jobChecks(a: PersonalAnalysis): {
   if (burst.hit < burst.total) {
     const missed = (a.burst?.statuses ?? [])
       .flatMap((s) => s.missed)
-      .sort((x, y) => x.fromMs - y.fromMs);
+      .sort((x, y) => x.fromMs - y.fromMs || x.toMs - y.toMs);
     todo.push({
       kind: "burst",
       key: "check.burst",
@@ -76,7 +76,15 @@ export function jobChecks(a: PersonalAnalysis): {
       estimated: false,
       unverified: false,
       missing: false,
-      occurrences: missed.map((m) => ({ fromMs: m.fromMs, toMs: m.toMs })),
+      // A window missed by several burst statuses is one place to look at, so it is listed once.
+      occurrences: missed
+        .filter(
+          (m, i) =>
+            i === 0 ||
+            m.fromMs !== missed[i - 1]?.fromMs ||
+            m.toMs !== missed[i - 1]?.toMs,
+        )
+        .map((m) => ({ fromMs: m.fromMs, toMs: m.toMs })),
       burst,
     });
   }

@@ -164,7 +164,12 @@
     "alignment": "对齐",
     "during": "{name}期间打了什么",
     "allUsed": "全部打满",
-    "otherWindows": "其他职业增益时段"
+    "otherWindows": "其他职业增益时段",
+    "oneOff": "{name}：{result}",
+    "manyUnused": "{n} 个没开",
+    "manyOff": "{n} 个没对上",
+    "allUsedOf": "{names}：全部打满",
+    "gcdShort": "少 {n} 个 GCD"
   },
   "event": {
     "phase": "第 {n} 阶段开始",
@@ -252,7 +257,7 @@
     "weaveFine": "没有拖慢 GCD",
     "average": "每次平均",
     "burstAll": "全部对上",
-    "burstMissed": "没对上 {n} 次",
+    "burstMissed": "{n} 次没对上",
     "deathRecap": "看经过",
     "details": "细节",
     "dpsParts": "DPS 组成",
@@ -457,7 +462,9 @@
     "personNote": "紫色底是这个人身上有团队增益的时间；斜线是技能转好后放着没用；红色是 GCD 空转或没减伤的全团伤害。",
     "zoom": "时间轴范围",
     "zoomAll": "整场",
-    "zoomRange": "只看这段"
+    "zoomRange": "只看这段",
+    "legendHeld": "转好还没用",
+    "legendProblem": "问题"
   },
   "gap": {
     "hpNone": "敌人 HP 线：没有被玩家打到的敌人",
@@ -508,7 +515,7 @@
     "blow": "{action} {damage}",
     "raidwide": "{n} 次全团伤害没有减伤",
     "firstAt": "第一次在 {at}",
-    "burst": "{player} 错过 {n} 次团队爆发",
+    "burst": "{player} 有 {n} 次爆发没对上团队增益",
     "gcd": "{player} 的 GCD 空了 {s}",
     "uptime": "GCD 运转率 {p}",
     "noBlow": "死前 15 秒内没有受到伤害的记录",
@@ -636,7 +643,6 @@
     "synced": "同步到 {level} 级；这些规则只适用 100 级。",
     "pvp": "PvP 对战；这些规则只适用 PvE。",
     "summary": "{n} 个窗口・少 {gcds} 个 GCD、{actions} 次技能",
-    "noWindow": "这场没有{name}。",
     "window": "窗口",
     "anyOf": "{name} 等 {n} 下",
     "state": {
@@ -766,7 +772,8 @@
     "esteem": {
       "title": "掠影示现",
       "summary": "{total} 轮中 {flagged} 轮不完整"
-    }
+    },
+    "absent": "这场没有出现：{names}"
   },
   "job": {
     "AST": {
@@ -1766,8 +1773,8 @@
     "target": "目标 {n}",
     "targetMax": "目标 {n} 以内",
     "goalUnmet": "没有达到目标。",
-    "burstTarget": "个团队增益时段对齐",
-    "burstWhat": "有 {n} 次团队增益时段没有开爆发",
+    "burstTarget": "次爆发对上团队增益",
+    "burstWhat": "有 {n} 次爆发没有对上团队增益",
     "burstNext": "等团队增益亮起再开爆发技能。",
     "idleWhat": "最长一段在 {at} 空了 {s}，这场共 {n} 段",
     "comboWhat": "有 {n} 次连击断掉或没接上",

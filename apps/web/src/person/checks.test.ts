@@ -138,3 +138,26 @@ test("combo mistakes make one card with a time for each", () => {
 test("a clean pull has no cards", () => {
   expect(jobChecks(analysis({ job: undefined })).todo).toEqual([]);
 });
+
+test("a party buff window missed by two burst statuses gives the card one time, not two", () => {
+  const status = (missed: [number, number][]) => ({
+    windows: 2,
+    missed: missed.map(([fromMs, toMs]) => ({ fromMs, toMs, names: [] })),
+  });
+  const { todo } = jobChecks(
+    analysis({
+      job: undefined,
+      burst: {
+        statuses: [
+          status([[6000, 26000]]),
+          status([[30000, 50000]]),
+          status([[30000, 50000]]),
+        ],
+      },
+    }),
+  );
+  expect(todo[0]?.occurrences).toEqual([
+    { fromMs: 6000, toMs: 26000 },
+    { fromMs: 30000, toMs: 50000 },
+  ]);
+});

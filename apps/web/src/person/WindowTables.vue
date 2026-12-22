@@ -20,8 +20,10 @@ const { review } = usePull();
 const checks = computed(() => {
   const all = props.analysis.jobWindows;
   const matched = props.matched;
-  if (!Array.isArray(all) || !matched) return all;
+  if (!Array.isArray(all)) return all;
   return all.flatMap((r) => {
+    if (r.windows.length === 0) return [];
+    if (!matched) return [{ ...r, whole: true }];
     const windows = r.windows.filter((w) => !matched(r, w));
     if (r.windows.length && !windows.length) return [];
     return [{ ...r, windows, whole: windows.length === r.windows.length }];
@@ -54,6 +56,13 @@ const titleOf = (r: RuleResult) =>
   r.rule.actionId === 0
     ? t(`rotation.rule.${r.rule.key}`)
     : skillName(r.rule.actionId, r.rule.key);
+// Rules with no window at all in this pull are named together on one line instead of one section each.
+const absent = computed(() => {
+  const all = props.analysis.jobWindows;
+  return Array.isArray(all)
+    ? all.filter((r) => r.windows.length === 0).map(titleOf)
+    : [];
+});
 </script>
 
 <template>
@@ -71,6 +80,9 @@ const titleOf = (r: RuleResult) =>
       {{ t("rotation.synced", { level: analysis.row.level ?? 0 }) }}
     </p>
     <template v-else>
+      <p v-if="absent.length" class="note">
+        {{ t("rotation.absent", { names: absent.join(t("listSep")) }) }}
+      </p>
       <section
         v-for="r in checks"
         :key="r.rule.key"
@@ -87,7 +99,7 @@ const titleOf = (r: RuleResult) =>
               t("rotation.unverified")
             }}</span
           >
-          <small v-if="r.windows.length && ('whole' in r ? r.whole : true)"
+          <small v-if="r.whole"
             >{{
               t("rotation.summary", {
                 n: r.windows.length,
@@ -99,10 +111,7 @@ const titleOf = (r: RuleResult) =>
             }}</template></small
           >
         </h3>
-        <p v-if="r.windows.length === 0" class="note">
-          {{ t("rotation.noWindow", { name: titleOf(r) }) }}
-        </p>
-        <ScrollRegion cards v-else :label="titleOf(r)">
+        <ScrollRegion cards :label="titleOf(r)">
           <table class="data">
             <thead>
               <tr>

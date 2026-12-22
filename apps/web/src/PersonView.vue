@@ -223,7 +223,7 @@ const tabs = computed(() => [
         :opens="deaths > 0"
         :label="t('members.deaths')"
         :value="String(deaths)"
-        :tone="deaths ? 'bad' : 'good'"
+        :tone="deaths ? 'bad' : undefined"
         :sub="deaths ? t('person.deathRecap') : t('person.noDeath')"
         @open="showDeath(firstDeath)"
       />

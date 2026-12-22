@@ -540,6 +540,16 @@ const bands = computed(() =>
         <span class="key"
           ><i aria-hidden="true"></i>{{ t("timeline.partyBuffs") }}</span
         >
+        <span class="key"
+          ><i class="held" aria-hidden="true"></i>{{
+            t("timeline.legendHeld")
+          }}</span
+        >
+        <span class="key"
+          ><i class="problem" aria-hidden="true"></i>{{
+            t("timeline.legendProblem")
+          }}</span
+        >
         <SegmentedControl
           v-if="range"
           v-model="zoom"
@@ -669,6 +679,20 @@ const bands = computed(() =>
     --value: 160px;
   }
 }
+/* A phone: as its board, the title and tools sit outside the card and only the chart is boxed. */
+@media (width < 720px) {
+  .person-timeline :deep(.timeline) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .person-timeline :deep(.frame) {
+    padding: 14px 12px;
+    border: var(--bw) solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+}
 .key {
   display: inline-flex;
   align-items: center;
@@ -681,6 +705,16 @@ const bands = computed(() =>
   height: 10px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--buff) 22%, transparent);
+}
+.key i.held {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--line) 0 2px,
+    transparent 2px 5px
+  );
+}
+.key i.problem {
+  background: var(--bad);
 }
 .band {
   position: absolute;
@@ -801,7 +835,7 @@ b.burst {
 b.missed {
   top: 5px;
   height: 4px;
-  background: var(--hold);
+  background: var(--bad);
 }
 b.guard {
   background: var(--guard);

@@ -89,7 +89,7 @@ const cellsOf = (c: { actual: number; expected: number } | undefined) =>
         (_, k) => k < c.actual,
       )
     : [];
-const rows = computed(() =>
+const rowsAll = computed(() =>
   (table.value?.rows ?? []).map((r) => {
     const from = r.fromMs - BEFORE_MS;
     const to = r.fromMs + AFTER_MS;
@@ -98,10 +98,29 @@ const rows = computed(() =>
       const y = Math.min(b, to);
       return y > x ? { left: pct(x - from), width: pct(y - x) } : undefined;
     };
-    const worst =
-      r.cells.find((c) => c.kind === "miss") ??
-      r.cells.find((c) => c.kind === "late") ??
-      r.cells.find((c) => c.kind === "hit");
+    // Missed and late statuses are named: one by name, several by count, so on-time ones are not hidden.
+    const off = r.cells.flatMap((c, i) =>
+      c.kind === "miss" || c.kind === "late"
+        ? [{ c, name: statuses.value[i]?.name ?? "" }]
+        : [],
+    );
+    const [first] = off;
+    const result = first
+      ? {
+          tone: "bad",
+          text:
+            off.length === 1
+              ? t("burst.oneOff", {
+                  name: first.name,
+                  result: text(first.c).text,
+                })
+              : off.every((o) => o.c.kind === "miss" && o.c.atMs === undefined)
+                ? t("burst.manyUnused", { n: off.length })
+                : t("burst.manyOff", { n: off.length }),
+        }
+      : r.cells.some((c) => c.kind === "hit")
+        ? text({ kind: "hit", atMs: 0 })
+        : { tone: "muted", text: "—" };
     return {
       r,
       band: clip(r.fromMs, r.toMs),
@@ -120,6 +139,10 @@ const rows = computed(() =>
             return [];
           return [`${groupName(e)} ${g.actual} / ${g.expected}`];
         });
+        if (w.gcds && w.gcds.actual < w.gcds.expected)
+          short.unshift(
+            t("burst.gcdShort", { n: w.gcds.expected - w.gcds.actual }),
+          );
         return {
           key: `${rule.rule.key}-${w.fromMs}`,
           name: ruleName(rule),
@@ -129,8 +152,20 @@ const rows = computed(() =>
           short,
         };
       }),
-      result: worst ? text(worst) : { tone: "muted", text: "—" },
+      result,
       potion: r.potion.kind === "hit",
+    };
+  }),
+);
+// Job buff windows with nothing short fold into one line; only those that fell short show their GCDs.
+const rows = computed(() =>
+  rowsAll.value.map((x) => {
+    const done = (j: (typeof x.jobs)[number]) =>
+      j.state === "counted" && j.short.length === 0;
+    return {
+      ...x,
+      full: x.jobs.filter(done).map((j) => j.name),
+      open: x.jobs.filter((j) => !done(j)),
     };
   }),
 );
@@ -200,7 +235,6 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
         <li v-for="x in rows" :key="x.r.fromMs" class="grid window">
           <TimeButton
             :from-ms="x.r.fromMs"
-            :to-ms="x.r.toMs"
             @pick="review(analysis.row.player, x.r)"
           />
           <span
@@ -222,7 +256,15 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
             </template>
           </span>
           <span class="job-col jobs">
-            <span v-for="j in x.jobs" :key="j.key" class="job">
+            <span v-if="x.full.length" class="good full"
+              >✓
+              {{
+                oneJob
+                  ? t("burst.allUsed")
+                  : t("burst.allUsedOf", { names: x.full.join(t("listSep")) })
+              }}</span
+            >
+            <span v-for="j in x.open" :key="j.key" class="job">
               <span v-if="!oneJob" class="job-name">{{ j.name }}</span>
               <span v-if="j.gcds" class="gcds">
                 <span class="cells" aria-hidden="true"
@@ -236,12 +278,9 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
               <span v-if="j.state !== 'counted'" class="muted">{{
                 t(`rotation.state.${j.state}`)
               }}</span>
-              <span v-else-if="j.short.length" class="hold">{{
-                j.short.join(t("listSep"))
-              }}</span>
-              <span v-else class="good">✓ {{ t("burst.allUsed") }}</span>
+              <span v-else class="hold">{{ j.short.join(t("listSep")) }}</span>
             </span>
-            <span v-if="x.potion" class="muted"
+            <span v-if="x.potion" class="muted potion"
               >{{ t("burst.potionColumn") }}・{{ t("check.onTime") }}</span
             >
           </span>
@@ -249,9 +288,12 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
             class="end-col result"
             :class="x.result.tone"
             :title="x.lanes.map((l) => `${l.name} ${l.text}`).join('\n')"
-            >{{
-              x.result.text
-            }}</b
+            >{{ x.result.text
+            }}<span class="visually-hidden"
+              >（{{
+                x.lanes.map((l) => `${l.name} ${l.text}`).join(t("listSep"))
+              }}）</span
+            ></b
           >
         </li>
       </ol>
@@ -298,7 +340,7 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
 /* As the board: the start, the shared scale, the job buff window, the result. */
 .grid {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 220px 100px;
+  grid-template-columns: 120px minmax(0, 1fr) 220px 120px;
   column-gap: 16px;
   align-items: center;
 }
@@ -383,6 +425,9 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
   display: grid;
   gap: 4px;
 }
+.full {
+  overflow-wrap: anywhere;
+}
 .job-name {
   color: var(--text);
   font-weight: 600;
@@ -424,7 +469,7 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
 }
 .result {
   font-size: 14px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .sub {
   margin: 12px 0 0;
@@ -437,7 +482,7 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
 /* A phone: the time, the scale and the result on one line; the job buff window goes under the scale. */
 @media (width < 720px) {
   .grid {
-    grid-template-columns: 72px minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 10px;
   }
   .head {
@@ -453,6 +498,12 @@ const isMatched = (r: RuleResult, w: WindowResult) =>
     padding-top: 4px;
   }
   .window .jobs:empty {
+    display: none;
+  }
+  /* As the phone board: no GCD squares, and a line only for what fell short. */
+  .window .gcds,
+  .window .full,
+  .window .potion {
     display: none;
   }
   .head .scale {

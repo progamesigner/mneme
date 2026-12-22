@@ -525,6 +525,7 @@ h2:focus {
 }
 .lanes {
   position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: var(--label) minmax(0, 1fr);
   align-items: center;
@@ -571,10 +572,11 @@ h2:focus {
   pointer-events: none;
 }
 /* Marks across every lane, label rows included, so a stretch reads as one band at any width. */
+/* Under the lanes, so bars and marks stay whole over the party buff and transition backgrounds. */
 .bands {
   position: absolute;
   inset: 0 var(--value) 20px var(--label);
-  z-index: 2;
+  z-index: -1;
   overflow: clip;
   pointer-events: none;
 }
@@ -684,13 +686,13 @@ h2:focus {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* The label rows sit above the range and cursor overlay, so it only crosses the lanes. */
+  /* The label rows sit above the range and cursor overlay; the background bands run through them. */
   .lanes :slotted(.label),
   .lanes :slotted(.group),
   .lanes :slotted(.more) {
     position: relative;
     z-index: 1;
-    background: var(--panel);
+    overflow: visible;
   }
   .label:empty {
     display: none;
