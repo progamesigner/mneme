@@ -35,6 +35,7 @@
   "pet": "（宠物）",
   "listSep": "、",
   "partSep": "；",
+  "dotSep": "・",
   "nameSep": "／",
   "nameColon": "：",
   "seconds": "{s} 秒",
@@ -175,8 +176,7 @@
   },
   "files": {
     "choose": "选择文件",
-    "sample": "查看示例报表",
-    "sampleNote": "示例来自一份虚构的日志，和你自己的日志一样在这个浏览器中读取。",
+    "sample": "看示例",
     "region": "地区",
     "version": "版本",
     "support": "验证",
@@ -373,7 +373,6 @@
   "noSkillData": "这场没有任何玩家造成伤害的记录（日志中没有玩家的伤害行 21／22，例如过场或没有出手的时段）。",
   "invalid": "这场缺少有效的开始或结束时间，无法计算 DPS。",
   "footer": {
-    "privacy": "日志文件不会离开这个浏览器。只有按下注明会发送数据的按钮（例如“分享”），报表数据才会离开。",
     "sources": "数据来源"
   },
   "timeline": {
@@ -516,7 +515,7 @@
     "toEvents": "看事件"
   },
   "home": {
-    "support": "支持范围",
+    "support": "支持的地区与版本",
     "plugin": "ACT 插件",
     "samples": "样本",
     "sampleCount": "{n} 份记录",
@@ -526,9 +525,9 @@
     "otherVersions": "其他版本",
     "supportNote": "未验证的组合仍可分析，但技能冷却、充能与分类取自最新的国际服数据，结果可能不准。",
     "method": "数字怎么算",
-    "drop": "放入 ACT 的 Network 日志",
-    "where": "在 ACT 的 FFXIVLogs 文件夹里，文件名是 Network_….log。也可以直接把文件拖进这个框。",
-    "lock": "只在这台设备读取・可以一次放入多个",
+    "drop": "放入 ACT 的 Network log",
+    "where": "在 ACT 的 FFXIVLogs 文件夹里，文件名是 {file}。",
+    "lock": "只在这台设备读取",
     "lists": "这台设备上的日志与分享",
     "logs": "日志",
     "pick": "选几份一起看",
@@ -538,11 +537,10 @@
     "stopped": "已停止・读到的照常能看",
     "pulls": "{n} 次",
     "clears": "通关 {n}",
-    "best": "最佳灭团 剩 {hp}",
+    "best": "最佳 {hp}",
     "older": "旧版分析（v{v}）・重新读取文件就会更新",
     "newer": "较新的 Mneme 保存的・刷新后才能打开",
     "unknown": "读不懂的格式・请重新读取文件",
-    "pickRegion": "选地区",
     "pickVersion": "选版本",
     "dismissOf": "从列表移除 {title}",
     "deleteOf": "从这台设备删除 {title}",
@@ -554,7 +552,12 @@
     "deletedNote": "原来的日志文件还在你的电脑上，之后也能再放入一次。",
     "undo": "撤销",
     "later": "关闭提示",
-    "privacyText": "日志文件不会离开这个浏览器，报表会留在这里，直到你删除。不需要账号，打开过一次就能离线使用。按下“分享”才会发送一份加密的报表。"
+    "privacyText": "日志文件不会离开这个浏览器，报表会留在这里，直到你删除。不需要账号，打开过一次就能离线使用。按下“分享”才会发送一份加密的报表。",
+    "drag": "也可以直接把文件拖进这个框。",
+    "many": "可以一次放入多个",
+    "edit": "管理",
+    "editDone": "完成",
+    "needVersion": "先选版本"
   },
   "method": {
     "fights": {
@@ -1724,7 +1727,9 @@
     "whereOf": "灭在哪里：{list}",
     "title": "战斗",
     "logs": "{days}・{n} 份日志",
-    "reading": "读取中 {p}%・已经读到的战斗可以先看"
+    "reading": "读取中 {p}%・已经读到的战斗可以先看",
+    "logCount": "{n} 份日志",
+    "best": "最佳灭团 {hp}"
   },
   "route": {
     "missing": "这台设备没有这份报表",

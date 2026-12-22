@@ -9,7 +9,7 @@ import ToggleSwitch from "./ui/ToggleSwitch.vue";
 // slot) and the settings. Narrow, it is one row: a way up one level, then the buttons; names move to settings.
 const showNames = defineModel<boolean>("showNames", { required: true });
 const props = defineProps<{
-  crumbs: readonly { label: string; href: string }[];
+  crumbs: readonly { label: string; href: string; badge?: string }[];
   // Pages that show players have the names switch.
   names: boolean;
 }>();
@@ -107,10 +107,9 @@ const home = (event: MouseEvent) => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  min-height: 64px;
+  gap: 4px 16px;
   box-sizing: border-box;
-  padding: 8px clamp(12px, 3vw, 24px);
+  padding: 12px 24px;
   background: var(--panel);
   border-bottom: var(--bw) solid var(--line);
 }
@@ -133,7 +132,11 @@ const home = (event: MouseEvent) => {
 /* Narrow: one row that never wraps; the way up gives way first. */
 .narrow {
   flex-wrap: nowrap;
-  min-height: 60px;
+  gap: 4px;
+  padding: 6px 8px 6px 16px;
+}
+.narrow:has(.up) {
+  padding-inline-start: 8px;
 }
 .up {
   display: inline-flex;
@@ -142,12 +145,13 @@ const home = (event: MouseEvent) => {
   gap: 4px;
   min-width: 0;
   min-height: var(--hit);
+  padding: 0 8px;
   color: var(--accent);
-  font-weight: 600;
+  font-size: 15px;
   text-decoration: none;
 }
 .arrow {
-  font-size: 20px;
+  font-size: 18px;
 }
 .up-text {
   min-width: 0;
@@ -160,14 +164,11 @@ const home = (event: MouseEvent) => {
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 16px;
   margin-inline-start: auto;
 }
-/* A share's copy and send buttons need the room on the narrowest phones; the brand keeps its mark. */
-@media (width < 360px) {
-  .narrow:has(.end .actions) .home :deep(.words) {
-    display: none;
-  }
+.narrow .end {
+  gap: 4px;
 }
 .gear {
   display: inline-grid;

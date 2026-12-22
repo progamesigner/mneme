@@ -3,7 +3,7 @@ import { type Component, createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
 import en from "../locales/en.json";
-import AttemptStrip from "./AttemptStrip.vue";
+import AttemptStrip, { stripFit } from "./AttemptStrip.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import EstimateMark from "./EstimateMark.vue";
 import EventMark from "./EventMark.vue";
@@ -220,14 +220,23 @@ test("an attempt strip says how much was left or that it was cleared, and marks 
   // The closest wipe has the bold label, and no bar draws the HP that was left.
   expect(s.match(/class="[^"]*\bclosest\b/g)).toHaveLength(1);
   expect(s).toMatch(
-    /class="[^"]*\bclosest\b[^"]*"[^>]*aria-label="Pull 8, 0.4% left"/,
+    /class="[^"]*\bclosest\b[^"]*"><button[^>]*aria-label="Pull 8, 0.4% left"/,
   );
   expect(s).not.toContain("well");
   expect(s).toContain('aria-label="Pull 4, boss HP left not in the log"');
   expect(s).toContain('aria-label="Pull 5, 12.3% left"');
   expect(s.match(/aria-current="true"/g)).toHaveLength(1);
   // Narrow strips keep words on the first, the shown and the last attempt only.
-  expect(s.match(/<li class="key"/g)).toHaveLength(3);
+  expect(s.match(/<li class="[^"]*\bkey\b/g)).toHaveLength(3);
+  // Numbers below; the fights page names no attempt in full, the band across a pull names the shown one.
+  expect(text(s)).not.toContain("Pull 5");
+  const band = await html(AttemptStrip, {
+    attempts,
+    current: 2,
+    label: "Pulls",
+    size: "band",
+  });
+  expect(text(band)).toContain("Pull 5");
   expect(s).toMatch(
     /aria-current="true"[^>]*aria-label|aria-label="Pull 5[^>]*aria-current/,
   );
@@ -298,25 +307,42 @@ test("a summary card ranks from the nearer end, says ties, and says when every p
   expect((await rank([10, undefined], 1, "high"))[0]).toBeUndefined();
 });
 
-// Forty attempts keep every bar a button with its exact name, but words only on the key three; the strip itself
-// scrolls (its own overflow), so the page does not widen.
-test("a crowded attempt strip keeps every bar but words only on the first, the shown and the last", async () => {
+// Forty attempts keep every bar a button with its exact name. Whether words thin out or the strip scrolls depends on
+// the width it gets: bars share the room down to 22px, and words need 40px on the fights page.
+test("a crowded attempt strip keeps every bar, thins its words only when bars get narrow, and scrolls past the room", async () => {
   const attempts = Array.from({ length: 40 }, (_, i) => ({
     number: i + 1,
     remaining: i === 39 ? 0 : 0.9 - i * 0.02,
     clear: i === 39,
   }));
   const s = await html(AttemptStrip, { attempts, current: 17, label: "Pulls" });
-  expect(s).toMatch(/<ol class="attempts crowded"/);
   expect(s.match(/<button/g)).toHaveLength(40);
-  expect(s.match(/<li class="key"/g)).toHaveLength(3);
+  expect(s.match(/<li class="[^"]*\bkey\b/g)).toHaveLength(3);
   expect(s).toContain('aria-label="Pull 18, 56.0% left" aria-current="true"');
-  const few = await html(AttemptStrip, {
-    attempts: attempts.slice(0, 12),
-    current: 0,
-    label: "Pulls",
+  // Not measured yet (the server): no thinning, no scrolling.
+  expect(stripFit(0, 6, 40, "card")).toEqual({
+    scrolls: false,
+    crowded: false,
   });
-  expect(few).not.toContain("crowded");
+  // Nine attempts in a 730px card: 76px each, every word shown.
+  expect(stripFit(730, 6, 9, "card")).toEqual({
+    scrolls: false,
+    crowded: false,
+  });
+  // Forty in 1000px: 19px each, under 22, so the strip scrolls and only key bars keep words.
+  expect(stripFit(1000, 6, 40, "card")).toEqual({
+    scrolls: true,
+    crowded: true,
+  });
+  // Forty in 1300px: 27px each, they fit but the words do not.
+  expect(stripFit(1300, 6, 40, "card")).toEqual({
+    scrolls: false,
+    crowded: true,
+  });
+  expect(stripFit(1300, 6, 9, "band")).toEqual({
+    scrolls: false,
+    crowded: false,
+  });
 });
 
 test("a status card has a heading, its words and its actions", async () => {

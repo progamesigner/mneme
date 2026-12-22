@@ -12,6 +12,8 @@ const props = defineProps<{
   }[];
   label: string;
   idPrefix: string;
+  // Flush with the content (no inset), each tab followed by a plain count, 0 included: the home page's lists.
+  counts?: boolean;
 }>();
 const model = defineModel<string>({ required: true });
 defineSlots<{ tools?: () => unknown }>();
@@ -37,7 +39,7 @@ const move = async (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="strip">
+  <div class="strip" :class="{ counts }">
     <div class="tabs" role="tablist" :aria-label="label">
       <button
         v-for="t in tabs"
@@ -52,7 +54,8 @@ const move = async (event: KeyboardEvent) => {
         @keydown="move"
       >
         {{ t.label }}
-        <span v-if="t.badge" class="badge">{{ t.badge }}</span>
+        <span v-if="counts" class="count">{{ t.badge ?? 0 }}</span>
+        <span v-else-if="t.badge" class="badge">{{ t.badge }}</span>
       </button>
     </div>
     <div class="tools"><slot name="tools" /></div>
@@ -109,6 +112,22 @@ const move = async (event: KeyboardEvent) => {
   color: var(--hold);
   font-size: var(--fs-label);
   font-weight: 600;
+}
+.counts {
+  gap: 4px 24px;
+  padding: 0;
+}
+.counts .tabs {
+  gap: 24px;
+}
+.counts [role="tab"] {
+  min-height: 48px;
+  padding: 10px 2px;
+  font-size: 15px;
+}
+.count {
+  color: var(--muted);
+  font-weight: 500;
 }
 .tools {
   display: flex;

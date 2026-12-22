@@ -265,7 +265,7 @@ const canSplit = computed(
   <div class="pull">
     <SwitchList
       v-if="analysis === undefined && pulls.length > 1"
-      class="strip"
+      band
       :prev-label="t('pull.first')"
       :next-label="t('pull.last')"
       :has-prev="index > 0"
@@ -277,6 +277,7 @@ const canSplit = computed(
         :attempts="attempts"
         :current="index"
         :label="t('fights.attemptsOf', { fight: fightTitle })"
+        size="band"
         @pick="open"
       />
     </SwitchList>
@@ -473,11 +474,6 @@ const canSplit = computed(
   min-width: 0;
 }
 /* The attempts run across the top in their own band. */
-.strip {
-  --bar: 48px;
-  padding-bottom: 12px;
-  border-bottom: var(--bw) solid var(--line);
-}
 .head {
   display: flex;
   flex-wrap: wrap;

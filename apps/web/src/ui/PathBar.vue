@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Where the page is: each level a link, the last one the page itself. When narrow, the levels between the first
-// and the last two fold into "…".
+// Where the page is, after the brand: "› date › fight › pull", each earlier level an underlined link, the last
+// one the page itself. When narrow, the levels between the first and the last two fold into "…".
 const props = defineProps<{
-  crumbs: readonly { label: string; href: string }[];
+  crumbs: readonly { label: string; href: string; badge?: string }[];
   label: string;
 }>();
 const emit = defineEmits<{ go: [index: number] }>();
@@ -24,12 +24,13 @@ const middle = (i: number) => i > 0 && i < props.crumbs.length - 2;
 
 <template>
   <nav class="path" :aria-label="label">
-    <ol>
+    <ol :class="{ deep: crumbs.length > 1 }">
       <li v-for="(c, i) in crumbs" :key="i" :class="{ middle: middle(i) }">
         <span v-if="i === crumbs.length - 1" aria-current="page" class="here">{{
           c.label
         }}</span>
         <a v-else :href="c.href" @click="click($event, i)">{{ c.label }}</a>
+        <span v-if="c.badge" class="badge">{{ c.badge }}</span>
       </li>
     </ol>
   </nav>
@@ -43,21 +44,22 @@ const middle = (i: number) => i > 0 && i < props.crumbs.length - 2;
 ol {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
   margin: 0;
   padding: 0;
+  font-size: 15px;
   list-style: none;
   white-space: nowrap;
 }
 li {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-width: 0;
 }
-li + li::before {
-  content: "/";
-  padding: 0 6px;
-  color: var(--line);
+li::before {
+  content: "›";
+  color: var(--muted);
 }
 a,
 .here {
@@ -68,24 +70,34 @@ a,
   text-overflow: ellipsis;
 }
 a {
-  color: var(--muted);
-  text-decoration: none;
-}
-a:hover {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+a:hover {
+  text-decoration-thickness: 2px;
+}
 .here {
   color: var(--text);
   font-weight: 600;
+}
+.deep .here {
+  font-weight: 700;
+}
+.badge {
+  padding: 1px 8px;
+  border: var(--bw) solid var(--line);
+  border-radius: 999px;
+  background: var(--raise);
+  color: var(--muted);
+  font-size: 13px;
 }
 @container (max-width: 420px) {
   li.middle {
     display: none;
   }
   li.middle + li:not(.middle)::before {
-    content: "/ … /";
+    content: "› … ›";
   }
 }
 </style>

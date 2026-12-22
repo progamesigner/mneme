@@ -70,7 +70,7 @@ test("a saved report's row names its zones and pulls, opens at its ref, and neve
   expect(text).toContain(["Test Arena", "Test Dungeon"].join(en.listSep));
   expect(text).toContain("3 pulls");
   expect(text).toContain("2 cleared");
-  expect(text).toContain("Best wipe 41.1% left");
+  expect(text).toContain("Best 41.1% left");
   expect(html).not.toContain("Network_30307");
   for (const [, href] of html.matchAll(/href="([^"]*)"/g))
     expect(href).toMatch(/^(\/r\/[a-z2-7]{10}|#\w+)$/);
@@ -144,7 +144,7 @@ test("picking logs to see together is offered only when there are two to pick", 
 });
 
 // Red is for deaths and errors; a choice still to make is something to look at, so it is hold.
-test("a missing region or version is asked for in the hold color, not the error red", async () => {
+test("a missing game version is asked for by one red outlined button, as the board draws it", async () => {
   const { html } = await home([meta({ version: "", ref: "abcdefghij" })]);
   expect(html).toContain('<select class="ask"');
   const source = readFileSync(
@@ -153,6 +153,5 @@ test("a missing region or version is asked for in the hold color, not the error 
   );
   const rule = source.slice(source.indexOf("select.ask {"));
   const body = rule.slice(0, rule.indexOf("}"));
-  expect(body).toContain("var(--hold)");
-  expect(body).not.toContain("var(--bad)");
+  expect(body).toContain("var(--bad)");
 });

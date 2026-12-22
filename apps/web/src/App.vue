@@ -12,6 +12,7 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
+import AboutSheet, { type AboutTopic } from "./AboutSheet.vue";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { addFiles, type Entry, fileKey, type Kept } from "./entry";
 import FightsView from "./FightsView.vue";
@@ -83,7 +84,6 @@ import {
   type Scheme,
 } from "./theme";
 import { type FightTrend, listFights } from "./trends";
-import BrandMark from "./ui/BrandMark.vue";
 import LinkActions from "./ui/LinkActions.vue";
 import SendButton from "./ui/SendButton.vue";
 import StatusCard from "./ui/StatusCard.vue";
@@ -91,7 +91,9 @@ import { APP_VERSION } from "./version";
 import { markLost, SILENCE_MS, watchdog } from "./worker-watch";
 
 const { t } = useI18n();
-const { startDay } = useFormat();
+// Read before the history setup rewrites the address without it.
+const startHash = location.hash;
+const { startDay, startDays } = useFormat();
 type Fight = FightTrend<FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
 const keyOf = (e: Entry) => fileKey(e.file);
@@ -892,26 +894,60 @@ async function openRoute(route: Route | undefined) {
   }
 }
 // The path bar: the logs shown, the fight and pull, the member.
-const scopeTitle = computed(() => {
+// The footer's explanations, also opened by their old addresses (#method, #support, #privacy).
+const ABOUT: readonly AboutTopic[] = ["method", "support", "privacy"];
+const aboutOf = (hash: string) =>
+  ABOUT.find((k) => `#${k}` === hash) as AboutTopic | undefined;
+const about = ref<AboutTopic | undefined>(aboutOf(startHash));
+const closeAbout = () => {
+  about.value = undefined;
+  if (aboutOf(location.hash))
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
+};
+const scopeDays = computed(() => {
   const starts = fights.value.flatMap((f) =>
     f.pulls.map((p) => p.window.startMs),
   );
   if (starts.length === 0) return t("fights.title");
-  const from = startDay(Math.min(...starts));
-  const to = startDay(Math.max(...starts));
-  const days = from === to ? from : t("session.range", { from, to });
-  return scope.value.length > 1
-    ? t("fights.logs", { days, n: scope.value.length }, scope.value.length)
-    : days;
+  return startDays(Math.min(...starts), Math.max(...starts));
 });
+const scopeTitle = computed(() =>
+  scope.value.length > 1
+    ? t(
+        "fights.logs",
+        { days: scopeDays.value, n: scope.value.length },
+        scope.value.length,
+      )
+    : scopeDays.value,
+);
+// Date › fight › pull › member; the date and the fight both lead to the fights page.
 const crumbs = computed(() => {
   if (view.value === "home" || routeProblem.value) return [];
-  const out = [{ label: scopeTitle.value, href: hrefOf("fights") }];
+  const out: { label: string; href: string; badge?: string }[] = [
+    {
+      label: scopeDays.value,
+      href: hrefOf("fights"),
+      ...(scope.value.length > 1
+        ? {
+            badge: t(
+              "fights.logCount",
+              { n: scope.value.length },
+              scope.value.length,
+            ),
+          }
+        : {}),
+    },
+  ];
   const f = fight.value;
   const pull = f?.pulls.find((p) => p.window.key === selected.value);
   if (view.value !== "pull" || !f || !pull) return out;
+  out.push({ label: fightName(f), href: hrefOf("fights") });
   out.push({
-    label: `${fightName(f)} ${t("session.pull", { n: pull.number })}`,
+    label: t("session.pull", { n: pull.number }),
     href: hrefOf("pull"),
   });
   if (person.value !== undefined)
@@ -919,7 +955,7 @@ const crumbs = computed(() => {
   return out;
 });
 const go = (index: number) => {
-  if (index === 0) showFights();
+  if (index <= 1) showFights();
   else {
     person.value = undefined;
     death.value = undefined;
@@ -937,6 +973,12 @@ const restorable = (p: Place) =>
         ),
       ).some((g) => g.windows.some((w) => w.key === p.selected))));
 const onPop = async (event: PopStateEvent) => {
+  // An explanation's address typed or linked on this page opens it over the page, which stays.
+  const topic = aboutOf(location.hash);
+  if (topic) {
+    about.value = topic;
+    return;
+  }
   const entry = nav.restore(event.state);
   if (!entry || !restorable(entry.place)) {
     if (!viewing) await openRoute(parseRoute(location.pathname));
@@ -1022,6 +1064,7 @@ onBeforeUnmount(() => {
       <LinkActions v-if="opened" :link="here" />
     </template>
   </TopBar>
+  <div id="band"></div>
   <ShareBanner v-if="opened" :share="opened" :fights="fights.length" />
   <div v-if="busy && view !== 'home'" class="reading" role="status">
     <span class="track" aria-hidden="true"
@@ -1184,28 +1227,30 @@ onBeforeUnmount(() => {
     @close="settingsOpen = false"
     @clear="saved.clear"
   />
+  <AboutSheet :topic="about" @close="closeAbout" />
   <footer class="foot">
-    <p v-if="view === 'home' && !viewing" class="links">
-      <a href="#method">{{ t("home.method") }}</a>
-      <a href="#support">{{ t("home.support") }}</a>
-      <a href="#privacy">{{ t("home.privacy") }}</a>
-    </p>
-    <p class="line">
-      <BrandMark />
-      <span>{{ t("footer.privacy") }}</span>
-      <span
-        >{{ t("footer.sources") }}
-        <a href="https://xivapi.com/" rel="noreferrer">XIVAPI</a>・<a
-          href="https://github.com/OverlayPlugin/cactbot"
-          rel="noreferrer"
-          >cactbot</a
-        >・<a href="https://github.com/xivanalysis/xivanalysis" rel="noreferrer"
-          >xivanalysis</a
-        ></span
+    <p class="links">
+      <a
+        v-for="k in ABOUT"
+        :key="k"
+        :href="`#${k}`"
+        @click.prevent="about = k"
+        >{{
+          t(`home.${k}`)
+        }}</a
       >
-      <span lang="en" class="version">{{ APP_VERSION }}</span>
     </p>
-    <p lang="en" class="legal">
+    <p>
+      {{ t("footer.sources") }}
+      <a href="https://xivapi.com/" rel="noreferrer">XIVAPI</a>・<a
+        href="https://github.com/OverlayPlugin/cactbot"
+        rel="noreferrer"
+        >cactbot</a
+      >・<a href="https://github.com/xivanalysis/xivanalysis" rel="noreferrer"
+        >xivanalysis</a
+      >・<span lang="en">{{ APP_VERSION }}</span>
+    </p>
+    <p lang="en">
       FINAL FANTASY is a registered trademark of Square Enix Holdings Co., Ltd.
       © SQUARE ENIX
     </p>
@@ -1213,21 +1258,34 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* Widths from the boards, padding included: home 1000, fights 1120, a pull and a member 1200. */
 main {
   box-sizing: border-box;
+  width: 100%;
   max-width: 1200px;
-  margin: auto;
-  padding: 24px clamp(12px, 3vw, 24px) 48px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
   /* Focus lands on main after Back when the control used before is gone; it is a start point, not a control. */
   &:focus {
     outline: none;
   }
 }
-main.pull {
-  max-width: 1440px;
+main.fights {
+  max-width: 1120px;
+  padding-top: 24px;
 }
 main.home {
-  max-width: 1040px;
+  max-width: 1000px;
+  padding-top: 40px;
+  padding-bottom: 40px;
+}
+@media (width < 720px) {
+  main {
+    padding: 16px 16px 32px;
+  }
+  main.home {
+    padding-top: 20px;
+  }
 }
 /* Reading goes on while the fights already read can be opened. */
 .reading {
@@ -1286,47 +1344,46 @@ main.home {
   border-bottom: 1px solid var(--accent);
 }
 .foot {
-  display: grid;
-  gap: 6px;
-  max-width: 1200px;
-  margin: auto;
-  padding: 20px clamp(12px, 3vw, 24px) 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 24px 28px;
   border-top: 1px solid var(--hair);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  text-align: center;
 }
 .foot p {
   margin: 0;
 }
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-}
-.line :deep(.mark) {
-  font-size: 13px;
-}
 .foot a {
-  color: inherit;
-  text-underline-offset: 3px;
-}
-.foot a:hover {
   color: var(--accent);
-}
-.legal {
-  opacity: 0.8;
+  text-underline-offset: 3px;
 }
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  font-size: var(--fs-body);
+  justify-content: center;
+  gap: 8px 20px;
+  font-size: 14px;
 }
-.foot .links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--hit);
-  color: var(--accent);
+/* A phone: the three explanations stack as their own lines, each a full touch target. */
+@media (width < 720px) {
+  .foot {
+    align-items: stretch;
+    gap: 12px;
+    padding: 20px 16px 28px;
+    text-align: start;
+  }
+  .links {
+    flex-direction: column;
+    gap: 0;
+  }
+  .links a {
+    display: flex;
+    align-items: center;
+    min-height: var(--hit);
+  }
 }
 </style>

@@ -1,12 +1,42 @@
+<script lang="ts">
+// The narrowest bar, and the bar width under which the HP words no longer fit (the widest is in the CSS).
+const SIZES = {
+  card: { min: 22, words: 40 },
+  band: { min: 22, words: 36 },
+};
+// Whether n bars in a strip room wide (0: not measured yet) must scroll, and whether only key bars keep words.
+export function stripFit(
+  room: number,
+  gap: number,
+  n: number,
+  size: "card" | "band",
+) {
+  const s = SIZES[size];
+  const width = n ? (room - gap * (n - 1)) / n : s.min;
+  return {
+    scrolls: room > 0 && width < s.min,
+    crowded: room > 0 && width < s.words,
+  };
+}
+</script>
+
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 
-// The attempts of a fight as bars from the left: the closer to a kill, the higher; a clear is full and green.
-// Above each, the boss's HP left in whole percents (exact in its name), bold on the closest wipe; below, which
-// attempt. On a narrow or crowded strip only the first, the shown and the last keep their words; past the width the
-// strip scrolls on its own, with the shown one in view. A bar opens its attempt. --bar sets the tallest bar.
+// The attempts of a fight as bars: the closer to a kill, the taller; a clear is full and green. Above each, the boss's
+// HP left in whole percents (exact in its name); below, its number. Every label sits centered on its bar. The bars
+// share the width, each between a narrowest and a widest size; past what fits the strip scrolls, the shown one in
+// view. When bars get narrower than their words, only the first, the shown and the last keep them.
+// size "card" is the fights page; "band" the strip across the top of a pull, where the shown one is named in full.
 export type Attempt = Readonly<{
   // The attempt's number in its fight (a shared log can start past 1).
   number: number;
@@ -18,6 +48,7 @@ const props = defineProps<{
   attempts: readonly Attempt[];
   current?: number | undefined;
   label: string;
+  size?: "card" | "band";
 }>();
 const emit = defineEmits<{ pick: [index: number] }>();
 const { t } = useI18n();
@@ -27,6 +58,7 @@ const whole = (share: number) => {
   const p = Math.round(share * 100);
   return p === 0 && share > 0 ? "<1%" : `${p}%`;
 };
+const band = computed(() => props.size === "band");
 const bars = computed(() => {
   const wipes = props.attempts.flatMap((a) =>
     !a.clear && a.remaining !== undefined ? [a.remaining] : [],
@@ -38,13 +70,14 @@ const bars = computed(() => {
     const known = a.remaining !== undefined;
     const isClosest = !a.clear && known && a.remaining === closest && !marked;
     if (isClosest) marked = true;
+    const shown = i === props.current;
     return {
       top: a.clear
         ? t("groups.clear")
         : known
           ? t("ui.left", { p: whole(a.remaining as number) })
           : "—",
-      name,
+      bottom: band.value && shown ? name : String(a.number),
       aria: a.clear
         ? t("ui.attempt", { pull: name, state: t("groups.clear") })
         : known
@@ -53,52 +86,77 @@ const bars = computed(() => {
               state: t("ui.left", { p: remaining(a.remaining as number) }),
             })
           : t("ui.attemptUnknown", { pull: name }),
-      height: a.clear || !known ? 1 : Math.max(0.08, 1 - (a.remaining ?? 1)),
+      // Percent of the tallest bar; a wipe at full HP still shows a sliver.
+      height:
+        a.clear || !known
+          ? 100
+          : Math.max(8, Math.round((1 - (a.remaining as number)) * 100)),
       tone: a.clear ? "clear" : known ? "wipe" : "unknown",
       closest: isClosest,
-      key: i === 0 || i === props.attempts.length - 1 || i === props.current,
+      key: i === 0 || i === props.attempts.length - 1 || shown,
     };
   });
 });
-// Past this many attempts the words of the others would overlap, whatever the width.
-const CROWDED = 12;
+
 const list = useTemplateRef<HTMLOListElement>("list");
+const room = ref(0);
+const gap = ref(6);
+const fit = computed(() =>
+  stripFit(room.value, gap.value, props.attempts.length, props.size ?? "card"),
+);
 const reveal = () => {
   const ol = list.value;
   const li =
     props.current === undefined ? undefined : ol?.children[props.current];
-  if (!ol || !(li instanceof HTMLElement)) return;
+  if (!ol || !(li instanceof HTMLElement) || !fit.value.scrolls) return;
   ol.scrollLeft =
     li.offsetLeft - ol.offsetLeft - (ol.clientWidth - li.offsetWidth) / 2;
 };
-onMounted(reveal);
-watch(() => props.current, reveal, { flush: "post" });
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  const ol = list.value;
+  if (!ol) return;
+  const measure = () => {
+    const style = getComputedStyle(ol);
+    gap.value = Number.parseFloat(style.columnGap) || 0;
+    room.value = ol.clientWidth;
+  };
+  observer = new ResizeObserver(measure);
+  observer.observe(ol);
+  measure();
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch([() => props.current, () => fit.value.scrolls], reveal, {
+  flush: "post",
+});
 </script>
 
 <template>
   <ol
     ref="list"
     class="attempts"
-    :class="{ crowded: attempts.length > CROWDED }"
+    :class="[size ?? 'card', { scrolls: fit.scrolls, crowded: fit.crowded }]"
     :aria-label="label"
   >
-    <li v-for="(b, i) in bars" :key="i" :class="{ key: b.key }">
+    <li
+      v-for="(b, i) in bars"
+      :key="i"
+      :class="[b.tone, { key: b.key, on: i === current, closest: b.closest }]"
+    >
       <button
         type="button"
         class="attempt"
-        :class="[b.tone, { on: i === current, closest: b.closest }]"
         :aria-label="b.aria"
         :aria-current="i === current ? 'true' : undefined"
         @click="emit('pick', i)"
       >
-        <span class="room" aria-hidden="true">
-          <span class="top">{{ b.top }}</span>
-          <span
-            class="bar"
-            :style="{ height: `calc(var(--bar, 100px) * ${b.height})` }"
-          ></span>
-        </span>
-        <span class="name" aria-hidden="true">{{ b.name }}</span>
+        <span class="top" aria-hidden="true">{{ b.top }}</span>
+        <span
+          class="bar"
+          aria-hidden="true"
+          :style="{ height: `calc(var(--tall) * ${b.height / 100})` }"
+        ></span>
+        <span class="bottom" aria-hidden="true">{{ b.bottom }}</span>
       </button>
     </li>
   </ol>
@@ -106,64 +164,69 @@ watch(() => props.current, reveal, { flush: "post" });
 
 <style scoped>
 .attempts {
+  --tall: 100px;
+  --words: 12px;
+  --line-h: 20px;
   display: flex;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: 100%;
-  align-items: stretch;
+  flex: 1;
+  min-width: 0;
   gap: 6px;
   margin: 0;
-  /* Room for the shown bar's outline inside the scroller. */
-  padding: 0 4px;
-  overflow-x: auto;
+  padding: 0;
   list-style: none;
+  /* The bars stand on one line across the whole strip, the numbers under it. */
+  background:
+    linear-gradient(var(--line), var(--line)) 0 calc(100% - var(--line-h)) /
+    100% var(--bw) no-repeat;
 }
-/* Fixed slots: the strip is as wide as its attempts (no wider than its box, past which it scrolls). */
+/* Only a strip too long for its box clips and scrolls; the padding keeps the end words whole. */
+.scrolls {
+  padding-inline: 16px;
+  overflow-x: auto;
+  background-size: calc(100% - 32px) var(--bw);
+  background-position-x: 16px;
+}
 li {
-  flex: 0 0 56px;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 22px;
+  max-width: 56px;
 }
-.crowded li {
-  flex-basis: 24px;
+.band li {
+  max-width: 120px;
 }
 .attempt {
-  display: grid;
-  /* The bar keeps its slot's width; a key attempt's words may spill past it, centered. */
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-label);
-  white-space: nowrap;
-}
-/* The bars stand on one line; each label rides on its bar. */
-.room {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: stretch;
-  height: calc(var(--bar, 100px) + 24px);
-  border-bottom: var(--bw) solid var(--line);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--words);
+  white-space: nowrap;
 }
-.top {
-  align-self: center;
-  margin-bottom: 4px;
-  font-weight: 600;
+.top,
+.bottom {
+  line-height: 1.4;
   text-align: center;
 }
-.closest .top {
-  color: var(--text);
-  font-weight: 800;
+.top {
+  margin-bottom: 4px;
 }
-.clear .top {
-  color: var(--good);
+.bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: var(--line-h);
 }
 .bar {
+  align-self: stretch;
   border-radius: 4px 4px 0 0;
-  background: color-mix(in srgb, var(--accent) 38%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 40%, var(--panel));
 }
 .clear .bar {
   background: var(--good);
@@ -175,38 +238,48 @@ li {
   background: none;
 }
 .on .bar {
-  outline: 2px solid var(--accent);
+  background: var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 .attempt:hover .bar {
   filter: brightness(0.92);
 }
-.name {
-  justify-self: center;
-  padding-top: 4px;
-  text-align: center;
+.band .top {
+  margin-bottom: 3px;
 }
-/* At the ends the words spill inward, so the scroller's edge does not cut them. */
-li:first-child :is(.top, .name) {
-  align-self: start;
-  justify-self: start;
-}
-li:last-child :is(.top, .name) {
-  align-self: end;
-  justify-self: end;
-}
-.on .name {
-  color: var(--text);
+/* The fights page: the HP words in bold, the closest wipe darker, a clear in green. */
+.card .top {
   font-weight: 600;
 }
-/* Narrow or crowded: words only on the first, the shown and the last attempt; the rest keep bars and ARIA names. */
-.crowded li:not(.key) :is(.top, .name) {
+.card .closest .top {
+  color: var(--text);
+}
+.card .clear .top {
+  color: var(--good);
+}
+/* The band across a pull: smaller words, the shown attempt named in bold. */
+.band {
+  --tall: 44px;
+  --words: 11px;
+  --line-h: 17px;
+  align-self: stretch;
+  align-items: stretch;
+  background: none;
+}
+.band .on :is(.top, .bottom) {
+  color: var(--text);
+  font-weight: 700;
+}
+.crowded li:not(.key) :is(.top, .bottom) {
   visibility: hidden;
 }
-/* A phone: the page width, as the strip now sizes to its attempts and cannot be a size container. */
-@media (width < 560px) {
-  li:not(.key) :is(.top, .name) {
-    visibility: hidden;
+@media (width < 720px) {
+  .band {
+    --tall: 40px;
+    --words: 10px;
+    --line-h: 15px;
+    gap: 3px;
   }
 }
 </style>

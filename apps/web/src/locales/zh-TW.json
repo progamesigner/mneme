@@ -35,6 +35,7 @@
   "pet": "（寵物）",
   "listSep": "、",
   "partSep": "；",
+  "dotSep": "・",
   "nameSep": "／",
   "nameColon": "：",
   "seconds": "{s} 秒",
@@ -175,8 +176,7 @@
   },
   "files": {
     "choose": "選擇檔案",
-    "sample": "看範例報表",
-    "sampleNote": "範例來自一份虛構的紀錄，和你自己的紀錄一樣在這個瀏覽器裡讀取。",
+    "sample": "看範例",
     "region": "地區",
     "version": "版本",
     "support": "驗證",
@@ -373,7 +373,6 @@
   "noSkillData": "這場沒有任何玩家造成傷害的紀錄（紀錄裡沒有玩家的傷害行 21／22，例如過場或沒有出手的時段）。",
   "invalid": "這場缺少有效的開始或結束時間，無法計算 DPS。",
   "footer": {
-    "privacy": "紀錄檔不會離開這個瀏覽器。只有按下標明會送出資料的按鈕（例如「分享」），報表資料才會離開。",
     "sources": "資料來源"
   },
   "timeline": {
@@ -516,7 +515,7 @@
     "toEvents": "看事件"
   },
   "home": {
-    "support": "支援範圍",
+    "support": "支援的地區與版本",
     "plugin": "ACT 外掛",
     "samples": "樣本",
     "sampleCount": "{n} 份紀錄",
@@ -526,9 +525,9 @@
     "otherVersions": "其他版本",
     "supportNote": "未驗證的組合仍可分析，但技能冷卻、充能與分類取自最新的國際版資料，結果可能不準。",
     "method": "數字怎麼算",
-    "drop": "放進 ACT 的 Network 紀錄",
-    "where": "在 ACT 的 FFXIVLogs 資料夾裡，檔名是 Network_….log。也可以直接把檔案拖進這個框。",
-    "lock": "只在這台裝置讀取・可以一次放多個",
+    "drop": "放進 ACT 的 Network log",
+    "where": "在 ACT 的 FFXIVLogs 資料夾裡，檔名是 {file}。",
+    "lock": "只在這台裝置讀取",
     "lists": "這台裝置上的紀錄與分享",
     "logs": "紀錄",
     "pick": "選幾份一起看",
@@ -538,11 +537,10 @@
     "stopped": "已停止・讀到的照常能看",
     "pulls": "{n} 次",
     "clears": "通關 {n}",
-    "best": "最佳滅團 剩 {hp}",
+    "best": "最佳 {hp}",
     "older": "舊版分析（v{v}）・重新讀檔就會更新",
     "newer": "較新的 Mneme 存的・重新整理後才能開",
     "unknown": "讀不懂的格式・請重新讀檔",
-    "pickRegion": "選地區",
     "pickVersion": "選版本",
     "dismissOf": "從清單移除 {title}",
     "deleteOf": "從這台裝置刪除 {title}",
@@ -554,7 +552,12 @@
     "deletedNote": "原本的紀錄檔還在你的電腦上，之後也能再放一次。",
     "undo": "復原",
     "later": "關閉提示",
-    "privacyText": "紀錄檔不會離開這個瀏覽器，報表會留在這裡，直到你刪除。不需要帳號，開過一次就能離線使用。按下「分享」才會送出一份加密的報表。"
+    "privacyText": "紀錄檔不會離開這個瀏覽器，報表會留在這裡，直到你刪除。不需要帳號，開過一次就能離線使用。按下「分享」才會送出一份加密的報表。",
+    "drag": "也可以直接把檔案拖進這個框。",
+    "many": "可以一次放多個",
+    "edit": "管理",
+    "editDone": "完成",
+    "needVersion": "先選版本"
   },
   "method": {
     "fights": {
@@ -1724,7 +1727,9 @@
     "whereOf": "滅在哪裡：{list}",
     "title": "戰鬥",
     "logs": "{days}・{n} 份紀錄",
-    "reading": "讀取中 {p}%・已經讀到的戰鬥可以先看"
+    "reading": "讀取中 {p}%・已經讀到的戰鬥可以先看",
+    "logCount": "{n} 份紀錄",
+    "best": "最佳滅團 {hp}"
   },
   "route": {
     "missing": "這台裝置沒有這份報表",

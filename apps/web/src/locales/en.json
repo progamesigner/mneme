@@ -35,6 +35,7 @@
   "pet": " (pet)",
   "listSep": ", ",
   "partSep": "; ",
+  "dotSep": " · ",
   "nameSep": " / ",
   "nameColon": ": ",
   "seconds": "{s} s",
@@ -175,8 +176,7 @@
   },
   "files": {
     "choose": "Choose files",
-    "sample": "See a sample report",
-    "sampleNote": "The sample is read from a made-up log, in this browser, the same way as your own.",
+    "sample": "See a sample",
     "region": "Region",
     "version": "Version",
     "support": "Verification",
@@ -373,7 +373,6 @@
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
-    "privacy": "Your log never leaves this browser. Report data leaves it only when you press a button that says so, such as Share.",
     "sources": "Data:"
   },
   "timeline": {
@@ -516,7 +515,7 @@
     "toEvents": "See events"
   },
   "home": {
-    "support": "Support",
+    "support": "Supported regions and versions",
     "plugin": "ACT plugin",
     "samples": "Samples",
     "sampleCount": "{n} log | {n} logs",
@@ -527,8 +526,8 @@
     "supportNote": "Unverified combinations still work, but recasts, charges and action types come from the latest Global data, so results may be off.",
     "method": "How the numbers work",
     "drop": "Put in an ACT Network log",
-    "where": "It is in ACT’s FFXIVLogs folder, named Network_….log. You can also drag the file into this box.",
-    "lock": "Read only on this device・several at once is fine",
+    "where": "It is in ACT’s FFXIVLogs folder, named {file}.",
+    "lock": "Read only on this device",
     "lists": "Logs and shares on this device",
     "logs": "Logs",
     "pick": "Open several together",
@@ -538,11 +537,10 @@
     "stopped": "Stopped・what was read still opens",
     "pulls": "{n} pull | {n} pulls",
     "clears": "{n} cleared",
-    "best": "Best wipe {hp} left",
+    "best": "Best {hp} left",
     "older": "Older analysis (v{v})・read the log again to update",
     "newer": "Saved by a newer Mneme・reload to open",
     "unknown": "Unreadable format・read the log again",
-    "pickRegion": "Choose region",
     "pickVersion": "Choose version",
     "dismissOf": "Remove {title} from the list",
     "deleteOf": "Delete {title} from this device",
@@ -554,7 +552,12 @@
     "deletedNote": "The log is still on your computer, so you can put it in again later.",
     "undo": "Undo",
     "later": "Close",
-    "privacyText": "Your log never leaves this browser, and reports stay here until you delete them. No account; after one visit it works offline. Share sends one encrypted report, only when you press it."
+    "privacyText": "Your log never leaves this browser, and reports stay here until you delete them. No account; after one visit it works offline. Share sends one encrypted report, only when you press it.",
+    "drag": "You can also drag the file into this box.",
+    "many": "several at once is fine",
+    "edit": "Manage",
+    "editDone": "Done",
+    "needVersion": "Choose a version"
   },
   "method": {
     "fights": {
@@ -1724,7 +1727,9 @@
     "whereOf": "Where wipes ended: {list}",
     "title": "Fights",
     "logs": "{days}・{n} log | {days}・{n} logs",
-    "reading": "Reading {p}%・fights read so far can be opened"
+    "reading": "Reading {p}%・fights read so far can be opened",
+    "logCount": "{n} log | {n} logs",
+    "best": "best wipe {hp} left"
   },
   "route": {
     "missing": "This report is not on this device",

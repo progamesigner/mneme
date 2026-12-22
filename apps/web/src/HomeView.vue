@@ -7,17 +7,13 @@ import {
   useTemplateRef,
   watch,
 } from "vue";
-import { useI18n } from "vue-i18n";
+import { Translation, useI18n } from "vue-i18n";
 import { type Entry, fileKey, REGIONS } from "./entry";
 import { useFormat } from "./format";
 import { routePath } from "./route";
 import { freshness, readable, type SavedMeta, summaryOf } from "./saved";
 import { summarize } from "./saved-state";
-import { OTHER_VERSION, supportOf, VERIFIED, VERSIONS } from "./support";
-import ContentCard from "./ui/ContentCard.vue";
-import ScrollRegion from "./ui/ScrollRegion.vue";
-import SectionTitle from "./ui/SectionTitle.vue";
-import StatusCard from "./ui/StatusCard.vue";
+import { OTHER_VERSION, supportOf, VERSIONS } from "./support";
 import TabStrip from "./ui/TabStrip.vue";
 import VerifyMark from "./ui/VerifyMark.vue";
 
@@ -185,11 +181,38 @@ const regionText = (region: string) =>
   REGIONS.includes(region) ? t(`region.${region}`) : region;
 const regionOf = (r: Row) => r.region || r.header?.region || "";
 const support = (r: Row) => supportOf(r.header, r.region, r.version);
-const change = (r: Row, key: "region" | "version", event: Event) => {
-  const value = (event.target as HTMLSelectElement).value;
-  if (r.entry !== undefined) emit("patch", r.entry, { [key]: value });
-  else if (r.id !== undefined) emit("patchSaved", r.id, { [key]: value });
+const versionText = (version: string) =>
+  version === OTHER_VERSION ? t("files.otherVersion") : version;
+// One picker for the game: region and version together, "繁中・7.3"; only versions when the log names its region.
+const games = (r: Row) =>
+  (regionOf(r) ? [regionOf(r)] : REGIONS).map((region) => ({
+    region,
+    options: [...VERSIONS, OTHER_VERSION].map((v) => ({
+      value: `${region}|${v}`,
+      text: `${regionText(region)}${t("dotSep")}${versionText(v)}`,
+    })),
+  }));
+const pickGame = (r: Row, event: Event) => {
+  const [region = "", version = ""] = (
+    event.target as HTMLSelectElement
+  ).value.split("|");
+  if (!version) return;
+  const change = { region, version };
+  if (r.entry !== undefined) emit("patch", r.entry, change);
+  else if (r.id !== undefined) emit("patchSaved", r.id, change);
 };
+const gameText = (r: Row) =>
+  `${regionText(regionOf(r))}${t("dotSep")}${versionText(r.version)}`;
+// A phone row's second line: "繁中 7.3・12 次".
+const subline = (r: Row) =>
+  [
+    [regionText(regionOf(r)), r.version ? versionText(r.version) : ""]
+      .filter(Boolean)
+      .join(" "),
+    r.chips.find((c) => !c.tone)?.text ?? "",
+  ]
+    .filter(Boolean)
+    .join(t("dotSep"));
 const remove = (r: Row) => {
   if (r.action === "stop") emit("stop");
   else if (r.action === "dismiss") emit("dismiss", r.key);
@@ -203,6 +226,8 @@ const actionLabel = (r: Row) =>
       : t("home.deleteOf", { title: r.title });
 
 const tab = ref("logs");
+// A phone row is one link; managing shows each row's delete or stop button in place of its arrow.
+const editing = ref(false);
 const tabs = computed(() => [
   { key: "logs", label: t("home.logs"), badge: rows.value.length },
   { key: "shares", label: t("myShares.heading"), badge: props.shareCount },
@@ -276,22 +301,29 @@ onBeforeUnmount(() => clearTimeout(timer));
       </svg>
       <div class="drop-text">
         <p class="drop-title">{{ t("home.drop") }}</p>
-        <p>{{ t("home.where") }}</p>
+        <p class="where">
+          <Translation keypath="home.where">
+            <template #file><code>Network_….log</code></template>
+          </Translation>
+          <span class="drag">{{ t("home.drag") }}</span>
+        </p>
         <p class="lock">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
-          {{ t("home.lock") }}
+          <span
+            >{{ t("home.lock")
+            }}<span class="many">{{ t("dotSep") + t("home.many") }}</span></span
+          >
         </p>
-        <p class="hint">{{ t("files.sampleNote") }}</p>
       </div>
       <div class="drop-actions">
-        <label class="btn primary big">
+        <label class="btn primary choose">
           {{ t("files.choose") }}
           <input type="file" accept=".log,.txt" multiple @change="pick">
         </label>
-        <button type="button" class="btn big" @click="emit('sample')">
+        <button type="button" class="btn sample" @click="emit('sample')">
           {{ t("files.sample") }}
         </button>
       </div>
@@ -306,31 +338,39 @@ onBeforeUnmount(() => clearTimeout(timer));
         :tabs="tabs"
         :label="t('home.lists')"
         id-prefix="home"
+        counts
       >
-        <template
-          v-if="tab === 'logs' && rows.filter((r) => r.openable).length > 1"
-          #tools
-        >
+        <template v-if="tab === 'logs' && rows.length" #tools>
           <button
-            v-if="!picking"
             type="button"
-            class="btn"
-            @click="picking = true"
+            class="btn tool edit"
+            :aria-pressed="editing"
+            @click="editing = !editing"
           >
-            {{ t("home.pick") }}
+            {{ editing ? t("home.editDone") : t("home.edit") }}
           </button>
-          <template v-else>
-            <button type="button" class="btn" @click="stopPicking">
-              {{ t("saved.cancel") }}
-            </button>
+          <template v-if="rows.filter((r) => r.openable).length > 1">
             <button
+              v-if="!picking"
               type="button"
-              class="btn primary"
-              :disabled="picked.length === 0"
-              @click="showPicked"
+              class="btn tool pick"
+              @click="picking = true"
             >
-              {{ t("home.showPicked", { n: picked.length }, picked.length) }}
+              {{ t("home.pick") }}
             </button>
+            <template v-else>
+              <button type="button" class="btn tool pick" @click="stopPicking">
+                {{ t("saved.cancel") }}
+              </button>
+              <button
+                type="button"
+                class="btn tool primary pick"
+                :disabled="picked.length === 0"
+                @click="showPicked"
+              >
+                {{ t("home.showPicked", { n: picked.length }, picked.length) }}
+              </button>
+            </template>
           </template>
         </template>
       </TabStrip>
@@ -354,20 +394,14 @@ onBeforeUnmount(() => clearTimeout(timer));
         <p v-if="savedProblem" class="note" role="alert">
           {{ t(`saved.${savedProblem}`) }}
         </p>
-        <StatusCard
+        <div
           v-if="rows.length === 0 && savedStatus !== 'loading'"
-          :title="t('home.empty')"
-          :body="t('home.emptyBody')"
+          class="empty"
         >
-          <label class="btn primary">
-            {{ t("files.choose") }}
-            <input type="file" accept=".log,.txt" multiple @change="pick">
-          </label>
-          <button type="button" class="btn" @click="emit('sample')">
-            {{ t("files.sample") }}
-          </button>
-        </StatusCard>
-        <ul v-else class="rows" :class="{ picking }">
+          <h2>{{ t("home.empty") }}</h2>
+          <p>{{ t("home.emptyBody") }}</p>
+        </div>
+        <ul v-else class="rows" :class="{ picking, editing }">
           <li v-for="r in rows" :key="r.key" class="row">
             <input
               v-if="picking && r.openable"
@@ -415,7 +449,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 <span
                   v-for="c in r.chips"
                   :key="c.text"
-                  class="tag"
+                  class="chip"
                   :class="c.tone"
                   >{{
                     c.text
@@ -431,39 +465,47 @@ onBeforeUnmount(() => clearTimeout(timer));
                   }}</span
                 >
               </span>
+              <span v-if="r.header" class="sub">
+                <span>{{ subline(r) }}</span>
+                <VerifyMark v-if="r.version" :support="support(r)" />
+                <select
+                  v-else
+                  class="ask small"
+                  :aria-label="t('files.versionOf', { file: r.title })"
+                  @change="pickGame(r, $event)"
+                >
+                  <option value="">{{ t("home.needVersion") }} ▾</option>
+                  <template v-for="g in games(r)" :key="g.region">
+                    <option
+                      v-for="o in g.options"
+                      :key="o.value"
+                      :value="o.value"
+                    >
+                      {{ o.text }}
+                    </option>
+                  </template>
+                </select>
+              </span>
             </div>
             <span v-if="r.header" class="game">
+              <span v-if="r.version">{{ gameText(r) }}</span>
               <select
-                v-if="!regionOf(r)"
-                class="ask"
-                :aria-label="t('files.regionOf', { file: r.title })"
-                @change="change(r, 'region', $event)"
-              >
-                <option value="">{{ t("home.pickRegion") }}</option>
-                <option v-for="key in REGIONS" :key="key" :value="key">
-                  {{ regionText(key) }}
-                </option>
-              </select>
-              <span v-else>{{ regionText(regionOf(r)) }}</span>
-              <select
-                v-if="!r.version"
+                v-else
                 class="ask"
                 :aria-label="t('files.versionOf', { file: r.title })"
-                @change="change(r, 'version', $event)"
+                @change="pickGame(r, $event)"
               >
-                <option value="">{{ t("home.pickVersion") }}</option>
-                <option v-for="v in VERSIONS" :key="v" :value="v">
-                  {{ v }}
-                </option>
-                <option :value="OTHER_VERSION">
-                  {{ t("files.otherVersion") }}
-                </option>
+                <option value="">{{ t("home.pickVersion") }} ▾</option>
+                <template v-for="g in games(r)" :key="g.region">
+                  <option
+                    v-for="o in g.options"
+                    :key="o.value"
+                    :value="o.value"
+                  >
+                    {{ o.text }}
+                  </option>
+                </template>
               </select>
-              <span v-else>{{
-                r.version === OTHER_VERSION
-                  ? t("files.otherVersion")
-                  : r.version
-              }}</span>
             </span>
             <span v-else class="game"></span>
             <span class="verify">
@@ -473,6 +515,7 @@ onBeforeUnmount(() => clearTimeout(timer));
               v-if="r.action"
               type="button"
               class="icon"
+              :class="r.action"
               :aria-label="actionLabel(r)"
               :disabled="r.action === 'delete' && savedStatus !== 'ready'"
               @click="remove(r)"
@@ -496,9 +539,9 @@ onBeforeUnmount(() => clearTimeout(timer));
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
             </button>
+            <span v-if="r.openable" class="go" aria-hidden="true">›</span>
           </li>
         </ul>
-        <p class="note">{{ t("saved.note") }}</p>
       </div>
       <div
         v-show="tab === 'shares'"
@@ -508,73 +551,6 @@ onBeforeUnmount(() => clearTimeout(timer));
         class="panel"
       >
         <slot name="shares" />
-      </div>
-    </section>
-
-    <section id="privacy" class="block" aria-labelledby="privacy-title">
-      <SectionTitle id="privacy-title" :title="t('home.privacy')" />
-      <p class="text">{{ t("home.privacyText") }}</p>
-    </section>
-
-    <section id="support" class="block" aria-labelledby="support-title">
-      <SectionTitle id="support-title" :title="t('home.support')" />
-      <ContentCard flush tag="div">
-        <ScrollRegion :label="t('home.support')">
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">{{ t("files.region") }}</th>
-                <th scope="col">{{ t("files.version") }}</th>
-                <th scope="col">{{ t("home.plugin") }}</th>
-                <th scope="col">{{ t("home.samples") }}</th>
-                <th scope="col">{{ t("files.support") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="v in VERIFIED" :key="`${v.region}${v.version}`">
-                <td>{{ regionText(v.region) }}</td>
-                <td>{{ v.version }}</td>
-                <td>{{ v.plugin }}</td>
-                <td>
-                  {{ t("home.sampleCount", { n: v.samples }, v.samples) }}
-                </td>
-                <td><span class="tag good">{{ t("home.verified") }}</span></td>
-              </tr>
-              <tr>
-                <td>{{ t("home.otherRegions") }}</td>
-                <td>{{ t("home.otherVersions") }}</td>
-                <td>—</td>
-                <td>—</td>
-                <td>
-                  <span class="tag warn">{{ t("home.unverified") }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollRegion>
-      </ContentCard>
-      <p class="note">{{ t("home.supportNote") }}</p>
-    </section>
-
-    <section id="method" class="block" aria-labelledby="method-title">
-      <SectionTitle id="method-title" :title="t('home.method')" />
-      <div class="methods">
-        <details
-          v-for="k in [
-            'fights',
-            'dps',
-            'metrics',
-            'healing',
-            'deaths',
-            'statuses',
-            'data',
-          ]"
-          :key="k"
-          class="method"
-        >
-          <summary>{{ t(`method.${k}.title`) }}</summary>
-          <p>{{ t(`method.${k}.text`) }}</p>
-        </details>
       </div>
     </section>
 
@@ -609,19 +585,18 @@ onBeforeUnmount(() => clearTimeout(timer));
 .home {
   display: grid;
   gap: 36px;
-  padding-top: 16px;
 }
 .home > * {
   min-width: 0;
 }
-/* The one dashed box that is not an estimate: where a file can be dropped. */
+/* The one dashed box that is not an estimate: where a file can be dropped. Teal, so it reads as a place to drop. */
 .drop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 24px;
-  padding: clamp(20px, 4vw, 28px) clamp(16px, 4vw, 32px);
-  border: 3px dashed var(--line);
+  gap: 24px;
+  padding: 28px 32px;
+  border: 3px dashed color-mix(in srgb, var(--accent) 60%, var(--panel));
   border-radius: 16px;
   background: var(--panel);
 }
@@ -639,14 +614,20 @@ onBeforeUnmount(() => clearTimeout(timer));
   stroke-linejoin: round;
 }
 .drop-text {
-  display: grid;
+  display: flex;
   flex: 1 1 260px;
+  flex-direction: column;
   gap: 6px;
-  font-size: var(--fs-body);
+  font-size: 14px;
 }
 .drop-title {
-  font-size: var(--fs-value);
+  font-size: 22px;
   font-weight: 700;
+}
+code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--raise);
 }
 .lock {
   display: flex;
@@ -664,22 +645,21 @@ onBeforeUnmount(() => clearTimeout(timer));
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.hint {
-  color: var(--muted);
-  font-size: var(--fs-label);
-}
 .drop-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 10px;
 }
-.big {
+.drop-actions .btn {
   min-height: 48px;
-  padding-inline: 22px;
   font-size: 16px;
 }
-label.btn {
+.choose {
   position: relative;
+  padding-inline: 24px;
+  font-weight: 600;
+}
+.sample {
+  padding-inline: 20px;
 }
 label.btn:focus-within {
   outline: 2px solid var(--accent);
@@ -691,10 +671,75 @@ input[type="file"] {
   height: 1px;
   opacity: 0;
 }
+/* A phone: the box stacks and centers, both buttons full width; dragging a file is not a thing there. */
+@media (width < 720px) {
+  .drop {
+    flex-direction: column;
+    gap: 14px;
+    padding: 32px 20px;
+    text-align: center;
+  }
+  .drop-text {
+    flex: none;
+    align-items: center;
+    gap: 14px;
+  }
+  .drop-title {
+    font-size: 21px;
+  }
+  .lock {
+    order: 1;
+    font-size: 14px;
+  }
+  .where {
+    order: 2;
+    line-height: 1.5;
+  }
+  .where code {
+    padding: 0;
+    background: none;
+    font: inherit;
+  }
+  .drag,
+  .many {
+    display: none;
+  }
+  .drop-actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .drop-actions .btn {
+    box-sizing: border-box;
+    justify-content: center;
+    width: 100%;
+  }
+  .choose {
+    min-height: 52px;
+    font-size: 17px;
+  }
+}
 .lists,
 .panel {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+}
+.note {
+  margin: 0;
+}
+.tool {
+  min-height: var(--hit);
+  margin-bottom: 4px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+.empty h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.empty p {
+  margin: 0;
+  color: var(--muted);
 }
 .rows {
   container-type: inline-size;
@@ -709,12 +754,13 @@ input[type="file"] {
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 120px 96px var(--hit);
+  grid-template-columns: 52px minmax(0, 1fr) 110px 84px var(--hit);
   grid-template-areas: "date main game verify act";
   align-items: center;
   column-gap: 14px;
+  box-sizing: border-box;
   min-height: 76px;
-  padding: 10px 12px 10px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--hair);
 }
 .row:last-child {
@@ -724,7 +770,7 @@ input[type="file"] {
   background: var(--raise);
 }
 .picking .row {
-  grid-template-columns: 24px 52px minmax(0, 1fr) 120px 96px var(--hit);
+  grid-template-columns: 24px 52px minmax(0, 1fr) 110px 84px var(--hit);
   grid-template-areas: "check date main game verify act";
 }
 .check {
@@ -737,24 +783,28 @@ input[type="file"] {
   grid-area: date;
   display: grid;
   text-align: center;
-  line-height: 1.1;
 }
 .date small {
   color: var(--muted);
-  font-size: var(--fs-label);
+  font-size: 12px;
 }
 .date b {
-  font-size: var(--fs-value);
+  font-size: 22px;
+  line-height: 1.1;
 }
 .main {
   grid-area: main;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 .open {
-  justify-self: start;
+  align-self: flex-start;
   max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
   font-size: 16px;
   font-weight: 600;
@@ -804,6 +854,27 @@ button.open:hover {
   align-items: center;
   gap: 6px;
 }
+.chip {
+  padding: 1px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--raise);
+  color: var(--muted);
+  font-size: 13px;
+}
+.chip.good {
+  background: color-mix(in srgb, var(--good) 14%, var(--panel));
+  color: var(--good);
+}
+.chip.bad {
+  background: var(--badsoft);
+  color: var(--bad);
+}
+.chip:is(.warn, .hold) {
+  border-color: currentColor;
+  background: var(--panel);
+  color: var(--hold);
+}
 .row-note {
   color: var(--muted);
   font-size: 13px;
@@ -816,26 +887,47 @@ button.open:hover {
 }
 .game {
   grid-area: game;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
   color: var(--muted);
-  font-size: var(--fs-body);
+  font-size: 14px;
   white-space: nowrap;
 }
-.game > span + span::before {
-  content: "・";
-}
+/* The game still to choose: a red bordered button that opens the list. */
 select.ask {
   min-height: var(--hit);
-  max-width: 9em;
-  border: 1.5px solid var(--hold);
-  color: var(--hold);
+  padding: 0 12px;
+  border: 1.5px solid var(--bad);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--bad);
+  font-size: 14px;
   font-weight: 600;
+  appearance: none;
+  cursor: pointer;
 }
-.verify {
+select.ask.small {
+  min-height: 0;
+  padding: 0 8px;
+  border-width: 1px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.row > .verify {
   grid-area: verify;
   justify-self: center;
+}
+.sub,
+.go,
+.edit {
+  display: none;
+}
+@media (width < 720px) {
+  .edit {
+    display: inline-flex;
+  }
+  .pick {
+    display: none;
+  }
 }
 .icon {
   grid-area: act;
@@ -863,82 +955,53 @@ select.ask {
   fill: currentColor;
   stroke: none;
 }
-/* Narrow: the game and the verified mark go under the title. */
+/* A phone: one link a row, "繁中 7.3・12 次" under the title and › at the end. Managing swaps › for delete. */
 @container (max-width: 560px) {
   .row,
   .picking .row {
     grid-template-columns: 44px minmax(0, 1fr) var(--hit);
-    grid-template-areas:
-      "date main act"
-      "date game act"
-      "date verify act";
-    row-gap: 4px;
+    grid-template-areas: "date main act";
+    column-gap: 14px;
+    min-height: 72px;
+    padding: 14px 16px;
   }
-  .picking .row {
-    grid-template-columns: 24px 44px minmax(0, 1fr) var(--hit);
-    grid-template-areas:
-      "check date main act"
-      "check date game act"
-      "check date verify act";
+  .date b {
+    font-size: 21px;
   }
-  .verify {
-    justify-self: start;
+  .open {
+    font-size: 15px;
   }
-  .verify:empty {
+  .chips,
+  .game,
+  .row > .verify {
     display: none;
   }
-}
-.note {
-  margin: 0;
-}
-.block {
-  display: grid;
-  gap: 16px;
-}
-.text {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.7;
-}
-.methods {
-  display: grid;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-}
-.method + .method {
-  border-top: 1px solid var(--hair);
-}
-.method summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--hit);
-  padding: 0 16px;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-.method summary::-webkit-details-marker {
-  display: none;
-}
-.method summary::before {
-  content: "›";
-  color: var(--muted);
-  font-size: 18px;
-  @media (prefers-reduced-motion: no-preference) {
-    transition: rotate var(--motion-quick) var(--ease-out);
+  .sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
   }
-}
-.method[open] summary::before {
-  rotate: 90deg;
-}
-.method p {
-  margin: 0;
-  padding: 0 16px 16px 34px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.7;
+  .sub :deep(.tag) {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .go {
+    grid-area: act;
+    display: block;
+    justify-self: center;
+    color: var(--muted);
+    font-size: 22px;
+  }
+  .rows:not(.editing) .icon.delete,
+  .rows:not(.editing) .icon.dismiss {
+    display: none;
+  }
+  .editing .go {
+    display: none;
+  }
 }
 .toast {
   position: fixed;

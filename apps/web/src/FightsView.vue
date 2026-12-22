@@ -36,16 +36,16 @@ const fightName = (f: Fight) =>
     .join(t("nameColon"));
 const meta = (f: Fight) => {
   const clears = f.pulls.filter((p) => p.window.outcome === "clear").length;
-  return list(
-    [
-      startDay(f.pulls[0]?.window.startMs ?? 0),
-      t("home.pulls", { n: f.pulls.length }, f.pulls.length),
-      clears ? t("home.clears", { n: clears }) : "",
-      f.bestWipe === undefined
-        ? ""
-        : t("home.best", { hp: remaining(f.bestWipe) }),
-    ].filter(Boolean),
-  );
+  return [
+    startDay(f.pulls[0]?.window.startMs ?? 0),
+    t("home.pulls", { n: f.pulls.length }, f.pulls.length),
+    clears ? t("home.clears", { n: clears }) : "",
+    f.bestWipe === undefined
+      ? ""
+      : t("fights.best", { hp: remaining(f.bestWipe) }),
+  ]
+    .filter(Boolean)
+    .join(t("dotSep"));
 };
 // The attempt to open first, named by why: the first clear, else the closest wipe, else the latest attempt.
 const lead = (f: Fight) => {
@@ -85,7 +85,7 @@ const where = (f: Fight) => {
   }[] = [...counts.entries()].map(([i, n = 0]) => ({
     text: t("session.phase", { n: i + 1 }),
     value: n,
-    tone: i === 0 ? "muted" : "hold",
+    tone: i % 2 ? "muted" : "hold",
   }));
   const clears = f.pulls.filter((p) => p.window.outcome === "clear").length;
   if (clears)
@@ -187,7 +187,7 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
-  padding: clamp(16px, 3vw, 24px);
+  padding: 24px;
   background: var(--panel);
   border: var(--bw) solid var(--line);
   border-radius: 14px;
@@ -239,13 +239,13 @@ h2::before {
   gap: 20px 32px;
 }
 .attempts {
-  flex: 999 1 420px;
+  flex: 999 1 520px;
   min-width: 0;
 }
 .where {
   display: grid;
-  flex: 1 1 240px;
-  gap: 8px;
+  flex: 1 1 260px;
+  gap: 10px;
 }
 .where p {
   margin: 0;
@@ -257,6 +257,9 @@ h2::before {
 .where :deep(.stack) {
   height: 14px;
   border-radius: 7px;
+}
+.where :deep(.part + .part) {
+  border-inline-start-width: 2px;
 }
 .legend {
   display: flex;

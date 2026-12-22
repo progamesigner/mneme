@@ -145,7 +145,7 @@ const PLURAL = new Set(
   timeline.weaveTitle burst.skipped finding.raidwide
   finding.burst session.idle rotation.blm.summary rotation.triplecast.summary rotation.dance.moves
   share.days myShares.confirmAll myShares.failedAll myShares.daysLeft home.showPicked home.pulls
-  fights.logs settings.reports settings.tokens settings.confirm check.todoCount check.metCount check.passed
+  fights.logs fights.logCount settings.reports settings.tokens settings.confirm check.todoCount check.metCount check.passed
   check.observed check.burstWhat check.comboWhat check.cooldownWhat timeline.bareValue timeline.moreRows`.split(
     /\s+/,
   ),

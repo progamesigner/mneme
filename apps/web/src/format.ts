@@ -59,26 +59,53 @@ export function useFormat() {
   }));
   const number = (n: number) => formats.value.number.format(n);
   const clock = (ms: number) => formats.value.clock.format(ms);
-  const day = (ms: number) => formats.value.day.format(ms);
-  const when = (ms: number) => formats.value.when.format(ms);
+  // Chinese dates put a space between digits and characters: 12 月 20 日.
+  const spaced = (text: string) =>
+    locale.value.startsWith("zh")
+      ? text
+          .replace(/(\d)(\p{Script=Han})/gu, "$1 $2")
+          .replace(/(\p{Script=Han})(\d)/gu, "$1 $2")
+      : text;
+  const day = (ms: number) => spaced(formats.value.day.format(ms));
+  const when = (ms: number) => spaced(formats.value.when.format(ms));
   // A day as its month (with its unit, as 12月) and its day of the month, for a date stacked in two lines.
   const monthDay = (ms: number) => {
     const parts = formats.value.monthDay.formatToParts(ms);
     const at = parts.findIndex((p) => p.type === "day");
     return {
-      month: parts
-        .slice(0, at)
-        .map((p) => p.value)
-        .join("")
-        .trim(),
+      month: spaced(
+        parts
+          .slice(0, at)
+          .map((p) => p.value)
+          .join("")
+          .trim(),
+      ),
       day: parts[at]?.value ?? "",
     };
   };
   // A calendar date with its year, in this device's time zone: when a share was made or expires.
-  const date = (ms: number) => formats.value.date.format(ms);
+  const date = (ms: number) => spaced(formats.value.date.format(ms));
   // A pull's start: its day, its clock time, or both; only the date when the time of day is not known.
-  const dateOnly = (ms: number) => formats.value.utcDay.format(ms);
+  const dateOnly = (ms: number) => spaced(formats.value.utcDay.format(ms));
   const startDay = (ms: number) => (timeOfDay() ? day(ms) : dateOnly(ms));
+  // The days from one start to another; within one month the month is written once (12 月 18–20 日).
+  const startDays = (from: number, to: number) => {
+    const a = startDay(from);
+    const b = startDay(to);
+    if (a === b) return a;
+    const shape = timeOfDay() ? formats.value.day : formats.value.utcDay;
+    const pa = shape.formatToParts(from);
+    const pb = shape.formatToParts(to);
+    const month = (ps: Intl.DateTimeFormatPart[]) =>
+      ps.find((p) => p.type === "month")?.value;
+    const at = pa.findIndex((p) => p.type === "day");
+    if (month(pa) !== month(pb) || at < 0)
+      return t("session.range", { from: a, to: b });
+    const dayB = pb.find((p) => p.type === "day")?.value ?? "";
+    return spaced(
+      pa.map((p, i) => (i === at ? `${p.value}–${dayB}` : p.value)).join(""),
+    );
+  };
   const startClock = (ms: number) => (timeOfDay() ? clock(ms) : dateOnly(ms));
   const startWhen = (ms: number) => (timeOfDay() ? when(ms) : dateOnly(ms));
   // Large totals (damage taken, healing) in three significant digits: 2.41M.
@@ -128,6 +155,7 @@ export function useFormat() {
     monthDay,
     date,
     startDay,
+    startDays,
     startClock,
     startWhen,
     compact,
