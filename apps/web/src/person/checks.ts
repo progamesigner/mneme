@@ -4,7 +4,12 @@ import { goalState } from "../jobs/view";
 import type { PersonalAnalysis } from "../personal";
 import { burstAligned } from "../team";
 
-export type Occurrence = Readonly<{ fromMs: number; toMs: number }>;
+// The stretch a time button selects; atMs is the moment it names when that is a point, not the stretch.
+export type Occurrence = Readonly<{
+  fromMs: number;
+  toMs: number;
+  atMs?: number;
+}>;
 
 // One card of the job checks: one kind of problem, with every time it happened.
 export type JobCheck = Readonly<{
@@ -141,6 +146,7 @@ export function jobChecks(a: PersonalAnalysis): {
       occurrences: a.combos.map((c) => ({
         fromMs: Math.max(0, c.at - COMBO_BEFORE_MS),
         toMs: c.at + COMBO_AFTER_MS,
+        atMs: c.at,
       })),
     });
   const held = a.advice.find((x) => x.kind === "cooldown");

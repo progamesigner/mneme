@@ -32,7 +32,7 @@ const rank = computed(() => {
   if (known.length < 2 || mine === undefined) return undefined;
   if (known.every((v) => v === mine)) {
     const same = t("ui.rankSame");
-    return { long: same, short: same };
+    return { long: same, short: t("ui.rankSameShort") };
   }
   const better = (v: number) => (props.better === "high" ? v > mine : v < mine);
   const worse = (v: number) => v !== mine && !better(v);

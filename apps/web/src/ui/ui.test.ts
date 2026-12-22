@@ -292,7 +292,7 @@ test("a summary card ranks from the nearer end, says ties, and says when every p
   ]);
   expect(await rank([0, 0, 0], 1, "low")).toEqual([
     "Same in every pull",
-    "Same in every pull",
+    "All equal",
   ]);
   expect((await rank([10], 0, "high"))[0]).toBeUndefined();
   expect((await rank([10, undefined], 1, "high"))[0]).toBeUndefined();

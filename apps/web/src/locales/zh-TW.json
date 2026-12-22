@@ -1707,7 +1707,8 @@
     "rankTiedBestHigh": "並列最高",
     "rankTiedBestLow": "並列最低",
     "rankTiedBestFew": "並列最少",
-    "rankTiedBestMany": "並列最多"
+    "rankTiedBestMany": "並列最多",
+    "rankSameShort": "都一樣"
   },
   "fights": {
     "firstClear": "看第一次通關（第 {n} 次）",
@@ -1759,6 +1760,7 @@
     "onTime": "準時",
     "used": "使用",
     "usedLate": "晚開或沒開",
-    "moreTimes": "還有 {n} 次"
+    "moreTimes": "還有 {n} 次",
+    "allUsed": "其他都打滿"
   }
 }

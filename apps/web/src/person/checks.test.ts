@@ -128,8 +128,8 @@ test("combo mistakes make one card with a time for each", () => {
     [
       "combo",
       [
-        { fromMs: 0, toMs: 6500 },
-        { fromMs: 20000, toMs: 32500 },
+        { fromMs: 0, toMs: 6500, atMs: 4000 },
+        { fromMs: 20000, toMs: 32500, atMs: 30000 },
       ],
     ],
   ]);

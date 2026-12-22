@@ -1707,7 +1707,8 @@
     "rankTiedBestHigh": "Tied highest",
     "rankTiedBestLow": "Tied lowest",
     "rankTiedBestFew": "Tied fewest",
-    "rankTiedBestMany": "Tied most"
+    "rankTiedBestMany": "Tied most",
+    "rankSameShort": "All equal"
   },
   "fights": {
     "firstClear": "See the first clear (pull {n})",
@@ -1759,6 +1760,7 @@
     "onTime": "On time",
     "used": "Used",
     "usedLate": "Late or not used",
-    "moreTimes": "{n} more"
+    "moreTimes": "{n} more",
+    "allUsed": "Everything else landed"
   }
 }

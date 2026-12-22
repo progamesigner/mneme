@@ -488,7 +488,9 @@ const plotTitle = computed(() =>
 .cell {
   position: relative;
   height: 14px;
-  overflow-x: clip;
+  /* Both axes, as the margin needs: a mark at either end keeps its whole shape. */
+  overflow: clip;
+  overflow-clip-margin: 8px;
   cursor: crosshair;
 }
 .cell b,

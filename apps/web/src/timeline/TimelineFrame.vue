@@ -369,9 +369,11 @@ watch(
           >
         </div>
         <!-- One layer over every lane's time column: range, cursor line and the hover card. -->
+        <div v-if="slots.bands" class="bands" aria-hidden="true">
+          <slot name="bands" />
+        </div>
         <div ref="area" class="over" aria-hidden="true">
           <div class="clip">
-            <slot name="bands" />
             <div
               v-if="range"
               :key="isFocused ? flash : 'range'"
@@ -549,6 +551,14 @@ h2:focus {
 .over {
   position: absolute;
   inset: 0 0 0 var(--label);
+  pointer-events: none;
+}
+/* Marks across every lane, label rows included, so a stretch reads as one band at any width. */
+.bands {
+  position: absolute;
+  inset: 0 0 20px var(--label);
+  z-index: 2;
+  overflow: clip;
   pointer-events: none;
 }
 /* In a zoomed view the range and the bands can reach past the axis; they stop at its ends. */

@@ -536,6 +536,8 @@ small.raid {
   /* The details sit under the bar, each prefixed with its column's name. */
   td.num:not(.value) {
     grid-column: 1 / 3;
+    /* Clear of the bar above: the GCD ring is taller than the line of text. */
+    margin-block-start: 6px;
     padding-inline-start: 54px;
     color: var(--muted);
     font-size: 12px;

@@ -31,6 +31,12 @@ const limitTone = (c: Count, counted: boolean) =>
   !counted ? "muted" : c.actual > c.expected ? "hold" : "good";
 const hasWrong = (r: RuleResult) =>
   r.windows.some((w) => w.wrong !== undefined);
+// A window where every expected action landed: on a phone its groups fold into one line.
+const missedAny = (r: RuleResult, w: RuleResult["windows"][number]) =>
+  w.state === "counted" &&
+  w.groups.some((g, i) =>
+    r.rule.expect?.[i]?.limit ? g.actual > g.expected : g.actual < g.expected,
+  );
 const titleOf = (r: RuleResult) =>
   r.rule.actionId === 0
     ? t(`rotation.rule.${r.rule.key}`)
@@ -106,7 +112,7 @@ const titleOf = (r: RuleResult) =>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="w in r.windows" :key="w.fromMs">
+              <tr v-for="w in r.windows" :key="w.fromMs" class="row">
                 <th scope="row">
                   <button
                     type="button"
@@ -123,7 +129,7 @@ const titleOf = (r: RuleResult) =>
                 <td
                   :data-label="'GCD'"
                   v-if="w.gcds"
-                  class="num"
+                  class="num gcd"
                   :class="tone(w.gcds, w.state === 'counted')"
                 >
                   {{ w.gcds.actual }} / {{ w.gcds.expected }}
@@ -153,6 +159,9 @@ const titleOf = (r: RuleResult) =>
                 >
                   {{ g.actual }} / {{ g.expected }}
                 </td>
+                <td v-if="!missedAny(r, w)" class="allgood">
+                  {{ t("check.allUsed") }}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -163,6 +172,34 @@ const titleOf = (r: RuleResult) =>
 </template>
 
 <style scoped>
+.allgood {
+  display: none;
+}
+/* On a phone a window is a small card: its time, GCDs, then only the groups that fell short, a few per line. */
+@container data-table (width < 440px) {
+  .windows .data tbody tr.row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: 4px 8px;
+    padding-block-end: 8px;
+  }
+  .windows .data tbody tr.row > * {
+    border: 0;
+    padding: 2px 10px;
+  }
+  .windows .data tbody tr.row > th {
+    grid-column: 1 / -1;
+    padding-block: 6px;
+  }
+  .windows .data tbody tr.row > td.good:not(.gcd) {
+    display: none;
+  }
+  .windows .data tbody tr.row > td.allgood {
+    display: block;
+    grid-column: span 2;
+    color: var(--good);
+  }
+}
 .rule {
   display: grid;
   gap: 8px;

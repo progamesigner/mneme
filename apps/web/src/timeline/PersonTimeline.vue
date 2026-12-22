@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { Translation, useI18n } from "vue-i18n";
 import { mergeSpans } from "../cooldowns";
 import { useFormat } from "../format";
 import { actionIcon } from "../icons";
@@ -78,6 +78,8 @@ type Row = Readonly<{
   value?: string | undefined;
   tone?: "hold" | "bad" | undefined;
   estimate?: boolean;
+  // A message key the value goes into as {n}, so only the number carries the estimate mark.
+  phrase?: string;
   notLogged?: string | undefined;
   title?: string | undefined;
   ticks?: readonly number[];
@@ -421,9 +423,11 @@ const gauges = computed<Group>(() => {
         return {
           key: `gauge-${track.key}`,
           name: t(`gauge.${track.key}`),
-          value: t("timeline.gaugeValue", { n: amount(track.wasted) }),
+          value: amount(track.wasted),
+          phrase: "timeline.gaugeValue",
           tone: track.wasted > 0 ? ("hold" as const) : undefined,
-          estimate: true,
+          // Nothing wasted needs no second look, so it is not set off as an estimate.
+          estimate: track.wasted > 0,
           gauge: track.timer
             ? undefined
             : {
@@ -544,7 +548,15 @@ const bands = computed(() =>
               <span class="name">{{ r.name }}</span>
               <NotLogged v-if="r.notLogged" :reason="r.notLogged" />
               <span v-else-if="r.value" class="value" :class="r.tone">
-                <EstimateMark v-if="r.estimate">{{ r.value }}</EstimateMark>
+                <Translation v-if="r.phrase" :keypath="r.phrase">
+                  <template #n>
+                    <EstimateMark v-if="r.estimate">{{ r.value }}</EstimateMark>
+                    <template v-else>{{ r.value }}</template>
+                  </template>
+                </Translation>
+                <EstimateMark v-else-if="r.estimate">{{
+                  r.value
+                }}</EstimateMark>
                 <template v-else>{{ r.value }}</template>
               </span>
             </span>
@@ -681,7 +693,9 @@ const bands = computed(() =>
 .lane {
   position: relative;
   height: 14px;
-  overflow-x: clip;
+  /* Both axes, as the margin needs: a mark at either end keeps its whole shape. */
+  overflow: clip;
+  overflow-clip-margin: 8px;
   border-bottom: 1px solid var(--hair);
   cursor: crosshair;
 }

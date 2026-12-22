@@ -1707,7 +1707,8 @@
     "rankTiedBestHigh": "最高（同率）",
     "rankTiedBestLow": "最低（同率）",
     "rankTiedBestFew": "最少（同率）",
-    "rankTiedBestMany": "最多（同率）"
+    "rankTiedBestMany": "最多（同率）",
+    "rankSameShort": "全部同じ"
   },
   "fights": {
     "firstClear": "初クリアを見る（{n} 回目）",
@@ -1759,6 +1760,7 @@
     "onTime": "時間どおり",
     "used": "使用",
     "usedLate": "遅れた・未使用",
-    "moreTimes": "ほか {n} 回"
+    "moreTimes": "ほか {n} 回",
+    "allUsed": "ほかはすべて入った"
   }
 }

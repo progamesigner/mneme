@@ -18,7 +18,11 @@ withDefaults(
     estimated?: boolean;
     unverified?: boolean;
     missing?: boolean;
-    occurrences: readonly Readonly<{ fromMs: number; toMs: number }>[];
+    occurrences: readonly Readonly<{
+      fromMs: number;
+      toMs: number;
+      atMs?: number;
+    }>[];
     // The occurrence selected on the timeline now, if one of this card's.
     pressed?: number | undefined;
   }>(),
@@ -56,8 +60,8 @@ const all = ref(false);
       <TimeButton
         v-for="(o, i) in all ? occurrences : occurrences.slice(0, SHOWN)"
         :key="i"
-        :from-ms="o.fromMs"
-        :to-ms="o.toMs"
+        :from-ms="o.atMs ?? o.fromMs"
+        :to-ms="o.atMs === undefined ? o.toMs : undefined"
         :pressed="pressed === i"
         @pick="emit('pick', i)"
       />

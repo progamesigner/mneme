@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import BurstTab from "./person/BurstTab.vue";
@@ -8,7 +8,6 @@ import RotationTab from "./person/RotationTab.vue";
 import SourcesTab from "./person/SourcesTab.vue";
 import type { PersonalAnalysis } from "./personal";
 import { usePull, usePullText } from "./pull/context";
-import { roleOf } from "./roles";
 import {
   burstAligned,
   GCD_UPTIME_WARN,
@@ -59,6 +58,16 @@ const members = computed(() => {
 const here = computed(() =>
   members.value.findIndex((r) => r.player === row.value.player),
 );
+// The member shown is scrolled into the list's view; only the list scrolls, not the page.
+const list = useTemplateRef<HTMLUListElement>("list");
+const reveal = () => {
+  const ul = list.value;
+  const li = ul?.children[here.value];
+  if (!ul || !(li instanceof HTMLElement)) return;
+  ul.scrollLeft = li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2;
+};
+onMounted(reveal);
+watch(here, reveal, { flush: "post" });
 const step = (by: number) => {
   const next = members.value[here.value + by];
   if (next) openPerson(next.player);
@@ -113,6 +122,7 @@ const tabs = computed(() => [
       @next="step(1)"
     >
       <ul
+        ref="list"
         class="members"
         :aria-label="
           orderBy
@@ -127,9 +137,7 @@ const tabs = computed(() => [
             :aria-current="m.player === row.player ? 'page' : undefined"
             @click="openPerson(m.player)"
           >
-            <span class="job" :class="roleOf(m.abbreviation)">{{
-              m.abbreviation
-            }}</span>
+            <JobIcon :abbreviation="m.abbreviation" :size="20" />
             {{ label(m.player) }}
           </button>
         </li>
@@ -322,6 +330,7 @@ const tabs = computed(() => [
   border-bottom: var(--bw) solid var(--line);
 }
 .members {
+  position: relative;
   display: flex;
   gap: 6px;
   margin: 0;
@@ -335,31 +344,13 @@ const tabs = computed(() => [
   align-items: center;
   gap: 6px;
   min-height: var(--hit);
-  padding: 0 12px 0 8px;
+  padding: 0 12px 0 6px;
   border: var(--bw) solid var(--line);
   border-radius: 999px;
   background: var(--panel);
   color: var(--text);
   font-size: 14px;
   white-space: nowrap;
-}
-/* The job's abbreviation on its role's color, as the canvas lists the party. */
-.job {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--role) 16%, var(--panel));
-  color: var(--role);
-  font-size: 11px;
-  font-weight: 700;
-}
-.tank {
-  --role: var(--tank);
-}
-.healer {
-  --role: var(--healer);
-}
-.dps {
-  --role: var(--dps);
 }
 .member[aria-current] {
   border-color: var(--text);
@@ -400,6 +391,25 @@ h1:focus {
   border: var(--bw) solid var(--line);
   border-radius: var(--r);
   background: var(--panel);
+}
+/* A phone: the two ringed numbers share the first line, the other three the second. */
+@media (width < 640px) {
+  .stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .stats > * {
+    grid-column: span 2;
+    padding: 8px 10px;
+  }
+  .stats > :has(.ring) {
+    grid-column: span 3;
+  }
+  .stats :deep(.ring),
+  .stats :deep(.ring progress) {
+    width: 34px;
+    height: 34px;
+  }
 }
 .split {
   display: grid;
