@@ -139,7 +139,7 @@ test("a member hit without logged HP has no HP left, rather than a guess", () =>
     ],
   };
   const [hit] = raidwidesOf(window, 0, members);
-  expect(hit?.targets.map((t) => t.left)).toEqual([
+  expect(hit?.targets?.map((t) => t.left)).toEqual([
     0.49995,
     undefined,
     undefined,
@@ -155,19 +155,20 @@ test("a report's raidwides list each member hit by their member number", () => {
     const players = new Set(w.rows.map((r) => r.player));
     for (const r of w.raidwides) {
       seen++;
+      const targets = r.targets ?? [];
       expect(r.targets).toHaveLength(r.hit);
-      expect(r.targets.every((t) => players.has(t.player))).toBe(true);
-      const numbers = r.targets.map((t) => t.player);
+      expect(targets.every((t) => players.has(t.player))).toBe(true);
+      const numbers = targets.map((t) => t.player);
       expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
-      expect(r.targets.reduce((sum, t) => sum + t.damage, 0)).toBe(r.damage);
-      const left = r.targets.flatMap((t) =>
+      expect(targets.reduce((sum, t) => sum + t.damage, 0)).toBe(r.damage);
+      const left = targets.flatMap((t) =>
         t.left === undefined ? [] : [t.left],
       );
       expect(r.lowest).toBe(left.length ? Math.min(...left) : undefined);
       for (const c of r.coverage)
         if (c.kind !== "d")
           expect(
-            r.targets.filter((t) => t.mitigation.includes(c.id)),
+            targets.filter((t) => t.mitigation.includes(c.id)),
           ).toHaveLength(c.count);
     }
   }

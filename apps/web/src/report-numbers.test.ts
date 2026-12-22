@@ -2,10 +2,12 @@ import { expect, test } from "vitest";
 import { type BatchFile, readBatch, type WorkerMessage } from "./read-batch";
 import {
   type ActorReport,
+  buildActorReport,
   type DeathSource,
   numberReport,
   type Report,
 } from "./report";
+import { syntheticLog } from "./synthetic-log";
 
 // Seeded random logs whose players overlap between files: rows, heals on players with and without a row, deaths
 // by enemies, nobody and other players, the hits and heals before a death, Raises and names of idle players.
@@ -237,3 +239,17 @@ test("numbering misses no player field and never merges or splits players", () =
 
 const byNumberOf = (players: Map<number, number>, n: number) =>
   [...players].find(([, m]) => m === n)?.[0] ?? -1;
+
+test("a report saved before raidwides kept their targets opens with the targets still missing", () => {
+  const actors = buildActorReport([new TextEncoder().encode(syntheticLog())]);
+  const old = JSON.parse(JSON.stringify(actors), (key, value) =>
+    key === "targets" && Array.isArray(value) && value[0]?.mitigation
+      ? undefined
+      : value,
+  ) as ActorReport;
+  const raidwides = old.windows.flatMap((w) => w.raidwides);
+  expect(raidwides.length).toBeGreaterThan(0);
+  const report = numberReport(old, new Map());
+  for (const r of report.windows.flatMap((w) => w.raidwides))
+    expect("targets" in r).toBe(false);
+});

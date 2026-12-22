@@ -36,8 +36,8 @@ export type RaidwideReport = Readonly<{
   coverage: readonly RaidwideCoverage[];
   // No mitigation or barrier covered at least half the members hit.
   unmitigated: boolean;
-  // Each member hit, by player.
-  targets: readonly RaidwideTarget[];
+  // Each member hit, by player; missing in reports saved or shared by analysis version 2 and older.
+  targets?: readonly RaidwideTarget[];
 }>;
 
 // Raidwide hits of a window: enemy actions that hit at least RAIDWIDE_SHARE of members (player ids), counting members only.
