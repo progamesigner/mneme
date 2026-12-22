@@ -128,7 +128,10 @@ test("plural forms follow the count", async () => {
     "2 gaps with a death in between are not counted.",
   );
   // Leading spaces outside plural messages are kept: they join English phrases.
-  expect([t("pet"), t("timeline.secondUnit")]).toEqual([" (pet)", " s"]);
+  expect([t("pet"), t("timeline.weaveLong")]).toEqual([
+    " (pet)",
+    " (possibly a mechanic)",
+  ]);
   expect(t("files.duplicates", { n: 2 }, { plural: 2, locale: "zh-TW" })).toBe(
     "略過 2 個已經加入的檔案（名稱、大小與修改時間都相同）。",
   );

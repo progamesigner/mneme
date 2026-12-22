@@ -231,12 +231,14 @@ const level = computed(() => props.analysis.row.level ?? 100);
 <style scoped>
 .checks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .count {
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .count b {
   color: var(--hold);

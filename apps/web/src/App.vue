@@ -29,7 +29,7 @@ import { keepAnchorOnResize } from "./keep-anchor";
 import MyShares from "./MyShares.vue";
 import { fightMemberNumbers } from "./members";
 import { openShares, useMyShares } from "./my-shares";
-import { createNav, type Place, samePlace } from "./nav";
+import { createNav, type Place, restoredFocus, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import {
@@ -957,10 +957,9 @@ const onPop = async (event: PopStateEvent) => {
   if (!samePlace(place.value, p)) nav.sync();
   await nextTick();
   scrollTo({ top: entry.scroll });
-  const target =
-    (entry.focus && document.getElementById(entry.focus)) ||
-    document.querySelector<HTMLElement>("main");
-  target?.focus({ preventScroll: true });
+  restoredFocus(entry.focus, document.activeElement, document)?.focus({
+    preventScroll: true,
+  });
 };
 let releaseAnchor = () => {};
 if (viewing) void openLink();

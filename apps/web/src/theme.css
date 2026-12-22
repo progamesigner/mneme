@@ -47,7 +47,7 @@
   --self: light-dark(#1d6fd6, #6fb7ff);
   --gauge: light-dark(#2a63b8, #9fd1ff);
   --alert: light-dark(#d0312d, #ff6b6b);
-  --hold: light-dark(#a86200, #f0b35a);
+  --hold: light-dark(#9a5a00, #f0b35a);
   --weave: light-dark(#8a6d00, #ffd84d);
   --font: system-ui, sans-serif;
   /* Headings and the logo; the palettes below swap them. */

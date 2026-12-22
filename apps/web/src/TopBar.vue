@@ -163,6 +163,12 @@ const home = (event: MouseEvent) => {
   gap: 8px;
   margin-inline-start: auto;
 }
+/* A share's copy and send buttons need the room on the narrowest phones; the brand keeps its mark. */
+@media (width < 360px) {
+  .narrow:has(.end .actions) .home :deep(.words) {
+    display: none;
+  }
+}
 .gear {
   display: inline-grid;
   place-items: center;

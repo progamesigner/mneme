@@ -177,12 +177,15 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
 </template>
 
 <style scoped>
+/* minmax(0, 1fr): a long attempt strip scrolls inside its card instead of widening the page. */
 .fights {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 .fight {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding: clamp(16px, 3vw, 24px);
   background: var(--panel);

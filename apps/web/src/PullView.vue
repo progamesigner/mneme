@@ -538,15 +538,6 @@ h1 {
     gap: 8px;
   }
 }
-.panels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  align-items: stretch;
-  gap: 16px;
-}
-.wide {
-  grid-column: 1 / -1;
-}
 .buff-switches {
   display: flex;
   flex-wrap: wrap;

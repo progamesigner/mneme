@@ -68,10 +68,14 @@ const move = async (event: KeyboardEvent) => {
   padding: 8px 12px 0;
   border-bottom: 1px solid var(--line);
 }
+/* Labels never break mid-word; on a narrow phone the tabs scroll sideways instead. */
 .tabs {
   display: flex;
   gap: 4px;
   align-self: flex-end;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 [role="tab"] {
   display: inline-flex;
@@ -80,8 +84,15 @@ const move = async (event: KeyboardEvent) => {
   min-height: var(--hit);
   padding: 0 14px;
   border-bottom: 3px solid transparent;
+  flex: none;
   color: var(--muted);
   font-size: var(--fs-tab);
+  white-space: nowrap;
+}
+@media (width < 400px) {
+  [role="tab"] {
+    padding: 0 8px;
+  }
 }
 [role="tab"]:hover {
   color: var(--text);

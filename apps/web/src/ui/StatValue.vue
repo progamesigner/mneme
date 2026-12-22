@@ -85,7 +85,6 @@ defineSlots<{
   gap: 2px;
   color: var(--muted);
   font-size: var(--fs-label);
-  white-space: nowrap;
 }
 .value {
   margin: 0;

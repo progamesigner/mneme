@@ -138,3 +138,17 @@ export function createNav(
     },
   };
 }
+
+// Where focus goes after popstate: the element the entry kept, else main, unless focus is already on the page
+// (closing a sheet goes back in history, and the dialog has put focus back on the button that opened it).
+export function restoredFocus(
+  kept: string | undefined,
+  active: Element | null,
+  doc: Pick<Document, "getElementById" | "querySelector" | "body">,
+): HTMLElement | undefined {
+  const target = kept === undefined ? null : doc.getElementById(kept);
+  if (target) return target;
+  if (kept === undefined && active?.isConnected && active !== doc.body)
+    return undefined;
+  return doc.querySelector<HTMLElement>("main") ?? undefined;
+}

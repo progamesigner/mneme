@@ -5,6 +5,7 @@ import {
   type HistoryLike,
   type Place,
   readEntry,
+  restoredFocus,
   step,
 } from "./nav";
 
@@ -207,5 +208,30 @@ describe("createNav", () => {
     nav.sync();
     expect(readEntry(h.state)?.place).toEqual({ view: "home" });
     expect(h.length).toBe(2);
+  });
+});
+
+describe("restoredFocus", () => {
+  const el = (id: string, connected = true) =>
+    ({ id, isConnected: connected }) as unknown as HTMLElement;
+  const main = el("main");
+  const body = el("body");
+  const doc = (els: HTMLElement[]) => ({
+    getElementById: (id: string) => els.find((e) => e.id === id) ?? null,
+    querySelector: () => main,
+    body,
+  });
+  it("focuses the element the entry kept", () => {
+    const kept = el("timeline");
+    expect(restoredFocus("timeline", el("x"), doc([kept]))).toBe(kept);
+  });
+  it("leaves focus where a closed sheet put it back when the entry kept none", () => {
+    const opener = el("");
+    expect(restoredFocus(undefined, opener, doc([]))).toBeUndefined();
+  });
+  it("falls back to main when focus was lost", () => {
+    expect(restoredFocus(undefined, body, doc([]))).toBe(main);
+    expect(restoredFocus(undefined, el("", false), doc([]))).toBe(main);
+    expect(restoredFocus(undefined, null, doc([]))).toBe(main);
   });
 });

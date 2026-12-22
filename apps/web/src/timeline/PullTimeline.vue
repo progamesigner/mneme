@@ -587,6 +587,13 @@ const plotTitle = computed(() =>
   border-radius: 50%;
   background: var(--bad);
 }
+/* A larger touch area than the dot; the lane clips 8px past its edge, so it stops at 30px. */
+.death::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
 .death:hover,
 .death:focus-visible {
   outline: 2px solid var(--text);
