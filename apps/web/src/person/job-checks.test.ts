@@ -54,7 +54,9 @@ async function fold(locale: keyof typeof messages) {
   app.use(createI18n({ legacy: false, locale, messages, missingWarn: false }));
   const html = await renderToString(app);
   const button =
-    /<button[^>]*class="fold"[^>]*>([\s\S]*?)<\/button>/.exec(html)?.[1] ?? "";
+    /<button[^>]*class="fold-row[^"]*"[^>]*>([\s\S]*?)<\/button>/.exec(
+      html,
+    )?.[1] ?? "";
   return button
     .replace(/<[^>]*>/g, "")
     .replace(/\s+/g, " ")

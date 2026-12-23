@@ -6,6 +6,7 @@ import {
   ref,
   shallowRef,
   toRaw,
+  useId,
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
@@ -51,7 +52,10 @@ const slots = defineSlots<{
   bands?: () => unknown;
   // A line under the card, clear of the lanes and the axis.
   below?: () => unknown;
+  // The card's last row, under the axis: it opens more lanes (lanes is their element's id).
+  fold?: (p: { lanes: string }) => unknown;
 }>();
+const lanesId = useId();
 const { t } = useI18n();
 
 const scale = computed(() => scaleOf(props.spanMs, props.view));
@@ -339,93 +343,97 @@ watch(
     </header>
     <slot name="above" />
     <div class="frame">
-      <!-- The lanes act as one slider over time: arrow keys move the shared cursor. -->
-      <div
-        ref="lanes"
-        class="lanes"
-        tabindex="0"
-        role="slider"
-        :aria-label="t('timeline.cursorLabel')"
-        aria-valuemin="0"
-        :aria-valuemax="Math.round(spanMs / 1000)"
-        :aria-valuenow="cursor === undefined ? 0 : Math.round(cursor / 1000)"
-        :aria-valuetext="valueText"
-        @pointerdown="down"
-        @pointermove="move"
-        @pointerup="up"
-        @pointercancel="up"
-        @pointerleave="leave"
-        @keydown="key"
-      >
-        <slot />
-        <span class="label"></span>
-        <div class="cell axis" aria-hidden="true">
-          <span
-            v-for="ms in ticks"
-            :key="ms"
-            class="tick"
-            :style="{ left: left(ms) }"
-            >{{
-              clock(ms)
-            }}</span
-          >
-        </div>
-        <!-- One layer over every lane's time column: range, cursor line and the hover card. -->
-        <div v-if="slots.bands" class="bands" aria-hidden="true">
-          <slot name="bands" />
-        </div>
-        <div ref="area" class="over" aria-hidden="true">
-          <div class="clip">
-            <div
-              v-if="range"
-              :key="isFocused ? flash : 'range'"
-              class="selection"
-              :class="{ focused: isFocused }"
-              :style="{
-                left: left(range[0]),
-                width: width(range[0], range[1]),
-              }"
-            ></div>
-            <div
-              v-if="cursor !== undefined"
-              class="cursor"
-              :style="{ left: left(cursor) }"
-            ></div>
-          </div>
-          <template v-if="cursor !== undefined">
-            <div
-              v-if="hovering && slots.hover"
-              class="hover"
-              :class="side"
-              :style="{ left: left(cursor) }"
-            >
-              <slot name="hover" :side="side" />
-            </div>
-          </template>
-        </div>
-      </div>
-      <div v-if="range" class="grips">
-        <span
-          v-for="edge in [0, 1] as const"
-          :key="edge"
-          class="grip"
-          :class="edge ? 'end' : 'start'"
-          role="slider"
+      <div class="plot">
+        <!-- The lanes act as one slider over time: arrow keys move the shared cursor. -->
+        <div
+          :id="lanesId"
+          ref="lanes"
+          class="lanes"
           tabindex="0"
-          :aria-label="t(edge ? 'timeline.rangeEnd' : 'timeline.rangeStart')"
+          role="slider"
+          :aria-label="t('timeline.cursorLabel')"
           aria-valuemin="0"
           :aria-valuemax="Math.round(spanMs / 1000)"
-          :aria-valuenow="Math.round(range[edge] / 1000)"
-          :aria-valuetext="clock(range[edge])"
-          :style="{ left: left(range[edge]) }"
-          @pointerdown="gripDown(edge, $event)"
-          @pointermove="gripMove"
-          @pointerup="gripUp"
-          @pointercancel="gripUp"
-          @keydown="gripKey(edge, $event)"
-          ><span aria-hidden="true"></span></span
+          :aria-valuenow="cursor === undefined ? 0 : Math.round(cursor / 1000)"
+          :aria-valuetext="valueText"
+          @pointerdown="down"
+          @pointermove="move"
+          @pointerup="up"
+          @pointercancel="up"
+          @pointerleave="leave"
+          @keydown="key"
         >
+          <slot />
+          <span class="label"></span>
+          <div class="cell axis" aria-hidden="true">
+            <span
+              v-for="ms in ticks"
+              :key="ms"
+              class="tick"
+              :style="{ left: left(ms) }"
+              >{{
+                clock(ms)
+              }}</span
+            >
+          </div>
+          <!-- One layer over every lane's time column: range, cursor line and the hover card. -->
+          <div v-if="slots.bands" class="bands" aria-hidden="true">
+            <slot name="bands" />
+          </div>
+          <div ref="area" class="over" aria-hidden="true">
+            <div class="clip">
+              <div
+                v-if="range"
+                :key="isFocused ? flash : 'range'"
+                class="selection"
+                :class="{ focused: isFocused }"
+                :style="{
+                  left: left(range[0]),
+                  width: width(range[0], range[1]),
+                }"
+              ></div>
+              <div
+                v-if="cursor !== undefined"
+                class="cursor"
+                :style="{ left: left(cursor) }"
+              ></div>
+            </div>
+            <template v-if="cursor !== undefined">
+              <div
+                v-if="hovering && slots.hover"
+                class="hover"
+                :class="side"
+                :style="{ left: left(cursor) }"
+              >
+                <slot name="hover" :side="side" />
+              </div>
+            </template>
+          </div>
+        </div>
+        <div v-if="range" class="grips">
+          <span
+            v-for="edge in [0, 1] as const"
+            :key="edge"
+            class="grip"
+            :class="edge ? 'end' : 'start'"
+            role="slider"
+            tabindex="0"
+            :aria-label="t(edge ? 'timeline.rangeEnd' : 'timeline.rangeStart')"
+            aria-valuemin="0"
+            :aria-valuemax="Math.round(spanMs / 1000)"
+            :aria-valuenow="Math.round(range[edge] / 1000)"
+            :aria-valuetext="clock(range[edge])"
+            :style="{ left: left(range[edge]) }"
+            @pointerdown="gripDown(edge, $event)"
+            @pointermove="gripMove"
+            @pointerup="gripUp"
+            @pointercancel="gripUp"
+            @keydown="gripKey(edge, $event)"
+            ><span aria-hidden="true"></span></span
+          >
+        </div>
       </div>
+      <slot name="fold" :lanes="lanesId" />
     </div>
     <slot name="below" />
   </section>
@@ -507,11 +515,19 @@ h2:focus {
   --label: 108px;
   /* A column after the lanes for each row's number; a timeline that has one sets it. */
   --value: 0px;
-  position: relative;
-  padding: 16px 20px;
   background: var(--panel);
   border: var(--bw) solid var(--line);
   border-radius: 12px;
+}
+/* The lanes, scale and range grips; a row that opens more of the card sits under it, outside its padding. */
+.plot {
+  position: relative;
+  padding: 16px 20px;
+}
+.frame > :slotted(*) {
+  padding-inline: 20px;
+  border-top: 1px solid var(--hair);
+  border-radius: 0 0 12px 12px;
 }
 /* A phone: one card around the title and the lanes. */
 @media (width < 720px) {
@@ -522,8 +538,13 @@ h2:focus {
     border-radius: 12px;
   }
   .frame {
-    padding: 0;
     border: 0;
+  }
+  .plot {
+    padding: 0;
+  }
+  .frame > :slotted(*) {
+    padding-inline: 12px;
   }
 }
 .lanes {

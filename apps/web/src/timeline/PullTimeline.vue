@@ -50,13 +50,14 @@ type Place = {
   left: (ms: number) => string;
   width: (from: number, to: number) => string;
 };
-defineSlots<{
+const slots = defineSlots<{
   tools?: () => unknown;
   // A member's own lanes under the fight's, and marks across every lane; both placed on this axis.
   lanes?: (p: Place) => unknown;
   bands?: (p: Place) => unknown;
   tip?: () => unknown;
   below?: () => unknown;
+  fold?: (p: { lanes: string }) => unknown;
 }>();
 const { t } = useI18n();
 const { number, list, skillName, npcName, percent, jobName } = useFormat();
@@ -312,6 +313,9 @@ const plotTitle = computed(() =>
     </template>
     <template #tools><slot name="tools" /></template>
     <template #below><slot name="below" /></template>
+    <template v-if="slots.fold" #fold="{ lanes }"
+      ><slot name="fold" :lanes="lanes" /></template
+    >
     <template #bands
       ><slot name="bands" :left="left" :width="width" /></template
     >

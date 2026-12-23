@@ -9,7 +9,6 @@ import {
   type MemberMetric,
   memberScale,
 } from "../team";
-import { clock } from "../timeline";
 import EstimateMark from "../ui/EstimateMark.vue";
 import EventMark from "../ui/EventMark.vue";
 import InfoTip from "../ui/InfoTip.vue";
@@ -89,14 +88,6 @@ const deathsOf = (player: number) =>
   window.value.deaths.filter((d) => d.player === player && !d.afterEnd).length;
 const rowOf = (player: number) =>
   window.value.rows.find((r) => r.player === player);
-// Only DPS can be counted over a part of the pull; the other scales say they cover all of it.
-const rangeNote = computed(() => {
-  const r = props.range;
-  if (!r) return undefined;
-  return props.metric === "dps"
-    ? t("members.onlyRange", { range: `${clock(r[0])}–${clock(r[1])}` })
-    : t("members.wholePull");
-});
 // A range has DPS alone, with no buff split, so its bars have one part and need no legend.
 const legend = computed(() =>
   props.metric === "dps" && props.range
@@ -137,16 +128,6 @@ const rowClick = (player: number, event: MouseEvent) => {
 
 <template>
   <div class="members-region">
-    <div v-if="rangeNote" class="above">
-      <span
-        v-if="rangeNote"
-        class="scope"
-        :class="{ ranged: metric === 'dps' }"
-        >{{
-          rangeNote
-        }}</span
-      >
-    </div>
     <table class="members" :class="metric">
       <thead>
         <tr>
@@ -322,7 +303,18 @@ const rowClick = (player: number, event: MouseEvent) => {
           </td>
           <template v-if="showBuffs && metric === 'dps'">
             <td v-for="(b, i) in sharesOf(s.player)" :key="i" class="num buff">
-              {{ b > 0 ? percent(b) : "—" }}
+              <!-- One neutral color: coverage follows the buff's duration, not how well the player did. -->
+              <span v-if="b > 0" class="gcd">
+                <ProgressRing
+                  :value="b"
+                  :label="buffColumns[i] ?? ''"
+                  :value-text="percent(b)"
+                  size="s"
+                  tone="muted"
+                />
+                {{ percent(b) }}
+              </span>
+              <span v-else class="muted">—</span>
             </td>
             <td class="buff-line">
               <template v-for="(c, i) in coverage(s.player)" :key="i"
@@ -354,24 +346,6 @@ const rowClick = (player: number, event: MouseEvent) => {
   position: relative;
   container: members / inline-size;
   overflow-x: auto;
-}
-.above {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 12px 16px 0;
-}
-.scope {
-  color: var(--muted);
-  font-size: 13px;
-}
-.scope.ranged {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--accent);
-  font-weight: 600;
 }
 .legend {
   display: flex;

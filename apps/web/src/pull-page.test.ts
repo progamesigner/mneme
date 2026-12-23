@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { computed, createSSRApp, defineComponent, h, provide } from "vue";
 import { renderToString } from "vue/server-renderer";
@@ -6,6 +7,7 @@ import { SHOW_NAMES, TIME_OF_DAY } from "./format";
 import en from "./locales/en.json";
 import { PULL } from "./pull/context";
 import MembersTable from "./pull/MembersTable.vue";
+import RangeNote from "./pull/RangeNote.vue";
 import { buildReport, type FileWindow, groupFiles } from "./report";
 import { decodeShare, importShareKey } from "./share";
 import windowBlob from "./share-fixtures/v1-window.blob.txt?raw";
@@ -129,4 +131,81 @@ test("on a phone, party buff coverage is a line under each member's bar, from th
   }
   const { html } = await table(window, "dps");
   expect(html).not.toContain("buff-line");
+});
+
+// Coverage depends on how long a buff lasts, so its ring has one neutral color; no ring where the buff never landed.
+test("each buff coverage cell has a neutral ring beside its number, and a dash with no ring when it never landed", async () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const window = groupFiles([report])[0]?.windows.find(
+    (w) => w.status === "summary",
+  ) as FileWindow;
+  for (const splitIds of [false, true]) {
+    const { html } = await table(window, "dps", { showBuffs: true, splitIds });
+    const cells = [
+      ...html.matchAll(/<td class="num buff"[^>]*>([\s\S]*?)<\/td>/g),
+    ].map(([, body]) => body ?? "");
+    expect(cells.length).toBeGreaterThan(0);
+    let rings = 0;
+    for (const cell of cells) {
+      const text = cell.replace(/<[^>]*>/g, "").trim();
+      if (text === "—") expect(cell).not.toContain("<progress");
+      else {
+        expect(text).toMatch(/^\d+%$/);
+        expect(cell).toMatch(/<progress[^>]*class="muted"/);
+        rings++;
+      }
+    }
+    expect(rings).toBeGreaterThan(0);
+  }
+});
+
+// The range note sits in the tab row, so choosing a range never pushes the table down.
+test("the members' range note is in the tab row, after the tabs and before the tools, not above the table", async () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const window = groupFiles([report])[0]?.windows.find(
+    (w) => w.status === "summary",
+  ) as FileWindow;
+  const Page = defineComponent(() => {
+    provide(PULL, {
+      window: computed(() => window),
+      label: (n: number) => `Player ${n}`,
+      review: () => {},
+      showDeath: () => {},
+      openPerson: () => {},
+    });
+    return () =>
+      h(MembersTable, {
+        metric: "dps",
+        range: [306_000, 465_000],
+        checks: [],
+        showBuffs: false,
+        splitIds: false,
+      });
+  });
+  const app = createSSRApp(Page);
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
+  app.provide(TIME_OF_DAY, () => true);
+  app.provide(SHOW_NAMES, () => true);
+  const html = await renderToString(app);
+  expect(html).not.toContain(en.members.onlyRange.split("{range}")[0]);
+  const note = await renderToString(
+    createSSRApp({
+      render: () => h(RangeNote, { metric: "dps", range: [306_000, 465_000] }),
+    }).use(createI18n({ legacy: false, locale: "en", messages: { en } })),
+  );
+  expect(note).toContain(en.members.onlyRange.replace("{range}", "5:06–7:45"));
+  expect(note).toMatch(/class="tool-lead/);
+  const source = readFileSync(
+    new URL("./PullView.vue", import.meta.url),
+    "utf8",
+  );
+  const strip = source.slice(
+    source.indexOf("<TabStrip"),
+    source.indexOf("</TabStrip>"),
+  );
+  const tools = strip.indexOf("#tools");
+  expect(strip.indexOf("<RangeNote")).toBeGreaterThan(tools);
+  expect(strip.indexOf("<RangeNote")).toBeLessThan(
+    strip.indexOf("<BuffSwitches"),
+  );
 });

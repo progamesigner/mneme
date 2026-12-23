@@ -7,6 +7,7 @@ import { messageParams } from "../jobs/view";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import EstimateMark from "../ui/EstimateMark.vue";
+import FoldRow from "../ui/FoldRow.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import SectionTitle from "../ui/SectionTitle.vue";
 import { type JobCheck, jobChecks, type Occurrence } from "./checks";
@@ -202,12 +203,11 @@ const level = computed(() => props.analysis.row.level ?? 100);
       />
     </div>
     <div v-if="passed.length" class="fold-box">
-      <button
-        type="button"
+      <FoldRow
         class="fold"
-        :aria-expanded="open"
-        aria-controls="job-checks-passed"
-        @click="open = !open"
+        :open="open"
+        controls="job-checks-passed"
+        @toggle="open = !open"
       >
         <span class="ok" aria-hidden="true">✓</span>
         <span
@@ -218,8 +218,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
             t("check.observed", { n: observed }, observed)
           }}</template><span class="names">{{ passedNames }}</span></span
         >
-        <span class="arrow" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
-      </button>
+      </FoldRow>
       <ul v-show="open" id="job-checks-passed" class="passed">
         <li v-for="p in passed" :key="p.key">
           <span class="name">{{ p.name }}</span>
@@ -271,17 +270,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
   overflow: hidden;
 }
 .fold {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: var(--hit);
-  padding: 0 16px;
-  border: 0;
-  background: none;
   color: var(--good);
-  font-size: 14px;
-  text-align: start;
 }
 .more {
   min-width: 0;
@@ -292,9 +281,6 @@ const level = computed(() => props.analysis.row.level ?? 100);
 }
 .names {
   margin-inline-start: 1em;
-}
-.arrow {
-  margin-inline-start: auto;
 }
 .ok {
   color: var(--good);

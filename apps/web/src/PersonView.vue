@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { Translation, useI18n } from "vue-i18n";
 import { useFormat } from "./format";
 import BurstTab from "./person/BurstTab.vue";
 import JobChecks from "./person/JobChecks.vue";
@@ -159,13 +159,14 @@ const tabs = computed(() => [
           :size="64"
         />
         <div class="who">
+          <!-- A long title breaks after the separator; the job name stays whole. -->
           <h1 id="person" tabindex="-1">
-            {{
-              t("person.title", {
-                player: label(row.player),
-                job: jobOf(row.player),
-              })
-            }}
+            <Translation keypath="person.title">
+              <template #player>{{ label(row.player) }}</template>
+              <template #job
+                ><wbr><span class="job">{{ jobOf(row.player) }}</span></template
+              >
+            </Translation>
           </h1>
           <p class="sub">
             <span v-if="analysis.pvp"
@@ -349,6 +350,7 @@ const tabs = computed(() => [
 }
 /* The name, the numbers, then the DPS parts; wide enough for the longest name and job, DPS sits beside the name. */
 .top {
+  --gap: 10px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "head" "stats" "split";
@@ -363,11 +365,18 @@ const tabs = computed(() => [
 .split {
   grid-area: split;
 }
+/* The columns of the five number cards: the name takes two, the DPS card the other three, whatever the name. */
 @container (width >= 1040px) {
   .top {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "head split" "stats stats";
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-areas:
+      "head head split split split"
+      "stats stats stats stats stats";
+    column-gap: var(--gap);
     align-items: center;
+  }
+  .head {
+    margin-inline-end: calc(24px - var(--gap));
   }
 }
 /* The band is all nameplates, centered between the arrows; if they do not fit, it scrolls (arrows and keys too). */
@@ -433,6 +442,9 @@ h1 {
   line-height: 1.2;
   scroll-margin-top: 88px;
 }
+.job {
+  white-space: nowrap;
+}
 h1:focus {
   outline: none;
 }
@@ -444,7 +456,7 @@ h1:focus {
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 10px;
+  gap: var(--gap);
 }
 .stats > * {
   padding: 10px 12px;

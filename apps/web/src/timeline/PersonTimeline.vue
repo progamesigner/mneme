@@ -12,6 +12,7 @@ import { mitigationNames, personalStatuses } from "../statuses";
 import { hitMitigated } from "../team";
 import { clock, type View, viewOf } from "../timeline";
 import EstimateMark from "../ui/EstimateMark.vue";
+import FoldRow from "../ui/FoldRow.vue";
 import GameIcon from "../ui/GameIcon.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import NotLogged from "../ui/NotLogged.vue";
@@ -659,22 +660,12 @@ const bands = computed(() =>
           </template>
         </template>
       </template>
-      <template #below>
-        <p v-if="extra" class="more">
-          <button
-            type="button"
-            class="btn outline small"
-            :aria-expanded="all"
-            @click="all = !all"
-          >
-            {{
-              all
-                ? t("timeline.fewerRows")
-                : t("timeline.moreRows", { n: extra }, extra)
-            }}
-            <span aria-hidden="true">{{ all ? "▴" : "▾" }}</span>
-          </button>
-        </p>
+      <template v-if="extra" #fold="{ lanes }">
+        <FoldRow :open="all" :controls="lanes" @toggle="all = !all">{{
+          all
+            ? t("timeline.fewerRows")
+            : t("timeline.moreRows", { n: extra }, extra)
+        }}</FoldRow>
       </template>
     </PullTimeline>
   </div>
@@ -696,10 +687,12 @@ const bands = computed(() =>
     background: none;
   }
   .person-timeline :deep(.frame) {
-    padding: 14px 12px;
     border: var(--bw) solid var(--line);
     border-radius: 12px;
     background: var(--panel);
+  }
+  .person-timeline :deep(.plot) {
+    padding: 14px 12px;
   }
 }
 .key {
@@ -897,15 +890,5 @@ b.down {
   margin-inline-start: -3px;
   border-radius: 50%;
   background: var(--hold);
-}
-.more {
-  margin: 0;
-}
-/* Long in some languages: the button wraps rather than widen a narrow page. */
-.more .btn {
-  max-width: 100%;
-  height: auto;
-  white-space: normal;
-  text-align: start;
 }
 </style>

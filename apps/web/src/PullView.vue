@@ -19,6 +19,7 @@ import { PULL, type Span } from "./pull/context";
 import DeathSheet from "./pull/DeathSheet.vue";
 import EventList from "./pull/EventList.vue";
 import MembersTable from "./pull/MembersTable.vue";
+import RangeNote from "./pull/RangeNote.vue";
 import TeamFindings from "./pull/TeamFindings.vue";
 import type { FileWindow } from "./report";
 import type { Support } from "./support";
@@ -427,6 +428,7 @@ const canSplit = computed(
         >
           <template #tools>
             <template v-if="tab === 'members'">
+              <RangeNote :metric="metric" :range="range" />
               <BuffSwitches
                 v-if="current.mergedBuffs.length"
                 v-model:show="showBuffs"

@@ -137,6 +137,13 @@ const move = async (event: KeyboardEvent) => {
   margin-inline-start: auto;
   padding-bottom: 4px;
 }
+/* A note about what the panel shows starts right after the tabs; the other tools stay at the end. */
+.tools:has(> .tool-lead) {
+  flex: 1 1 auto;
+}
+.tools > :slotted(.tool-lead) {
+  margin-inline-end: auto;
+}
 .tools:empty {
   display: none;
 }
