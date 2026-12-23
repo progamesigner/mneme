@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { useId } from "vue";
+import { onBeforeUnmount, useId, useTemplateRef } from "vue";
+import { dismissOutside } from "./dismiss-outside";
 
-// A small button that opens a short explanation next to it; click outside or Esc closes it (popover="auto").
+// A small button that opens a short explanation next to it; pressing or focusing anything else, or Esc, closes it.
 // The trigger is an "i" by default; the trigger slot replaces it (a status icon, for example).
 // end: the button sits at the end of a line, so the tip opens toward the start.
 defineProps<{ label: string; end?: boolean }>();
@@ -10,10 +11,22 @@ const slots = defineSlots<{
   trigger?: () => unknown;
 }>();
 const id = useId();
+const button = useTemplateRef("button");
+const tip = useTemplateRef("tip");
+let stop: (() => void) | undefined;
+const onToggle = (event: ToggleEvent) => {
+  stop?.();
+  stop = undefined;
+  const el = tip.value;
+  if (event.newState === "open" && button.value && el)
+    stop = dismissOutside(document, [button.value, el], () => el.hidePopover());
+};
+onBeforeUnmount(() => stop?.());
 </script>
 
 <template>
   <button
+    ref="button"
     type="button"
     :class="slots.trigger ? 'custom' : 'ib'"
     :popovertarget="id"
@@ -21,7 +34,16 @@ const id = useId();
   >
     <slot name="trigger">i</slot>
   </button>
-  <div :id="id" popover class="tip" :class="{ end }"><slot /></div>
+  <div
+    :id="id"
+    ref="tip"
+    popover
+    class="tip"
+    :class="{ end }"
+    @toggle="onToggle"
+  >
+    <slot />
+  </div>
 </template>
 
 <style scoped>
