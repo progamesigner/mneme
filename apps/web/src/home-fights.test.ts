@@ -363,3 +363,26 @@ test("an older report has its update mark in the desktop game column and the pho
     expect([version, inSub, inGame]).toEqual([version, true, true]);
   }
 });
+
+test("the version picker offers every region, the one the log names first", async () => {
+  const values = async (region: string | undefined) => {
+    const { html } = await home([meta({ header: { ...header, region } })]);
+    const picker = html.match(/<select[\s\S]*?<\/select>/)?.[0] ?? "";
+    return [...picker.matchAll(/value="(\w+)\|/g)].map((m) => m[1]);
+  };
+  const order = async (region: string | undefined) => [
+    ...new Set(await values(region)),
+  ];
+  expect(await order("Korean")).toEqual([
+    "Korean",
+    "Global",
+    "TraditionalChinese",
+    "Chinese",
+  ]);
+  expect(await order(undefined)).toEqual([
+    "Global",
+    "TraditionalChinese",
+    "Chinese",
+    "Korean",
+  ]);
+});

@@ -206,9 +206,12 @@ const regionOf = (r: Row) => r.region || r.header?.region || "";
 const support = (r: Row) => supportOf(r.header, r.region, r.version);
 const versionText = (version: string) =>
   version === OTHER_VERSION ? t("files.otherVersion") : version;
-// One picker for the game: region and version together, "繁中・7.3"; only versions when the log names its region.
+// One picker for the game: region and version together, "繁中・7.3". The log's region comes from the plugin's setting,
+// which can differ from the server, so it is only listed first.
 const games = (r: Row) =>
-  (r.header?.region ? [r.header.region] : REGIONS).map((region) => ({
+  [
+    ...new Set([...(r.header?.region ? [r.header.region] : []), ...REGIONS]),
+  ].map((region) => ({
     region,
     options: [...versionsOf(region), OTHER_VERSION].map((v) => ({
       value: `${region}|${v}`,
