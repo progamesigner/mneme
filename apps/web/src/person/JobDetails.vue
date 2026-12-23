@@ -7,13 +7,15 @@ import { usePull } from "../pull/context";
 import { BLM_ERRORS, type BlmCount, type BlmError } from "../rotation/blm";
 import { ESTEEM_ACTIONS } from "../rotation/drk";
 import { PROCS } from "../rotation/procs";
-import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
+import SectionHead from "../ui/SectionHead.vue";
+import { usePartTips } from "./part-tips";
 
 // The job's own checks past its buff windows: combos, procs, DoTs and the job-specific tables (BLM, AST, MNK,
 // DNC, DRK), each a table with a jump to the time.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
+const tips = usePartTips();
 const { elapsed, skillName } = useFormat();
 const { review } = usePull();
 const combos = computed(() => props.analysis.combos);
@@ -102,15 +104,16 @@ const names = (ids: readonly number[]) =>
 
 <template>
   <div class="details">
-    <p class="tip">
-      <InfoTip :label="t('rotation.tip')">{{ t("rotation.basis") }}</InfoTip>
-      {{ t("rotation.tip") }}
-    </p>
     <section v-if="combos" class="rule" aria-labelledby="rule-combos">
-      <h3 id="rule-combos">
-        {{ t("rotation.combo.title") }}
-        <small>{{ t("rotation.combo.summary", { n: combos.length }) }}</small>
-      </h3>
+      <SectionHead
+        id="rule-combos"
+        :tip-label="tips.ruleLabel(t('rotation.combo.title'))"
+        :parts="tips.rule('combo')"
+        >{{ t("rotation.combo.title") }}
+        <small>{{
+          t("rotation.combo.summary", { n: combos.length })
+        }}</small></SectionHead
+      >
       <p v-if="combos.length === 0" class="note">
         {{ t("rotation.combo.clean") }}
       </p>
@@ -156,15 +159,18 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="procs" class="rule" aria-labelledby="rule-procs">
-      <h3 id="rule-procs">
-        {{ t("rotation.proc.title") }}
+      <SectionHead
+        id="rule-procs"
+        :tip-label="tips.ruleLabel(t('rotation.proc.title'))"
+        :parts="tips.rule('procs')"
+        >{{ t("rotation.proc.title") }}
         <small>{{
           t("rotation.proc.summary", {
             dropped: procs.rows.reduce((n, r) => n + r.dropped, 0),
             overwritten: procs.rows.reduce((n, r) => n + r.overwritten, 0),
           })
-        }}</small>
-      </h3>
+        }}</small></SectionHead
+      >
       <p v-if="procs.rows.length === 0" class="note">
         {{ t("rotation.proc.none") }}
       </p>
@@ -256,15 +262,18 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="dots" class="rule" aria-labelledby="rule-dots">
-      <h3 id="rule-dots">
-        {{ t("rotation.dot.title") }}
+      <SectionHead
+        id="rule-dots"
+        :tip-label="tips.ruleLabel(t('rotation.dot.title'))"
+        :parts="tips.rule('dots')"
+        >{{ t("rotation.dot.title") }}
         <small :class="dots.percent >= dots.target ? 'good' : 'hold'">{{
           t("rotation.dot.summary", {
             percent: pct(dots.percent),
             target: `${dots.target}%`,
           })
-        }}</small>
-      </h3>
+        }}</small></SectionHead
+      >
       <ScrollRegion cards :label="t('rotation.dot.title')">
         <table class="data">
           <thead>
@@ -301,8 +310,11 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="blm" class="rule" aria-labelledby="rule-blm">
-      <h3 id="rule-blm">
-        {{ t("rotation.blm.title") }}
+      <SectionHead
+        id="rule-blm"
+        :tip-label="tips.ruleLabel(t('rotation.blm.title'))"
+        :parts="tips.rule('blm')"
+        >{{ t("rotation.blm.title") }}
         <small :class="flagged.length ? 'hold' : 'good'">{{
           t(
             "rotation.blm.summary",
@@ -312,8 +324,8 @@ const names = (ids: readonly number[]) =>
             },
             blm.length,
           )
-        }}</small>
-      </h3>
+        }}</small></SectionHead
+      >
       <p v-if="flagged.length === 0" class="note">
         {{ t("rotation.blm.none") }}
       </p>
@@ -378,8 +390,11 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="triplecast" class="rule" aria-labelledby="rule-triplecast">
-      <h3 id="rule-triplecast">
-        {{ skillName(7421, "") }}
+      <SectionHead
+        id="rule-triplecast"
+        :tip-label="tips.ruleLabel(skillName(7421, ''))"
+        :parts="tips.rule('triplecast')"
+        >{{ skillName(7421, "") }}
         <small :class="triplecast.overwritten ? 'hold' : ''">{{
           t(
             "rotation.triplecast.summary",
@@ -389,8 +404,8 @@ const names = (ids: readonly number[]) =>
             },
             triplecast.windows.length,
           )
-        }}</small>
-      </h3>
+        }}</small></SectionHead
+      >
       <ScrollRegion
         cards
         v-if="triplecast.windows.length"
@@ -444,8 +459,11 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="mnk" class="rule" aria-labelledby="rule-mnk">
-      <h3 id="rule-mnk">
-        {{ t("rotation.mnk.title") }}
+      <SectionHead
+        id="rule-mnk"
+        :tip-label="tips.ruleLabel(t('rotation.mnk.title'))"
+        :parts="tips.rule('mnk')"
+        >{{ t("rotation.mnk.title") }}
         <span class="tag" :title="t('rotation.unverifiedTip')">{{
           t("rotation.unverified")
         }}</span>
@@ -453,8 +471,8 @@ const names = (ids: readonly number[]) =>
           t("rotation.mnk.summary", {
             n: mnkItems.filter((i) => i.bad).length,
           })
-        }}</small>
-      </h3>
+        }}</small></SectionHead
+      >
       <ScrollRegion cards :label="t('rotation.mnk.title')">
         <table class="data">
           <tbody>
@@ -521,8 +539,11 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="esteem" class="rule" aria-labelledby="rule-esteem">
-      <h3 id="rule-esteem">
-        {{ t("rotation.esteem.title") }}
+      <SectionHead
+        id="rule-esteem"
+        :tip-label="tips.ruleLabel(t('rotation.esteem.title'))"
+        :parts="tips.rule('esteem')"
+        >{{ t("rotation.esteem.title") }}
         <span class="tag" :title="t('rotation.unverifiedTip')">{{
           t("rotation.unverified")
         }}</span>
@@ -531,8 +552,8 @@ const names = (ids: readonly number[]) =>
             flagged: esteem.filter((w) => !w.full).length,
             total: esteem.length,
           })
-        }}</small>
-      </h3>
+        }}</small></SectionHead
+      >
       <ScrollRegion
         cards
         v-if="esteem.length"
@@ -587,8 +608,11 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="dances" class="rule" aria-labelledby="rule-dances">
-      <h3 id="rule-dances">
-        {{ t("rotation.dance.title") }}
+      <SectionHead
+        id="rule-dances"
+        :tip-label="tips.ruleLabel(t('rotation.dance.title'))"
+        :parts="tips.rule('dances')"
+        >{{ t("rotation.dance.title") }}
         <span class="tag" :title="t('rotation.unverifiedTip')">{{
           t("rotation.unverified")
         }}</span>
@@ -600,8 +624,8 @@ const names = (ids: readonly number[]) =>
               total: dances.length,
             })
           }}</small
-        >
-      </h3>
+        ></SectionHead
+      >
       <ScrollRegion
         cards
         v-if="dances.some((d) => danceIssues(d).length)"
@@ -653,8 +677,11 @@ const names = (ids: readonly number[]) =>
       </ScrollRegion>
     </section>
     <section v-if="ast" class="rule" aria-labelledby="rule-ast">
-      <h3 id="rule-ast">
-        {{ t("rotation.ast.title") }}
+      <SectionHead
+        id="rule-ast"
+        :tip-label="tips.ruleLabel(t('rotation.ast.title'))"
+        :parts="tips.rule('ast')"
+        >{{ t("rotation.ast.title") }}
         <span class="tag" :title="t('rotation.unverifiedTip')">{{
           t("rotation.unverified")
         }}</span>
@@ -669,8 +696,8 @@ const names = (ids: readonly number[]) =>
           >{{
             t("rotation.ast.summary", ast.draw)
           }}</small
-        >
-      </h3>
+        ></SectionHead
+      >
       <ScrollRegion
         cards
         v-if="ast.divination.length"
@@ -731,40 +758,21 @@ const names = (ids: readonly number[]) =>
   display: grid;
   gap: 12px;
 }
-.tip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-label);
-}
 .rule {
   display: grid;
   gap: 8px;
   min-width: 0;
-}
-h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  font: 600 14px var(--font);
-}
-h3 small {
-  color: var(--muted);
-  font-weight: 400;
 }
 th .tag,
 td .tag {
   margin-inline-start: 8px;
 }
 td.good,
-h3 small.good {
+small.good {
   color: var(--good);
 }
 td.hold,
-h3 small.hold {
+small.hold {
   color: var(--hold);
   font-weight: 600;
 }

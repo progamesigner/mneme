@@ -9,11 +9,14 @@ import EstimateMark from "../ui/EstimateMark.vue";
 import GameIcon from "../ui/GameIcon.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
+import SectionHead from "../ui/SectionHead.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
+import { usePartTips } from "./part-tips";
 
 // Long cooldowns held ready (damage first, then longest held), and the job's defensives with when each was used.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
+const tips = usePartTips();
 const { elapsed, seconds, skillName, list } = useFormat();
 const { window, review } = usePull();
 const MAX_ROWS = 8;
@@ -65,13 +68,14 @@ const cooldowns = computed(() =>
   <div class="cooldowns">
     <div class="pair">
       <section class="part" aria-labelledby="cooldown-held">
-        <h3 id="cooldown-held">
-          {{ t("cooldown.title") }}
-          <InfoTip :label="t('person.cooldownTip')">
-            {{ t("cooldown.basis") }} {{ t("cooldown.data") }}
-            {{ t("cooldown.next") }} {{ t("cooldown.role") }}
-          </InfoTip>
-        </h3>
+        <SectionHead
+          id="cooldown-held"
+          :tip-label="t('person.cooldownTip')"
+          :parts="tips.cooldown()"
+          >{{
+            t("cooldown.title")
+          }}</SectionHead
+        >
         <p v-if="cooldowns.length === 0" class="note">
           {{ t("cooldown.none") }}
         </p>
@@ -156,12 +160,14 @@ const cooldowns = computed(() =>
         </ScrollRegion>
       </section>
       <section class="part" aria-labelledby="defensive-title">
-        <h3 id="defensive-title">
-          {{ t("person.defensiveTitle") }}
-          <InfoTip :label="t('person.defensiveTip')">
-            {{ t("person.defensiveBasis") }} {{ t("person.defensiveNext") }}
-          </InfoTip>
-        </h3>
+        <SectionHead
+          id="defensive-title"
+          :tip-label="t('person.defensiveTip')"
+          :parts="tips.defensive()"
+          >{{
+            t("person.defensiveTitle")
+          }}</SectionHead
+        >
         <p v-if="analysis.defensives.length === 0" class="note">
           {{
             analysis.pvp ? t("person.defensivePvp") : t("person.noDefensive")
@@ -229,13 +235,6 @@ const cooldowns = computed(() =>
   display: grid;
   gap: 8px;
   min-width: 0;
-}
-h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  font: 600 14px var(--font);
 }
 .skill {
   display: inline-flex;

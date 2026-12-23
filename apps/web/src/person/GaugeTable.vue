@@ -5,9 +5,10 @@ import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import EstimateMark from "../ui/EstimateMark.vue";
-import InfoTip from "../ui/InfoTip.vue";
 import NotLogged from "../ui/NotLogged.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
+import SectionHead from "../ui/SectionHead.vue";
+import { usePartTips } from "./part-tips";
 
 // The member's rebuilt job gauges: generated, spent and overcapped, with when it overcapped. The log has no gauge
 // values, so every amount is an estimate from the casts.
@@ -16,6 +17,14 @@ const { t } = useI18n();
 const { elapsed } = useFormat();
 const { review } = usePull();
 const MAX_TIMES = 4;
+const tips = usePartTips();
+const tip = computed(() => {
+  const tracks = props.analysis.gauges?.tracks ?? [];
+  return tips.gauge(
+    tracks.some((k) => k.timer),
+    tracks.some((k) => !k.timer && k.shortfall > 0),
+  );
+});
 const view = computed(() => {
   const g = props.analysis.gauges;
   if (!g) return undefined;
@@ -56,12 +65,14 @@ const view = computed(() => {
 
 <template>
   <section class="gauges" aria-labelledby="gauge-title">
-    <h3 id="gauge-title">
-      {{ t("person.gaugeTitle") }}
-      <InfoTip v-if="view" :label="t('person.gaugeTip')">
-        {{ t("person.gaugeBasis") }} {{ t("person.gaugeNext") }}
-      </InfoTip>
-    </h3>
+    <SectionHead
+      id="gauge-title"
+      :tip-label="view ? t('person.gaugeTip') : undefined"
+      :parts="tip"
+      >{{
+        t("person.gaugeTitle")
+      }}</SectionHead
+    >
     <p v-if="!view" class="note">{{ t("person.noGauge") }}</p>
     <template v-else>
       <ScrollRegion
@@ -135,13 +146,6 @@ const view = computed(() => {
 .gauges {
   display: grid;
   gap: 8px;
-}
-h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 15px;
 }
 .over {
   color: var(--hold);

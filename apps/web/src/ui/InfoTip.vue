@@ -3,7 +3,8 @@ import { useId } from "vue";
 
 // A small button that opens a short explanation next to it; click outside or Esc closes it (popover="auto").
 // The trigger is an "i" by default; the trigger slot replaces it (a status icon, for example).
-defineProps<{ label: string }>();
+// end: the button sits at the end of a line, so the tip opens toward the start.
+defineProps<{ label: string; end?: boolean }>();
 const slots = defineSlots<{
   default?: () => unknown;
   trigger?: () => unknown;
@@ -20,7 +21,7 @@ const id = useId();
   >
     <slot name="trigger">i</slot>
   </button>
-  <div :id="id" popover class="tip"><slot /></div>
+  <div :id="id" popover class="tip" :class="{ end }"><slot /></div>
 </template>
 
 <style scoped>
@@ -65,9 +66,11 @@ const id = useId();
 .custom:hover :slotted(.tag) {
   background: var(--raise);
 }
+/* 8 px from screen edges; 100vw counts a desktop scrollbar, so 32 px leaves room for it too. */
 .tip {
-  width: min(300px, calc(100vw - 24px));
-  margin: 6px 0;
+  box-sizing: border-box;
+  width: min(326px, calc(100vw - 32px));
+  margin: 6px 8px;
   padding: 10px 12px;
   background: var(--raise);
   color: var(--text);
@@ -81,6 +84,11 @@ const id = useId();
   position-try-fallbacks:
     flip-block,
     flip-inline,
-    flip-block flip-inline;
+    flip-block flip-inline,
+    block-end span-all,
+    block-start span-all;
+}
+.tip.end {
+  position-area: block-end span-inline-start;
 }
 </style>

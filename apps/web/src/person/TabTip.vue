@@ -21,10 +21,11 @@ const part = (key: string, params: Record<string, unknown> = {}): Part => ({
 const pullFacts = computed(() => {
   const i = props.analysis.idle;
   if (!i) return "";
+  // The estimate itself is on the GCD tile; only a missing one needs saying.
   return [
     i.estimateMs === undefined
       ? t("idle.noEstimate", { min: MIN_GCD_INTERVALS })
-      : t("idle.estimate", { s: (i.estimateMs / 1000).toFixed(2) }),
+      : "",
     i.skipped > 0 ? t("idle.skipped", { n: i.skipped }, i.skipped) : "",
     i.downtimeMs > 0 ? t("idle.downtime", { time: seconds(i.downtimeMs) }) : "",
   ].join("");

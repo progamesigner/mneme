@@ -5,12 +5,15 @@ import type { BurstCell } from "../burst";
 import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
+import SectionHead from "../ui/SectionHead.vue";
 import TimeButton from "../ui/TimeButton.vue";
+import { usePartTips } from "./part-tips";
 import WindowTables from "./WindowTables.vue";
 
 // Timing: did each burst status start in each party buff window. Fullness lives in WindowTables.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
+const tips = usePartTips();
 const { elapsed, seconds, skillName } = useFormat();
 const { review } = usePull();
 // The chart runs from 5 s before each party buff window to 30 s after it starts, the same for every window.
@@ -195,7 +198,14 @@ const rows = computed(() =>
       </template>
     </section>
     <section class="part" aria-labelledby="burst-fullness">
-      <h3 id="burst-fullness" class="sub">{{ t("burst.fullness") }}</h3>
+      <SectionHead
+        id="burst-fullness"
+        :tip-label="tips.ruleLabel(t('burst.fullness'))"
+        :parts="tips.rule('window')"
+        >{{
+          t("burst.fullness")
+        }}</SectionHead
+      >
       <WindowTables :analysis="analysis" />
     </section>
   </div>

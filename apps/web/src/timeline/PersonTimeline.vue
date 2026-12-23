@@ -4,6 +4,7 @@ import { Translation, useI18n } from "vue-i18n";
 import { mergeSpans } from "../cooldowns";
 import { useFormat } from "../format";
 import { actionIcon } from "../icons";
+import { usePartTips } from "../person/part-tips";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { isWipe } from "../raidwides";
@@ -32,6 +33,7 @@ const range = defineModel<[number, number] | undefined>("range", {
 });
 defineSlots<{ tools?: () => unknown }>();
 const { t } = useI18n();
+const tips = usePartTips();
 const { seconds, skillName, percent } = useFormat();
 const { label } = usePull();
 const pull = ref<InstanceType<typeof PullTimeline>>();
@@ -261,12 +263,7 @@ const cooldowns = computed<Group>(() => {
   return {
     key: "cooldowns",
     name: t("timeline.group.cooldowns"),
-    tip: [
-      t("cooldown.basis"),
-      t("cooldown.data"),
-      t("cooldown.next"),
-      t("cooldown.role"),
-    ].join(" "),
+    tip: tips.cooldown().join(" "),
     rows: [
       ...listed.map((u) => ({
         key: `cd-${u.actionId}`,
@@ -331,7 +328,7 @@ const mitigation = computed<Group>(() => {
   return {
     key: "mitigation",
     name: t("timeline.group.mitigation"),
-    tip: `${t("person.defensiveBasis")} ${t("person.defensiveNext")}`,
+    tip: tips.defensive().join(" "),
     rows: [
       ...props.analysis.defensives.map((d) => ({
         key: `def-${d.actionId}`,
@@ -444,7 +441,13 @@ const gauges = computed<Group>(() => {
   return {
     key: "gauges",
     name: t("timeline.group.gauges"),
-    tip: `${t("timeline.gaugesNote")} ${t("person.gaugeBasis")}`,
+    tip: [
+      t("timeline.gaugesNote"),
+      ...tips.gauge(
+        (g?.tracks ?? []).some((k) => k.timer),
+        (g?.tracks ?? []).some((k) => !k.timer && k.shortfall > 0),
+      ),
+    ].join(" "),
     rows: [
       ...(g?.tracks ?? []).map((track) => {
         const y = (v: number) => 10 - (v / track.max) * 10;

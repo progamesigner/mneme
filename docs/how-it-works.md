@@ -188,6 +188,21 @@ The log does not record job gauges. Mneme replays each player's casts, statuses 
 - Job-specific systems: the Black Mage fire phase and Triplecast, Astrologian cards, Monk forms and Perfect Balance, Dancer steps, Dark Knight Esteem.
 - Rules shared by all jobs: area attacks on too few targets, Swiftcast, interrupted casts, positionals, overheal.
 
+Each table on the rotation tab explains only its own rule, next to its title, so a player sees only the rules of their own job. The rules in full:
+
+- Combos: a starter in the middle of a combo, a wrong next step, a combo breaker, a later step with no combo running, a miss, or more than 30 seconds since the last combo GCD, not counting downtime.
+- Procs: a proc that ends with fewer uses than its stacks expired, unless it ended at a death, in downtime or at the end of the pull; gaining it again while it is up overwrote it. Only the procs xivanalysis reports are listed.
+- Damage over time: for each enemy it was put on, the time from applying it to its removal over the pull length, averaged over those enemies, so adds pull it down. Reapplying before it runs out counts the time left as clipped, in seconds per minute.
+- Black Mage fire phase: each switch into Umbral Ice by an ice spell or Transpose starts a cycle. The MP and Paradox on entering Astral Fire set how many Fire IV, Despair and Flare Star the cycle should hold. The last cycle, and one that ends in downtime, are not asked for Fire IV or Flare Star.
+- Triplecast: from the status's gain to its removal, including casts in the same millisecond, the GCDs with a cast time it made instant. Fire III on Firestarter and casts under Swiftcast are left out. The window's first Blizzard III is no gain at Astral Fire III, neutral at Astral Fire I and II, and a gain otherwise. Using Triplecast again while it is up overwrites it.
+- Astrologian cards: the prepull card counts, and Draw is taken as a 60-second cycle, its 55-second cooldown plus 5 seconds to line up with Divination. Fewer cards than the pull allowed, or holding Draw for a whole cycle, is a missed draw. Drawing again while The Balance, The Spear or Lord of Crowns is unused overwrites it. Each Divination should hold 2 damage cards played inside it and one Lightspeed.
+- Monk: wrong GCDs for the form, forms that time out and Form Shift outside downtime. Each Perfect Balance should hold its form GCDs and Form Shift. A nadi gained while already held costs a Phantom Rush. Formless Fist should go to an opo-opo GCD, and Perfect Balance and Fire's Reply should follow one.
+- Dancer steps: a dance runs from Standard or Technical Step to its finish, the next step or a death. A finish that hit nothing, a finish short of the full dance (2 steps for Standard, 4 for Technical) when there was time, more steps than the dance has, and a finish with no steps are problems.
+- Dark Knight Esteem: each Scorn starts a window that runs to the next one or the end of the pull. At level 100 it should hold Abyssal Drain, Shadowbringer, Edge of Shadow, Bloodspiller and Disesteem once each, and a missing Abyssal Drain, Edge of Shadow or Bloodspiller can be made up by an extra one of the others.
+- Cooldowns: cooldown cuts that the game's descriptions state, such as Machinist's Heat Blast and Warrior's Fell Cleave, are included. Other cuts make a skill look used before its cooldown, and such skills are marked uncertain.
+- Gauges: a combo step adds gauge only when the combo continues, and a skill that must land adds nothing when it misses. In synced content the rules differ, so the numbers would be off and the table is not shown.
+- Defensives: names come from the game data; when an action is missing there, the page shows the log's name or the English one.
+
 Mneme differs from xivanalysis on purpose in a few places:
 
 - Downtime inside a buff window lowers the expected GCD count.
