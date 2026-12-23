@@ -127,13 +127,11 @@
     "downtime": "{time} when no enemy could be targeted is left out.",
     "title": "GCD idle time",
     "none": "This player used fewer than two GCDs in this window, or used skills missing from the action data, so it cannot be estimated.",
-    "basis": "Basis: the interval between two consecutive GCDs minus this player's estimated GCD length (shorter skills scaled down). The estimate follows xivanalysis: intervals are grouped in 45 ms steps, the most common group and two on each side are averaged with weights, rounded to 0.01 s and kept between 1.50 and 2.50 s. Cast skills count from their own cast bar. The estimate is off if the player had a speed buff all fight or often delayed casts.",
     "next": "Use instant skills while moving, or move earlier, so the GCD keeps rolling."
   },
   "weave": {
     "long": "{n} more place where the next GCD came over 10 s late is left out, as it is more likely a mechanic or phase change. | {n} more places where the next GCD came over 10 s late are left out, as they are more likely mechanics or phase changes.",
-    "title": "oGCD weaving",
-    "basis": "Basis: following xivanalysis, a GCD with a cast under 1 s allows 2 oGCDs, 1 to 2.5 s allows 1, and 2.5 s or more allows none; one fewer when the GCD recast is under 1.8 s. It counts only when there are more oGCDs than allowed and the next GCD starts later than this GCD's recast. Times when no enemy could be targeted and around deaths are left out; potions and other items are not in the action data and are not counted."
+    "title": "oGCD weaving"
   },
   "cooldown": {
     "early": "Used {n} time earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain. | Used {n} times earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain.",
@@ -154,7 +152,28 @@
     "none": "xivanalysis has no burst window module for this job, and no potion was used in this window.",
     "potionMiss": "{name} (from {at}): no party buff overlap; the nearest, {buff}, started at {buffAt}.",
     "potionAlone": "{name} (from {at}): no party buffs in this window to align with.",
-    "basis": "Basis: party buff windows merge the party buffs you had; a party buff is never compared with itself. Every other use of a 60 s cooldown falls outside the windows by design, so only whether each window got a use counts. Parentheses list that window's party buffs; a missed window the cooldown could not reach is marked \"On cooldown · not counted\" and left out of the total: counting from the presses before it, the earliest next press came after the window ended, or a press in it would have delayed a later press that met a window. When two windows were missed but only one was reachable, it counts once. Actions opened by the job gauge, with two or more charges, or with no known cooldown are not checked this way. Burst statuses come from xivanalysis's buff window modules per job; each potion is checked on its own.",
+    "basis": {
+      "what": {
+        "title": "What it checks",
+        "text": "While you have a party buff from a teammate, whether your own burst is up. Your own party buff is not checked against itself."
+      },
+      "late": {
+        "title": "On time, late",
+        "text": "Up within {s} s of the buff's start is on time. Later shows how many seconds late, and still counts as met."
+      },
+      "cooling": {
+        "title": "On cooldown · not counted",
+        "text": "When two buff windows are too close for the cooldown, the one you missed is left out. If a press outside the buffs held the cooldown, it still counts as missed."
+      },
+      "skipped": {
+        "title": "Windows left out",
+        "text": "Windows when you were down, and windows that start in the last {s} s of the fight."
+      },
+      "source": {
+        "title": "Data",
+        "text": "The burst skills come from xivanalysis. Each potion is checked on its own."
+      }
+    },
     "skipped": "{n} window was not counted because you were dead or it started in the last 10 s of the fight. | {n} windows were not counted because you were dead or they started in the last 10 s of the fight.",
     "window": "Party burst",
     "late": "{s} late",
@@ -237,7 +256,7 @@
     "longestGaps": "Longest gaps",
     "length": "Length",
     "maybeMechanic": "10 s or more, maybe a mechanic",
-    "burstTip": "How burst alignment is checked",
+    "burstTip": "How burst is checked",
     "gaugeTip": "How gauges are rebuilt",
     "recast": "{s} s recast",
     "sources": "Damage sources",
@@ -291,7 +310,24 @@
     "held": "Held while ready",
     "useTimes": "Use times",
     "longestAt": "Longest stretch from {at}, {s}; show on the timeline",
-    "uncertainOf": "{name}: uncertain data"
+    "uncertainOf": "{name}: uncertain data",
+    "rotationBasis": {
+      "idle": {
+        "title": "GCD idle time",
+        "text": "The part of the time between two of your GCDs that is longer than your GCD. Cast skills count from their own cast bar. Time when no enemy can be targeted is left out, and so are gaps with your death in them."
+      },
+      "gcd": {
+        "title": "Estimated GCD",
+        "text": "Estimated from your GCD intervals the way xivanalysis does it, kept between 1.50 and 2.50 s. It is off if you had a speed buff all fight or often delayed casts."
+      },
+      "weave": {
+        "title": "oGCD weaving",
+        "text": "A GCD with a cast under 1 s allows 2 oGCDs, 1 to 2.5 s allows 1, and 2.5 s or more allows none; one fewer when its recast is under 1.8 s. It counts only when there are too many and the next GCD starts late because of them. Time when no enemy can be targeted, gaps with a death and items such as potions are left out."
+      },
+      "pull": {
+        "title": "This pull"
+      }
+    }
   },
   "members": {
     "splitIds": "Split by ID",

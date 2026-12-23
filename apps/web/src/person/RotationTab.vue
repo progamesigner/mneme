@@ -2,12 +2,11 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
-import { GCD_LOCK_MS, MIN_GCD_INTERVALS } from "../gcd";
+import { GCD_LOCK_MS } from "../gcd";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { cursorInfo } from "../timeline";
 import EstimateMark from "../ui/EstimateMark.vue";
-import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import StatValue from "../ui/StatValue.vue";
 import CooldownPanel from "./CooldownPanel.vue";
@@ -32,16 +31,6 @@ const idle = computed(() => {
     share: ((i.idleMs / (i.spanMs || 1)) * 100).toFixed(1),
     missed,
     gaps: [...i.gaps].sort((a, b) => b.idleMs - a.idleMs).slice(0, MAX_ROWS),
-    // How the numbers were reached, for the tip.
-    basis: [
-      i.estimateMs === undefined
-        ? t("idle.noEstimate", { min: MIN_GCD_INTERVALS })
-        : t("idle.estimate", { s: (i.estimateMs / 1000).toFixed(2) }),
-      i.skipped > 0 ? t("idle.skipped", { n: i.skipped }, i.skipped) : "",
-      i.downtimeMs > 0
-        ? t("idle.downtime", { time: seconds(i.downtimeMs) })
-        : "",
-    ].join(""),
   };
 });
 const weaves = computed(() => {
@@ -97,13 +86,6 @@ const jump = (fromMs: number, toMs: number) =>
 
 <template>
   <div class="rotation">
-    <p class="tip">
-      <InfoTip :label="t('person.rotationTip')">
-        {{ t("idle.basis") }} {{ t("weave.basis") }}
-        <template v-if="idle">{{ idle.basis }}</template>
-      </InfoTip>
-      {{ t("person.rotationTip") }}
-    </p>
     <p v-if="!idle" class="note">{{ t("idle.none") }}</p>
     <template v-else>
       <div class="tiles">
@@ -278,14 +260,6 @@ const jump = (fromMs: number, toMs: number) =>
 .rotation {
   display: grid;
   gap: 16px;
-}
-.tip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-label);
 }
 .tiles {
   display: grid;

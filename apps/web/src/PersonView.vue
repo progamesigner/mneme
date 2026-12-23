@@ -6,6 +6,7 @@ import BurstTab from "./person/BurstTab.vue";
 import JobChecks from "./person/JobChecks.vue";
 import RotationTab from "./person/RotationTab.vue";
 import SourcesTab from "./person/SourcesTab.vue";
+import TabTip from "./person/TabTip.vue";
 import type { PersonalAnalysis } from "./personal";
 import { usePull, usePullText } from "./pull/context";
 import { wipeTaken } from "./raidwides";
@@ -325,7 +326,9 @@ const tabs = computed(() => [
         :tabs="tabs"
         :label="t('person.details')"
         id-prefix="person"
-      />
+      >
+        <template #tools><TabTip :tab="tab" :analysis="analysis" /></template>
+      </TabStrip>
       <div
         :id="`person-panel-${tab}`"
         role="tabpanel"

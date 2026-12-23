@@ -5,7 +5,6 @@ import type { BurstCell } from "../burst";
 import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
-import InfoTip from "../ui/InfoTip.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import WindowTables from "./WindowTables.vue";
 
@@ -100,10 +99,12 @@ const rows = computed(() =>
 <template>
   <div class="burst">
     <section class="part" aria-labelledby="burst-timing">
-      <h3 id="burst-timing" class="sub">
-        {{ t("burst.timing") }}
-        <InfoTip :label="t('person.burstTip')">{{ t("burst.basis") }}</InfoTip>
-      </h3>
+      <div class="title-line">
+        <h3 id="burst-timing" class="sub">{{ t("burst.timing") }}</h3>
+        <p v-if="table?.rows.length" class="summary">
+          {{ summary.join(t("burst.metSep")) }}
+        </p>
+      </div>
       <p v-if="!table" class="note">
         {{
           analysis.pvp
@@ -115,7 +116,6 @@ const rows = computed(() =>
         {{ t("burst.none") }}
       </p>
       <template v-else>
-        <p class="summary">{{ summary.join(t("burst.metSep")) }}</p>
         <div class="chart">
           <div class="head" aria-hidden="true">
             <span class="scale">
@@ -217,6 +217,13 @@ const rows = computed(() =>
   gap: 6px;
   margin: 0;
   font: 600 15px var(--font);
+}
+/* The totals follow the title on its line, and drop below it when the line is too short. */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }
 .summary {
   margin: 0;
