@@ -404,7 +404,8 @@ const MNK: readonly WindowRule[] = [
 ];
 
 // NIN: Kunai's Bane (nin/modules/KunaisBaneWindow.tsx). Mudras are not GCDs here; Ten Chi Jin adds one GCD and
-// Tenri Jindo; the opener window has one Raiton fewer and allows one Armor Crush.
+// Tenri Jindo; the opener window has one Raiton fewer and allows one Armor Crush. The debuff goes on the enemy, so
+// the window opens at the cast; it lands 1.25 s later and lasts 15 s.
 const TEN_CHI_JIN = 7403;
 const RAITON = 2267;
 const ARMOR_CRUSH = 3563;
@@ -414,8 +415,9 @@ const NIN: readonly WindowRule[] = [
   {
     key: "kunaisBane",
     actionId: 36958,
-    statuses: [3906],
-    durationMs: 15000,
+    statuses: [],
+    fromCasts: [36958],
+    durationMs: 16250,
     ignore: [2259, 18805, 2261, 18806, 2263, 18807],
     gcds: { expected: 7, adjust: (w) => (hasTcj(w) ? 1 : 0) },
     expect: [
@@ -710,4 +712,14 @@ export const VERIFIED: ReadonlySet<string> = new Set([
   "MNK.riddleOfFire",
   "MNK.brotherhood",
   "PCT.starryMuse",
+  "GNB.noMercy",
+  "DNC.technicalFinish",
+  "NIN.kunaisBane",
+  "VPR.reawaken",
+  "VPR.serpentsIre",
+  "BRD.burst",
+  "BRD.armysMuse",
+  "BRD.ragingStrikes",
+  "BRD.battleVoice",
+  "BRD.radiantFinale",
 ]);

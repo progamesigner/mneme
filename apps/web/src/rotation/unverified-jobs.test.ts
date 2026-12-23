@@ -125,8 +125,8 @@ test("MNK Brotherhood expects ten GCDs and fewer with downtime", () => {
 test("NIN Kunai's Bane: mudras are not GCDs, the opener needs one Raiton, Armor Crush is wrong later", () => {
   const rule = ruleOf("NIN", "kunaisBane");
   const gcds = [2240, 2242, 3563, 2267, 16492, 2259, 2261];
-  const status = (at: number) => [effect(3906, [[at, at + 15000]])];
   const casts = (at: number): [number, number][] => [
+    [36958, at],
     ...run(at, [2267, 16492, 2240, 2242, 2240, 2242, 2240]),
     [2259, at + 500],
     [2261, at + 1000],
@@ -134,21 +134,33 @@ test("NIN Kunai's Bane: mudras are not GCDs, the opener needs one Raiton, Armor 
   ];
   const opener = check(
     rule,
-    status(8000),
+    [],
     casts(8000)
       .filter(([id, t]) => !(id === 2267 && t > 8000 + 50))
       .concat([[2267, 8100]]),
     gcds,
   );
   expect(cells(opener)).toBe("1/1 1/1 1/1 0/0 0/1");
-  const later = check(
-    rule,
-    status(70000),
-    [...casts(70000), [3563, 70000 + 14000]],
-    gcds,
-  );
+  const later = check(rule, [], [...casts(70000), [3563, 70000 + 14000]], gcds);
   expect(later.windows[0]?.groups[1]).toEqual({ actual: 1, expected: 2 });
   expect(later.windows[0]?.wrong).toBe(1);
+});
+
+test("NIN Kunai's Bane: the window opens at the cast and lasts until the debuff, which lands later, ends", () => {
+  const rule = ruleOf("NIN", "kunaisBane");
+  const res = check(
+    rule,
+    [],
+    [
+      [36958, 70000],
+      [2267, 85600],
+      [2267, 86300],
+    ],
+    [2267],
+  );
+  expect(res.windows).toHaveLength(1);
+  expect(res.windows[0]).toMatchObject({ fromMs: 70000, toMs: 86250 });
+  expect(res.windows[0]?.groups[1]).toEqual({ actual: 1, expected: 2 });
 });
 
 test("PCT Starry Muse: subtractive spells pass, an additive spell is wrong", () => {

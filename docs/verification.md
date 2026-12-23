@@ -11,12 +11,14 @@ A match proves Mneme follows its rules. It does not prove the numbers equal what
 
 ## Sample logs
 
-Five logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 640 MB and 5.54 million lines in total. Below, "a / b / c / d / e" means the five files in date order (12-07, 12-10, 12-11, 12-16, 12-17).
+Seven logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 774 MB and 6.28 million lines in total. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The last two, f (12-20) and g (12-22), have their own section, [Logs f and g](#logs-f-and-g).
 
 - a: mostly synced content at level 50 and 60.
 - b and c: level 100.
 - d: synced content at level 50 to 70, and a PvP match at level 100.
 - e: five level 100 pulls, then synced content at level 50 and 60.
+- f: eleven level 100 pulls of an extreme trial, then synced content at level 64. The first level 100 Dancer and Gunbreaker in PvE.
+- g: a level 100 alliance raid, then synced content at level 50, 58 and 70. The first level 100 Bard, Ninja and Viper in PvE.
 
 ## Reading and fights
 
@@ -91,9 +93,28 @@ Players at level 70 to 99 in d, nearly all of them in its 37 pulls synced to lev
 
 These pulls cover eight jobs, mostly at one level. The other jobs, and levels 71 to 99, follow the game data and are tested on synthetic logs only. The report JSON is unchanged, because the level and the game version are applied when the page shows a report.
 
-Buff window checks: 18 of 37 meet the standard in [how-it-works.md](how-it-works.md), with 3 to 281 scored windows each, and each caught its deliberate mistake. SGE Tincture has one scored window and is not marked verified. The rest have no scored window in these logs and are covered by synthetic tests only.
+Buff window checks: 28 of 37 meet the standard in [how-it-works.md](how-it-works.md), with 3 to 281 scored windows each, and each caught its deliberate mistake. SGE Tincture has one scored window and is not marked verified. The rest have no scored window in these logs and are covered by synthetic tests only.
 
 PvP: d's PvP match is the only fight in the five files with PvP-only actions, so it is the only one where job checks, gauges, burst alignment and defensives are skipped. The report JSON of all five files is unchanged by this.
+
+## Logs f and g
+
+Every comparison above was repeated on these two files: 0 mismatches and 0 rejected lines.
+
+| Check                     | Result (f / g)                                                               |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| Lines, fights             | 318,031 / 423,948 lines, 19 / 19 fights                                      |
+| Clear or wipe             | 6 clears, 6 wipes, 7 unknown / 4 clears, 15 unknown                          |
+| Ability and status lines  | 32,451 / 53,030 hits, 36,595 / 47,424 status lines                           |
+| Damage                    | 17,708 / 36,131 hits counted (0 / 385 through an owner) from 10 / 49 players |
+| Deaths in a fight, raises | 64 / 47 deaths, 21 / 36 raises                                               |
+| Raidwides per player      | 108 / 80 raidwides hit 835 / 1,387 players, 781 / 1,187 with mitigation on   |
+| GCD idle                  | 120 / 422 rows, 797 / 1,050 gaps                                             |
+| Job buff windows          | 319 / 459 windows                                                            |
+
+Scored windows of the rules these logs verified: Dancer's Technical Finish 24, Gunbreaker's No Mercy 4, Ninja's Kunai's Bane 10, Viper's Reawaken 64 and Serpent's Ire 21, and for Bard the burst 3, Army's Muse 8, Raging Strikes 11, Battle Voice 8 and Radiant Finale 9.
+
+Kunai's Bane puts its debuff on the enemy, so its windows open at the cast. The debuff was removed 16.26 to 16.27 seconds after the cast whenever a single target outlived it, so a window lasts 16.25 seconds.
 
 ## In the browser
 
