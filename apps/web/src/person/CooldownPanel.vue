@@ -18,7 +18,7 @@ import { usePartTips } from "./part-tips";
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const tips = usePartTips();
-const { elapsed, seconds, skillName, list } = useFormat();
+const { elapsed, seconds, skillName } = useFormat();
 const { window, review } = usePull();
 const MAX_ROWS = 8;
 // Held for a tenth of the pull or more is worth a look; a fifth is a clear loss.
@@ -94,7 +94,7 @@ const cooldowns = computed(() =>
                       :size="22"
                     />
                     <span class="name">
-                      {{ c.name }}
+                      <span class="label">{{ c.name }}</span>
                       <small
                         >{{ c.notes
                         }}<span v-if="c.support" class="tag">{{
@@ -187,9 +187,11 @@ const cooldowns = computed(() =>
                       :name="skillName(d.actionId, d.name)"
                       :size="22"
                     />
-                    <span class="name">{{
-                      skillName(d.actionId, d.name)
-                    }}</span>
+                    <span class="name"
+                      ><span class="label">{{
+                        skillName(d.actionId, d.name)
+                      }}</span></span
+                    >
                   </span>
                 </th>
                 <td
@@ -200,7 +202,12 @@ const cooldowns = computed(() =>
                   {{ d.uses }} / {{ d.possible ?? "—" }}
                 </td>
                 <td :data-label="t('person.useTimes')" class="muted wrap">
-                  {{ list(d.times.map((at) => elapsed(at))) || "—" }}
+                  <template v-if="d.times.length"
+                    ><template v-for="(at, i) in d.times" :key="i"
+                      ><template v-if="i">{{ t("listSep") }}</template
+                      ><span class="at">{{ elapsed(at) }}</span></template
+                    ></template
+                  ><template v-else>—</template>
                 </td>
               </tr>
             </tbody>
@@ -241,6 +248,19 @@ const cooldowns = computed(() =>
 .name {
   display: grid;
   white-space: normal;
+}
+/* A name keeps one line up to 40% of the table; the times beside it wrap instead. */
+.label {
+  inline-size: max-content;
+  max-inline-size: 40cqi;
+}
+@container data-table (width < 440px) {
+  .label {
+    max-inline-size: none;
+  }
+}
+.at {
+  white-space: nowrap;
 }
 .name small {
   color: var(--muted);
