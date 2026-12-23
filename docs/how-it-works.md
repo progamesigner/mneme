@@ -21,7 +21,6 @@ What is sent, and when:
 - **Game icons** come from XIVAPI. The browser asks for the icon's path only, never anything from your log, and sends no `Referer`. This is the only other site the page contacts.
 - **Share** uploads one report, a pull or a whole log, after your browser encrypts it. The key exists only in the link, so the server stores data it cannot read. By default the report carries player numbers instead of names, and the date of each pull without the time of day. It expires after 7, 30 or 90 days, and you can delete it sooner. Anyone with the full link can read it. See "Shared reports" below. Uploads are counted per network address for a minute, to slow down abuse.
 - **Opening a share link** sends only the share's id. **Deleting a share** sends its id and its delete token.
-- **A question to an AI model** sends only the part of the report that the question needs, and only when you press Ask.
 
 Nothing else leaves the page. Mneme has no tracking, analytics or ads, and loads no scripts, fonts or styles from other sites. The site also sends the browser a content security policy that allows only Mneme's own server, plus XIVAPI for icons, so the browser itself blocks the page from loading or sending anything to another site. The address bar never holds log data; the one address with more in it is a share link, which you make on purpose. Sending data in any other way would change this promise, and Mneme would get a new major version for it.
 
@@ -147,7 +146,7 @@ For every action with a recast of 20 seconds or more, Mneme simulates charges an
 
 For each defensive action from xivanalysis's lists, the page shows how many times it was used and the most it could have been used. It does not judge whether that was right.
 
-### "Look at these first"
+### "Review these first"
 
 The personal page picks up to three moments: the longest time spent dead, the longest GCD gap under 10 seconds, and the longest time a damage cooldown sat ready (at least 10 seconds). They are ordered by how certain they are, not by length. A held cooldown may have been held on purpose for a party buff, so it comes last.
 

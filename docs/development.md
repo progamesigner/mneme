@@ -114,9 +114,9 @@ Version 1 promised that a log is read only in your browser, with no server, acco
 
 - The log file never leaves the browser; reading and analysis run in the page.
 - Finished reports stay in the browser until the person deletes them. There is no account.
-- Data leaves the browser only when the person presses a button that says it sends data. Share uploads one report, encrypted in the browser with a key that exists only in the link, by default with player numbers instead of names and dates without the time of day, kept for 7, 30 or 90 days and deletable sooner; anyone with the full link can read it. A question to an AI model sends only the part of the report that the question needs, and only when the person presses Ask.
+- Data leaves the browser only when the person presses a button that says it sends data. Share uploads one report, encrypted in the browser with a key that exists only in the link, by default with player numbers instead of names and dates without the time of day, kept for 7, 30 or 90 days and deletable sooner; anyone with the full link can read it.
 - No tracking or analytics. The only other site the page contacts is XIVAPI, for game icons, and it gets only the icon's path. `requests.test.ts` fails when the page's code names any other site, and the content security policy (`apps/web/src/csp.ts`) lets the browser reach no other site either.
 
-Sending data on any other path, such as without a button press, to another site, or more than a question needs, is a major change. So is breaking a public link format, such as a share link. A new feature that sends data the way the promise already describes, such as one that asks an AI model, is a minor change.
+Sending data on any other path, such as without a button press or to a site the person was not told about, is a major change. So is breaking a public link format, such as a share link. A new feature that sends data only when the person presses a button that says what it sends and where is a minor change.
 
 The size of a feature or the time it took does not decide the number.
