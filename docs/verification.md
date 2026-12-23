@@ -83,13 +83,13 @@ Seven logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0
 
 Players at level 70 to 99 in d, nearly all of them in its 37 pulls synced to level 70 (Astrologian, Dancer, Dragoon, Paladin, Reaper, Sage, Summoner, Warrior), checked by the same separate scripts with the skills of their level:
 
-| Check                   | Result                                                                                                                                                                                   |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Combos, procs, DoTs     | 149 / 240 / 227 rows, 0 mismatches                                                                                                                                                       |
-| Job checks              | 971 rows from the eight jobs, 0 mismatches. One changed expected value gave exactly 1 mismatch                                                                                           |
-| Shared checks           | 166 / 17 / 361 rows of interrupted casts, Swiftcast and utility skills, 0 mismatches                                                                                                     |
-| Job gauges, game marker | Every Warrior and Astrologian gain has the game's marker, and 494 of 498 Reaper gains. The other 4 are Spinning Scythes that hit nothing: the game gives no Soul, and the replay adds 10 |
-| Burst alignment         | Every burst status the players had is one the page checks at that level                                                                                                                  |
+| Check                   | Result                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Combos, procs, DoTs     | 149 / 240 / 227 rows, 0 mismatches                                                                                                                       |
+| Job checks              | 971 rows from the eight jobs, 0 mismatches. One changed expected value gave exactly 1 mismatch                                                           |
+| Shared checks           | 166 / 17 / 361 rows of interrupted casts, Swiftcast and utility skills, 0 mismatches                                                                     |
+| Job gauges, game marker | Every Warrior, Astrologian and Reaper gain has the game's marker. Four Spinning Scythes that hit nothing have none, and the replay adds no Soul for them |
+| Burst alignment         | Every burst status the players had is one the page checks at that level                                                                                  |
 
 These pulls cover eight jobs, mostly at one level. The other jobs, and levels 71 to 99, follow the game data and are tested on synthetic logs only. The report JSON is unchanged, because the level and the game version are applied when the page shows a report.
 

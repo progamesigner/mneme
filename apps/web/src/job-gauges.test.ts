@@ -155,3 +155,34 @@ test("playerGauges adds the Death's Design gains to the RPR Soul replay", () => 
     [10000, 10],
   ]);
 });
+
+test("a Spinning Scythe that hits nothing gives no Soul", () => {
+  const w = {
+    durationMs: 30000,
+    deaths: [],
+    enemyDeaths: [],
+    rows: [
+      {
+        player: 1,
+        abbreviation: "RPR",
+        level: 100,
+        effects: [],
+        statusEvents: [],
+        skills: [
+          {
+            actionId: 24376,
+            pet: false,
+            kind: "gcd",
+            times: [1000, 4000],
+            combo: [false, false],
+            hit: [false, true],
+          },
+        ],
+      },
+    ],
+  } as unknown as WindowReport;
+  expect(playerGauges(w, 1)?.tracks[0]?.steps).toEqual([
+    [0, 0],
+    [4000, 10],
+  ]);
+});

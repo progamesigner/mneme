@@ -409,7 +409,9 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
         key: "soul",
         max: 100,
         rules: [
-          { ids: [24373, 24386, 24388, 24376], on: "cast", delta: 10 },
+          { ids: [24373, 24386, 24388], on: "cast", delta: 10 },
+          // Spinning Scythe can hit nothing, and then the game gives no Soul.
+          { ids: [24376], on: "hit", delta: 10 },
           { ids: [24374, 24375, 24377], on: "combo", delta: 10 },
           { ids: [24380, 24381], on: "cast", delta: 50 },
           {
