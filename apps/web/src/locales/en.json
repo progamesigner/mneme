@@ -159,7 +159,7 @@
       },
       "cooling": {
         "title": "On cooldown · not counted",
-        "text": "When two buff windows are too close for the cooldown, the one you missed is left out. If a press outside the buffs held the cooldown, it still counts as missed."
+        "text": "When two buff windows are too close for the cooldown, the one you missed is left out. If it was not ready because you pressed it outside the buffs first, it still counts as missed."
       },
       "skipped": {
         "title": "Windows left out",
@@ -369,7 +369,9 @@
     "filterDeath": "Deaths and revives",
     "filterPhase": "Phases",
     "lowest": "lowest {p} HP left",
+    "average": "average",
     "noneInRange": "No events in the chosen stretch.",
+    "noRaidwide": "No enemy action in this pull hit at least three quarters of the members.",
     "noneChosen": "No kind of event is chosen."
   },
   "raidwide": {

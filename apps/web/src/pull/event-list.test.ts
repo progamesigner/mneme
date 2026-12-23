@@ -246,3 +246,62 @@ test("personal mitigation is one group at the end that lists who had each", asyn
     "Eukrasian Prognosis 6/8",
   );
 });
+
+test("a raidwide row gives the average damage per member hit, short from a million, wipe attacks too", async () => {
+  const shown = {
+    ...covered,
+    raidwides: [
+      raid({ hit: 8, damage: 8 * 85000 + 3 }),
+      raid({ offsetMs: 9000, hit: 8, damage: 8 * 2_500_000, wipe: true }),
+    ],
+  };
+  const [plain, wipe] = (await rows({}, shown)).filter(
+    (r) => r.kind === "raidwide",
+  );
+  expect(plain?.text).toContain(`${en.events.average} 85,000`);
+  expect(wipe?.text).toContain(`${en.events.average} 2.5M`);
+  expect(wipe?.text).toContain("2,500,000");
+});
+
+test("lowest HP under 30% is marked bad and bold, never on a wipe attack", async () => {
+  const shown = {
+    ...covered,
+    raidwides: [
+      raid({ lowest: 0.29 }),
+      raid({ offsetMs: 6000, lowest: 0.3 }),
+      raid({ offsetMs: 7000, lowest: 0.1, wipe: true }),
+    ],
+  };
+  const [low, edge, wipe] = (await rows({}, shown)).filter(
+    (r) => r.kind === "raidwide",
+  );
+  expect(low?.body).toMatch(/class="low"[^>]*>[^<]*29%/);
+  expect(edge?.body).not.toContain('class="low"');
+  expect(wipe?.body).not.toContain('class="low"');
+});
+
+test("with only raidwides chosen and none in the pull, the list says so; a stretch keeps its own note", async () => {
+  const none = { ...covered, raidwides: [] };
+  const note = async (props: Record<string, unknown>) => {
+    const Page = defineComponent(() => {
+      provide(PULL, {
+        window: computed(() => none),
+        label: (n: number) => `Player ${n}`,
+        review: () => {},
+        showDeath: () => {},
+        openPerson: () => {},
+      });
+      return () => h(EventList, props);
+    });
+    const app = createSSRApp(Page);
+    app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
+    app.provide(TIME_OF_DAY, () => true);
+    app.provide(SHOW_NAMES, () => true);
+    return (await renderToString(app)).replace(/<[^>]*>/g, "").trim();
+  };
+  expect(await note({ filters: ["raid"] })).toBe(en.events.noRaidwide);
+  expect(await note({ filters: ["raid"], range: [0, 1000] })).toBe(
+    en.events.noneInRange,
+  );
+  expect(await note({ filters: ["raid", "death"] })).toBe(en.events.none);
+});

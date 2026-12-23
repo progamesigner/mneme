@@ -4,9 +4,11 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import { isWipe, type RaidwideReport } from "../raidwides";
 import { type WindowEvent, windowEvents } from "../timeline";
+import AmountText from "../ui/AmountText.vue";
 import EventMark from "../ui/EventMark.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import { usePull, usePullText } from "./context";
+import { eventSpan } from "./event-span";
 import MitigationTags from "./MitigationTags.vue";
 
 // Events in time order: time, mark, what over its detail, a tag or action; filters, range and player narrow it.
@@ -72,18 +74,10 @@ const title = (e: Row) => {
   });
 };
 const detail = (e: Row) => {
-  if (e.kind === "phase") return "";
+  // A raidwide row writes its own detail, around the average amount.
+  if (e.kind === "phase" || e.kind === "raidwide") return "";
   if (e.kind === "downtime")
     return t("event.downtime", { to: elapsed(e.toMs) });
-  if (e.kind === "raidwide")
-    return [
-      t("raidwide.hitCount", { n: e.raid.hit }),
-      e.raid.lowest === undefined
-        ? ""
-        : t("events.lowest", { p: percent(e.raid.lowest) }),
-    ]
-      .filter(Boolean)
-      .join(t("partSep"));
   if (e.kind === "revive") {
     const down = downFor(e);
     return [
@@ -118,10 +112,11 @@ const detail = (e: Row) => {
     .filter(Boolean)
     .join(t("partSep"));
 };
-const span = (e: Row) => ({
-  fromMs: e.kind === "death" ? e.offsetMs - 10000 : e.offsetMs,
-  toMs: e.kind === "downtime" ? e.toMs : e.offsetMs + 2000,
-});
+const span = (e: Row) =>
+  eventSpan(e, window.value.durationMs ?? Number.POSITIVE_INFINITY);
+// Lowest HP under 30% is a close call; a wipe attack is not one the party could avoid.
+const low = (r: RaidwideReport) =>
+  !isWipe(r) && r.lowest !== undefined && r.lowest < 0.3;
 const afterEnd = (e: Row) =>
   e.kind === "death" && window.value.deaths[e.deathIndex]?.afterEnd;
 const empty = computed(() =>
@@ -131,7 +126,9 @@ const empty = computed(() =>
       ? t("events.noneInRange")
       : props.filters && props.filters.length === 0
         ? t("events.noneChosen")
-        : t("events.none"),
+        : props.filters?.length === 1 && props.filters[0] === "raid"
+          ? t("events.noRaidwide")
+          : t("events.none"),
 );
 </script>
 
@@ -148,7 +145,20 @@ const empty = computed(() =>
         <EventMark class="mark" :kind="mark(e)" />
         <span class="what">
           <b>{{ title(e) }}</b>
-          <small v-if="detail(e)">{{ detail(e) }}</small>
+          <small v-if="e.kind === 'raidwide'"
+            >{{ t("raidwide.hitCount", { n: e.raid.hit }) }}{{ t("partSep") }}{{
+              t("events.average")
+            }}
+            <AmountText
+              :value="Math.round(e.raid.damage / e.raid.hit)"
+            /><template v-if="e.raid.lowest !== undefined"
+              >{{ t("partSep")
+              }}<span :class="{ low: low(e.raid) }">{{
+                t("events.lowest", { p: percent(e.raid.lowest) })
+              }}</span></template
+            ></small
+          >
+          <small v-else-if="detail(e)">{{ detail(e) }}</small>
         </span>
         <span class="end">
           <span v-if="afterEnd(e)" class="tag">{{ t("deaths.afterEnd") }}</span>
@@ -218,6 +228,10 @@ li:last-child {
 .what small {
   color: var(--muted);
   font-size: 13px;
+}
+.what small .low {
+  color: var(--bad);
+  font-weight: 600;
 }
 .end {
   display: flex;
