@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import EstimateMark from "../ui/EstimateMark.vue";
 import NotLogged from "../ui/NotLogged.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import SectionHead from "../ui/SectionHead.vue";
+import TimeButton from "../ui/TimeButton.vue";
 import { usePartTips } from "./part-tips";
 
 // The member's rebuilt job gauges: generated, spent and overcapped, with when it overcapped. The log has no gauge
 // values, so every amount is an estimate from the casts.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
-const { elapsed } = useFormat();
+
 const { review } = usePull();
 const MAX_TIMES = 4;
 const tips = usePartTips();
@@ -111,22 +111,19 @@ const view = computed(() => {
                 <EstimateMark>{{ g.wasted }}</EstimateMark>
               </td>
               <td :data-label="t('person.wasteTimes')">
-                <span v-if="g.times.length" class="times">
-                  <button
+                <span v-if="g.times.length" class="time-list">
+                  <TimeButton
                     v-for="at in g.times"
                     :key="at"
-                    type="button"
-                    class="time"
-                    :aria-label="t('events.jump', { at: elapsed(at) })"
-                    @click="
+                    :from-ms="at"
+                    precise
+                    @pick="
                       review(analysis.row.player, {
                         fromMs: at - 5000,
                         toMs: at + 5000,
                       })
                     "
-                  >
-                    {{ elapsed(at) }}
-                  </button>
+                  />
                   <span v-if="g.more" class="muted">+{{ g.more }}</span>
                 </span>
                 <span v-else class="muted">—</span>
@@ -150,10 +147,5 @@ const view = computed(() => {
 .over {
   color: var(--hold);
   font-weight: 700;
-}
-.times {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
 }
 </style>

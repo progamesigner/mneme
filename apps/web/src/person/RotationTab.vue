@@ -9,6 +9,7 @@ import { cursorInfo } from "../timeline";
 import EstimateMark from "../ui/EstimateMark.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import StatValue from "../ui/StatValue.vue";
+import TimeButton from "../ui/TimeButton.vue";
 import CooldownPanel from "./CooldownPanel.vue";
 import GaugeTable from "./GaugeTable.vue";
 import JobDetails from "./JobDetails.vue";
@@ -17,7 +18,7 @@ import JobDetails from "./JobDetails.vue";
 // the weaves that delayed a GCD; cooldowns and defensives; then the gauges and the job's own tables.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
-const { elapsed, seconds, skillName, list } = useFormat();
+const { seconds, skillName, list } = useFormat();
 const { window, review } = usePull();
 const MAX_ROWS = 5;
 const player = computed(() => props.analysis.row.player);
@@ -192,14 +193,11 @@ const jump = (fromMs: number, toMs: number) =>
             <tbody>
               <tr v-for="g in idle.gaps" :key="g.offsetMs">
                 <th scope="row" :data-label="t('person.longestGaps')">
-                  <button
-                    type="button"
-                    class="time"
-                    :aria-label="t('events.jump', { at: elapsed(g.offsetMs) })"
-                    @click="jump(g.offsetMs, g.offsetMs + g.idleMs)"
-                  >
-                    {{ elapsed(g.offsetMs) }}
-                  </button>
+                  <TimeButton
+                    :from-ms="g.offsetMs"
+                    precise
+                    @pick="jump(g.offsetMs, g.offsetMs + g.idleMs)"
+                  />
                 </th>
                 <td :data-label="t('person.length')" class="num">
                   {{ seconds(g.idleMs) }}
@@ -226,14 +224,11 @@ const jump = (fromMs: number, toMs: number) =>
             <tbody>
               <tr v-for="b in weaves.bad" :key="b.fromMs">
                 <th scope="row" :data-label="t('person.weaveAt')">
-                  <button
-                    type="button"
-                    class="time"
-                    :aria-label="t('events.jump', { at: elapsed(b.fromMs) })"
-                    @click="jump(b.fromMs, b.fromMs + b.delayMs)"
-                  >
-                    {{ elapsed(b.fromMs) }}
-                  </button>
+                  <TimeButton
+                    :from-ms="b.fromMs"
+                    precise
+                    @pick="jump(b.fromMs, b.fromMs + b.delayMs)"
+                  />
                 </th>
                 <td :data-label="t('person.weaves')" class="num">
                   {{ b.weaves }} / {{ b.allowed }}

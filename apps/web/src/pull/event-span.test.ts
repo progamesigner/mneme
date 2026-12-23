@@ -32,3 +32,18 @@ test("every event keeps some lead-in, a death 10 s, and downtime spans its whole
     eventSpan({ kind: "downtime", offsetMs: 60000, toMs: 90000 }, END).toMs,
   ).toBe(90000);
 });
+
+test("a skill use is seen from 5 s before to 10 s after, inside the pull", () => {
+  expect(eventSpan({ kind: "use", offsetMs: 60000 }, END)).toEqual({
+    fromMs: 55000,
+    toMs: 70000,
+  });
+  expect(eventSpan({ kind: "use", offsetMs: 1000 }, END)).toEqual({
+    fromMs: 0,
+    toMs: 11000,
+  });
+  expect(eventSpan({ kind: "use", offsetMs: 295000 }, END)).toEqual({
+    fromMs: 290000,
+    toMs: END,
+  });
+});

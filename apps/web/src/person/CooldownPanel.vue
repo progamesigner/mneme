@@ -6,12 +6,14 @@ import { useFormat } from "../format";
 import { actionIcon } from "../icons";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
+import { eventSpan } from "../pull/event-span";
 import EstimateMark from "../ui/EstimateMark.vue";
 import GameIcon from "../ui/GameIcon.vue";
 import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import SectionHead from "../ui/SectionHead.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
+import TimeButton from "../ui/TimeButton.vue";
 import { usePartTips } from "./part-tips";
 
 // Long held cooldowns that are not defensives, and the job's defensives with when each was used.
@@ -201,13 +203,25 @@ const cooldowns = computed(() =>
                 >
                   {{ d.uses }} / {{ d.possible ?? "—" }}
                 </td>
-                <td :data-label="t('person.useTimes')" class="muted wrap">
-                  <template v-if="d.times.length"
-                    ><template v-for="(at, i) in d.times" :key="i"
-                      ><template v-if="i">{{ t("listSep") }}</template
-                      ><span class="at">{{ elapsed(at) }}</span></template
-                    ></template
-                  ><template v-else>—</template>
+                <td :data-label="t('person.useTimes')" class="muted">
+                  <span v-if="d.times.length" class="time-list">
+                    <TimeButton
+                      v-for="(at, i) in d.times"
+                      :key="i"
+                      :from-ms="at"
+                      precise
+                      @pick="
+                        review(
+                          analysis.row.player,
+                          eventSpan(
+                            { kind: 'use', offsetMs: at },
+                            window.durationMs ?? Number.POSITIVE_INFINITY,
+                          ),
+                        )
+                      "
+                    />
+                  </span>
+                  <template v-else>—</template>
                 </td>
               </tr>
             </tbody>
@@ -254,13 +268,12 @@ const cooldowns = computed(() =>
   inline-size: max-content;
   max-inline-size: 40cqi;
 }
+/* A card has the row's whole width: the name wraps only when it does not fit there. */
 @container data-table (width < 440px) {
   .label {
+    inline-size: auto;
     max-inline-size: none;
   }
-}
-.at {
-  white-space: nowrap;
 }
 .name small {
   color: var(--muted);
@@ -271,8 +284,5 @@ small .tag {
 }
 .held {
   white-space: nowrap;
-}
-.wrap {
-  white-space: normal;
 }
 </style>

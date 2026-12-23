@@ -147,7 +147,7 @@ For every action with a recast of 20 seconds or more, Mneme simulates charges an
 
 ### Defensives
 
-For each defensive action from xivanalysis's lists, the page shows how many times it was used and the most it could have been used. It does not judge whether that was right.
+For each defensive action from xivanalysis's lists, the page shows how many times it was used and the most it could have been used. It does not judge whether that was right. Each use time opens the timeline from 5 seconds before the use to 10 seconds after, so what it covered is in view.
 
 ### The job checks list
 

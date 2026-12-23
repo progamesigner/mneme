@@ -5,22 +5,27 @@ import { useFormat } from "../format";
 
 // A time in the fight behind a crosshair: pressing it selects that stretch on the timeline. pressed marks the one
 // selected now. still draws the same label without a button, inside a control that is already a button (a card).
+// precise keeps minutes:seconds on the chip and gives the tenths in its title and spoken name.
 const props = withDefaults(
   defineProps<{
     fromMs: number;
     toMs?: number | undefined;
     pressed?: boolean | undefined;
     still?: boolean;
+    precise?: boolean;
   }>(),
   { still: false },
 );
 const emit = defineEmits<{ pick: [] }>();
 const { t } = useI18n();
-const { duration } = useFormat();
+const { duration, elapsed } = useFormat();
 const text = computed(() =>
   props.toMs === undefined || props.toMs <= props.fromMs
     ? duration(Math.max(0, props.fromMs))
     : `${duration(Math.max(0, props.fromMs))}–${duration(props.toMs)}`,
+);
+const exact = computed(() =>
+  props.precise ? elapsed(Math.max(0, props.fromMs)) : undefined,
 );
 </script>
 
@@ -38,7 +43,8 @@ const text = computed(() =>
     class="time-chip hit"
     :class="{ on: pressed }"
     :aria-pressed="pressed"
-    :aria-label="t('ui.timeAt', { range: text })"
+    :aria-label="t('ui.timeAt', { range: exact ?? text })"
+    :title="exact"
     @click="emit('pick')"
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">

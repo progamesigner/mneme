@@ -126,6 +126,23 @@ button:disabled {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Several time chips in one cell: side by side, wrapping; each hit area stops halfway into the gap. */
+.time-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.time-list .time-chip.hit::after {
+  inset: -3px;
+}
+@media (pointer: coarse) {
+  .time-list {
+    row-gap: 22px;
+  }
+  .time-list .time-chip.hit::after {
+    inset: -11px -3px;
+  }
+}
 button.time:hover {
   text-decoration: underline;
   text-underline-offset: 3px;

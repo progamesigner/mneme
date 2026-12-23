@@ -5,6 +5,7 @@ import type { BurstCell } from "../burst";
 import { useFormat } from "../format";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
+import { eventSpan } from "../pull/event-span";
 import SectionHead from "../ui/SectionHead.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import { usePartTips } from "./part-tips";
@@ -15,7 +16,7 @@ const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const tips = usePartTips();
 const { elapsed, seconds, skillName } = useFormat();
-const { review } = usePull();
+const { review, window } = usePull();
 // The chart runs from 5 s before each party buff window to 30 s after it starts, the same for every window.
 const BEFORE_MS = 5000;
 const AFTER_MS = 30000;
@@ -25,6 +26,11 @@ const AXIS = [-5, 0, 10, 20, 30];
 const LANE_PX = 22;
 const TONES = ["var(--self)", "var(--gold)", "var(--guard)", "var(--accent)"];
 const table = computed(() => props.analysis.burstRows);
+const potionSpan = (at: number) =>
+  eventSpan(
+    { kind: "use", offsetMs: at },
+    window.value.durationMs ?? Number.POSITIVE_INFINITY,
+  );
 const potionsMissed = computed(
   () => props.analysis.burst?.potions.filter((p) => p.coveredMs === 0) ?? [],
 );
@@ -175,16 +181,33 @@ const rows = computed(() =>
           </ol>
         </div>
         <p v-for="p in potionsMissed" :key="p.fromMs" class="note">
-          {{
-            p.nearest === undefined
-              ? t("burst.potionAlone", { name: p.name, at: elapsed(p.fromMs) })
-              : t("burst.potionMiss", {
-                  name: p.name,
-                  at: elapsed(p.fromMs),
-                  buff: p.nearest.name,
-                  buffAt: elapsed(Math.max(0, p.fromMs + p.nearest.offsetMs)),
-                })
-          }}
+          <i18n-t
+            :keypath="
+              p.nearest === undefined ? 'burst.potionAlone' : 'burst.potionMiss'
+            "
+          >
+            <template #name>{{ p.name }}</template>
+            <template #at
+              ><TimeButton
+                :from-ms="p.fromMs"
+                precise
+                @pick="review(analysis.row.player, potionSpan(p.fromMs))"
+              /></template
+            >
+            <template v-if="p.nearest" #buff>{{ p.nearest.name }}</template>
+            <template v-if="p.nearest" #buffAt
+              ><TimeButton
+                :from-ms="Math.max(0, p.fromMs + p.nearest.offsetMs)"
+                precise
+                @pick="
+                  review(
+                    analysis.row.player,
+                    potionSpan(Math.max(0, p.fromMs + p.nearest.offsetMs)),
+                  )
+                "
+              /></template
+            >
+          </i18n-t>
         </p>
         <p v-if="analysis.burst?.skipped" class="note">
           {{

@@ -9,6 +9,7 @@ import { ESTEEM_ACTIONS } from "../rotation/drk";
 import { PROCS } from "../rotation/procs";
 import ScrollRegion from "../ui/ScrollRegion.vue";
 import SectionHead from "../ui/SectionHead.vue";
+import TimeButton from "../ui/TimeButton.vue";
 import { usePartTips } from "./part-tips";
 
 // The job's own checks past its buff windows: combos, procs, DoTs and the job-specific tables (BLM, AST, MNK,
@@ -16,7 +17,7 @@ import { usePartTips } from "./part-tips";
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const tips = usePartTips();
-const { elapsed, skillName } = useFormat();
+const { skillName } = useFormat();
 const { review } = usePull();
 const combos = computed(() => props.analysis.combos);
 const procs = computed(() => props.analysis.procs);
@@ -130,19 +131,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="(c, i) in combos" :key="i">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(c.at) })"
-                  @click="
+                <TimeButton
+                  :from-ms="c.at"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: Math.max(0, c.at - 10000),
                       toMs: c.at + 2500,
                     })
                   "
-                >
-                  {{ elapsed(c.at) }}
-                </button>
+                />
               </th>
               <td :data-label="t('rotation.combo.issue')">
                 {{ t(`rotation.combo.type.${c.type}`) }}
@@ -233,19 +231,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="(p, i) in procs.issues" :key="i">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(p.at) })"
-                  @click="
+                <TimeButton
+                  :from-ms="p.at"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: Math.max(0, p.at - 10000),
                       toMs: p.at + 2500,
                     })
                   "
-                >
-                  {{ elapsed(p.at) }}
-                </button>
+                />
               </th>
               <td :data-label="t('rotation.proc.name')">
                 {{ procName(p.statusId) }}
@@ -343,19 +338,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="c in flagged" :key="c.start">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(c.start) })"
-                  @click="
+                <TimeButton
+                  :from-ms="c.start"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: c.start,
                       toMs: c.end,
                     })
                   "
-                >
-                  {{ elapsed(c.start) }}
-                </button>
+                />
               </th>
               <td :data-label="t('rotation.blm.reason')">
                 {{ blmReason(c.error) }}
@@ -424,19 +416,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="w in triplecast.windows" :key="w.start">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(w.start) })"
-                  @click="
+                <TimeButton
+                  :from-ms="w.start"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: w.start,
                       toMs: w.end,
                     })
                   "
-                >
-                  {{ elapsed(w.start) }}
-                </button>
+                />
               </th>
               <td :data-label="t('rotation.triplecast.spells')">
                 {{ names(w.actions) }}
@@ -505,19 +494,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="b in mnk.balances" :key="b.at">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(b.at) })"
-                  @click="
+                <TimeButton
+                  :from-ms="b.at"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: b.at,
                       toMs: b.at + 20000,
                     })
                   "
-                >
-                  {{ elapsed(b.at) }}
-                </button>
+                />
               </th>
               <td
                 :data-label="t('rotation.mnk.used')"
@@ -576,19 +562,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="w in esteem" :key="w.start">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(w.start) })"
-                  @click="
+                <TimeButton
+                  :from-ms="w.start"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: w.start,
                       toMs: Math.min(w.end, w.start + 25000),
                     })
                   "
-                >
-                  {{ elapsed(w.start) }}
-                </button>
+                />
                 <span v-if="w === esteem.at(-1)" class="tag">{{
                   t("rotation.blm.last")
                 }}</span>
@@ -645,19 +628,16 @@ const names = (ids: readonly number[]) =>
               :key="d.at"
             >
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(d.at) })"
-                  @click="
+                <TimeButton
+                  :from-ms="d.at"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: d.at,
                       toMs: d.at + 8000,
                     })
                   "
-                >
-                  {{ elapsed(d.at) }}
-                </button>
+                />
               </th>
               <td :data-label="t('rotation.dance.dance')">
                 {{ skillName(d.step, "") }} →
@@ -716,19 +696,16 @@ const names = (ids: readonly number[]) =>
           <tbody>
             <tr v-for="w in ast.divination" :key="w.fromMs">
               <th scope="row">
-                <button
-                  type="button"
-                  class="time"
-                  :aria-label="t('events.jump', { at: elapsed(w.fromMs) })"
-                  @click="
+                <TimeButton
+                  :from-ms="w.fromMs"
+                  precise
+                  @pick="
                     review(analysis.row.player, {
                       fromMs: w.fromMs,
                       toMs: w.toMs,
                     })
                   "
-                >
-                  {{ elapsed(w.fromMs) }}
-                </button>
+                />
               </th>
               <td
                 :data-label="t('rotation.ast.cards')"

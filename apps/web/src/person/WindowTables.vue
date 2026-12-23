@@ -8,11 +8,12 @@ import { VERIFIED } from "../rotation/jobs";
 import type { Count, RuleResult } from "../rotation/windows";
 import InfoTip from "../ui/InfoTip.vue";
 import ScrollRegion from "../ui/ScrollRegion.vue";
+import TimeButton from "../ui/TimeButton.vue";
 
 // Job buff windows per rule: one line when every counted window was full, else a full table.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
-const { elapsed, skillName, jobName } = useFormat();
+const { skillName, jobName } = useFormat();
 const { review } = usePull();
 const checks = computed(() => {
   const all = props.analysis.jobWindows;
@@ -145,14 +146,11 @@ const absent = computed(() => {
               <tbody>
                 <tr v-for="w in r.windows" :key="w.fromMs" class="row">
                   <th scope="row">
-                    <button
-                      type="button"
-                      class="time"
-                      :aria-label="t('events.jump', { at: elapsed(w.fromMs) })"
-                      @click="review(analysis.row.player, w)"
-                    >
-                      {{ elapsed(w.fromMs) }}
-                    </button>
+                    <TimeButton
+                      :from-ms="w.fromMs"
+                      precise
+                      @pick="review(analysis.row.player, w)"
+                    />
                     <span v-if="w.state !== 'counted'" class="tag">{{
                       t(`rotation.state.${w.state}`)
                     }}</span>
