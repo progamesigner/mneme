@@ -20,6 +20,7 @@ import {
   summarizeLog,
   type UptimeWindow,
 } from "@review/source-act";
+import type { Patch } from "./patch";
 import { type RaidwideReport, raidwidesOf } from "./raidwides";
 
 export type EffectUptime = Readonly<{
@@ -184,6 +185,8 @@ export type MergedColumn = Readonly<{ group: string; name: string }>;
 
 export type WindowReport = Readonly<{
   windowId: number;
+  // The game version whose rules apply, when later than 7.3. Set for display (patch.ts), never in a stored report.
+  patch?: Patch;
   // The zone at the window's start; undefined before any 01.
   zone: EncounterOutcome["zone"];
   // Line of the 01 that began this stay in the zone (0 if none); windows of one visit form a group.

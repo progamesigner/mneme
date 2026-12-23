@@ -1,5 +1,5 @@
 import { simulateGauges } from "../gauges";
-import { JOB_GAUGES } from "../job-gauges";
+import { gaugeSpecs } from "../job-gauges";
 import type { ReportRow } from "../report";
 import type {
   Finding,
@@ -95,7 +95,7 @@ export function gaugeWaste(
     source: string;
   }>,
 ): JobResult {
-  const specs = JOB_GAUGES[input.row.abbreviation]?.gauges;
+  const specs = gaugeSpecs(input.row.abbreviation, input.window.patch);
   if (specs === undefined) return { goals: [], findings: [] };
   const track = simulateGauges(
     specs,

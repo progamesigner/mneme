@@ -6,7 +6,7 @@ import { useFormat } from "../format";
 import type { Support } from "../support";
 import InfoTip from "./InfoTip.vue";
 
-// Lists mark only an unverified log (row: words, list: a button); the title also checks a verified one.
+// Lists mark a log that is not verified (row: words, list: a button); the title also checks a verified one.
 const props = defineProps<{
   support: Support;
   place: "row" | "list" | "title";
@@ -20,28 +20,33 @@ const regionText = (region: string | undefined) =>
       ? t(`region.${region}`)
       : region;
 const why = computed(() =>
-  props.support.verified
-    ? t("support.verified", {
+  props.support.level === "unverified"
+    ? t("support.unverified", {
+        list: list(props.support.missing.map((m) => t(`support.${m}`))),
+      })
+    : t(`support.${props.support.level}`, {
         region: regionText(props.support.region),
         version: props.support.version,
-      })
-    : t("support.unverified", {
-        list: list(props.support.missing.map((m) => t(`support.${m}`))),
       }),
 );
 </script>
 
 <template>
-  <span v-if="!support.verified && place === 'row'" class="tag warn">{{
-    t("home.unverified")
-  }}</span>
+  <span
+    v-if="support.level !== 'verified' && place === 'row'"
+    class="tag"
+    :class="{ warn: support.level === 'unverified' }"
+    >{{
+      t(`home.${support.level}`)
+    }}</span
+  >
   <InfoTip
-    v-else-if="!support.verified || place === 'title'"
-    :label="t(support.verified ? 'ui.verifiedWhy' : 'ui.unverifiedWhy')"
+    v-else-if="support.level !== 'verified' || place === 'title'"
+    :label="t(`ui.${support.level}Why`)"
   >
     <template #trigger>
       <svg
-        v-if="support.verified"
+        v-if="support.level === 'verified'"
         class="ok"
         viewBox="0 0 20 20"
         aria-hidden="true"
@@ -49,7 +54,14 @@ const why = computed(() =>
         <circle cx="10" cy="10" r="9" />
         <path d="m6 10.5 2.6 2.5L14 7.5" />
       </svg>
-      <span v-else class="tag warn">{{ t("home.unverified") }}</span>
+      <span
+        v-else
+        class="tag"
+        :class="{ warn: support.level === 'unverified' }"
+        >{{
+          t(`home.${support.level}`)
+        }}</span
+      >
     </template>
     {{ why }}
   </InfoTip>

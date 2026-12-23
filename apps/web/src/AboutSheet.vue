@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { REGIONS } from "./entry";
-import { VERIFIED } from "./support";
+import { SUPPORTED, VERIFIED } from "./support";
 import ContentCard from "./ui/ContentCard.vue";
 import { lastShown } from "./ui/last-shown";
 import ScrollRegion from "./ui/ScrollRegion.vue";
@@ -105,6 +105,13 @@ const TITLES = {
                   {{ t("home.sampleCount", { n: v.samples }, v.samples) }}
                 </td>
                 <td><span class="tag good">{{ t("home.verified") }}</span></td>
+              </tr>
+              <tr v-for="s in SUPPORTED" :key="s.region">
+                <td>{{ regionText(s.region) }}</td>
+                <td>{{ s.versions.join(t("dotSep")) }}</td>
+                <td>—</td>
+                <td>—</td>
+                <td><span class="tag">{{ t("home.supported") }}</span></td>
               </tr>
               <tr>
                 <td>{{ t("home.otherRegions") }}</td>

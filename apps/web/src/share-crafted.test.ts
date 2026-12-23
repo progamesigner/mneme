@@ -7,6 +7,7 @@ import FightsView from "./FightsView.vue";
 import { SHOW_NAMES, TIME_OF_DAY } from "./format";
 import en from "./locales/en.json";
 import PullView from "./PullView.vue";
+import { reportAt } from "./patch";
 import { buildReport, type FileWindow, groupFiles } from "./report";
 import ShareHome from "./ShareHome.vue";
 import {
@@ -32,20 +33,30 @@ vi.stubGlobal("matchMedia", () => ({
 
 const report = buildReport([new TextEncoder().encode(syntheticLog())]);
 const pull = report.windows.find((w) => w.status === "summary");
-const base = (names: boolean, kind: "file" | "window") =>
+const base = (names: boolean, kind: "file" | "window", version = "") =>
   JSON.parse(
     payloadText(
       sharePayload(
         report,
         kind === "file" ? { kind } : { kind, windowId: pull?.windowId ?? 0 },
         names,
+        undefined,
+        undefined,
+        version,
       ),
     ),
   );
 
 const MARK = `"'><mneme-pwn onerror=globalThis.pwned=1></mneme-pwn><script>globalThis.pwned=1</script>`;
 // Values the code branches on rather than shows.
-const SWITCHES = new Set(["kind", "status", "outcome", "group", "$"]);
+const SWITCHES = new Set([
+  "kind",
+  "status",
+  "outcome",
+  "group",
+  "gameVersion",
+  "$",
+]);
 
 type Json = unknown;
 const map = (
@@ -81,10 +92,16 @@ const polluted = (payload: Json) =>
   );
 
 const cases: [string, () => string][] = [];
+const kinds = [
+  ["file", ""],
+  ["window", ""],
+  // Format 2: the pages rework the report for the version first.
+  ["file", "7.5"],
+] as const;
 for (const names of [true, false])
-  for (const kind of ["file", "window"] as const) {
-    const at = `${kind}, names ${names}`;
-    const p = () => base(names, kind);
+  for (const [kind, version] of kinds) {
+    const at = `${kind}${version && ` ${version}`}, names ${names}`;
+    const p = () => base(names, kind, version);
     cases.push(
       [
         `markup in shown text: ${at}`,
@@ -145,11 +162,19 @@ cases.push(
   ],
 );
 
+// The report as the page shows it: by the rules of the share's game version.
+const shownReport = (payload: SharePayload) => {
+  const { report: read, version } = shareEntry(payload);
+  return read && reportAt(read, version);
+};
+
 // Encrypted under the test's own key, as an attacker would, and opened through the viewer's own path.
 async function opened(text: string) {
   // encodeShare writes its payload with JSON.stringify; here that call gives the crafted text instead.
   const spy = vi.spyOn(JSON, "stringify").mockImplementationOnce(() => text);
-  const { blob, key: keyText } = await encodeShare({} as SharePayload);
+  const { blob, key: keyText } = await encodeShare({
+    format: text.startsWith('{"format":2') ? 2 : 1,
+  } as SharePayload);
   spy.mockRestore();
   return openShare("30-AAAAAAAAAAAAAAAAAAAAAA", keyText, {
     fetchShare: async () => ({ blob, createdAt: 0, expiresAt: 0 }),
@@ -163,7 +188,7 @@ async function render(text: string) {
     : { status: "error" as const, problem: result.problem };
   const parts = [h(ShareHome, { state: viewer, link: "" })];
   if (result.ok) {
-    const shared = shareEntry(result.payload).report;
+    const shared = shownReport(result.payload);
     const fights = listFights(
       groupFiles([shared]),
       firstPullOf(result.payload),
@@ -476,7 +501,7 @@ test("every list a report holds has its own bound", () => {
 async function pages(text: string) {
   const result = await opened(text);
   if (!result.ok) throw new Error(`refused: ${result.problem}`);
-  const shared = shareEntry(result.payload).report;
+  const shared = shownReport(result.payload);
   const fights = listFights(groupFiles([shared]), firstPullOf(result.payload));
   const label = (n: number) => shared?.names[n] ?? `Player ${n}`;
   const parts = [
@@ -547,6 +572,37 @@ const worst: [string, () => Payload][] = [
         ...skill,
         actionId: skill.actionId + i,
         ...one,
+      }));
+      return p;
+    },
+  ],
+  [
+    "the most raidwides against the most spells of Confession, by 7.5 rules",
+    () => {
+      const p = base(false, "file", "7.5");
+      const window = p.report.windows[0];
+      const [raidwide] = window.raidwides;
+      const effect = {
+        effectId: 1219,
+        name: "",
+        share: 0,
+        party: false,
+        spans: Array.from({ length: 10_000 }, (_, i) => [i * 2, i * 2 + 1]),
+      };
+      const [first] = window.rows;
+      window.rows = Array.from({ length: 50 }, (_, i) => ({
+        ...first,
+        player: i + 1,
+        effects: [effect],
+      }));
+      const target = { player: 1, mitigation: [] };
+      window.raidwides = Array.from({ length: 700 }, () => ({
+        ...raidwide,
+        offsetMs: 30_000,
+        targets: Array.from({ length: 500 }, (_, i) => ({
+          ...target,
+          player: (i % 50) + 1,
+        })),
       }));
       return p;
     },

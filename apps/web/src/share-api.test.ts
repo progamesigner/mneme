@@ -235,14 +235,24 @@ test("a dropped connection and a foreign answer get their own kinds", async () =
   );
 });
 
-test(
-  "the server accepts the share format the page writes",
-  async () => {
+test.each([
+  ["7.3", 1],
+  ["7.4", SHARE_FORMAT],
+] as const)(
+  "the server accepts the share format the page writes for %s",
+  async (version, format) => {
     record();
     const { blob } = await encodeShare(
-      sharePayload(report, { kind: "file" }, false),
+      sharePayload(
+        report,
+        { kind: "file" },
+        false,
+        undefined,
+        undefined,
+        version,
+      ),
     );
-    expect(blob[4]).toBe(SHARE_FORMAT);
+    expect(blob[4]).toBe(format);
     await expect(uploadShare(blob, 90)).resolves.toMatchObject({
       id: expect.stringMatching(/^90-/),
     });

@@ -1,13 +1,16 @@
 import { ANALYSIS_VERSION } from "./analysis-version";
+import { PATCHES, type Patch, patchOf, since } from "./patch";
 import type { DeathSource, Report } from "./report";
 import { type SliceScope, sliceReport } from "./report-slice";
 import { APP_VERSION } from "./version";
 
 // The share format this code writes. Every earlier format must keep decoding: links to it are already out there.
-export const SHARE_FORMAT = 1;
+export const SHARE_FORMAT = 2;
+// Format 1 without a game version: a share shown by 7.3 rules needs none, and any page can open it.
+type ShareFormat = 1 | typeof SHARE_FORMAT;
 
 export type SharePayload = Readonly<{
-  format: typeof SHARE_FORMAT;
+  format: ShareFormat;
   // The analysis and app that built the report, so a viewer can tell a share made by older rules.
   analysisVersion: number;
   appVersion: string;
@@ -18,6 +21,8 @@ export type SharePayload = Readonly<{
   // A pull share's number on the sharer's page, counted across every log they had open. Shares made before this
   // field have none, and the viewer counts from 1.
   pullNumber?: number;
+  // Format 2: the game version whose rules the sharer's page used, later than 7.3.
+  gameVersion?: Patch;
   report: Report;
 }>;
 
@@ -226,9 +231,12 @@ export function sharePayload(
   names: boolean,
   analysisVersion = ANALYSIS_VERSION,
   pullNumber?: number,
+  gameVersion = "",
 ): SharePayload {
+  const patch = patchOf(gameVersion);
+  const later = patch !== undefined && since(patch, "7.4");
   return Object.freeze({
-    format: SHARE_FORMAT,
+    format: later ? SHARE_FORMAT : 1,
     analysisVersion,
     appVersion: APP_VERSION,
     scope,
@@ -236,6 +244,7 @@ export function sharePayload(
     ...(scope.kind === "window" && pullNumber !== undefined
       ? { pullNumber }
       : {}),
+    ...(later ? { gameVersion: patch } : {}),
     report: shareSlice(report, scope, names),
   });
 }
@@ -360,7 +369,10 @@ export function parsePayload(text: string): SharePayload {
   if (
     p === null ||
     typeof p !== "object" ||
-    p.format !== SHARE_FORMAT ||
+    (p.format !== 1 && p.format !== SHARE_FORMAT) ||
+    (p.format === 1
+      ? p.gameVersion !== undefined
+      : !PATCHES.some((v) => v === p.gameVersion && since(v, "7.4"))) ||
     !Number.isInteger(p.analysisVersion) ||
     typeof p.appVersion !== "string" ||
     typeof p.names !== "boolean" ||
@@ -467,7 +479,7 @@ export async function encodeShare(
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const header = new Uint8Array(HEADER_BYTES);
     header.set(MAGIC);
-    header[MAGIC.length] = SHARE_FORMAT;
+    header[MAGIC.length] = payload.format;
     header.set(iv, MAGIC.length + 1);
     header.set(await checkOf(raw), MAGIC.length + 1 + IV_BYTES);
     const sealed = new Uint8Array(

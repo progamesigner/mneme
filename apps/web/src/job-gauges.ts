@@ -7,6 +7,7 @@ import {
   type GaugeValues,
   simulateGauges,
 } from "./gauges";
+import { type Patch, since } from "./patch";
 import { type OwnStatus, pvpWindow, type WindowReport } from "./report";
 
 export type JobGauges = Readonly<{
@@ -53,8 +54,8 @@ const MANA: readonly (readonly [number[], number, number])[] = [
 // Enchanted Reprise; Moulinet I-III; Riposte, Zwerchhau, Redoublement.
 const MANA_COST: readonly (readonly [number[], number])[] = [
   [[16528], 5],
-  [[7530, 7527], 20],
-  [[37002, 37003, 7528, 7529], 15],
+  [[7530, 7527, 45960], 20],
+  [[37002, 37003, 7528, 7529, 45961, 45962], 15],
 ];
 const mana = (key: "white" | "black"): GaugeSpec => ({
   key,
@@ -547,6 +548,35 @@ export function designSoulGains(
   return out.sort((a, b) => a.at - b.at);
 }
 
+// Rules that changed in 7.4 (xivanalysis whm Lilies.tsx, gnb Ammo.tsx, same commit).
+const SINCE_7_4: Readonly<Record<string, readonly GaugeSpec[]>> = {
+  // White Mage starts with both gauges full.
+  WHM: (JOB_GAUGES["WHM"]?.gauges ?? []).map((g) => ({
+    ...g,
+    initial: g.max,
+  })),
+  // Gunbreaker: Bloodfest's status gives the cartridges and raises the cap to 6; Double Down costs 2.
+  GNB: [
+    {
+      key: "cartridge",
+      max: 3,
+      rules: [
+        { ids: [16145, 16149], on: "combo", delta: 1 },
+        { ids: [16162, 16163, 16146], on: "cast", delta: -1 },
+        { ids: [25760], on: "cast", delta: -2 },
+      ],
+      raise: { status: 5051, max: 6, amount: 3 },
+    },
+  ],
+};
+
+// A job's gauges in a game version; undefined for a job without rules.
+export const gaugeSpecs = (
+  job: string,
+  patch?: Patch,
+): readonly GaugeSpec[] | undefined =>
+  (since(patch, "7.4") ? SINCE_7_4[job] : undefined) ?? JOB_GAUGES[job]?.gauges;
+
 export function playerGauges(
   window: WindowReport,
   player: number,
@@ -573,7 +603,7 @@ export function playerGauges(
     .map((d) => d.offsetMs);
   return {
     tracks: simulateGauges(
-      job.gauges,
+      gaugeSpecs(row.abbreviation, window.patch) ?? [],
       row.skills,
       row.effects,
       deaths,

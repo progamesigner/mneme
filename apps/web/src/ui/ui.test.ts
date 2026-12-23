@@ -79,11 +79,16 @@ test("what the log does not show is said, with its reason behind an (i)", async 
 // Normal needs no saying: lists show only an unverified log, and only the pull title marks a verified one.
 test("the verify mark shows only the exception, and is itself the button that says why", async () => {
   const ok = {
-    support: { verified: true, region: "Global", version: "7.2", missing: [] },
+    support: {
+      level: "verified",
+      region: "Global",
+      version: "7.2",
+      missing: [],
+    },
   };
   const no = {
     support: {
-      verified: false,
+      level: "unverified",
       region: undefined,
       version: undefined,
       missing: ["plugin", "version"],
@@ -108,6 +113,21 @@ test("the verify mark shows only the exception, and is itself the button that sa
   expect(title).toContain('aria-label="Verified, see why"');
   expect(title).toContain("<svg");
   expect(text(title)).toBe("Verified (Global 7.2)");
+});
+
+test("a supported log says so without the warning colour", async () => {
+  const support = {
+    level: "supported",
+    region: "Global",
+    version: "7.5",
+    missing: [],
+  };
+  const row = await html(VerifyMark, { support, place: "row" });
+  expect(text(row)).toBe(en.home.supported);
+  expect(row).not.toContain("warn");
+  const list = await html(VerifyMark, { support, place: "list" });
+  expect(list).toContain('aria-label="Supported but untested, see why"');
+  expect(list).toContain("Global 7.5: the skill data was checked");
 });
 
 test("an icon button is one named button holding its icon, toned for delete", async () => {

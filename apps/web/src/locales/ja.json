@@ -63,6 +63,7 @@
     "version": "ゲームバージョンを入力してください",
     "combination": "この組み合わせのサンプルはまだありません",
     "verified": "検証済み（{region} {version}）",
+    "supported": "{region} {version}：スキルデータは項目ごとに照合済みですが、実際のログによる結果の確認はまだです",
     "unverified": "未検証：{list}"
   },
   "file": {
@@ -580,10 +581,11 @@
     "samples": "サンプル",
     "sampleCount": "{n} 件のログ",
     "verified": "検証済み",
+    "supported": "対応・未実測",
     "unverified": "未検証",
     "otherRegions": "その他の地域",
     "otherVersions": "その他のバージョン",
-    "supportNote": "未検証の組み合わせも解析できますが、リキャスト・チャージ・分類は最新のグローバル版データを使うため、結果がずれることがあります。",
+    "supportNote": "検証済みは、実際のログと結果を照合したものです。対応・未実測は、そのバージョンのスキルデータを照合したもので、比べられる実際のログはまだありません。未検証の組み合わせも解析できますが、7.3 のスキルデータを使うため、結果がずれることがあります。バージョンには以降の小パッチを含みます（7.5 は 7.51～7.58 を含む）。",
     "method": "計算方法",
     "drop": "ACT の Network ログを入れる",
     "where": "ACT の FFXIVLogs フォルダーにある {file} です。",
@@ -1812,6 +1814,7 @@
     "notLogged": "ログにない",
     "notLoggedWhy": "ログにない理由",
     "verifiedWhy": "検証済み、根拠を見る",
+    "supportedWhy": "対応済みだが未実測、理由を見る",
     "unverifiedWhy": "未検証、理由を見る",
     "left": "残り {p}",
     "attempt": "{pull}、{state}",

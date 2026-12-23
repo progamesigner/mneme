@@ -13,7 +13,7 @@ import { useFormat } from "./format";
 import { routePath } from "./route";
 import { freshness, readable, type SavedMeta, summaryOf } from "./saved";
 import { summarize } from "./saved-state";
-import { OTHER_VERSION, supportOf, VERSIONS } from "./support";
+import { OTHER_VERSION, supportOf, versionsOf } from "./support";
 import IconButton from "./ui/IconButton.vue";
 import StaleTip from "./ui/StaleTip.vue";
 import TabStrip from "./ui/TabStrip.vue";
@@ -209,7 +209,7 @@ const versionText = (version: string) =>
 const games = (r: Row) =>
   (r.header?.region ? [r.header.region] : REGIONS).map((region) => ({
     region,
-    options: [...VERSIONS, OTHER_VERSION].map((v) => ({
+    options: [...versionsOf(region), OTHER_VERSION].map((v) => ({
       value: `${region}|${v}`,
       text: `${regionText(region)}${t("dotSep")}${versionText(v)}`,
     })),

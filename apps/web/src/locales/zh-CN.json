@@ -63,6 +63,7 @@
     "version": "请填游戏版本",
     "combination": "这个组合还没有样本",
     "verified": "已验证（{region} {version}）",
+    "supported": "{region} {version}：技能数据已逐项核对，但还没用实际记录验证过结果",
     "unverified": "未验证：{list}"
   },
   "file": {
@@ -580,10 +581,11 @@
     "samples": "样本",
     "sampleCount": "{n} 份记录",
     "verified": "已验证",
+    "supported": "支持・未实测",
     "unverified": "未验证",
     "otherRegions": "其他地区",
     "otherVersions": "其他版本",
-    "supportNote": "未验证的组合仍可分析，但技能冷却、充能与分类取自最新的国际服数据，结果可能不准。",
+    "supportNote": "已验证是用实际记录比对过结果；支持・未实测是核对过该版本的技能数据，还没有实际记录可比对。未验证的组合仍可分析，但会用 7.3 的技能数据，结果可能不准。版本包含后面的小改版，例如 7.5 含 7.51 到 7.58。",
     "method": "计算方式",
     "drop": "放入 ACT 的 Network log",
     "where": "在 ACT 的 FFXIVLogs 文件夹里，文件名是 {file}。",
@@ -1812,6 +1814,7 @@
     "notLogged": "记录里没有",
     "notLoggedWhy": "为什么记录里没有",
     "verifiedWhy": "已验证，查看依据",
+    "supportedWhy": "支持但未实测，查看说明",
     "unverifiedWhy": "未验证，查看原因",
     "left": "剩 {p}",
     "attempt": "{pull}，{state}",

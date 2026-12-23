@@ -1,3 +1,4 @@
+import { type Patch, since } from "../../patch";
 import type { Finding, JobModule, JobRules } from "../finding";
 
 // xivanalysis job overrides, patch 7.3: [AoE action, minimum enemy targets].
@@ -92,6 +93,13 @@ export const AOE_ACTIONS: Readonly<
   ],
 };
 
+// Painflare pays off from 3 targets again since 7.5 (smn/modules/MultiHitSkills.ts).
+const PAINFLARE = 3578;
+const minTargetsOf = (job: string, actionId: number, patch?: Patch) =>
+  actionId === PAINFLARE && since(patch, "7.5")
+    ? 3
+    : AOE_ACTIONS[job]?.find(([id]) => id === actionId)?.[1];
+
 const SOURCES: Readonly<Record<string, string>> = {
   AST: "AoEUsages.tsx",
   BLM: "AoEUsages.ts",
@@ -111,8 +119,7 @@ const SOURCES: Readonly<Record<string, string>> = {
 
 export const aoeUsage: JobModule = (input) => {
   const job = input.row.abbreviation;
-  const actions = AOE_ACTIONS[job];
-  if (!actions || (input.row.level ?? 0) < 100)
+  if (!AOE_ACTIONS[job] || (input.row.level ?? 0) < 100)
     return { goals: [], findings: [] };
   const source = `${job.toLowerCase()}/modules/${SOURCES[job]}`;
   // One finding per action: its short casts as evidence, so a panel lists each skill once.
@@ -123,7 +130,7 @@ export const aoeUsage: JobModule = (input) => {
   let total = 0;
   let misses = 0;
   for (const skill of input.row.skills) {
-    const minTargets = actions.find(([id]) => id === skill.actionId)?.[1];
+    const minTargets = minTargetsOf(job, skill.actionId, input.window.patch);
     if (skill.pet || minTargets === undefined) continue;
     for (const [i, at] of skill.times.entries()) {
       const targets = skill.enemies[i]?.length ?? 0;

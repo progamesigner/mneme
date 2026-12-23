@@ -78,6 +78,12 @@ export const wipeTaken = (
     0,
   );
 
+// No mitigation or barrier covered at least half the members hit.
+export const unmitigated = (
+  coverage: readonly Pick<RaidwideCoverage, "count">[],
+  hit: number,
+) => !coverage.some((c) => c.count * 2 >= hit);
+
 // Raidwide hits of a window: enemy actions that hit at least RAIDWIDE_SHARE of members (player ids), counting members only.
 export function raidwidesOf(
   window: RaidwideWindow | undefined,
@@ -135,7 +141,7 @@ export function raidwidesOf(
         damage: targets.reduce((sum, t) => sum + t.damage, 0),
         lowest: left.length ? Math.min(...left) : undefined,
         coverage: Object.freeze(coverage),
-        unmitigated: !coverage.some((c) => c.count * 2 >= targets.length),
+        unmitigated: unmitigated(coverage, targets.length),
         targets: Object.freeze(each),
         ...(huge.length * 2 > sized.length ? { wipe: true as const } : {}),
       }),

@@ -1,6 +1,7 @@
 import { actionInfo, partyBuffs } from "@review/source-act";
 import { BURST_NAMES, BURST_ROWS } from "./burst-data";
 import { mergeSpans } from "./cooldowns";
+import { type Patch, since } from "./patch";
 import type { EffectUptime, ReportRow } from "./report";
 
 // Medicated (potion) applies to every job and is checked per use: it lasts too long to meet every window.
@@ -30,6 +31,13 @@ const burstNames = new Map(
       ] as const;
     }),
 );
+
+// Manafication no longer raises damage since 7.4, so it is not a burst status there.
+const MANAFICATION = 1971;
+const burstOf = (job: string, patch: Patch | undefined) =>
+  (burstByJob.get(job) ?? []).filter(
+    (id) => id !== MANAFICATION || !since(patch, "7.4"),
+  );
 
 type Span = readonly [number, number];
 
@@ -146,10 +154,11 @@ function statusWindows(
   row: Pick<ReportRow, "abbreviation" | "effects" | "skills">,
   durationMs: number,
   dead: readonly Span[],
+  patch: Patch | undefined,
 ) {
   const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
   const byId = new Map(row.effects.map((e) => [e.effectId, e]));
-  return (burstByJob.get(row.abbreviation) ?? []).map((id) => {
+  return burstOf(row.abbreviation, patch).map((id) => {
     const group = partyBuffs.get(id);
     const others = party.filter((e) => partyBuffs.get(e.effectId) !== group);
     const windows = mergeSpans(
@@ -225,12 +234,13 @@ export function burstCheck(
   row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
   durationMs: number,
   dead: readonly Span[],
+  patch?: Patch,
 ): BurstCheck | undefined {
   if (row.level !== undefined && row.level < 100) return undefined;
   const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
   const byId = new Map(row.effects.map((e) => [e.effectId, e]));
   let skipped = 0;
-  const statuses = statusWindows(row, durationMs, dead).map((w) => {
+  const statuses = statusWindows(row, durationMs, dead, patch).map((w) => {
     skipped = Math.max(skipped, w.windows.length - w.listed.length);
     return Object.freeze({
       effectId: w.id,
@@ -313,9 +323,10 @@ export function burstRows(
   row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
   durationMs: number,
   dead: readonly Span[],
+  patch?: Patch,
 ) {
   if (row.level !== undefined && row.level < 100) return undefined;
-  const list = statusWindows(row, durationMs, dead);
+  const list = statusWindows(row, durationMs, dead, patch);
   const potions =
     row.effects.find((e) => e.effectId === MEDICATED)?.spans ?? [];
   const merged = mergeSpans(

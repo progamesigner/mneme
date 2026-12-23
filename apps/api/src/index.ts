@@ -16,9 +16,9 @@ import {
 // never holds anything it can read. It logs nothing.
 
 const DAY_MS = 86_400_000;
-// Share format 1 header ("MNEM", format byte, 12-byte IV, 16-byte key check) plus the 16-byte AES-GCM tag.
+// Header of share formats 1 and 2 ("MNEM", format byte, 12-byte IV, 16-byte key check) plus the 16-byte AES-GCM tag.
 const MAGIC = [0x4d, 0x4e, 0x45, 0x4d];
-const FORMATS: ReadonlySet<number> = new Set([1]);
+const FORMATS: ReadonlySet<number> = new Set([1, 2]);
 const MIN_BLOB_BYTES = 33 + 16;
 
 const API_HEADERS = {

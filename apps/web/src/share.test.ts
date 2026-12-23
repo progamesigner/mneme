@@ -22,6 +22,10 @@ import fileKey from "./share-fixtures/v1-file.key.txt?raw";
 import windowBlob from "./share-fixtures/v1-window.blob.txt?raw";
 import windowText from "./share-fixtures/v1-window.json?raw";
 import windowKey from "./share-fixtures/v1-window.key.txt?raw";
+import laterBlob from "./share-fixtures/v2-window.blob.txt?raw";
+import laterText from "./share-fixtures/v2-window.json?raw";
+import laterKey from "./share-fixtures/v2-window.key.txt?raw";
+import { shareEntry } from "./share-flow";
 import { shown, swap, views } from "./slice-views";
 import { syntheticLog, syntheticTownLog } from "./synthetic-log";
 import { APP_VERSION } from "./version";
@@ -483,7 +487,7 @@ test("a wrong or cut key, a damaged blob and other formats each fail with their 
     await failure(decodeShare(blob.slice(0, blob.length - 1), right)),
   ).toBe("damaged");
   expect(await failure(decodeShare(blob.slice(0, 40), right))).toBe("damaged");
-  expect(await failure(decodeShare(changed(4, 2), right))).toBe("newer-format");
+  expect(await failure(decodeShare(changed(4, 3), right))).toBe("newer-format");
   expect(await failure(decodeShare(changed(4, 0), right))).toBe(
     "unknown-format",
   );
@@ -501,6 +505,10 @@ test("data inside a share that is not a format 1 report is refused as damaged", 
     "null",
     "[]",
     JSON.stringify({ ...good, format: 2 }),
+    JSON.stringify({ ...good, format: 2, gameVersion: "7.3" }),
+    JSON.stringify({ ...good, format: 2, gameVersion: "9.9" }),
+    JSON.stringify({ ...good, format: 3, gameVersion: "7.4" }),
+    JSON.stringify({ ...good, gameVersion: "7.4" }),
     JSON.stringify({ ...good, names: "no" }),
     JSON.stringify({ ...good, scope: { kind: "window" } }),
     JSON.stringify({ ...good, report: { windows: [] } }),
@@ -603,6 +611,44 @@ test("committed format 1 shares keep decoding to the same reports", async () => 
     );
     expect(skills.some((s) => s.mp.includes(undefined))).toBe(true);
   }
+});
+
+test("a share carries the game version only when its rules differ from 7.3, as format 2", async () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const of = (version: string) =>
+    sharePayload(
+      report,
+      { kind: "file" },
+      false,
+      undefined,
+      undefined,
+      version,
+    );
+  for (const version of ["", "7.3", "other"]) {
+    expect(of(version).format).toBe(1);
+    expect("gameVersion" in of(version)).toBe(false);
+  }
+  const payload = of(" 7.5 ");
+  expect(payload).toMatchObject({ format: 2, gameVersion: "7.5" });
+  const { blob, key } = await encodeShare(payload);
+  expect(blob[4]).toBe(2);
+  expect(await decodeShare(blob, await importShareKey(key))).toStrictEqual(
+    payload,
+  );
+  // The shared report itself is the one read from the log, whatever the version.
+  expect(payload.report).toStrictEqual(of("").report);
+  expect(shareEntry(payload).version).toBe("7.5");
+  expect(shareEntry(of("")).version).toBe("");
+});
+
+// A format 2 blob made once and committed, like the format 1 ones above.
+test("a committed format 2 share keeps decoding to the same report and game version", async () => {
+  const blob = Uint8Array.from(atob(laterBlob.trim()), (c) => c.charCodeAt(0));
+  const key = await importShareKey(laterKey.trim());
+  expect(await sharePlaintext(blob, key)).toBe(laterText);
+  const decoded = await decodeShare(blob, key);
+  expect(decoded).toStrictEqual(parsePayload(laterText));
+  expect(decoded).toMatchObject({ format: 2, gameVersion: "7.4" });
 });
 
 test("a share of a report made by an earlier analysis version records that version", () => {

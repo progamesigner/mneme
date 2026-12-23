@@ -63,6 +63,7 @@
     "version": "enter the game version",
     "combination": "no samples for this combination yet",
     "verified": "Verified ({region} {version})",
+    "supported": "{region} {version}: the skill data was checked value by value, but no real log has confirmed the results yet",
     "unverified": "Not verified: {list}"
   },
   "file": {
@@ -580,10 +581,11 @@
     "samples": "Samples",
     "sampleCount": "{n} log | {n} logs",
     "verified": "Verified",
+    "supported": "Supported, untested",
     "unverified": "Not verified",
     "otherRegions": "Other regions",
     "otherVersions": "Other versions",
-    "supportNote": "Unverified combinations still work, but recasts, charges and action types come from the latest Global data, so results may be off.",
+    "supportNote": "Verified means the results matched real logs. Supported, untested means the skill data for that version was checked, but there is no real log to compare with yet. Unverified combinations still work, but use 7.3 skill data, so results may be off. A version includes its small patches: 7.5 covers 7.51 to 7.58.",
     "method": "Calculations",
     "drop": "Put in an ACT Network log",
     "where": "It is in ACT’s FFXIVLogs folder, named {file}.",
@@ -1812,6 +1814,7 @@
     "notLogged": "Not in the log",
     "notLoggedWhy": "Why the log does not show this",
     "verifiedWhy": "Verified, see why",
+    "supportedWhy": "Supported but untested, see why",
     "unverifiedWhy": "Not verified, see why",
     "left": "{p} left",
     "attempt": "{pull}, {state}",

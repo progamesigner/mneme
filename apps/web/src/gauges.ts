@@ -44,6 +44,9 @@ export type GaugeSpec = Readonly<{
   }>;
   // Each own GCD cast that dealt damage while the player has one of these statuses adds amount (Blood Weapon).
   gcdWhile?: Readonly<{ statuses: readonly number[]; amount: number }>;
+  // While the player has a status the cap is max; gaining it adds amount, and what is above the usual cap when it
+  // ends is lost (Bloodfest since 7.4).
+  raise?: Readonly<{ status: number; max: number; amount: number }>;
   // The value is time left in ms, running down; rules extend it (Darkside).
   timer?: boolean;
 }>;
@@ -83,6 +86,8 @@ const has = (
 type State = {
   spec: GaugeSpec;
   value: number;
+  // The cap now (GaugeSpec.raise changes it).
+  max: number;
   expiry: number;
   generated: number;
   spent: number;
@@ -114,6 +119,7 @@ export function simulateGauges(
     return {
       spec,
       value,
+      max: spec.max,
       expiry: 0,
       generated: 0,
       spent: 0,
@@ -158,13 +164,13 @@ export function simulateGauges(
       s.steps.push([t, s.expiry - t]);
       return;
     }
-    const over = Math.max(0, s.value + delta - s.spec.max);
+    const over = Math.max(0, s.value + delta - s.max);
     if (over > 0) {
       s.wasted += over;
       s.wastes.push([t, over]);
     }
     s.generated += delta - over;
-    s.value = Math.min(s.spec.max, s.value + delta);
+    s.value = Math.min(s.max, s.value + delta);
     s.steps.push([t, s.value]);
   };
   const spend = (s: State, t: number, cost: number, rule: GaugeRule) => {
@@ -250,6 +256,30 @@ export function simulateGauges(
           }
       }
   }
+  for (const s of states) {
+    const raise = s.spec.raise;
+    if (raise === undefined) continue;
+    for (const e of effects) {
+      if (e.effectId !== raise.status) continue;
+      for (const [from, to] of e.spans) {
+        push(from, () => {
+          s.max = raise.max;
+          gain(s, from, raise.amount);
+        });
+        // A status still up at the end of the pull did not run out there.
+        if (to >= durationMs) continue;
+        push(to, () => {
+          s.max = s.spec.max;
+          const over = s.value - s.max;
+          if (over <= 0) return;
+          s.wasted += over;
+          s.wastes.push([to, over]);
+          s.value = s.max;
+          s.steps.push([to, s.value]);
+        });
+      }
+    }
+  }
   for (const g of extra) {
     const s = states.find((x) => x.spec.key === g.key);
     if (s) push(g.at, () => gain(s, g.at, g.delta));
@@ -289,7 +319,7 @@ export function simulateGauges(
     states.map((s) =>
       Object.freeze({
         key: s.spec.key,
-        max: s.spec.max,
+        max: s.spec.raise?.max ?? s.spec.max,
         timer: s.spec.timer ?? false,
         steps: Object.freeze(s.steps.map((x) => Object.freeze(x))),
         generated: s.generated,

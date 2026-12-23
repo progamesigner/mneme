@@ -1,3 +1,4 @@
+import type { Patch } from "../patch";
 import type { EffectUptime, OwnStatus, ReportRow, SkillRow } from "../report";
 import { activeSpans, type JobInput, type Span } from "./finding";
 
@@ -14,6 +15,7 @@ export function jobInputOf(
     downtime?: readonly Span[];
     gcdMs?: number;
     level?: number;
+    patch?: Patch;
   }>,
 ): JobInput {
   const durationMs = o.durationMs ?? 120000;
@@ -30,7 +32,13 @@ export function jobInputOf(
   } as unknown as ReportRow;
   return {
     row,
-    window: { durationMs, downtime, deaths: [], revives: [] } as never,
+    window: {
+      durationMs,
+      downtime,
+      deaths: [],
+      revives: [],
+      ...(o.patch && { patch: o.patch }),
+    } as never,
     durationMs,
     deaths: o.deaths ?? [],
     dead,

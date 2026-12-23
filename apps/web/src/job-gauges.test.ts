@@ -5,6 +5,8 @@ import type { WindowReport } from "./report";
 
 // Auto attack (7) is not a player action in the XIVAPI sheet but is logged as one; Oath counts it.
 const AUTO_ATTACK = 7;
+// Red Mage's ranged combo, new in 7.4: the action table is the 7.3 one.
+const NEW_IN_7_4 = [45960, 45961, 45962];
 test("every rule names actions from the player action table", () => {
   const unknown = Object.entries(JOB_GAUGES).flatMap(([job, g]) =>
     g.gauges.flatMap((s) =>
@@ -12,7 +14,12 @@ test("every rule names actions from the player action table", () => {
         r.on.startsWith("pet")
           ? []
           : r.ids
-              .filter((id) => id !== AUTO_ATTACK && !actionInfo(id))
+              .filter(
+                (id) =>
+                  id !== AUTO_ATTACK &&
+                  !NEW_IN_7_4.includes(id) &&
+                  !actionInfo(id),
+              )
               .map((id) => `${job} ${s.key} ${id}`),
       ),
     ),

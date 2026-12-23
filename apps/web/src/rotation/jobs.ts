@@ -1,3 +1,4 @@
+import { type Patch, since } from "../patch";
 import type { AdjustInput, Group, WindowRule } from "./windows";
 
 // Buff window rules per job abbreviation, transcribed from xivanalysis job modules (MIT,
@@ -616,6 +617,21 @@ const BRD: readonly WindowRule[] = [
   muse("radiantFinale", 25785, 2964),
 ];
 
+// Rules that changed in 7.4 (same modules, same commit): Manafication no longer has a window to fill, and every
+// No Mercy should hold Lion Heart, as Bloodfest comes back as often.
+const RDM_7_4: readonly WindowRule[] = [];
+const GNB_7_4: readonly WindowRule[] = GNB.map((rule) =>
+  rule.key === "noMercy"
+    ? {
+        ...rule,
+        expect: (rule.expect ?? []).map((g) =>
+          g.actions[0] === LION_HEART ? one(LION_HEART) : g,
+        ),
+        adjust: (_, g) => (g.actions[0] === GNASHING_FANG ? 1 : 0),
+      }
+    : rule,
+);
+
 export const JOB_WINDOWS: Readonly<Record<string, readonly WindowRule[]>> = {
   PLD: [
     ...PLD,
@@ -650,6 +666,17 @@ export const JOB_WINDOWS: Readonly<Record<string, readonly WindowRule[]>> = {
   DNC,
   BRD,
 };
+
+// A job's window rules in a game version; undefined for a job without any.
+export const jobWindowRules = (
+  job: string,
+  patch?: Patch,
+): readonly WindowRule[] | undefined =>
+  since(patch, "7.4") && job === "RDM"
+    ? RDM_7_4
+    : since(patch, "7.4") && job === "GNB"
+      ? GNB_7_4
+      : JOB_WINDOWS[job];
 
 // 3+ scored real level 100 PvE windows, matched by an independent script that caught a planted error.
 export const VERIFIED: ReadonlySet<string> = new Set([

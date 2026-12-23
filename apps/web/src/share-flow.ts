@@ -105,6 +105,8 @@ export type ShareOptions = Readonly<{
   analysisVersion: number;
   // The pull's number on this page, for a pull share.
   pullNumber?: number;
+  // The game version set for the log.
+  gameVersion?: string;
   label: string;
   origin: string;
 }>;
@@ -114,7 +116,12 @@ export type PreparedShare = Awaited<ReturnType<typeof encodeShare>>;
 export const prepareShare = (
   options: Pick<
     ShareOptions,
-    "report" | "scope" | "names" | "analysisVersion" | "pullNumber"
+    | "report"
+    | "scope"
+    | "names"
+    | "analysisVersion"
+    | "pullNumber"
+    | "gameVersion"
   >,
 ) =>
   encodeShare(
@@ -124,6 +131,7 @@ export const prepareShare = (
       options.names,
       options.analysisVersion,
       options.pullNumber,
+      options.gameVersion,
     ),
   );
 
@@ -236,7 +244,7 @@ export const shareEntry = (payload: SharePayload): Entry =>
     failure: undefined,
     failureKind: undefined,
     region: "",
-    version: "",
+    version: payload.gameVersion ?? "",
     kept: undefined,
     savedAt: undefined,
     stale:

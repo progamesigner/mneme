@@ -310,7 +310,7 @@ test("a body that is not a share blob is refused", async () => {
   badMagic[0] = 0x4e;
   await expectError(await upload(badMagic), 400, "bad-blob");
   await expectError(await upload(shareBlob(undefined, 0)), 400, "bad-blob");
-  await expectError(await upload(shareBlob(undefined, 2)), 400, "bad-blob");
+  await expectError(await upload(shareBlob(undefined, 3)), 400, "bad-blob");
   await expectError(
     await upload(shareBlob(HEADER_BYTES + TAG_BYTES - 1)),
     400,
@@ -319,6 +319,11 @@ test("a body that is not a share blob is refused", async () => {
   await expectError(await upload(new Uint8Array(0)), 400, "bad-blob");
   expect((await upload(shareBlob(HEADER_BYTES + TAG_BYTES))).status).toBe(201);
   expect((await (await bucket()).list()).objects).toHaveLength(1);
+});
+
+test("a blob of either share format is stored", async () => {
+  for (const format of [1, 2])
+    expect((await upload(shareBlob(undefined, format))).status).toBe(201);
 });
 
 test("uploads must be sent as application/octet-stream", async () => {

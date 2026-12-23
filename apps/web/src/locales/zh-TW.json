@@ -63,6 +63,7 @@
     "version": "請填遊戲版本",
     "combination": "這個組合還沒有樣本",
     "verified": "已驗證（{region} {version}）",
+    "supported": "{region} {version}：技能資料已逐項核對，但還沒用實際紀錄驗證過結果",
     "unverified": "未驗證：{list}"
   },
   "file": {
@@ -580,10 +581,11 @@
     "samples": "樣本",
     "sampleCount": "{n} 份紀錄",
     "verified": "已驗證",
+    "supported": "支援・未實測",
     "unverified": "未驗證",
     "otherRegions": "其他地區",
     "otherVersions": "其他版本",
-    "supportNote": "未驗證的組合仍可分析，但技能冷卻、充能與分類取自最新的國際版資料，結果可能不準。",
+    "supportNote": "已驗證是用實際紀錄比對過結果；支援・未實測是核對過該版本的技能資料，還沒有實際紀錄可比對。未驗證的組合仍可分析，但會用 7.3 的技能資料，結果可能不準。版本包含後面的小改版，例如 7.5 含 7.51 到 7.58。",
     "method": "計算方式",
     "drop": "放進 ACT 的 Network log",
     "where": "在 ACT 的 FFXIVLogs 資料夾裡，檔名是 {file}。",
@@ -1812,6 +1814,7 @@
     "notLogged": "紀錄沒有",
     "notLoggedWhy": "為什麼紀錄沒有",
     "verifiedWhy": "已驗證，看依據",
+    "supportedWhy": "支援但未實測，看說明",
     "unverifiedWhy": "未驗證，看原因",
     "left": "剩 {p}",
     "attempt": "{pull}，{state}",

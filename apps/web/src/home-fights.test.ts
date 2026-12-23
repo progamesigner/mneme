@@ -206,12 +206,15 @@ test("a row is two zones: the title and › open it, the trash beside them only 
 });
 
 test("a row says only when a log is not verified, as words that do not open anything", async () => {
+  const saved = meta({ ref: "abcdefghij", summary: summarize(report) });
+  // Checked game data read by a plugin version that was not: supported, without the warning.
+  const other = await home([
+    { ...saved, header: { ...header, plugin: "2.9.9.9" } },
+  ]);
+  expect(other.text).toContain(en.home.supported);
+  expect(other.text).not.toContain(en.home.unverified);
   const { html, text } = await home([
-    meta({
-      ref: "abcdefghij",
-      summary: summarize(report),
-      header: { ...header, plugin: "2.9.9.9" },
-    }),
+    { ...saved, header: { ...header, plugin: undefined } },
   ]);
   expect(text).toContain(en.home.unverified);
   const zone = html.slice(
@@ -321,7 +324,7 @@ test("a fight from an older analysis carries its mark beside the name, after the
       title: "",
       idle: 0,
       support: () => ({
-        verified: false,
+        level: "unverified" as const,
         missing: ["version"],
         region: undefined,
         version: undefined,

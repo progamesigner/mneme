@@ -155,7 +155,7 @@ test("another share's key, a damaged blob and an unknown format each say what is
       ID,
       s.key,
       broken((b) => {
-        b[4] = 2;
+        b[4] = 3;
       }),
     ),
   ).toBe("newer");

@@ -16,7 +16,7 @@ import { COMBOS, comboIssues } from "./rotation/combos";
 import { dncDances } from "./rotation/dnc";
 import { dotCheck } from "./rotation/dots";
 import { esteemWindows } from "./rotation/drk";
-import { JOB_WINDOWS } from "./rotation/jobs";
+import { jobWindowRules } from "./rotation/jobs";
 import { mnkCheck } from "./rotation/mnk";
 import { procCheck } from "./rotation/procs";
 import { checkWindows } from "./rotation/windows";
@@ -166,11 +166,12 @@ function analyze(window: WindowReport, player: number) {
     : (row.level ?? 0) < 100
       ? ("synced" as const)
       : undefined;
+  const windowRules = jobWindowRules(row.abbreviation, window.patch);
   const jobWindows =
-    JOB_WINDOWS[row.abbreviation] === undefined
+    windowRules === undefined || windowRules.length === 0
       ? undefined
       : (skip ??
-        checkWindows(row, JOB_WINDOWS[row.abbreviation] ?? [], {
+        checkWindows(row, windowRules, {
           durationMs: window.durationMs ?? 0,
           gcdMs: estimateGcdMs(row.skills, deaths) ?? 2500,
           dead: deadSpans(window, player),
@@ -198,10 +199,20 @@ function analyze(window: WindowReport, player: number) {
         ),
     burst: pvp
       ? undefined
-      : burstCheck(row, window.durationMs ?? 0, deadSpans(window, player)),
+      : burstCheck(
+          row,
+          window.durationMs ?? 0,
+          deadSpans(window, player),
+          window.patch,
+        ),
     burstRows: pvp
       ? undefined
-      : burstRows(row, window.durationMs ?? 0, deadSpans(window, player)),
+      : burstRows(
+          row,
+          window.durationMs ?? 0,
+          deadSpans(window, player),
+          window.patch,
+        ),
     statuses: personalStatuses(row, mitigationNames(window.rows)),
     // Job buff window checks; undefined without rules for the job, else "synced" or "pvp" when skipped.
     jobWindows,

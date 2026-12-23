@@ -40,6 +40,7 @@ import { fightMemberNumbers } from "./members";
 import { openShares, useMyShares } from "./my-shares";
 import { createNav, type Place, restoredFocus, samePlace } from "./nav";
 import PullView from "./PullView.vue";
+import { reportAt } from "./patch";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import {
   type ActorReport,
@@ -267,7 +268,9 @@ const scopeBusy = computed(() =>
 const groups = computed(() =>
   groupFiles(
     entries.value.map((e) =>
-      inScope.value.has(keyOf(e)) ? e.report : undefined,
+      inScope.value.has(keyOf(e)) && e.report
+        ? reportAt(e.report, e.version)
+        : undefined,
     ),
   ),
 );
@@ -394,15 +397,18 @@ const shareChoices = computed(() => {
 // The share as it would be sent, encrypted once for its size and kept to send as it is.
 const prepared = preparedShares();
 function prepare(choice: Choice, names: boolean) {
-  const report = entries.value[choice.file]?.report;
+  const entry = entries.value[choice.file];
+  const report = entry?.report;
   if (!report) return Promise.reject(Error("no report"));
-  return prepared.get(`${choice.id}|${names}`, report, () =>
+  const gameVersion = entry.version;
+  return prepared.get(`${choice.id}|${names}|${gameVersion}`, report, () =>
     afterPaint().then(() =>
       prepareShare({
         report,
         scope: choice.scope,
         names,
-        analysisVersion: entries.value[choice.file]?.stale ?? ANALYSIS_VERSION,
+        analysisVersion: entry.stale ?? ANALYSIS_VERSION,
+        gameVersion,
         ...(choice.pullNumber === undefined
           ? {}
           : { pullNumber: choice.pullNumber }),
@@ -448,6 +454,7 @@ async function makeShare(
       names,
       retention,
       analysisVersion: entry.stale ?? ANALYSIS_VERSION,
+      gameVersion: entry.version,
       ...(choice.pullNumber === undefined
         ? {}
         : { pullNumber: choice.pullNumber }),
@@ -1119,6 +1126,21 @@ onBeforeUnmount(() => {
     </template>
   </TopBar>
   <ShareBanner v-if="opened" :share="opened" :fights="fights.length" />
+  <p
+    v-if="staleShown"
+    class="stale"
+    role="status"
+    :style="{ '--bar-h': `${barHeight}px` }"
+  >
+    {{
+      staleShown.kind === "banner"
+        ? t(viewing ? "stale.shared" : "stale.banner", {
+            v: staleShown.v,
+            now: ANALYSIS_VERSION,
+          })
+        : t("stale.mixed", { now: ANALYSIS_VERSION })
+    }}
+  </p>
   <div id="band"></div>
   <div v-if="busy && view !== 'home'" class="reading" role="status">
     <span class="track" aria-hidden="true"
@@ -1140,21 +1162,6 @@ onBeforeUnmount(() => {
       {{ t("update.later") }}
     </button>
   </div>
-  <p
-    v-if="staleShown"
-    class="stale"
-    role="status"
-    :style="{ '--bar-h': `${barHeight}px` }"
-  >
-    {{
-      staleShown.kind === "banner"
-        ? t(viewing ? "stale.shared" : "stale.banner", {
-            v: staleShown.v,
-            now: ANALYSIS_VERSION,
-          })
-        : t("stale.mixed", { now: ANALYSIS_VERSION })
-    }}
-  </p>
   <main :class="view" tabindex="-1">
     <ShareHome
       v-if="viewing && (!opened || fights.length === 0)"
