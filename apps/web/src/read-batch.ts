@@ -1,4 +1,5 @@
 import { type LogHeader, readHeader } from "@review/source-act";
+import { type Game, guessGame } from "./detect";
 import {
   type ActorReport,
   buildActorReport,
@@ -20,6 +21,7 @@ export type WorkerMessage =
       type: "partial";
       file: number;
       header: LogHeader;
+      guess: Game | undefined;
       report: Report;
       players: [number, number][];
     }
@@ -29,6 +31,7 @@ export type WorkerMessage =
       type: "done";
       file: number;
       header: LogHeader;
+      guess: Game | undefined;
       report: Report | undefined;
       actors: ActorReport | undefined;
       players: [number, number][];
@@ -78,6 +81,18 @@ function* slices<F extends BatchFile>(
   }
 }
 
+// The region and version all of a report's fights are from, as far as they are certain.
+function guessOf(worlds: ReadonlyMap<number, number>, report: Report) {
+  if (report.windows.length === 0) return undefined;
+  let start = Number.POSITIVE_INFINITY;
+  let end = Number.NEGATIVE_INFINITY;
+  for (const { startMs, durationMs } of report.windows) {
+    start = Math.min(start, startMs);
+    end = Math.max(end, startMs + (durationMs ?? 0));
+  }
+  return guessGame(worlds.values(), start, end);
+}
+
 // Reads the files in order with one shared player map and posts progress, partial reports and results.
 export function readBatch<F extends BatchFile>(
   request: WorkerRequest<F>,
@@ -95,6 +110,7 @@ export function readBatch<F extends BatchFile>(
       // The first finished window is shown at once, later ones at most every PARTIAL_MS or slower.
       let shown = Number.NEGATIVE_INFINITY;
       let wait = PARTIAL_MS;
+      const worlds = new Map<number, number>();
       const actors =
         header.records > header.invalid
           ? buildActorReport(
@@ -111,6 +127,7 @@ export function readBatch<F extends BatchFile>(
                   type: "partial",
                   file: index,
                   header,
+                  guess: guessOf(worlds, report),
                   report,
                   players: kept,
                 });
@@ -119,6 +136,7 @@ export function readBatch<F extends BatchFile>(
                   PARTIAL_SPACING * (performance.now() - now),
                 );
               },
+              (player, worldId) => worlds.set(player, worldId),
             )
           : undefined;
       const report = actors && numberReport(actors, players);
@@ -126,6 +144,7 @@ export function readBatch<F extends BatchFile>(
         type: "done",
         file: index,
         header,
+        guess: report && guessOf(worlds, report),
         report,
         actors,
         players: [...players],

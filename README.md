@@ -14,7 +14,7 @@ With a log of your own:
 
 1. In ACT, find your network logs. The FFXIV plugin writes them as `Network_*.log`, by default under `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`.
 2. Open [mneme.0x148.com](https://mneme.0x148.com) and drop one or more files on the page.
-3. Set the region and game version for each file. The log does not record the game version, and the page needs it to use the right skill data and to tell how far the results were checked.
+3. Check the region and game version of each file. The page works them out from the players' home worlds and the date, and asks you when it is not certain. It needs them to use the right skill data and to tell how far the results were checked.
 4. Pick a fight, then a pull. Open a member to see their personal analysis.
 5. To show a pull to someone, press Share, choose the pull or the whole log, and send the link. It shows player numbers unless you turn on character names, and the dialog lists the members as the shared page will show them.
 

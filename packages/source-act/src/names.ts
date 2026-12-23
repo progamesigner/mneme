@@ -5,6 +5,7 @@ export type PlayerName = Readonly<{
   // Player id as 8 uppercase hex digits.
   id: string;
   name: string;
+  worldId: number | undefined;
   lineNumber: number;
 }>;
 
@@ -20,6 +21,7 @@ export function nameTracker() {
     return Object.freeze({
       id,
       name: event.name,
+      worldId: event.worldId,
       lineNumber: event.lineNumber,
     });
   };

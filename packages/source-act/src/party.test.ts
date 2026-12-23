@@ -139,6 +139,7 @@ test("party members without damage get a row with 0 damage and 0 DPS after the o
         level: 100,
         ownerId: undefined,
         npcNameId: 0,
+        worldId: undefined,
         checksum: "c",
       },
     },

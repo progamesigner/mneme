@@ -51,6 +51,7 @@ test("a 03 line yields id, name, job, level and owner, and is not an unknown kin
         level: 100,
         ownerId: undefined,
         npcNameId: 0,
+        worldId: 0xfbf,
         checksum: "checksum",
       },
     },
@@ -69,6 +70,16 @@ test("a level that is not one or two hex digits is undefined; the line stays typ
   expect(synced?.type === "event" && synced.event).toMatchObject({
     level: 50,
   });
+});
+
+test("the home world id is read as hex, and is undefined when missing or not one", () => {
+  const worlds = ["2D", "0", "0000", "", "G1", "12345"].map((id) => {
+    const [item] = decode(line({ 5: id }));
+    return item?.type === "event" && item.event.type === "add-combatant"
+      ? item.event.worldId
+      : "not typed";
+  });
+  expect(worlds).toEqual([45, ...Array(5).fill(undefined)]);
 });
 
 test("the BNpcNameID is read as a decimal, and is undefined when it is not one", () => {

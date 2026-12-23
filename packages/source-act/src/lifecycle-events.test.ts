@@ -26,6 +26,7 @@ test("a 04 line decodes like 03 as remove-combatant", () => {
       level: 100,
       ownerId: undefined,
       npcNameId: 0,
+      worldId: undefined,
       checksum: "c",
     },
   ]);

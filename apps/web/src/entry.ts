@@ -1,4 +1,5 @@
 import type { LogHeader } from "@review/source-act";
+import type { Game } from "./detect";
 import type { Report } from "./report";
 import { freshness, type SavedMeta } from "./saved";
 
@@ -26,6 +27,8 @@ export type Entry = Readonly<{
   // Set by the user and kept with a saved report; they decide whether results show as verified, not the numbers.
   region: string;
   version: string;
+  // What the log itself says of them (detect.ts), used until the user sets a version.
+  guess?: Game | undefined;
   kept: Kept | undefined;
   // When the log was read, for a report opened from this browser instead of read from its log now.
   savedAt: number | undefined;
@@ -51,6 +54,7 @@ const again = (e: Entry, file: File): Entry =>
     state: "waiting" as const,
     read: 0,
     header: undefined,
+    guess: undefined,
     report: undefined,
     partial: false,
     failure: undefined,

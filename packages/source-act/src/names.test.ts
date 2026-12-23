@@ -16,8 +16,8 @@ test("player names come from 03 lines, once per change; others are skipped", () 
       combatant("10000001", "丙"),
     ),
   ).toEqual([
-    { id: "10000001", name: "甲", lineNumber: 1 },
-    { id: "1000000A", name: "乙", lineNumber: 5 },
-    { id: "10000001", name: "丙", lineNumber: 6 },
+    { id: "10000001", name: "甲", worldId: 4031, lineNumber: 1 },
+    { id: "1000000A", name: "乙", worldId: 4031, lineNumber: 5 },
+    { id: "10000001", name: "丙", worldId: 4031, lineNumber: 6 },
   ]);
 });

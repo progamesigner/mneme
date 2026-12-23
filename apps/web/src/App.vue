@@ -14,6 +14,7 @@ import {
 import { useI18n } from "vue-i18n";
 import AboutSheet, { type AboutTopic } from "./AboutSheet.vue";
 import { ANALYSIS_VERSION } from "./analysis-version";
+import { gameOf } from "./detect";
 import {
   addFiles,
   type Entry,
@@ -265,12 +266,15 @@ const scopeBusy = computed(() =>
     return s === "waiting" || s === "reading";
   }),
 );
-const regionOf = (e: Entry) => e.region || e.header?.region || "";
+const rulesOf = (e: Entry) => {
+  const { region, version } = gameOf(e);
+  return rulesFor(region, version) ?? "";
+};
 const groups = computed(() =>
   groupFiles(
     entries.value.map((e) =>
       inScope.value.has(keyOf(e)) && e.report
-        ? reportAt(e.report, e.version, regionOf(e))
+        ? reportAt(e.report, rulesOf(e))
         : undefined,
     ),
   ),
@@ -302,7 +306,9 @@ const fightName = (f: Fight) =>
   fightNameIn(f, fights.value, t("groups.unknownZone"), t("nameColon"));
 const supportIn = (file: number) => {
   const e = entries.value[file];
-  return e?.header ? supportOf(e.header, e.region, e.version) : undefined;
+  if (!e?.header) return undefined;
+  const { region, version } = gameOf(e);
+  return supportOf(e.header, region, version);
 };
 // A file's analysis version when a saved report from an earlier version computed it.
 const staleOf = (file: number) => entries.value[file]?.stale;
@@ -397,7 +403,6 @@ const shareChoices = computed(() => {
 });
 // The share as it would be sent, encrypted once for its size and kept to send as it is.
 const prepared = preparedShares();
-const rulesOf = (e: Entry) => rulesFor(regionOf(e), e.version) ?? "";
 function prepare(choice: Choice, names: boolean) {
   const entry = entries.value[choice.file];
   const report = entry?.report;
@@ -649,7 +654,12 @@ function pump() {
     if (data.type === "progress") return patch(index, { read: data.bytes });
     if (data.type === "partial") {
       partialPlayers = data.players;
-      patch(index, { header: data.header, report: data.report, partial: true });
+      patch(index, {
+        header: data.header,
+        guess: data.guess,
+        report: data.report,
+        partial: true,
+      });
       return;
     }
     if (data.type === "error") {
@@ -665,6 +675,7 @@ function pump() {
         state: "done",
         read: entries.value[index]?.file.size ?? 0,
         header: data.header,
+        guess: data.guess,
         report: data.report,
         partial: false,
       });

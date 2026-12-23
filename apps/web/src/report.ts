@@ -799,6 +799,8 @@ export function buildReport(
 export function buildActorReport(
   chunks: Iterable<Uint8Array>,
   onWindow?: (snapshot: () => ActorReport) => void,
+  // A player's home world id, which the report does not hold; again when that player is renamed.
+  onWorld?: (player: number, worldId: number) => void,
 ): ActorReport {
   const windows: Omit<
     WindowReport,
@@ -922,7 +924,10 @@ export function buildActorReport(
       continue;
     }
     if (item.type === "name") {
-      names.set(Number.parseInt(item.name.id, 16), item.name.name);
+      const { id, name, worldId } = item.name;
+      const player = Number.parseInt(id, 16);
+      names.set(player, name);
+      if (worldId !== undefined) onWorld?.(player, worldId);
       continue;
     }
     if (item.type === "owner") {

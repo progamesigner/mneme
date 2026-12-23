@@ -39,6 +39,7 @@ const combatant = (
     level: level === "none" ? undefined : level,
     ownerId,
     npcNameId: 0,
+    worldId: undefined,
     checksum: "c",
   } satisfies AddCombatant,
 });

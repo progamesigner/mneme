@@ -386,3 +386,25 @@ test("the version picker offers every region, the one the log names first", asyn
     "Korean",
   ]);
 });
+
+test("a guessed version is chosen in the picker and marked as a guess; the player's own choice replaces it", async () => {
+  const guess = { region: "TraditionalChinese", version: "7.3" };
+  const saved = meta({
+    version: "",
+    guess,
+    header: { ...header, region: "Global" },
+  });
+  const auto = await home([saved]);
+  expect(auto.html).toContain('<select class="picked"');
+  expect(auto.html).not.toContain('<select class="ask"');
+  // Beside the picker of a desktop row and of a phone row.
+  expect(auto.text.split(en.home.guessed)).toHaveLength(3);
+  const own = await home([{ ...saved, region: "Global", version: "7.5" }]);
+  expect(own.text).not.toContain(en.home.guessed);
+  expect(own.html).toContain('<select class="picked"');
+  // A guess in a shape this page does not know is no guess.
+  const odd = { region: "Moon", version: "9.9" };
+  expect((await home([{ ...saved, guess: odd }])).html).toContain(
+    '<select class="ask"',
+  );
+});

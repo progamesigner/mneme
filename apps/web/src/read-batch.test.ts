@@ -112,3 +112,20 @@ test("a partial report that took long to send waits ten times as long before the
       (sent[i] as number) - (sent[i - 1] as number),
     ).toBeGreaterThanOrEqual(3000);
 });
+
+test("the region and version are guessed from the players' home worlds and the fights' dates", () => {
+  const read = (text: string) =>
+    run([text], Number.POSITIVE_INFINITY).flatMap((m) =>
+      m.type === "partial" || m.type === "done" ? [m.guess] : [],
+    );
+  const log = combatant("10000001") + fight(1, "10000001");
+  const guess = { region: "TraditionalChinese", version: "7.3" };
+  expect(read(log)).toEqual([guess, guess]);
+  // Nobody's world is known, or nobody fought, so there is no date that counts.
+  expect(read(log.replaceAll("|FBF|", "|0|")).at(-1)).toBeUndefined();
+  expect(read(combatant("10000001")).at(-1)).toBeUndefined();
+  // The 7.3 release day itself.
+  expect(
+    read(log.replaceAll("2026-12-13", "2026-11-17")).at(-1),
+  ).toBeUndefined();
+});

@@ -1,5 +1,6 @@
 import type { LogHeader } from "@review/source-act";
 import { ANALYSIS_VERSION } from "./analysis-version";
+import type { Game } from "./detect";
 import type { ActorReport } from "./report";
 
 // Finished reports kept in this browser's IndexedDB; never the log itself, and nothing leaves the browser.
@@ -17,6 +18,8 @@ export type SavedMeta = Readonly<{
   lastModified: number;
   region: string;
   version: string;
+  // The guess made when the log was read; reports saved before guesses have none and ask for the version.
+  guess?: Game | undefined;
   header: LogHeader;
   readAt: number;
   // The app build and the analysis version that computed the report.

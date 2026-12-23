@@ -91,6 +91,8 @@ export type AddCombatant = Source &
     // BNpcNameID: the game's name table row of an NPC's name, 0 when its name comes from elsewhere (a chocobo
     // companion has the name its owner gave it); undefined unless a plain decimal.
     npcNameId: number | undefined;
+    // A player's home world id; undefined when it is 0 or not a hex number.
+    worldId: number | undefined;
     checksum: string;
   }>;
 
@@ -384,15 +386,16 @@ function interpretPeriodic(record: ActRecord): ActEvent | undefined {
   });
 }
 
-// Field layout: LogGuide line 03 minus type and timestamp (20 fields); id, name, job, level, owner and BNpcNameID
-// are read.
+// Field layout: LogGuide line 03 minus type and timestamp (20 fields); id, name, job, level, owner, home world
+// and BNpcNameID are read.
 function interpretCombatant(
   record: ActRecord,
   type: "add-combatant" | "remove-combatant",
 ): ActEvent | undefined {
   const { lineNumber, byteOffset, timestamp, fields } = record;
   if (fields.length !== 20) return undefined;
-  const [id, name, job, level, owner] = fields as [
+  const [id, name, job, level, owner, world] = fields as [
+    string,
     string,
     string,
     string,
@@ -414,6 +417,9 @@ function interpretCombatant(
       : undefined,
     ownerId: /^0*$/.test(owner) ? undefined : owner,
     npcNameId: decimalOf(fields[7] as string),
+    worldId: /^[0-9A-Fa-f]{1,4}$/.test(world)
+      ? Number.parseInt(world, 16) || undefined
+      : undefined,
     checksum: fields[19] as string,
   });
 }

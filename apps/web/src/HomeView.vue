@@ -8,6 +8,7 @@ import {
   watch,
 } from "vue";
 import { Translation, useI18n } from "vue-i18n";
+import { gameOf } from "./detect";
 import { type Entry, fileKey, REGIONS } from "./entry";
 import { useFormat } from "./format";
 import { routePath } from "./route";
@@ -68,6 +69,7 @@ type Row = {
   header: Entry["header"];
   region: string;
   version: string;
+  guess: Entry["guess"];
   chips: Chip[];
   progress: number | undefined;
   note: Chip | undefined;
@@ -138,6 +140,7 @@ const entryRow = (e: Entry, i: number): Row[] => {
       header: e.header,
       region: e.region,
       version: e.version,
+      guess: e.guess,
       chips: e.report && e.state !== "reading" ? summaryChips(s, fights) : [],
       progress: e.state === "reading" ? e.read / (e.file.size || 1) : undefined,
       note,
@@ -174,6 +177,7 @@ const savedRows = computed<Row[]>(() =>
       header: ok ? m.header : undefined,
       region: ok ? m.region : "",
       version: ok ? m.version : "",
+      guess: ok ? m.guess : undefined,
       chips,
       progress: undefined,
       note: undefined,
@@ -202,23 +206,30 @@ const rows = computed(() => [...entryRows.value, ...savedRows.value]);
 
 const regionText = (region: string) =>
   REGIONS.includes(region) ? t(`region.${region}`) : region;
-const regionOf = (r: Row) => r.region || r.header?.region || "";
-const support = (r: Row) => supportOf(r.header, r.region, r.version);
+const support = (r: Row) => {
+  const { region, version } = gameOf(r);
+  return supportOf(r.header, region, version);
+};
 const versionText = (version: string) =>
   version === OTHER_VERSION ? t("files.otherVersion") : version;
-// One picker for the game: region and version together, "繁中・7.3". The log's region comes from the plugin's setting,
-// which can differ from the server, so it is only listed first.
-const games = (r: Row) =>
-  [
-    ...new Set([...(r.header?.region ? [r.header.region] : []), ...REGIONS]),
-  ].map((region) => ({
-    region,
-    options: [...versionsOf(region), OTHER_VERSION].map((v) => ({
-      value: `${region}|${v}`,
-      text: `${regionText(region)}${t("dotSep")}${versionText(v)}`,
-    })),
-  }));
-const gameValue = (r: Row) => (r.version ? `${regionOf(r)}|${r.version}` : "");
+// One picker for the game: region and version together, "繁中・7.3", with a mark beside it while it is a guess from the log.
+// The guessed region, else the one from the plugin's setting (which can differ from the server), is listed first.
+const gameValue = (r: Row) => {
+  const { region, version } = gameOf(r);
+  return version ? `${region}|${version}` : "";
+};
+const games = (r: Row) => {
+  const first = r.guess?.region ?? r.header?.region;
+  return [...new Set([...(first ? [first] : []), ...REGIONS])].map(
+    (region) => ({
+      region,
+      options: [...versionsOf(region), OTHER_VERSION].map((v) => ({
+        value: `${region}|${v}`,
+        text: `${regionText(region)}${t("dotSep")}${versionText(v)}`,
+      })),
+    }),
+  );
+};
 const pickGame = (r: Row, event: Event) => {
   const [region = "", version = ""] = (
     event.target as HTMLSelectElement
@@ -578,12 +589,12 @@ onBeforeUnmount(() => {
                 </span>
                 <span v-if="r.header" class="sub">
                   <select
-                    :class="r.version ? 'picked small' : 'ask small'"
+                    :class="gameValue(r) ? 'picked small' : 'ask small'"
                     :value="gameValue(r)"
                     :aria-label="t('files.versionOf', { file: r.title })"
                     @change="pickGame(r, $event)"
                   >
-                    <option v-if="!r.version" value="">
+                    <option v-if="!gameValue(r)" value="">
                       {{ t("home.needVersion") }} ▾
                     </option>
                     <template v-for="g in games(r)" :key="g.region">
@@ -596,9 +607,10 @@ onBeforeUnmount(() => {
                       </option>
                     </template>
                   </select>
+                  <span v-if="gameOf(r).guessed">{{ t("home.guessed") }}</span>
                   <span v-if="pullsText(r)">{{ pullsText(r) }}</span>
                   <VerifyMark
-                    v-if="r.version"
+                    v-if="gameValue(r)"
                     :support="support(r)"
                     place="row"
                   />
@@ -611,18 +623,19 @@ onBeforeUnmount(() => {
               </div>
               <span v-if="r.header" class="game">
                 <VerifyMark
-                  v-if="r.version"
+                  v-if="gameValue(r)"
                   :support="support(r)"
                   place="row"
                 />
                 <span class="game-line">
+                  <span v-if="gameOf(r).guessed">{{ t("home.guessed") }}</span>
                   <select
-                    :class="r.version ? 'picked' : 'ask'"
+                    :class="gameValue(r) ? 'picked' : 'ask'"
                     :value="gameValue(r)"
                     :aria-label="t('files.versionOf', { file: r.title })"
                     @change="pickGame(r, $event)"
                   >
-                    <option v-if="!r.version" value="">
+                    <option v-if="!gameValue(r)" value="">
                       {{ t("home.pickVersion") }} ▾
                     </option>
                     <template v-for="g in games(r)" :key="g.region">

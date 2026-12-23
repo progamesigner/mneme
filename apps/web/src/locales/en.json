@@ -620,6 +620,7 @@
     "many": "several at once is fine",
     "edit": "Manage",
     "editDone": "Done",
+    "guessed": "Detected",
     "needVersion": "Choose a version",
     "duplicateOne": "“{title}” is already on the list, so there is no need to add it again.",
     "duplicateMany": "{n} logs are already on the list, so there is no need to add them again.",

@@ -16,8 +16,8 @@ The page decides this from `VERIFIED` and `SUPPORTED` in `apps/web/src/support.t
 
 Every analysis matched the independent scripts exactly on these logs. The numbers are in [verification.md](verification.md).
 
-- The log does not record the game version, so you enter it on the page. Without it, nothing shows as verified.
-- The plugin's region setting can differ from the server you played on. One sample log says Global but came from a Traditional Chinese server, so the region you set on the page wins.
+- The log does not record the game version. The page works it out from the players' home worlds and the date, or asks you when it is not certain ([how-it-works.md](how-it-works.md) says when). Without a version, nothing shows as verified.
+- The plugin's region setting can differ from the server you played on. One sample log says Global but came from a Traditional Chinese server, so the page goes by the players' home worlds before that setting, and by the region you set before both.
 
 ## Supported, untested
 
@@ -89,6 +89,7 @@ These apply even to the verified combination:
 
 | Part                                        | Depends on              | Source                                                    | Risk when it changes                                     |
 | ------------------------------------------- | ----------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
+| Detected region and version                 | Home worlds, dates      | World ids and release days in `detect.ts`                 | A new world or a date past the list: the page asks       |
 | Line layout (field count and positions)     | ACT plugin version      | cactbot LogGuide, checked on 3.0.3.7                      | A line with moved fields is skipped, never misread       |
 | Player and pet ids (`10` and `40` prefixes) | ACT plugin version      | LogGuide 3.0.2.7, checked on 3.0.3.7                      | Low                                                      |
 | Job codes and abbreviations                 | Game version (new jobs) | cactbot, codes 1–43                                       | A new job shows as unknown                               |
@@ -106,6 +107,10 @@ These apply even to the verified combination:
 1. Compare that version's player actions, traits, statuses and tooltips with the version before it, in the region's own game data.
 2. Put changed recasts, charges and types in `apps/web/src/patch.ts`, and changed rules beside the rule they replace, chosen by `since`. Test each with a case that gives another result under the older version.
 3. Add the version to `PATCHES`, and to `RELEASES` for every region that has it, with the rules its skill data matches. Update the tables above. A saved or shared report keeps the values read from the log; the page applies the version when it shows it, so none of this makes older reports out of date.
+
+4. Add the version's release day in each region to `RELEASED` in `apps/web/src/detect.ts`, from that region's own notices, and move `KNOWN_UNTIL` to the first day the next version may be out.
+
+`KNOWN_UNTIL` is why a forgotten date does no harm: from that day on the page asks for the version instead of naming an old one. When a later version's date is announced or changes, update it there too.
 
 ## Adding a verified combination
 
