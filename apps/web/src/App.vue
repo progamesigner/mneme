@@ -35,6 +35,7 @@ import {
 } from "./i18n";
 import { keepAnchorOnResize } from "./keep-anchor";
 import MyShares from "./MyShares.vue";
+import MySharesTools from "./MySharesTools.vue";
 import { fightMemberNumbers } from "./members";
 import { openShares, useMyShares } from "./my-shares";
 import { createNav, type Place, restoredFocus, samePlace } from "./nav";
@@ -64,7 +65,7 @@ import {
   type SavedBody,
   type SavedMeta,
 } from "./saved";
-import { entryOf, useSaved } from "./saved-state";
+import { entryOf, summarize, useSaved } from "./saved-state";
 import { NAMES_KEY, readNames, storeNames } from "./settings";
 import { deleteShare } from "./share-api";
 import {
@@ -104,7 +105,7 @@ import { markLost, SILENCE_MS, watchdog } from "./worker-watch";
 const { t } = useI18n();
 // Read before the history setup rewrites the address without it.
 const startHash = location.hash;
-const { startDay, startDays } = useFormat();
+const { list, startDay, startDays } = useFormat();
 type Fight = FightTrend<FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
 const keyOf = (e: Entry) => fileKey(e.file);
@@ -373,15 +374,17 @@ const shareChoices = computed(() => {
       ? [...new Set(report.windows.map((w) => startDay(w.startMs)))]
       : [];
     const count = report ? listFights(groupFiles([report])).length : 0;
+    const sub = t(
+      "share.fileSub",
+      { days: days.join(t("partSep")), n: count },
+      count,
+    );
+    const zones = report ? summarize(report).zones : [];
     out.push({
       id: `file-${i}`,
       kind: "file",
-      label: e.file.name,
-      sub: t(
-        "share.fileSub",
-        { days: days.join(t("partSep")), n: count },
-        count,
-      ),
+      label: zones.length ? list(zones) : sub,
+      sub,
       file: i,
       scope: { kind: "file" },
     });
@@ -941,7 +944,12 @@ async function openRoute(route: Route | undefined) {
 }
 // The path bar: the logs shown, the fight and pull, the member.
 // The footer's explanations, also opened by their old addresses (#method, #support, #privacy).
-const ABOUT: readonly AboutTopic[] = ["method", "support", "privacy"];
+const ABOUT: readonly AboutTopic[] = [
+  "method",
+  "support",
+  "privacy",
+  "sources",
+];
 const aboutOf = (hash: string) =>
   ABOUT.find((k) => `#${k}` === hash) as AboutTopic | undefined;
 const about = ref<AboutTopic | undefined>(aboutOf(startHash));
@@ -1110,8 +1118,8 @@ onBeforeUnmount(() => {
       <LinkActions v-if="opened" :link="here" regular />
     </template>
   </TopBar>
-  <div id="band"></div>
   <ShareBanner v-if="opened" :share="opened" :fights="fights.length" />
+  <div id="band"></div>
   <div v-if="busy && view !== 'home'" class="reading" role="status">
     <span class="track" aria-hidden="true"
       ><span :style="{ width: `${progress * 100}%` }"></span></span
@@ -1177,13 +1185,19 @@ onBeforeUnmount(() => {
       @close-notice="notice = undefined"
       @forget="deleted = undefined"
     >
+      <template v-if="myShares" #shares-tools>
+        <MySharesTools
+          :shares="myShares.list.value"
+          :status="myShares.status.value"
+          :clear="myShares.clear"
+        />
+      </template>
       <template v-if="myShares" #shares>
         <MyShares
           :shares="myShares.list.value"
           :status="myShares.status.value"
           :expired="myShares.expired"
           :remove="myShares.remove"
-          :clear="myShares.clear"
         />
       </template>
     </HomeView>
@@ -1284,19 +1298,16 @@ onBeforeUnmount(() => {
         :href="`#${k}`"
         @click.prevent="about = k"
         >{{
-          t(`home.${k}`)
+          t(k === "sources" ? "footer.sources" : `home.${k}`)
         }}</a
       >
     </p>
-    <p>
-      {{ t("footer.sources") }}
-      <a href="https://xivapi.com/" rel="noreferrer">XIVAPI</a>・<a
-        href="https://github.com/OverlayPlugin/cactbot"
-        rel="noreferrer"
-        >cactbot</a
-      >・<a href="https://github.com/xivanalysis/xivanalysis" rel="noreferrer"
-        >xivanalysis</a
-      >・<span lang="en">{{ APP_VERSION }}</span>
+    <p class="project">
+      <a href="https://github.com/progamesigner/mneme" rel="noreferrer"
+        >GitHub</a
+      >
+      <span aria-hidden="true">・</span>
+      <span lang="en">{{ APP_VERSION }}</span>
     </p>
     <p lang="en">
       FINAL FANTASY is a registered trademark of Square Enix Holdings Co., Ltd.
@@ -1423,7 +1434,10 @@ main.home {
   gap: 8px 20px;
   font-size: 14px;
 }
-/* A phone: the three explanations stack as their own lines, each a full touch target. */
+.project {
+  line-height: 1.7;
+}
+/* A phone: the explanations stack as their own lines, each a full touch target. */
 @media (width < 720px) {
   .foot {
     align-items: stretch;

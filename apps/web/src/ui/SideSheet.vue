@@ -15,21 +15,74 @@ const slots = defineSlots<{
   foot?: () => unknown;
 }>();
 const dialog = ref<HTMLDialogElement>();
+
+let supportsDisplayTransition: boolean | undefined;
+function canTransitionDisplay(): boolean {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (
+    !globalThis.CSS?.supports?.("transition-behavior", "allow-discrete") ||
+    !document.body
+  )
+    return false;
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+const supportsTopLayerExit = () =>
+  Boolean(globalThis.CSS?.supports?.("overlay", "auto")) &&
+  canTransitionDisplay();
+
+// Browsers without overlay or discrete display transitions need data-closing to animate out before close().
+async function closeSheet(d: HTMLDialogElement) {
+  if (!d.open || d.hasAttribute("data-closing")) return;
+  if (
+    !supportsTopLayerExit() &&
+    typeof d.getAnimations === "function" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    d.setAttribute("data-closing", "");
+    const animations = d.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 500)),
+      ]);
+    }
+    if (!d.hasAttribute("data-closing")) return;
+    d.removeAttribute("data-closing");
+  }
+  if (d.open) d.close();
+}
+
 const sync = () => {
   const d = dialog.value;
   if (!d) return;
-  if (props.open && !d.open) d.showModal();
-  else if (!props.open && d.open) d.close();
+  if (props.open) {
+    d.removeAttribute("data-closing");
+    if (!d.open) d.showModal();
+  } else if (d.open) {
+    void closeSheet(d);
+  }
 };
 watch(() => props.open, sync, { flush: "post" });
 onMounted(sync);
+const onCancel = (event: Event) => {
+  const d = dialog.value;
+  if (!d || supportsTopLayerExit()) return;
+  event.preventDefault();
+  void closeSheet(d);
+};
 // Without closedby support, a click on the backdrop lands on the dialog element itself.
 const outside = (event: MouseEvent) => {
-  if (
-    !("closedBy" in HTMLDialogElement.prototype) &&
-    event.target === dialog.value
-  )
-    dialog.value?.close();
+  const d = dialog.value;
+  if (d && !("closedBy" in HTMLDialogElement.prototype) && event.target === d)
+    void closeSheet(d);
 };
 </script>
 
@@ -41,6 +94,7 @@ const outside = (event: MouseEvent) => {
     :class="`edge-${edge ?? 'end'}`"
     closedby="any"
     :aria-labelledby="labelledby"
+    @cancel="onCancel"
     @close="emit('close')"
     @click="outside"
   >
@@ -101,11 +155,10 @@ const outside = (event: MouseEvent) => {
 @media (prefers-reduced-motion: no-preference) {
   .sheet,
   .sheet::backdrop {
-    transition:
-      translate var(--motion-base) var(--ease-out),
-      opacity var(--motion-base) var(--ease-out),
-      overlay var(--motion-base) allow-discrete,
-      display var(--motion-base) allow-discrete;
+    transition-property: translate, opacity, overlay, display;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--ease-out);
+    transition-behavior: allow-discrete;
   }
   .sheet {
     --away: 100% 0;
@@ -114,20 +167,20 @@ const outside = (event: MouseEvent) => {
   .sheet.edge-bottom {
     --away: 0 100%;
   }
-  .sheet[open] {
+  .sheet[open]:not([data-closing]) {
     translate: 0 0;
   }
   .sheet::backdrop {
     opacity: 0;
   }
-  .sheet[open]::backdrop {
+  .sheet[open]:not([data-closing])::backdrop {
     opacity: 1;
   }
   @starting-style {
-    .sheet[open] {
+    .sheet[open]:not([data-closing]) {
       translate: var(--away);
     }
-    .sheet[open]::backdrop {
+    .sheet[open]:not([data-closing])::backdrop {
       opacity: 0;
     }
   }

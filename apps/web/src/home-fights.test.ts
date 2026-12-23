@@ -97,7 +97,7 @@ test("a report saved before summaries shows its file name and fight count; a mis
   );
   expect(row).toContain("Network_30307_20261207.log");
   expect(row).toContain("3 fights");
-  expect(html).toMatch(/<select class="ask" aria-label="[^"]*version/i);
+  expect(html).toMatch(/<select class="ask"[^>]*aria-label="[^"]*version/i);
   expect(row).not.toContain("Verified");
 });
 
@@ -186,6 +186,8 @@ test("a row is two zones: the title and › open it, the trash beside them only 
   expect(html.slice(link, act)).toContain("</a>");
   expect(html.slice(zone, act).match(/<(a|button|select|input)\b/g)).toEqual([
     "<a",
+    "<select",
+    "<select",
   ]);
   expect(text).not.toContain(en.home.verified);
   const source = readFileSync(
@@ -216,7 +218,26 @@ test("a row says only when a log is not verified, as words that do not open anyt
     html.indexOf('class="zone"'),
     html.search(/class="[^"]*\bact\b/),
   );
-  expect(zone.match(/<(a|button|select|input)\b/g)).toEqual(["<a"]);
+  expect(zone.match(/<(a|button|select|input)\b/g)).toEqual([
+    "<a",
+    "<select",
+    "<select",
+  ]);
+});
+
+test("a chosen game version stays editable as a select, and offers all regions when the log lacks one", async () => {
+  const { html } = await home([
+    meta({
+      ref: "abcdefghij",
+      region: "TraditionalChinese",
+      version: "7.3",
+      header: { ...header, region: undefined },
+      summary: summarize(report),
+    }),
+  ]);
+  expect(html).toContain('<select class="picked"');
+  expect(html).toContain('value="TraditionalChinese|7.3"');
+  expect(html).toContain('value="Global|7.3"');
 });
 
 // Reading a saved report's log again shows on its row; if that fails or stops, the saved report still opens there.

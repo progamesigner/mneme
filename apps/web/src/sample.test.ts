@@ -73,10 +73,12 @@ async function homeText() {
   return renderToString(app);
 }
 
-test("the home page offers the sample next to choosing a file", async () => {
+test("the home page offers the sample after choosing a file", async () => {
   const html = await homeText();
-  expect(html).toMatch(/<button[^>]*>\s*See a sample\s*<\/button>/);
-  expect(html.indexOf("See a sample")).toBeGreaterThan(
+  expect(html).toMatch(
+    /<button[^>]*class="sample"[^>]*>\s*Sample log\s*<\/button>/,
+  );
+  expect(html.indexOf("Sample log")).toBeGreaterThan(
     html.indexOf("Choose files"),
   );
 });

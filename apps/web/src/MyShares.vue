@@ -16,22 +16,16 @@ const props = defineProps<{
   status: "loading" | "ready" | "unavailable";
   expired: (share: MyShare) => boolean;
   remove: (id: string) => Promise<SharingProblem | undefined>;
-  clear: () => Promise<{ failed: number; problem: SharingProblem | undefined }>;
 }>();
 const { t } = useI18n();
-const { date, clock } = useFormat();
+const { date, clock, monthDay } = useFormat();
 const busy = ref(false);
 // Why the last delete did not happen, by share id, or for delete all.
 const problems = ref<Record<string, SharingProblem>>({});
-const allProblem = ref<{
-  failed: number;
-  problem: SharingProblem | undefined;
-}>();
 const link = (s: MyShare) => shareLink(location.origin, s.id, s.key);
 // Button names: one pull can be shared several times a day, so each also names when its share was made.
 const named = (key: string, s: MyShare) =>
   t(key, { label: s.label, date: date(s.createdAt), time: clock(s.createdAt) });
-const confirm = ref<InstanceType<typeof ConfirmDialog>>();
 const confirmOne = ref<InstanceType<typeof ConfirmDialog>>();
 const asked = ref<MyShare>();
 const section = ref<HTMLElement>();
@@ -55,90 +49,99 @@ async function keepFocus(index: number) {
 async function removeOne(s: MyShare) {
   const index = props.shares.indexOf(s);
   busy.value = true;
-  allProblem.value = undefined;
   const problem = await props.remove(s.id);
   const { [s.id]: _, ...rest } = problems.value;
   problems.value = problem ? { ...rest, [s.id]: problem } : rest;
   busy.value = false;
   await keepFocus(index);
 }
-const askAll = () => confirm.value?.ask();
 const askOne = (s: MyShare) => {
   if (props.expired(s)) return void removeOne(s);
   asked.value = s;
   confirmOne.value?.ask();
 };
-async function onConfirm() {
-  busy.value = true;
-  problems.value = {};
-  const result = await props.clear();
-  allProblem.value = result.failed > 0 ? result : undefined;
-  busy.value = false;
-  await keepFocus(0);
-}
 </script>
 
 <template>
   <section ref="section" class="shares" aria-labelledby="shares-title">
-    <div class="toolbar">
-      <h2 id="shares-title" class="visually-hidden" tabindex="-1">
-        {{ t("myShares.heading") }}
-      </h2>
-      <p class="note">{{ t("myShares.note") }}</p>
-      <button
-        v-if="shares.length > 0 && status === 'ready'"
-        type="button"
-        class="btn"
-        :disabled="busy"
-        @click="askAll"
-      >
-        {{ t("myShares.deleteAll") }}
-      </button>
-    </div>
+    <h2 id="shares-title" class="visually-hidden" tabindex="-1">
+      {{ t("myShares.heading") }}
+    </h2>
     <p v-if="status === 'unavailable'" class="note">
       {{ t("myShares.unavailable") }}
     </p>
-    <p v-else-if="status === 'ready' && shares.length === 0" class="note">
-      {{ t("myShares.empty") }}
-    </p>
-    <p v-if="allProblem" class="note" role="alert">
-      {{
-        t(
-          "myShares.failedAll",
-          {
-            n: allProblem.failed,
-            reason: t(`shareError.${allProblem.problem ?? "failed"}`),
-          },
-          allProblem.failed,
-        )
-      }}
-    </p>
+    <div v-else-if="status === 'ready' && shares.length === 0" class="empty">
+      <h2>{{ t("myShares.emptyTitle") }}</h2>
+      <p>{{ t("myShares.empty") }}</p>
+    </div>
     <ul v-if="shares.length > 0" class="rows">
       <li v-for="s in shares" :key="s.id" :class="{ gone: expired(s) }">
+        <span class="date" :title="date(s.createdAt)" aria-hidden="true">
+          <small>{{ monthDay(s.createdAt).month }}</small>
+          <b>{{ monthDay(s.createdAt).day }}</b>
+        </span>
         <div class="what">
-          <strong>{{ s.label }}</strong>
-          <small
-            >{{ t("myShares.made", { date: date(s.createdAt) }) }}・{{
-              s.scope === "window" ? t("myShares.pull") : t("myShares.file")
-            }}・{{
-              s.names ? t("myShares.names") : t("myShares.numbers")
-            }}</small
+          <span class="visually-hidden">{{
+            t("myShares.made", { date: date(s.createdAt) })
+          }}</span>
+          <strong class="title" :title="s.label">{{ s.label }}</strong>
+          <ShareMeter
+            class="left"
+            :value="expired(s) ? 0 : daysLeft(s) / s.retention"
+            :tone="expired(s) ? 'muted' : daysLeft(s) <= 3 ? 'hold' : 'accent'"
           >
+            {{
+              expired(s)
+                ? t("myShares.expired")
+                : t("myShares.daysLeft", { n: daysLeft(s) }, daysLeft(s))
+            }}
+          </ShareMeter>
           <small v-if="problems[s.id]" class="problem" role="alert">{{
             t(`shareError.${problems[s.id]}`)
           }}</small>
         </div>
-        <ShareMeter
-          class="left"
-          :value="expired(s) ? 0 : daysLeft(s) / s.retention"
-          :tone="expired(s) ? 'muted' : daysLeft(s) <= 3 ? 'hold' : 'accent'"
-        >
-          {{
-            expired(s)
-              ? t("myShares.expired")
-              : t("myShares.daysLeft", { n: daysLeft(s) }, daysLeft(s))
-          }}
-        </ShareMeter>
+        <span class="meta">
+          <span
+            class="meta-icon"
+            :title="
+              s.scope === 'window' ? t('myShares.pull') : t('myShares.file')
+            "
+          >
+            <svg
+              v-if="s.scope === 'file'"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <rect x="8" y="2" width="12" height="16" rx="2" />
+              <path d="M4 6v14a2 2 0 0 0 2 2h10" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"
+              />
+              <path d="M14 2v5h5" />
+            </svg>
+            <span class="visually-hidden">{{
+              s.scope === "window" ? t("myShares.pull") : t("myShares.file")
+            }}</span>
+          </span>
+          <span
+            class="meta-icon"
+            :class="{ named: s.names }"
+            :title="s.names ? t('myShares.names') : t('myShares.numbers')"
+          >
+            <svg v-if="s.names" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20a8 8 0 0 1 16 0" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />
+            </svg>
+            <span class="visually-hidden">{{
+              s.names ? t("myShares.names") : t("myShares.numbers")
+            }}</span>
+          </span>
+        </span>
         <span class="actions">
           <CopyButton
             v-if="!expired(s)"
@@ -167,13 +170,6 @@ async function onConfirm() {
       :cancel="t('myShares.cancel')"
       @confirm="asked && removeOne(asked)"
     />
-    <ConfirmDialog
-      ref="confirm"
-      :body="t('myShares.confirmAll', { n: shares.length }, shares.length)"
-      :confirm="t('myShares.deleteAll')"
-      :cancel="t('myShares.cancel')"
-      @confirm="onConfirm"
-    />
   </section>
 </template>
 
@@ -183,18 +179,23 @@ async function onConfirm() {
   gap: 12px;
   min-width: 0;
 }
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
 .note {
   margin: 0;
 }
-.toolbar .note {
-  flex: 1 1 320px;
+.empty {
+  padding: 28px 24px;
+  border: var(--bw) solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
+}
+.empty h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.empty p {
+  margin: 0;
+  color: var(--muted);
 }
 .rows {
   container-type: inline-size;
@@ -207,12 +208,13 @@ async function onConfirm() {
   overflow: hidden;
 }
 li {
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px auto;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 14px;
-  min-height: 72px;
-  padding: 10px 12px 10px 16px;
+  min-height: 76px;
+  padding: 12px 12px 12px 16px;
   border-bottom: 1px solid var(--hair);
 }
 li:last-child {
@@ -223,30 +225,83 @@ li.gone {
 }
 @container (max-width: 560px) {
   li {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     row-gap: 6px;
+    min-height: 72px;
   }
-  .left {
+  .date b {
+    font-size: 21px;
+  }
+  .title {
+    font-size: 15px;
+  }
+  .meta {
+    grid-column: 2;
     grid-row: 2;
+    justify-self: start;
   }
+}
+.date {
+  display: grid;
+  text-align: center;
+}
+.date small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.date b {
+  font-size: 22px;
+  line-height: 1.1;
 }
 .what {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
-.what strong {
+.title {
   font-size: 16px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .what small {
   color: var(--muted);
   font-size: 13px;
 }
 .left {
+  max-width: 220px;
+  color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
+}
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.meta-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raise);
+  color: var(--muted);
+}
+.meta-icon.named {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--panel));
+  color: var(--accent);
+}
+.meta-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .problem {
   color: var(--bad);

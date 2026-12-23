@@ -9,7 +9,7 @@ import ShareDialog, {
 } from "./ShareDialog.vue";
 import type { PreviewMember } from "./share-preview";
 
-async function dialogText(
+async function dialogHtml(
   choices: readonly ShareChoice[],
   blocked: readonly ShareBlock[],
   preview?: (choice: string, names: boolean) => readonly PreviewMember[],
@@ -25,8 +25,12 @@ async function dialogText(
       }),
   });
   app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
-  const html = await renderToString(app);
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  return renderToString(app);
+}
+async function dialogText(...args: Parameters<typeof dialogHtml>) {
+  return (await dialogHtml(...args))
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ");
 }
 
 // A log still being read, stopped, or failed has an incomplete report: the dialog says why it is not offered.
@@ -81,4 +85,17 @@ test("the share dialog starts with numbers and previews the members as the share
   });
   expect(asked).toEqual([false]);
   expect(text).toContain("Player 2 Player 1");
+});
+
+test("the names explanation stays available without repeating the default privacy details", async () => {
+  const html = await dialogHtml(
+    [{ id: "pull", kind: "window", label: "Pull 1" }],
+    [],
+  );
+  expect(html).toMatch(
+    /<button[^>]+aria-label="Show character names on the shared page"/,
+  );
+  expect(html).toContain('popover class="tip"');
+  expect(html.split("The link holds no character names")).toHaveLength(2);
+  expect(html).toContain(en.share.where);
 });

@@ -3,14 +3,16 @@ import { useI18n } from "vue-i18n";
 import { REGIONS } from "./entry";
 import { VERIFIED } from "./support";
 import ContentCard from "./ui/ContentCard.vue";
+import { lastShown } from "./ui/last-shown";
 import ScrollRegion from "./ui/ScrollRegion.vue";
 import SideSheet from "./ui/SideSheet.vue";
 
 // The explanations behind the footer links: how the numbers are worked out, which regions and versions are checked,
 // and what data leaves the device. Each also opens from its old address (#method, #support, #privacy).
-export type AboutTopic = "method" | "support" | "privacy";
-defineProps<{ topic: AboutTopic | undefined }>();
+export type AboutTopic = "method" | "support" | "privacy" | "sources";
+const props = defineProps<{ topic: AboutTopic | undefined }>();
 const emit = defineEmits<{ close: [] }>();
+const shown = lastShown(() => props.topic);
 const { t } = useI18n();
 const regionText = (region: string) =>
   REGIONS.includes(region) ? t(`region.${region}`) : region;
@@ -18,6 +20,7 @@ const TITLES = {
   method: "home.method",
   support: "home.support",
   privacy: "home.privacy",
+  sources: "footer.sources",
 } as const;
 </script>
 
@@ -29,7 +32,7 @@ const TITLES = {
   >
     <template #head>
       <div class="head">
-        <h2 id="about-title">{{ topic ? t(TITLES[topic]) : "" }}</h2>
+        <h2 id="about-title">{{ shown ? t(TITLES[shown]) : "" }}</h2>
         <button
           type="button"
           class="close"
@@ -40,11 +43,47 @@ const TITLES = {
         </button>
       </div>
     </template>
-    <template v-if="topic === 'privacy'">
+    <template v-if="shown === 'privacy'">
       <p class="text">{{ t("home.privacyText") }}</p>
       <p class="text">{{ t("saved.note") }}</p>
     </template>
-    <template v-else-if="topic === 'support'">
+    <template v-else-if="shown === 'sources'">
+      <div class="sources">
+        <a href="https://xivapi.com/" rel="noreferrer" class="source">
+          <span class="source-head">
+            <strong>XIVAPI</strong>
+            <span class="ext" aria-hidden="true">↗</span>
+          </span>
+          <span class="source-desc">{{ t("sources.xivapi") }}</span>
+        </a>
+        <a
+          href="https://github.com/OverlayPlugin/cactbot"
+          rel="noreferrer"
+          class="source"
+        >
+          <span class="source-head">
+            <strong>cactbot</strong>
+            <span class="tag">Apache-2.0</span>
+            <span class="ext" aria-hidden="true">↗</span>
+          </span>
+          <span class="source-desc">{{ t("sources.cactbot") }}</span>
+        </a>
+        <a
+          href="https://github.com/xivanalysis/xivanalysis"
+          rel="noreferrer"
+          class="source"
+        >
+          <span class="source-head">
+            <strong>xivanalysis</strong>
+            <span class="tag">MIT</span>
+            <span class="ext" aria-hidden="true">↗</span>
+          </span>
+          <span class="source-desc">{{ t("sources.xivanalysis") }}</span>
+        </a>
+      </div>
+      <p class="text copyright">{{ t("sources.copyright") }}</p>
+    </template>
+    <template v-else-if="shown === 'support'">
       <ContentCard flush tag="div">
         <ScrollRegion :label="t('home.support')">
           <table class="data">
@@ -82,8 +121,8 @@ const TITLES = {
       </ContentCard>
       <p class="text">{{ t("home.supportNote") }}</p>
     </template>
-    <div v-else-if="topic === 'method'" class="methods">
-      <details
+    <div v-else-if="shown === 'method'" class="methods">
+      <section
         v-for="k in [
           'fights',
           'dps',
@@ -96,9 +135,9 @@ const TITLES = {
         :key="k"
         class="method"
       >
-        <summary>{{ t(`method.${k}.title`) }}</summary>
+        <h3>{{ t(`method.${k}.title`) }}</h3>
         <p>{{ t(`method.${k}.text`) }}</p>
-      </details>
+      </section>
     </div>
   </SideSheet>
 </template>
@@ -126,42 +165,67 @@ h2 {
   color: var(--muted);
   line-height: 1.7;
 }
+.sources,
 .methods {
   display: grid;
   background: var(--panel);
   border: var(--bw) solid var(--line);
   border-radius: var(--r);
+  overflow: hidden;
+}
+.source {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.source + .source {
+  border-top: 1px solid var(--hair);
+}
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.source-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ext {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 15px;
+}
+.source:hover {
+  background: var(--raise);
+}
+.source:hover strong,
+.source:hover .ext {
+  color: var(--accent);
+}
+.source-desc {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.copyright {
+  font-size: 12px;
+}
+.method {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
 }
 .method + .method {
   border-top: 1px solid var(--hair);
 }
-.method summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--hit);
-  padding: 0 16px;
+.method h3 {
+  font-size: 15px;
   font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-.method summary::-webkit-details-marker {
-  display: none;
-}
-.method summary::before {
-  content: "›";
-  color: var(--muted);
-  font-size: 18px;
-  @media (prefers-reduced-motion: no-preference) {
-    transition: rotate var(--motion-quick) var(--ease-out);
-  }
-}
-.method[open] summary::before {
-  rotate: 90deg;
 }
 .method p {
   margin: 0;
-  padding: 0 16px 16px 34px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.7;

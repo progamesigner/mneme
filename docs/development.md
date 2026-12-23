@@ -51,7 +51,7 @@ Logs contain other players' names and actions, so keep them out of the repositor
 
 ## Browser checks
 
-Previews and screenshots that others will see use synthetic logs, never real ones. "See a sample" on the home page opens the report of `apps/web/src/synthetic-log.ts` with one click, so a browser check needs no file at all; it is the same log `analysis-version.test.ts` pins, so changing it changes that digest. Check interface changes at 320 px and desktop width, in all four themes, and with the keyboard alone.
+Previews and screenshots that others will see use synthetic logs, never real ones. "Sample log" on the home page opens the report of `apps/web/src/synthetic-log.ts` with one click, so a browser check needs no file at all; it is the same log `analysis-version.test.ts` pins, so changing it changes that digest. Check interface changes at 320 px and desktop width, in all four themes, and with the keyboard alone.
 
 ## Deployment
 

@@ -202,7 +202,7 @@
   },
   "files": {
     "choose": "Choose files",
-    "sample": "See a sample",
+    "sample": "Sample log",
     "region": "Region",
     "version": "Version",
     "support": "Verification",
@@ -424,7 +424,13 @@
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
-    "sources": "Data:"
+    "sources": "Data sources"
+  },
+  "sources": {
+    "xivapi": "Skill names, icons, recast times, and charge counts.",
+    "cactbot": "Job abbreviations and party buff tables.",
+    "xivanalysis": "Job rules, cooldowns, and gauge data.",
+    "copyright": "FINAL FANTASY XIV game data and icons © SQUARE ENIX."
   },
   "timeline": {
     "team": "Party",
@@ -569,7 +575,7 @@
     "toEvents": "See events"
   },
   "home": {
-    "support": "Supported regions and versions",
+    "support": "Version support",
     "plugin": "ACT plugin",
     "samples": "Samples",
     "sampleCount": "{n} log | {n} logs",
@@ -578,7 +584,7 @@
     "otherRegions": "Other regions",
     "otherVersions": "Other versions",
     "supportNote": "Unverified combinations still work, but recasts, charges and action types come from the latest Global data, so results may be off.",
-    "method": "How the numbers work",
+    "method": "Calculations",
     "drop": "Put in an ACT Network log",
     "where": "It is in ACT’s FFXIVLogs folder, named {file}.",
     "lock": "Read only on this device",
@@ -599,7 +605,7 @@
     "deleteOf": "Delete {title} from this device",
     "empty": "No reports on this device yet",
     "emptyBody": "Put in a log, or look at the sample first.",
-    "privacy": "What leaves this device",
+    "privacy": "Online features",
     "deleted": "Deleted “{title}”",
     "deletedUndo": "You can undo this for 10 seconds. The log is still on your computer, so you can put it in again later.",
     "deletedNote": "The log is still on your computer, so you can put it in again later.",
@@ -1761,7 +1767,8 @@
   "myShares": {
     "heading": "My shares",
     "note": "This list, and the tokens needed to delete these shares, exist only in this browser. If you clear this site's data, you can no longer delete them here; they are removed when they expire.",
-    "empty": "Reports you share appear here, so you can copy their links again or delete them.",
+    "emptyTitle": "No shares on this device yet",
+    "empty": "Shared reports appear here to copy or delete.",
     "unavailable": "This browser cannot keep a list of shares, for example in a private window.",
     "expired": "Expired",
     "pull": "One pull",

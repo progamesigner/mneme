@@ -8,6 +8,7 @@ import ja from "./locales/ja.json";
 import zhCN from "./locales/zh-CN.json";
 import zhTW from "./locales/zh-TW.json";
 import MyShares from "./MyShares.vue";
+import MySharesTools from "./MySharesTools.vue";
 import type { MyShare } from "./my-shares";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +30,29 @@ const shares: MyShare[] = [
   createdAt: NOW - 3 * 86_400_000 + offset,
   expiresAt: i < 3 ? NOW + 86_400_000 : NOW - 86_400_000,
 }));
+
+test.each(LOCALES)(
+  "in %s, an empty share list has a title and guidance",
+  async (locale) => {
+    const app = createSSRApp({
+      render: () =>
+        h(MyShares, {
+          shares: [],
+          status: "ready",
+          expired: () => false,
+          remove: async () => undefined,
+        }),
+    });
+    app.use(createI18n({ legacy: false, locale, messages }));
+    const html = await renderToString(app);
+    expect(html).toMatch(
+      new RegExp(`<h2[^>]*>${messages[locale].myShares.emptyTitle}</h2>`),
+    );
+    expect(html).toMatch(
+      new RegExp(`<p[^>]*>${messages[locale].myShares.empty}</p>`),
+    );
+  },
+);
 
 async function buttonNames(locale: string) {
   vi.stubGlobal("location", { origin: "https://example.test" });
@@ -60,3 +84,21 @@ test.each(LOCALES)(
     for (const name of names) expect(name).toContain("Test Arena: Boss");
   },
 );
+
+test("MySharesTools keeps the info tip and Delete all button at the end, disabling Delete all when empty", async () => {
+  for (const list of [[], shares]) {
+    const app = createSSRApp({
+      render: () =>
+        h(MySharesTools, {
+          shares: list,
+          status: "ready",
+          clear: async () => ({ failed: 0, problem: undefined }),
+        }),
+    });
+    app.use(createI18n({ legacy: false, locale: "en", messages }));
+    const html = await renderToString(app);
+    expect(html).not.toContain("tool-lead");
+    expect(html).toContain('class="btn tool"');
+    expect(html.includes('class="btn tool" disabled')).toBe(list.length === 0);
+  }
+});

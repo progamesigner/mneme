@@ -11,6 +11,7 @@ import type { MyShare } from "./my-shares";
 import type { SharingProblem } from "./share-flow";
 import type { PreviewMember } from "./share-preview";
 import { shareSize } from "./share-size";
+import InfoTip from "./ui/InfoTip.vue";
 import JobIcon from "./ui/JobIcon.vue";
 import LinkActions from "./ui/LinkActions.vue";
 import SegmentedControl from "./ui/SegmentedControl.vue";
@@ -200,10 +201,13 @@ const onCancel = (event: Event) => {
         </fieldset>
         <div class="names">
           <div class="names-head">
-            <p>
+            <div class="names-title">
               <b id="share-names">{{ t("share.names") }}</b>
-              <span class="hint">{{ t("share.namesHint") }}</span>
-            </p>
+              <InfoTip :label="t('share.names')">
+                {{ t("share.namesHint") }}
+                {{ t("share.namesOff") }}
+              </InfoTip>
+            </div>
             <ToggleSwitch
               v-model="names"
               :label="t('share.names')"
@@ -221,8 +225,7 @@ const onCancel = (event: Event) => {
               {{ shownName(m) }}
             </li>
           </ul>
-          <p v-if="!names" class="hint">{{ t("share.namesOff") }}</p>
-          <p v-else class="hint">{{ t("share.namesOn") }}</p>
+          <p v-if="names" class="hint">{{ t("share.namesOn") }}</p>
         </div>
         <div class="days">
           <span class="legend" aria-hidden="true">{{
@@ -249,7 +252,16 @@ const onCancel = (event: Event) => {
         <p v-if="problem" class="problem" role="alert">
           {{ t(`shareError.${problem}`) }}
         </p>
-        <p class="status" role="status">
+        <p
+          class="status"
+          :class="{ active: state === 'preparing' }"
+          role="status"
+        >
+          <span
+            v-if="state === 'preparing'"
+            class="spinner"
+            aria-hidden="true"
+          ></span>
           {{ state === "preparing" ? t("share.preparing") : "" }}
         </p>
       </template>
@@ -286,21 +298,22 @@ const onCancel = (event: Event) => {
           )
         }}
       </p>
-      <label class="link">
-        <span class="visually-hidden">{{ t("share.link") }}</span>
-        <input
-          ref="linkField"
-          type="text"
-          readonly
-          :value="made.link"
-          spellcheck="false"
-          @focus="($event.target as HTMLInputElement).select()"
-        >
-      </label>
-      <LinkActions :link="made.link" regular />
+      <div class="link-row">
+        <label class="link">
+          <span class="visually-hidden">{{ t("share.link") }}</span>
+          <input
+            ref="linkField"
+            type="text"
+            readonly
+            :value="made.link"
+            spellcheck="false"
+            @focus="($event.target as HTMLInputElement).select()"
+          >
+        </label>
+        <LinkActions :link="made.link" regular />
+      </div>
       <p class="warning">{{ t("share.warning") }}</p>
       <p v-if="!made.kept" class="hint">{{ t("share.notKept") }}</p>
-      <p v-else class="hint">{{ t("share.kept") }}</p>
       <p v-if="problem" class="problem" role="alert">
         {{ t(`shareError.${problem}`) }}
       </p>
@@ -440,13 +453,15 @@ legend,
 }
 .names-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
 }
-.names-head > p {
-  display: grid;
+.names-title {
+  display: flex;
+  align-items: center;
   flex: 1;
-  gap: 2px;
+  gap: 8px;
+  min-width: 0;
 }
 .preview {
   display: flex;
@@ -456,15 +471,22 @@ legend,
   padding: 0;
   list-style: none;
 }
+@supports (flex-wrap: balance) {
+  .preview {
+    flex-wrap: balance;
+  }
+}
 .preview li {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 10px 2px 4px;
+  max-width: 100%;
+  padding: 3px 10px 3px 5px;
   border: var(--bw) solid var(--line);
   border-radius: 999px;
   background: var(--panel);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .days {
   display: grid;
@@ -485,12 +507,43 @@ legend,
   width: 20px;
   margin-top: 2px;
 }
+.where p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .hint {
   margin: 0;
 }
 /* An empty live region stays in the page for screen readers but takes no room. */
-.status:empty {
+.status:not(.active) {
   position: absolute;
+}
+.status.active {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 0.8s linear infinite;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .hint {
   color: var(--muted);
@@ -513,6 +566,16 @@ legend,
   box-sizing: border-box;
   min-height: 36px;
   font: 13px var(--mono, monospace);
+}
+.link-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.link {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .buttons {
   display: flex;

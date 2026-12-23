@@ -8,7 +8,7 @@ Live site: [mneme.0x148.com](https://mneme.0x148.com)
 
 ## How to use it
 
-To see a report before you have a log, open [mneme.0x148.com](https://mneme.0x148.com) and press "See a sample". It opens the report of a made-up log.
+To see a report before you have a log, open [mneme.0x148.com](https://mneme.0x148.com) and press "Sample log". It opens the report of a made-up log.
 
 With a log of your own:
 

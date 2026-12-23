@@ -202,7 +202,7 @@
   },
   "files": {
     "choose": "選擇檔案",
-    "sample": "看範例",
+    "sample": "範例紀錄",
     "region": "地區",
     "version": "版本",
     "support": "驗證",
@@ -426,6 +426,12 @@
   "footer": {
     "sources": "資料來源"
   },
+  "sources": {
+    "xivapi": "技能名稱、圖示、冷卻時間與充能次數。",
+    "cactbot": "職業縮寫與團隊增益對照表。",
+    "xivanalysis": "職業檢查規則、冷卻與量表資料。",
+    "copyright": "FINAL FANTASY XIV 遊戲資料與圖示版權歸 SQUARE ENIX 所有。"
+  },
   "timeline": {
     "team": "全隊",
     "legend": "柱子是每 {s} 秒的平均 DPS，最高 {max}。",
@@ -569,7 +575,7 @@
     "toEvents": "看事件"
   },
   "home": {
-    "support": "支援的地區與版本",
+    "support": "版本支援",
     "plugin": "ACT 外掛",
     "samples": "樣本",
     "sampleCount": "{n} 份紀錄",
@@ -578,7 +584,7 @@
     "otherRegions": "其他地區",
     "otherVersions": "其他版本",
     "supportNote": "未驗證的組合仍可分析，但技能冷卻、充能與分類取自最新的國際版資料，結果可能不準。",
-    "method": "數字怎麼算",
+    "method": "計算方式",
     "drop": "放進 ACT 的 Network log",
     "where": "在 ACT 的 FFXIVLogs 資料夾裡，檔名是 {file}。",
     "lock": "只在這台裝置讀取",
@@ -599,7 +605,7 @@
     "deleteOf": "從這台裝置刪除 {title}",
     "empty": "這台裝置還沒有報表",
     "emptyBody": "放進一份紀錄，或先看看範例長什麼樣子。",
-    "privacy": "哪些資料會離開這台裝置",
+    "privacy": "連線功能",
     "deleted": "已刪除「{title}」",
     "deletedUndo": "10 秒內可以復原。原本的紀錄檔還在你的電腦上，之後也能再放一次。",
     "deletedNote": "原本的紀錄檔還在你的電腦上，之後也能再放一次。",
@@ -1761,7 +1767,8 @@
   "myShares": {
     "heading": "我的分享",
     "note": "這份清單和刪除分享所需的憑證只存在這個瀏覽器。清除網站資料後，就不能再從這裡刪除這些分享，它們會在到期時自動刪除。",
-    "empty": "分享過的報表會列在這裡，可以再次複製連結或刪除。",
+    "emptyTitle": "這台裝置還沒有分享",
+    "empty": "分享報表後，可以在這裡複製連結或刪除。",
     "unavailable": "這個瀏覽器無法保存分享清單，例如在無痕視窗中。",
     "expired": "已到期",
     "pull": "一次戰鬥",

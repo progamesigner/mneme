@@ -230,7 +230,7 @@ The site is a set of static files. A service worker caches the whole app on the 
 
 ## The sample report
 
-"See a sample" on the home page opens a report of a made-up log, so you can look around before you have a log of your own. The log is part of the site (Mneme's tests use the same one), and the page reads it with the same code as a log you choose, so the sample always shows what the current version of Mneme makes of it. It needs no network, and it is not saved in this browser. Its players, zones and boss are invented.
+"Sample log" on the home page opens a report of a made-up log, so you can look around before you have a log of your own. The log is part of the site (Mneme's tests use the same one), and the page reads it with the same code as a log you choose, so the sample always shows what the current version of Mneme makes of it. It needs no network, and it is not saved in this browser. Its players, zones and boss are invented.
 
 ## Saved reports
 

@@ -8,7 +8,7 @@ Mneme 是《FINAL FANTASY XIV》的戰鬥復盤工具。在瀏覽器裡打開 AC
 
 ## 怎麼用
 
-還沒有紀錄也能先看報表：打開 [mneme.0x148.com](https://mneme.0x148.com)，按「看範例」，就會打開一份虛構紀錄的報表。
+還沒有紀錄也能先看報表：打開 [mneme.0x148.com](https://mneme.0x148.com)，按「範例紀錄」，就會打開一份虛構紀錄的報表。
 
 用自己的紀錄：
 

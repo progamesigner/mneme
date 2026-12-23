@@ -34,30 +34,28 @@ const facts = computed(() => {
       <circle cx="12" cy="12" r="3" />
     </svg>
     <strong>{{ t("viewer.bannerTitle") }}</strong>
-    <span class="facts"
-      >{{ facts }}
-      <InfoTip :label="t('viewer.bannerTip')">
-        <span class="about">
-          <span>{{ t("viewer.readOnly") }}</span>
-          <span
-            >{{ t("viewer.analysis") }} v{{ share.payload.analysisVersion
-            }}<template v-if="share.payload.analysisVersion < ANALYSIS_VERSION"
-              >（{{
-                t("stale.shared", {
-                  v: share.payload.analysisVersion,
-                  now: ANALYSIS_VERSION,
-                })
-              }}）</template
-            ></span
-          >
-          <span v-if="share.createdAt !== undefined"
-            >{{ t("viewer.shared") }} {{ date(share.createdAt) }}</span
-          >
-          <span v-if="!share.payload.names">{{ t("viewer.datesOnly") }}</span>
-          <span>{{ t("viewer.encrypted") }}</span>
-        </span>
-      </InfoTip></span
-    >
+    <InfoTip :label="t('viewer.bannerTip')">
+      <span class="about">
+        <span>{{ t("viewer.readOnly") }}</span>
+        <span
+          >{{ t("viewer.analysis") }} v{{ share.payload.analysisVersion
+          }}<template v-if="share.payload.analysisVersion < ANALYSIS_VERSION"
+            >（{{
+              t("stale.shared", {
+                v: share.payload.analysisVersion,
+                now: ANALYSIS_VERSION,
+              })
+            }}）</template
+          ></span
+        >
+        <span v-if="share.createdAt !== undefined"
+          >{{ t("viewer.shared") }} {{ date(share.createdAt) }}</span
+        >
+        <span v-if="!share.payload.names">{{ t("viewer.datesOnly") }}</span>
+        <span>{{ t("viewer.encrypted") }}</span>
+      </span>
+    </InfoTip>
+    <span class="facts">{{ facts }}</span>
     <span class="grow"></span>
     <a class="btn primary" href="/">{{ t("viewer.tryOwn") }}</a>
   </aside>

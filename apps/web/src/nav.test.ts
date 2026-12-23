@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createI18n } from "vue-i18n";
+import AboutSheet from "./AboutSheet.vue";
+import en from "./locales/en.json";
 import {
   createNav,
   type Entry,
@@ -8,6 +13,32 @@ import {
   restoredFocus,
   step,
 } from "./nav";
+
+it("shows the data sources with descriptions in their explanation sheet", async () => {
+  const app = createSSRApp({
+    render: () => h(AboutSheet, { topic: "sources" }),
+  });
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
+  const html = await renderToString(app);
+  expect(html).toContain("https://xivapi.com/");
+  expect(html).toContain("https://github.com/OverlayPlugin/cactbot");
+  expect(html).toContain("https://github.com/xivanalysis/xivanalysis");
+  expect(html).toContain(en.sources.xivapi);
+  expect(html).toContain(en.sources.cactbot);
+  expect(html).toContain(en.sources.xivanalysis);
+  expect(html).toContain(en.sources.copyright);
+});
+
+it("shows calculation methods expanded without collapsible details", async () => {
+  const app = createSSRApp({
+    render: () => h(AboutSheet, { topic: "method" }),
+  });
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
+  const html = await renderToString(app);
+  expect(html).not.toContain("<details");
+  expect(html).toContain(en.method.fights.title);
+  expect(html).toContain(en.method.statuses.text);
+});
 
 // An in-memory history with a cursor, like the browser's session history.
 function fakeHistory() {

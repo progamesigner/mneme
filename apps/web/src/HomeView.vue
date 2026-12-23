@@ -207,13 +207,14 @@ const versionText = (version: string) =>
   version === OTHER_VERSION ? t("files.otherVersion") : version;
 // One picker for the game: region and version together, "繁中・7.3"; only versions when the log names its region.
 const games = (r: Row) =>
-  (regionOf(r) ? [regionOf(r)] : REGIONS).map((region) => ({
+  (r.header?.region ? [r.header.region] : REGIONS).map((region) => ({
     region,
     options: [...VERSIONS, OTHER_VERSION].map((v) => ({
       value: `${region}|${v}`,
       text: `${regionText(region)}${t("dotSep")}${versionText(v)}`,
     })),
   }));
+const gameValue = (r: Row) => (r.version ? `${regionOf(r)}|${r.version}` : "");
 const pickGame = (r: Row, event: Event) => {
   const [region = "", version = ""] = (
     event.target as HTMLSelectElement
@@ -223,18 +224,7 @@ const pickGame = (r: Row, event: Event) => {
   if (r.entry !== undefined) emit("patch", r.entry, change);
   else if (r.id !== undefined) emit("patchSaved", r.id, change);
 };
-const gameText = (r: Row) =>
-  `${regionText(regionOf(r))}${t("dotSep")}${versionText(r.version)}`;
-// A phone row's second line: "繁中 7.3・12 次".
-const subline = (r: Row) =>
-  [
-    [regionText(regionOf(r)), r.version ? versionText(r.version) : ""]
-      .filter(Boolean)
-      .join(" "),
-    r.chips.find((c) => !c.tone)?.text ?? "",
-  ]
-    .filter(Boolean)
-    .join(t("dotSep"));
+const pullsText = (r: Row) => r.chips.find((c) => !c.tone)?.text ?? "";
 const remove = (r: Row) => {
   if (r.action === "stop") emit("stop");
   else if (r.action === "dismiss") emit("dismiss", r.key);
@@ -391,7 +381,7 @@ onBeforeUnmount(() => {
           {{ t("files.choose") }}
           <input type="file" accept=".log,.txt" multiple @change="pick">
         </label>
-        <button type="button" class="btn sample" @click="emit('sample')">
+        <button type="button" class="sample" @click="emit('sample')">
           {{ t("files.sample") }}
         </button>
       </div>
@@ -428,36 +418,45 @@ onBeforeUnmount(() => {
         id-prefix="home"
         counts
       >
-        <template v-if="tab === 'logs' && rows.length" #tools>
-          <button
-            type="button"
-            class="btn tool edit"
-            :aria-pressed="editing"
-            @click="editing = !editing"
-          >
-            {{ editing ? t("home.editDone") : t("home.edit") }}
-          </button>
-          <template v-if="rows.filter((r) => r.openable).length > 1">
+        <template #tools>
+          <slot v-if="tab === 'shares'" name="shares-tools" />
+          <template v-if="tab === 'logs' && rows.length">
             <button
-              v-if="!picking"
               type="button"
-              class="btn tool pick"
-              @click="picking = true"
+              class="btn tool edit"
+              :aria-pressed="editing"
+              @click="editing = !editing"
             >
-              {{ t("home.pick") }}
+              {{ editing ? t("home.editDone") : t("home.edit") }}
             </button>
-            <template v-else>
-              <button type="button" class="btn tool pick" @click="stopPicking">
-                {{ t("saved.cancel") }}
-              </button>
+            <template v-if="rows.filter((r) => r.openable).length > 1">
               <button
+                v-if="!picking"
                 type="button"
-                class="btn tool primary pick"
-                :disabled="picked.length === 0"
-                @click="showPicked"
+                class="btn tool pick"
+                @click="picking = true"
               >
-                {{ t("home.showPicked", { n: picked.length }, picked.length) }}
+                {{ t("home.pick") }}
               </button>
+              <template v-else>
+                <button
+                  type="button"
+                  class="btn tool pick"
+                  @click="stopPicking"
+                >
+                  {{ t("saved.cancel") }}
+                </button>
+                <button
+                  type="button"
+                  class="btn tool primary pick"
+                  :disabled="picked.length === 0"
+                  @click="showPicked"
+                >
+                  {{
+                    t("home.showPicked", { n: picked.length }, picked.length)
+                  }}
+                </button>
+              </template>
             </template>
           </template>
         </template>
@@ -518,6 +517,7 @@ onBeforeUnmount(() => {
                   v-if="picking && r.openable"
                   class="open"
                   :for="`pick-${r.key}`"
+                  :title="r.title"
                   >{{
                     r.title
                   }}</label
@@ -526,6 +526,7 @@ onBeforeUnmount(() => {
                   v-else-if="r.openable && r.href && !picking"
                   class="open"
                   :href="r.href"
+                  :title="r.title"
                   @click="openRow($event, r)"
                   >{{
                     r.title
@@ -535,11 +536,12 @@ onBeforeUnmount(() => {
                   v-else-if="r.openable && !picking"
                   type="button"
                   class="open"
+                  :title="r.title"
                   @click="emit('show', [r.key])"
                 >
                   {{ r.title }}
                 </button>
-                <span v-else class="open">{{ r.title }}</span>
+                <span v-else class="open" :title="r.title">{{ r.title }}</span>
                 <span v-if="r.progress !== undefined" class="reading">
                   <span class="track" aria-hidden="true"
                     ><span
@@ -569,19 +571,15 @@ onBeforeUnmount(() => {
                   >
                 </span>
                 <span v-if="r.header" class="sub">
-                  <span>{{ subline(r) }}</span>
-                  <VerifyMark
-                    v-if="r.version"
-                    :support="support(r)"
-                    place="row"
-                  />
                   <select
-                    v-else
-                    class="ask small"
+                    :class="r.version ? 'picked small' : 'ask small'"
+                    :value="gameValue(r)"
                     :aria-label="t('files.versionOf', { file: r.title })"
                     @change="pickGame(r, $event)"
                   >
-                    <option value="">{{ t("home.needVersion") }} ▾</option>
+                    <option v-if="!r.version" value="">
+                      {{ t("home.needVersion") }} ▾
+                    </option>
                     <template v-for="g in games(r)" :key="g.region">
                       <option
                         v-for="o in g.options"
@@ -592,6 +590,12 @@ onBeforeUnmount(() => {
                       </option>
                     </template>
                   </select>
+                  <span v-if="pullsText(r)">{{ pullsText(r) }}</span>
+                  <VerifyMark
+                    v-if="r.version"
+                    :support="support(r)"
+                    place="row"
+                  />
                   <StaleTip
                     v-if="r.stale !== undefined"
                     :v="r.stale"
@@ -600,15 +604,21 @@ onBeforeUnmount(() => {
                 </span>
               </div>
               <span v-if="r.header" class="game">
+                <VerifyMark
+                  v-if="r.version"
+                  :support="support(r)"
+                  place="row"
+                />
                 <span class="game-line">
-                  <span v-if="r.version">{{ gameText(r) }}</span>
                   <select
-                    v-else
-                    class="ask"
+                    :class="r.version ? 'picked' : 'ask'"
+                    :value="gameValue(r)"
                     :aria-label="t('files.versionOf', { file: r.title })"
                     @change="pickGame(r, $event)"
                   >
-                    <option value="">{{ t("home.pickVersion") }} ▾</option>
+                    <option v-if="!r.version" value="">
+                      {{ t("home.pickVersion") }} ▾
+                    </option>
                     <template v-for="g in games(r)" :key="g.region">
                       <option
                         v-for="o in g.options"
@@ -625,11 +635,6 @@ onBeforeUnmount(() => {
                     look="icon"
                   />
                 </span>
-                <VerifyMark
-                  v-if="r.version"
-                  :support="support(r)"
-                  place="row"
-                />
               </span>
               <span v-else class="game"></span>
               <span v-if="r.openable && !picking" class="go" aria-hidden="true"
@@ -722,6 +727,10 @@ onBeforeUnmount(() => {
 }
 .drop p {
   margin: 0;
+  max-width: 60ch;
+}
+.drag {
+  display: block;
 }
 .file-icon {
   flex: none;
@@ -767,10 +776,14 @@ code {
 }
 .drop-actions {
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 .drop-actions .btn {
+  min-width: max-content;
   min-height: 48px;
+  padding-inline: 24px;
   font-size: 16px;
 }
 .choose {
@@ -779,7 +792,16 @@ code {
   font-weight: 600;
 }
 .sample {
-  padding-inline: 20px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 label.btn:focus-within {
   outline: 2px solid var(--accent);
@@ -791,7 +813,7 @@ input[type="file"] {
   height: 1px;
   opacity: 0;
 }
-/* A phone: the box stacks and centers, both buttons full width; dragging a file is not a thing there. */
+/* A phone: the box stacks and centers; dragging a file is not a thing there. */
 @media (width < 720px) {
   .drop {
     flex-direction: column;
@@ -825,16 +847,12 @@ input[type="file"] {
     display: none;
   }
   .drop-actions {
-    flex-direction: column;
     align-self: stretch;
-    gap: 14px;
   }
   .drop-actions .btn {
     box-sizing: border-box;
     justify-content: center;
     width: 100%;
-  }
-  .drop-actions .choose {
     min-height: 52px;
     font-size: 17px;
   }
@@ -849,14 +867,19 @@ input[type="file"] {
   margin: 0;
 }
 .tool {
-  min-height: var(--hit);
-  margin-bottom: 4px;
   padding-inline: 14px;
   font-size: 14px;
 }
 .empty h2 {
   margin: 0 0 4px;
   font-size: 16px;
+}
+.empty {
+  padding: 28px 24px;
+  border: var(--bw) solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
 }
 .empty p {
   margin: 0;
@@ -885,7 +908,7 @@ input[type="file"] {
   position: relative;
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: 52px minmax(0, 1fr) 120px 12px;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(120px, auto) 12px;
   grid-template-areas: "date main game go";
   align-items: center;
   column-gap: 14px;
@@ -895,7 +918,7 @@ input[type="file"] {
   padding: 12px 16px;
 }
 .picking .zone {
-  grid-template-columns: 24px 52px minmax(0, 1fr) 120px;
+  grid-template-columns: 24px 52px minmax(0, 1fr) minmax(120px, auto);
   grid-template-areas: "check date main game";
 }
 .zone:has(.open:is(a, button, label)):hover {
@@ -937,6 +960,7 @@ input[type="file"] {
 }
 .open {
   align-self: flex-start;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -946,7 +970,9 @@ input[type="file"] {
   font-weight: 600;
   text-align: start;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .zone:hover :is(a, button).open {
   color: var(--accent);
@@ -1030,9 +1056,9 @@ label.open {
 .game {
   grid-area: game;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   color: var(--muted);
   font-size: 14px;
   white-space: nowrap;
@@ -1063,6 +1089,27 @@ select.ask.small {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 400;
+}
+select.picked {
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+select.picked:hover,
+select.picked:focus-visible {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--text);
+}
+select.picked.small {
+  min-height: 0;
+  padding: 0 4px;
+  font-size: 13px;
 }
 .go {
   grid-area: go;
