@@ -50,6 +50,13 @@ const pick = (event: Event) => {
   align-items: center;
   flex: none;
 }
+/* As tall as the text beside it, so a version reads at the same height with or without the mark;
+   the button keeps its full hit area around it. */
+.as-icon,
+.as-icon :deep(.custom) {
+  height: 1lh;
+  min-height: 0;
+}
 .as-icon svg {
   width: 18px;
   height: 18px;

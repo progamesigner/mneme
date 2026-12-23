@@ -600,34 +600,36 @@ onBeforeUnmount(() => {
                 </span>
               </div>
               <span v-if="r.header" class="game">
-                <template v-if="r.version">
-                  <span
-                    >{{ gameText(r)
-                    }}<StaleTip
-                      v-if="r.stale !== undefined"
-                      :v="r.stale"
-                      look="icon"
-                    /></span
+                <span class="game-line">
+                  <span v-if="r.version">{{ gameText(r) }}</span>
+                  <select
+                    v-else
+                    class="ask"
+                    :aria-label="t('files.versionOf', { file: r.title })"
+                    @change="pickGame(r, $event)"
                   >
-                  <VerifyMark :support="support(r)" place="row" />
-                </template>
-                <select
-                  v-else
-                  class="ask"
-                  :aria-label="t('files.versionOf', { file: r.title })"
-                  @change="pickGame(r, $event)"
-                >
-                  <option value="">{{ t("home.pickVersion") }} ▾</option>
-                  <template v-for="g in games(r)" :key="g.region">
-                    <option
-                      v-for="o in g.options"
-                      :key="o.value"
-                      :value="o.value"
-                    >
-                      {{ o.text }}
-                    </option>
-                  </template>
-                </select>
+                    <option value="">{{ t("home.pickVersion") }} ▾</option>
+                    <template v-for="g in games(r)" :key="g.region">
+                      <option
+                        v-for="o in g.options"
+                        :key="o.value"
+                        :value="o.value"
+                      >
+                        {{ o.text }}
+                      </option>
+                    </template>
+                  </select>
+                  <StaleTip
+                    v-if="r.stale !== undefined"
+                    :v="r.stale"
+                    look="icon"
+                  />
+                </span>
+                <VerifyMark
+                  v-if="r.version"
+                  :support="support(r)"
+                  place="row"
+                />
               </span>
               <span v-else class="game"></span>
               <span v-if="r.openable && !picking" class="go" aria-hidden="true"
@@ -1034,6 +1036,12 @@ label.open {
   color: var(--muted);
   font-size: 14px;
   white-space: nowrap;
+}
+/* The version, or the list to choose it, with the older-analysis mark centered beside it. */
+.game-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 /* The game still to choose: a red bordered button that opens the list. */
 select.ask {

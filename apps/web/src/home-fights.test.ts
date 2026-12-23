@@ -318,3 +318,24 @@ test("a fight from an older analysis carries its mark beside the name, after the
   expect(mark).toBeGreaterThan(unverified);
   expect(title).toContain(en.stale.tipHow);
 });
+
+// An older report shows its update mark by the game version on a desktop row and on a phone row, chosen or not.
+test("an older report has its update mark in the desktop game column and the phone line, with or without a version", async () => {
+  for (const version of ["7.3", ""]) {
+    const { html } = await home([
+      meta({
+        ref: "abcdefghij",
+        version,
+        analysis: ANALYSIS_VERSION - 1,
+        summary: summarize(report),
+      }),
+    ]);
+    const label = `aria-label="${en.stale.tipLabel}"`;
+    const sub = html.indexOf('class="sub"');
+    const game = html.indexOf('class="game"');
+    const go = html.indexOf('class="go"');
+    const inSub = html.slice(sub, game).includes(label);
+    const inGame = html.slice(game, go).includes(label);
+    expect([version, inSub, inGame]).toEqual([version, true, true]);
+  }
+});
