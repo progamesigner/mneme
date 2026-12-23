@@ -9,30 +9,52 @@ type DotRule = Readonly<{
   requirements: readonly (readonly number[])[];
 }>;
 
-export const DOTS: ReadonlyMap<string, DotRule> = new Map(
-  DOT_ROWS.trim()
-    .split("\n")
-    .map((line): [string, DotRule] => {
-      const [job = "", target, dots = "", requirements = ""] = line.split(" ");
-      return [
-        job,
-        {
-          target: Number(target),
-          dots: dots.split(",").map((d) => {
-            const [statusId, durationMs, actionId] = d.split(":").map(Number);
-            return {
-              statusId: statusId ?? 0,
-              durationMs: durationMs ?? 0,
-              actionId: actionId ?? 0,
-            };
-          }),
-          requirements: requirements
-            .split(";")
-            .map((r) => r.split("+").map(Number)),
-        },
-      ];
-    }),
-);
+const parse = (text: string): ReadonlyMap<string, DotRule> =>
+  new Map(
+    text
+      .trim()
+      .split("\n")
+      .map((line): [string, DotRule] => {
+        const [job = "", target, dots = "", requirements = ""] =
+          line.split(" ");
+        return [
+          job,
+          {
+            target: Number(target),
+            dots: dots.split(",").map((d) => {
+              const [statusId, durationMs, actionId] = d.split(":").map(Number);
+              return {
+                statusId: statusId ?? 0,
+                durationMs: durationMs ?? 0,
+                actionId: actionId ?? 0,
+              };
+            }),
+            requirements: requirements
+              .split(";")
+              .map((r) => r.split("+").map(Number)),
+          },
+        ];
+      }),
+  );
+export const DOTS = parse(DOT_ROWS);
+// The DoTs a level below the first number has instead, in DOT_ROWS' format (durations: 7.3 tooltips); lowest first.
+const BELOW: readonly (readonly [number, ReadonlyMap<string, DotRule>])[] = [
+  [
+    72,
+    parse(`
+AST 95 843:30000:3608 843
+SCH 95 189:30000:17865 189
+SGE 95 2614:30000:24293 2614
+WHM 95 144:30000:132 144
+`),
+  ],
+  [82, parse("SGE 95 2615:30000:24308 2615")],
+  [86, parse("DRG 90 118:24000:88 118")],
+  [92, parse("BLM 95 163:27000:153,1210:21000:7420 163+1210")],
+];
+const dotsOf = (job: string, level: number) =>
+  BELOW.find(([below, dots]) => level < below && dots.has(job))?.[1].get(job) ??
+  DOTS.get(job);
 
 export type DotRow = Readonly<{
   statusId: number;
@@ -58,8 +80,9 @@ export function dotCheck(
   job: string,
   statuses: readonly OwnStatus[],
   durationMs: number,
+  level = 100,
 ): DotCheck | undefined {
-  const rule = DOTS.get(job);
+  const rule = dotsOf(job, level);
   if (rule === undefined || durationMs <= 0) return undefined;
   const rows = rule.dots.map((dot): DotRow => {
     const byTarget = new Map<string, OwnStatus[]>();

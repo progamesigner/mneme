@@ -52,7 +52,7 @@ test.each([1298, 1299])(
         [45001, 100000],
       ]).findings,
     ).toHaveLength(1);
-    expect(run([], { level: 90 }).goals).toEqual([]);
+    expect(run([], { level: 69 }).goals).toEqual([]);
   },
 );
 

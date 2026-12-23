@@ -105,7 +105,7 @@ export type ShareOptions = Readonly<{
   analysisVersion: number;
   // The pull's number on this page, for a pull share.
   pullNumber?: number;
-  // The game version set for the log.
+  // The version whose rules the page used for the log.
   gameVersion?: string;
   label: string;
   origin: string;

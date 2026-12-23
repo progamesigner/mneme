@@ -1,6 +1,7 @@
 import { actionInfo, partyBuffs } from "@review/source-act";
 import { BURST_NAMES, BURST_ROWS } from "./burst-data";
 import { mergeSpans } from "./cooldowns";
+import { learned, MIN_LEVEL } from "./level";
 import { type Patch, since } from "./patch";
 import type { EffectUptime, ReportRow } from "./report";
 
@@ -20,7 +21,9 @@ const burstByJob = new Map(
 
 // Status id to the action of the same name (0 if none), the duration (0 if unknown) and the English name.
 const burstNames = new Map(
-  BURST_NAMES.trim()
+  `${BURST_NAMES.trim()}
+3254 2258 15000 Trick Attack
+1972 7390 15000 Delirium`
     .split("\n")
     .map((line) => {
       const [, id = "", action = "", duration = "", name = ""] =
@@ -31,13 +34,29 @@ const burstNames = new Map(
       ] as const;
     }),
 );
+// Burst statuses a synced player has instead: the level the listed one starts at, then the earlier status.
+const KUNAIS_BANE = 3906;
+const DELIRIUM = 3836;
+const EARLIER: ReadonlyMap<number, readonly [number, number]> = new Map([
+  [KUNAIS_BANE, [92, 3254]], // Trick Attack's status on the enemy
+  [DELIRIUM, [96, 1972]],
+]);
 
-// Manafication no longer raises damage since 7.4, so it is not a burst status there.
+// Manafication raises damage from level 78, and not since 7.4: otherwise it is not a burst status.
 const MANAFICATION = 1971;
-const burstOf = (job: string, patch: Patch | undefined) =>
-  (burstByJob.get(job) ?? []).filter(
-    (id) => id !== MANAFICATION || !since(patch, "7.4"),
-  );
+const MANAFICATION_LEVEL = 78;
+const burstOf = (job: string, patch: Patch | undefined, level: number) =>
+  (burstByJob.get(job) ?? [])
+    .filter(
+      (id) =>
+        id !== MANAFICATION ||
+        (level >= MANAFICATION_LEVEL && !since(patch, "7.4")),
+    )
+    .map((id) => {
+      const [from, earlier] = EARLIER.get(id) ?? [];
+      return from && earlier && level < from ? earlier : id;
+    })
+    .filter((id) => learned(burstNames.get(id)?.actionId ?? 0, level, patch));
 
 type Span = readonly [number, number];
 
@@ -50,11 +69,14 @@ const RECAST_FROM = new Map([[1822, 15998]]);
 const PRESSED_BY = new Map([[1822, [16004, 16193, 16194, 16195, 16196]]]);
 
 // The cooldown that limits how often a burst status can be opened, or undefined when it does not apply: no
-// cooldown known, two charges or more, a GCD, or opened by the gauge. Burst is only checked at level 100.
-export function burstRecastMs(effectId: number): number | undefined {
+// cooldown known, two charges or more, a GCD, or opened by the gauge.
+export function burstRecastMs(
+  effectId: number,
+  level = 100,
+): number | undefined {
   const from = RECAST_FROM.get(effectId);
   const actionId = from ?? burstNames.get(effectId)?.actionId;
-  const info = actionId ? actionInfo(actionId, 100) : undefined;
+  const info = actionId ? actionInfo(actionId, level) : undefined;
   if (
     info?.recastMs === undefined ||
     (from === undefined && info.kind !== "ogcd") ||
@@ -151,14 +173,15 @@ const overlap = (spans: readonly Span[], from: number, to: number) =>
 // listed (not dead in them, not starting in the last LATE_MS), those of them counted and those the cooldown put out
 // of reach (outOfReach), and the status's own spans.
 function statusWindows(
-  row: Pick<ReportRow, "abbreviation" | "effects" | "skills">,
+  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
   durationMs: number,
   dead: readonly Span[],
   patch: Patch | undefined,
 ) {
+  const level = row.level ?? 100;
   const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
   const byId = new Map(row.effects.map((e) => [e.effectId, e]));
-  return burstOf(row.abbreviation, patch).map((id) => {
+  return burstOf(row.abbreviation, patch, level).map((id) => {
     const group = partyBuffs.get(id);
     const others = party.filter((e) => partyBuffs.get(e.effectId) !== group);
     const windows = mergeSpans(
@@ -191,7 +214,7 @@ function statusWindows(
       .sort((a, b) => a - b);
     // Presses: the casts when logged; else each status span's start (a merged span hides later presses).
     const presses = logged.length ? logged : own.map(([from]) => from);
-    const recastMs = burstRecastMs(id);
+    const recastMs = burstRecastMs(id, level);
     const gone =
       recastMs === undefined
         ? listed.map(() => false)
@@ -229,14 +252,14 @@ function statusWindows(
 
 // Burst statuses (xivanalysis buff windows, burst-data.ts) against the party buff windows the player had: unions of
 // party buff spans, never counting a buff against its own group (Litany with Litany, either Embolden id).
-// Undefined below level 100, where some burst actions are not learned yet.
+// Below level 100 only what is learned is checked; undefined below MIN_LEVEL.
 export function burstCheck(
   row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
   durationMs: number,
   dead: readonly Span[],
   patch?: Patch,
 ): BurstCheck | undefined {
-  if (row.level !== undefined && row.level < 100) return undefined;
+  if (row.level !== undefined && row.level < MIN_LEVEL) return undefined;
   const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
   const byId = new Map(row.effects.map((e) => [e.effectId, e]));
   let skipped = 0;
@@ -325,7 +348,7 @@ export function burstRows(
   dead: readonly Span[],
   patch?: Patch,
 ) {
-  if (row.level !== undefined && row.level < 100) return undefined;
+  if (row.level !== undefined && row.level < MIN_LEVEL) return undefined;
   const list = statusWindows(row, durationMs, dead, patch);
   const potions =
     row.effects.find((e) => e.effectId === MEDICATED)?.spans ?? [];

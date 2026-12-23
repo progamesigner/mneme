@@ -185,7 +185,7 @@ export type MergedColumn = Readonly<{ group: string; name: string }>;
 
 export type WindowReport = Readonly<{
   windowId: number;
-  // The game version whose rules apply, when later than 7.3. Set for display (patch.ts), never in a stored report.
+  // The version whose rules apply, when not 7.3. Set for display (patch.ts), never in a stored report.
   patch?: Patch;
   // The zone at the window's start; undefined before any 01.
   zone: EncounterOutcome["zone"];

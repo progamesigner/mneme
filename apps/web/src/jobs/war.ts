@@ -39,4 +39,9 @@ export const WAR: JobRules = {
     "job.WAR.beastGauge",
     "job.WAR.tincture",
   ],
+  synced: [
+    [surgingTempest, 70],
+    [beastGauge, 70],
+    [tincture, 70],
+  ],
 };

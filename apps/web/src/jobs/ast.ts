@@ -1,3 +1,4 @@
+import { MIN_LEVEL } from "../level";
 import { ownCasts } from "../rotation/windows";
 import type {
   Finding,
@@ -9,7 +10,8 @@ import type {
   Span,
 } from "./finding";
 
-const eligible = (i: JobInput) => (i.row.level ?? 0) >= 100 && i.activeMs > 0;
+const eligible = (i: JobInput) =>
+  (i.row.level ?? 0) >= MIN_LEVEL && i.activeMs > 0;
 const activeAt = (i: JobInput, at: number) =>
   i.active.some(([a, b]) => a <= at && at < b);
 const activeLength = (i: JobInput, a: number, b: number) =>
@@ -251,4 +253,9 @@ export const droppedDefensives: JobModule = (input) => {
 export const AST: JobRules = {
   modules: [earthlyStar, helios, synastry, macrocosmos, droppedDefensives],
   verified: [],
+  synced: [
+    [earthlyStar, 70],
+    [macrocosmos, 90],
+    [droppedDefensives, 70],
+  ],
 };

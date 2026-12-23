@@ -1,3 +1,4 @@
+import { MIN_LEVEL } from "../level";
 import type { Finding, JobModule, JobRules } from "./finding";
 import { tinctureGoal } from "./tincture";
 import { uptimeAfterOpener } from "./uptime";
@@ -6,7 +7,7 @@ import { uptimeAfterOpener } from "./uptime";
 const OPENER_GCDS = 3;
 
 export const samBuffs: JobModule = (input) => {
-  if ((input.row.level ?? 0) < 100) return { goals: [], findings: [] };
+  if ((input.row.level ?? 0) < MIN_LEVEL) return { goals: [], findings: [] };
   const results = (
     [
       ["fugetsu", 1298],
@@ -28,7 +29,7 @@ export const samBuffs: JobModule = (input) => {
 };
 
 export const samSen: JobModule = (input) => {
-  if ((input.row.level ?? 0) < 100) return { goals: [], findings: [] };
+  if ((input.row.level ?? 0) < MIN_LEVEL) return { goals: [], findings: [] };
   const source = "sam/modules/Sen.tsx";
   const seals = new Map<number, number>();
   const findings: Finding[] = [];
@@ -109,4 +110,9 @@ export const samTincture: JobModule = (input) => tinctureGoal(input, "SAM");
 export const SAM: JobRules = {
   modules: [samBuffs, samSen, samTincture],
   verified: ["job.SAM.fugetsu", "job.SAM.fuka", "job.SAM.sen"],
+  synced: [
+    [samBuffs, 70],
+    [samSen, 70],
+    [samTincture, 70],
+  ],
 };

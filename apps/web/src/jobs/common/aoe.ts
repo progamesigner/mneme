@@ -1,4 +1,4 @@
-import { type Patch, since } from "../../patch";
+import { jobKnown, type Patch, since } from "../../patch";
 import type { Finding, JobModule, JobRules } from "../finding";
 
 // xivanalysis job overrides, patch 7.3: [AoE action, minimum enemy targets].
@@ -95,10 +95,23 @@ export const AOE_ACTIONS: Readonly<
 
 // Painflare pays off from 3 targets again since 7.5 (smn/modules/MultiHitSkills.ts).
 const PAINFLARE = 3578;
-const minTargetsOf = (job: string, actionId: number, patch?: Patch) =>
-  actionId === PAINFLARE && since(patch, "7.5")
-    ? 3
+// Actions with another minimum before 7.3: the version that changed it and the minimum until then (each job's
+// AoEUsages or MultiHitSkills module).
+const BEFORE: ReadonlyMap<number, readonly [Patch, number]> = new Map([
+  [16499, ["7.3", 2]], // Bioblaster
+  [25826, ["7.3", 3]], // Tri-disaster
+  [PAINFLARE, ["7.2", 3]],
+  [7422, ["7.2", 3]], // Foul
+  [25872, ["7.2", 3]], // Gravity II
+  [162, ["7.1", 3]], // Flare
+]);
+const minTargetsOf = (job: string, actionId: number, patch?: Patch) => {
+  if (actionId === PAINFLARE && since(patch, "7.5")) return 3;
+  const [until, least] = BEFORE.get(actionId) ?? [];
+  return until && !since(patch, until)
+    ? least
     : AOE_ACTIONS[job]?.find(([id]) => id === actionId)?.[1];
+};
 
 const SOURCES: Readonly<Record<string, string>> = {
   AST: "AoEUsages.tsx",
@@ -119,7 +132,11 @@ const SOURCES: Readonly<Record<string, string>> = {
 
 export const aoeUsage: JobModule = (input) => {
   const job = input.row.abbreviation;
-  if (!AOE_ACTIONS[job] || (input.row.level ?? 0) < 100)
+  if (
+    !AOE_ACTIONS[job] ||
+    (input.row.level ?? 0) < 100 ||
+    !jobKnown(job, input.window.patch)
+  )
     return { goals: [], findings: [] };
   const source = `${job.toLowerCase()}/modules/${SOURCES[job]}`;
   // One finding per action: its short casts as evidence, so a panel lists each skill once.

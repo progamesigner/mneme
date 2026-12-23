@@ -7,7 +7,8 @@ import {
   type GaugeValues,
   simulateGauges,
 } from "./gauges";
-import { type Patch, since } from "./patch";
+import { MAX_LEVEL, MIN_LEVEL } from "./level";
+import { checksFrom, jobKnown, type Patch, since } from "./patch";
 import { type OwnStatus, pvpWindow, type WindowReport } from "./report";
 
 export type JobGauges = Readonly<{
@@ -18,6 +19,8 @@ export type JobGauges = Readonly<{
 
 const INNER_RELEASE = 1177;
 const DELIRIUM = 3836;
+// Delirium below level 96, where it frees Bloodspiller and Quietus themselves.
+const DELIRIUM_LOW = 1972;
 const BLOOD_WEAPON = 742;
 const HYPERCHARGED = 3864;
 const MEDITATE = 1231;
@@ -293,8 +296,9 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
         max: 100,
         rules: [
           { ids: [7413], on: "combo", delta: 10 },
-          { ids: [16500, 25788, 36981], on: "hit", delta: 20 },
-          { ids: [16501], on: "cast", delta: -50, all: true },
+          // Hot Shot and Rook Autoturret are Air Anchor and Automaton Queen below levels 76 and 80.
+          { ids: [2872, 16500, 25788, 36981], on: "hit", delta: 20 },
+          { ids: [2864, 16501], on: "cast", delta: -50, all: true },
         ],
       },
     ],
@@ -307,7 +311,12 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
         max: 100,
         rules: [
           { ids: [3632, 16468], on: "combo", delta: 20 },
-          { ids: [7391, 7392], on: "cast", delta: -50, freeWith: [DELIRIUM] },
+          {
+            ids: [7391, 7392],
+            on: "cast",
+            delta: -50,
+            freeWith: [DELIRIUM, DELIRIUM_LOW],
+          },
         ],
         gcdWhile: { statuses: [BLOOD_WEAPON], amount: 10 },
       },
@@ -315,7 +324,10 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
         key: "darkside",
         max: 60000,
         timer: true,
-        rules: [{ ids: [16469, 16470], on: "cast", delta: 30000 }],
+        // Flood and Edge of Shadow, and of Darkness below level 74.
+        rules: [
+          { ids: [16466, 16467, 16469, 16470], on: "cast", delta: 30000 },
+        ],
       },
     ],
   },
@@ -343,7 +355,8 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
         key: "kenki",
         max: 100,
         rules: [
-          { ids: [7477, 36963], on: "cast", delta: 5 },
+          // Fuga is Fuko below level 86.
+          { ids: [7477, 36963, 7483], on: "cast", delta: 5 },
           { ids: [7478, 7479], on: "combo", delta: 5 },
           { ids: [7486, 25780], on: "cast", delta: 10 },
           { ids: [7482, 7481, 7484, 7485], on: "combo", delta: 10 },
@@ -494,8 +507,6 @@ export const JOB_GAUGES: Readonly<Record<string, JobGauges>> = {
   },
 };
 
-const MAX_LEVEL = 100;
-
 // One player's rebuilt gauges in a window; undefined for a job without a table or a window without a length.
 const DEATHS_DESIGN = 2586;
 // Observed in the TC 7.3 logs: the 25 comes 2.0-4.0 s after the debuff ends early or the enemy's HP hits 0.
@@ -570,12 +581,100 @@ const SINCE_7_4: Readonly<Record<string, readonly GaugeSpec[]>> = {
   ],
 };
 
-// A job's gauges in a game version; undefined for a job without rules.
-export const gaugeSpecs = (
+// Before 7.1 Double Down cost two cartridges.
+const DOUBLE_DOWN = 25760;
+const GNB_7_0 = (JOB_GAUGES["GNB"]?.gauges ?? []).map((g) => ({
+  ...g,
+  rules: [
+    ...g.rules.map((r) => ({
+      ...r,
+      ids: r.ids.filter((id) => id !== DOUBLE_DOWN),
+    })),
+    { ids: [DOUBLE_DOWN], on: "cast" as const, delta: -2 },
+  ],
+}));
+
+// Gauges a job gets above MIN_LEVEL: job and gauge key to the level (traits and tooltips, 7.3).
+const FROM_LEVEL: ReadonlyMap<string, number> = new Map([
+  ["DRG focus", 90],
+  ["WHM blood-lily", 74],
+  ["SAM meditation", 80],
+  ["RPR shroud", 80],
+  ["VPR coil", 82],
+  ["VPR offerings", 90],
+  ["PCT paint", 80],
+]);
+// A trait that changes a gauge: under this level the gauge is what the function makes of it (same source).
+type Lower = (g: GaugeSpec) => GaugeSpec;
+const capped =
+  (max: number): Lower =>
+  (g) => ({ ...g, max });
+const swap =
+  (ids: readonly number[], delta: number): Lower =>
+  (g) => ({
+    ...g,
+    rules: g.rules.map((r) =>
+      r.ids.some((id) => ids.includes(id)) ? { ...r, delta } : r,
+    ),
+  });
+const MYTHRIL_TEMPEST = 16462;
+const BLOODFEST = 16164;
+const ARMOR_CRUSH = 3563;
+const lower: Readonly<
+  Record<string, readonly (readonly [level: number, change: Lower])[]>
+> = {
+  "WAR beast": [
+    [
+      74,
+      (g) => ({
+        ...g,
+        rules: g.rules.map((r) => ({
+          ...r,
+          ids: r.ids.filter((id) => id !== MYTHRIL_TEMPEST),
+        })),
+      }),
+    ],
+  ],
+  // Highest level first, so the lowest that applies wins.
+  "BLM polyglot": [
+    [98, capped(2)],
+    [80, capped(1)],
+  ],
+  "NIN ninki": [
+    [84, swap([ARMOR_CRUSH], 10)],
+    [78, swap([ARMOR_CRUSH], 5)],
+  ],
+  "GNB cartridge": [
+    [
+      88,
+      (g) => ({
+        ...swap([BLOODFEST], 2)(capped(2)(g)),
+        ...(g.raise && { raise: { ...g.raise, max: 4, amount: 2 } }),
+      }),
+    ],
+  ],
+  "VPR coil": [[88, capped(2)]],
+};
+
+// A job's gauges in a game version, at a level from MIN_LEVEL up; undefined for a job without rules.
+export function gaugeSpecs(
   job: string,
   patch?: Patch,
-): readonly GaugeSpec[] | undefined =>
-  (since(patch, "7.4") ? SINCE_7_4[job] : undefined) ?? JOB_GAUGES[job]?.gauges;
+  level = MAX_LEVEL,
+): readonly GaugeSpec[] | undefined {
+  const specs =
+    (since(patch, "7.4") ? SINCE_7_4[job] : undefined) ??
+    (job === "GNB" && !since(patch, "7.1") ? GNB_7_0 : JOB_GAUGES[job]?.gauges);
+  if (level >= MAX_LEVEL) return specs;
+  return specs
+    ?.filter((g) => level >= (FROM_LEVEL.get(`${job} ${g.key}`) ?? 0))
+    .map((g) =>
+      (lower[`${job} ${g.key}`] ?? []).reduce(
+        (at, [from, change]) => (level < from ? change(at) : at),
+        g,
+      ),
+    );
+}
 
 export function playerGauges(
   window: WindowReport,
@@ -583,8 +682,11 @@ export function playerGauges(
 ):
   | Readonly<{
       tracks: readonly GaugeTrack[];
-      // Message key (gaugeMissing.<key>) of why gauges are left out; level is the synced level.
-      missing: Readonly<{ key: string; level?: number }> | undefined;
+      // Message key (gaugeMissing.<key>) of why gauges are left out; level is the synced level, from the
+      // game version the rules start at.
+      missing:
+        | Readonly<{ key: string; level?: number; from?: Patch }>
+        | undefined;
     }>
   | undefined {
   const row = window.rows.find((r) => r.player === player);
@@ -592,8 +694,12 @@ export function playerGauges(
   if (!row || !job || window.durationMs === undefined) return undefined;
   // PvP jobs have their own actions and gauges, which these PvE rules do not describe.
   if (pvpWindow(window)) return { tracks: [], missing: { key: "pvp" } };
-  // The rules are xivanalysis's level-100 ones; synced duties use other skills and amounts.
-  if (row.level !== undefined && row.level < MAX_LEVEL)
+  if (!jobKnown(row.abbreviation, window.patch))
+    return {
+      tracks: [],
+      missing: { key: "version", from: checksFrom(row.abbreviation) },
+    };
+  if (row.level !== undefined && row.level < MIN_LEVEL)
     return {
       tracks: [],
       missing: { key: "synced", level: row.level },
@@ -603,7 +709,7 @@ export function playerGauges(
     .map((d) => d.offsetMs);
   return {
     tracks: simulateGauges(
-      gaugeSpecs(row.abbreviation, window.patch) ?? [],
+      gaugeSpecs(row.abbreviation, window.patch, row.level) ?? [],
       row.skills,
       row.effects,
       deaths,

@@ -10,11 +10,12 @@ export type PersonalStatus = EffectUptime & Readonly<{ mitigation: boolean }>;
 
 // Logged names of the tracked defensives any of rows used; a status with one of these names counts as mitigation.
 export function mitigationNames(
-  rows: readonly Pick<ReportRow, "abbreviation" | "skills">[],
+  rows: readonly (Pick<ReportRow, "abbreviation" | "skills"> &
+    Partial<Pick<ReportRow, "level">>)[],
 ): ReadonlySet<string> {
   return new Set(
     rows.flatMap((row) =>
-      defensiveUses(row.abbreviation, row.skills, 0)
+      defensiveUses(row.abbreviation, row.skills, 0, row.level)
         .filter((d) => d.uses > 0)
         .map((d) => d.name),
     ),

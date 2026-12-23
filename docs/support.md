@@ -21,11 +21,22 @@ Every analysis matched the independent scripts exactly on these logs. The number
 
 ## Supported, untested
 
-| Region  | Game versions |
-| ------- | ------------- |
-| Global  | 7.3, 7.4, 7.5 |
-| Chinese | 7.3, 7.4, 7.5 |
-| Korean  | 7.3, 7.4, 7.5 |
+| Region              | Game versions                               |
+| ------------------- | ------------------------------------------- |
+| Global              | 7.0, 7.01, 7.05, 7.1, 7.2, 7.3, 7.4 and 7.5 |
+| Chinese             | 7.0, 7.1, 7.2, 7.3, 7.4 and 7.5             |
+| Korean              | 7.0, 7.1, 7.2, 7.3, 7.4 and 7.5             |
+| Traditional Chinese | 7.0, 7.1 and 7.2                            |
+
+A region that starts late can ship a version number with the job changes of a later Global patch, so the page uses the rules of the version whose skill data matches, not the one with the same number:
+
+| Region              | Its version | Rules used |
+| ------------------- | ----------- | ---------- |
+| Chinese, Korean     | 7.0         | 7.05       |
+| Traditional Chinese | 7.0, 7.1    | 7.2        |
+| Traditional Chinese | 7.2         | 7.3        |
+
+Every other version uses the rules of its own number. `RELEASES` in `apps/web/src/patch.ts` holds this list.
 
 A version includes the small patches after it: 7.5 covers 7.5 to 7.58. The type, recast, cast time, cooldown groups, charges, job and level of every player action, and every trait's job, level and value, are the same in the Global, Chinese and Korean game data at 7.3, 7.4, 7.45, 7.5 and 7.58. Status effects and tooltips were compared between versions of the Global data only.
 
@@ -35,6 +46,24 @@ These rules change with the version you set. Everything else in the jobs' game d
 
 | Since | Job         | Change                                                                                                                                                                                      |
 | ----- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 7.01  | Monk        | Job gauges and job checks start here: Monk worked differently before                                                                                                                        |
+| 7.01  | Astrologian | Lightspeed has 2 charges and a 60-second recast. Astral Draw and Umbral Draw recast in 55 seconds, not 60                                                                                   |
+| 7.05  | Samurai     | Job gauges and job checks start here: Tsubame-gaeshi worked differently before                                                                                                              |
+| 7.05  | Viper       | Job gauges and job checks start here: its combos worked differently before                                                                                                                  |
+| 7.1   | Black Mage  | Ley Lines has 2 charges                                                                                                                                                                     |
+| 7.1   | Black Mage  | Flare is right from 2 targets, not 3                                                                                                                                                        |
+| 7.1   | Dragoon     | Geirskogul gives 1 Nastrond, not 3                                                                                                                                                          |
+| 7.1   | Samurai     | Hissatsu: Gyoten recasts in 5 seconds, not 10                                                                                                                                               |
+| 7.1   | Gunbreaker  | Double Down costs 1 cartridge, not 2                                                                                                                                                        |
+| 7.1   | Dark Knight | Dark Missionary is learned at level 66, not 76                                                                                                                                              |
+| 7.2   | Black Mage  | Its job checks start here: Astral Fire and Umbral Ice ran out after 15 seconds before                                                                                                       |
+| 7.2   | Black Mage  | Foul is right from 2 targets, not 3                                                                                                                                                         |
+| 7.2   | Astrologian | Gravity II is right from 2 targets, not 3                                                                                                                                                   |
+| 7.2   | Summoner    | Painflare is right from 4 targets, not 3                                                                                                                                                    |
+| 7.2   | Pictomancer | The Starry Muse check is left out in this version only, because one additive spell can belong in it                                                                                         |
+| 7.3   | Reaper      | Enshroud recasts in 5 seconds, not 15                                                                                                                                                       |
+| 7.3   | Machinist   | Bioblaster is right from 3 targets, not 2                                                                                                                                                   |
+| 7.3   | Summoner    | Tri-disaster is right from 4 targets, not 3                                                                                                                                                 |
 | 7.4   | Gunbreaker  | Gnashing Fang has 2 charges and Bloodfest a 60-second recast. Double Down costs 2 cartridges. Bloodfest raises the most you can hold to 6 for 30 seconds. Every No Mercy expects Lion Heart |
 | 7.4   | Red Mage    | Manafication no longer raises damage, so it has no window or burst check. Its ranged combo has new actions                                                                                  |
 | 7.4   | White Mage  | Lilies and the Blood Lily start full. Plenary Indulgence's Confession counts as mitigation                                                                                                  |
@@ -48,7 +77,8 @@ The page marks only the exception. The home list and the fights page label a log
 These apply even to the verified combination:
 
 - **PvP.** In a PvP match, recognised by its PvP-only actions, job gauges, burst alignment, defensives and job checks are skipped, and the page says why.
-- **Synced content.** Below level 100, job gauges, burst alignment and job checks are skipped, and the page says why. Gauges that depend on random procs or shield breaks (Bard, Dancer, Monk's Chakra, Sage's Addersting) are never rebuilt.
+- **Synced content.** From level 70 to 99, the page checks only what the skills learned by then can answer, and uses the gauges and damage-over-time skills of that level. Buff windows, area attack targets, positionals and overheal are judged at level 100 only. So are the Astrologian draw and Divination, Black Mage cycle, Monk form and Dark Knight Esteem checks. Below level 70, gauges, burst alignment and job checks are skipped. The page says what it leaves out.
+- **Gauges that are not rebuilt.** Gauges that depend on random procs or shield breaks (Bard, Dancer, Monk's Chakra, Sage's Addersting) are never rebuilt.
 - **Missing data.** The log does not contain enough to check Dark Knight's Darkside and Dark Arts, the damage of each Sonic Break and Doton tick, or who a Sage's Kardia was on before the pull.
 - **Estimates.** Overheal uses the HP before the heal. Wipe progress uses the boss HP before the last hit, and in a fight with several bosses or a boss that changes id it could pick one already dead (this has not happened in the samples).
 - **Red Mage from 7.4.** Embolden raises the Red Mage's own magic damage by 10% since 7.4, but the split of buffed damage still uses 5%, so a Red Mage's own nDPS and rDPS are slightly off (about 0.1% of a hit under two buffs). What Embolden gives the party is unchanged and right.
@@ -75,7 +105,7 @@ These apply even to the verified combination:
 
 1. Compare that version's player actions, traits, statuses and tooltips with the version before it, in the region's own game data.
 2. Put changed recasts, charges and types in `apps/web/src/patch.ts`, and changed rules beside the rule they replace, chosen by `since`. Test each with a case that gives another result under the older version.
-3. Add the version to `PATCHES` and `SUPPORTED`, and to the tables above. A saved or shared report keeps the values read from the log; the page applies the version when it shows it, so none of this makes older reports out of date.
+3. Add the version to `PATCHES`, and to `RELEASES` for every region that has it, with the rules its skill data matches. Update the tables above. A saved or shared report keeps the values read from the log; the page applies the version when it shows it, so none of this makes older reports out of date.
 
 ## Adding a verified combination
 

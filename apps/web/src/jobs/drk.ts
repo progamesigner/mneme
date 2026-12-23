@@ -239,4 +239,11 @@ export const DRK: JobRules = {
     "job.DRK.bloodGauge",
     "job.DRK.tincture",
   ],
+  synced: [
+    [darkside, 70],
+    [darkArtsLost, 74],
+    [saltAndDarkness, 86],
+    [bloodGauge, 70],
+    [tincture, 70],
+  ],
 };

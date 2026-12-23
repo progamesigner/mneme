@@ -271,7 +271,7 @@ test("all AST modules skip synced and fully inactive pulls", () => {
     droppedDefensives,
   ]) {
     for (const o of [
-      { level: 90 },
+      { level: 69 },
       { dead: [[0, 120000]] as [number, number][] },
     ]) {
       expect(module(jobInputOf({ job: "AST", ...o }))).toEqual({

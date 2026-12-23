@@ -127,7 +127,7 @@ test("potions report party buff cover and the nearest party buff; synced rows ar
       nearest: { name: "BH", offsetMs: -180000 },
     },
   ]);
-  expect(burstCheck(row("WAR", [], 90), 300000, [])).toBeUndefined();
+  expect(burstCheck(row("WAR", [], 69), 300000, [])).toBeUndefined();
   expect(burstCheck(row("RDM", []), 1000, [])?.statuses.length).toBe(2);
 });
 
@@ -203,5 +203,5 @@ test("burst rows line up each party buff window with every burst status and the 
       potion: { kind: "none" },
     },
   ]);
-  expect(burstRows(row("DRG", [], 90), 300000, [])).toBeUndefined();
+  expect(burstRows(row("DRG", [], 69), 300000, [])).toBeUndefined();
 });

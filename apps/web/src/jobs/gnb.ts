@@ -149,4 +149,9 @@ export const tincture: JobModule = (input) => tinctureGoal(input, "GNB");
 export const GNB: JobRules = {
   modules: [gnashingFang, lionHeart, ammo, tincture],
   verified: [],
+  synced: [
+    [gnashingFang, 70],
+    [ammo, 70],
+    [tincture, 70],
+  ],
 };

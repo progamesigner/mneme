@@ -1,3 +1,4 @@
+import { learned, MAX_LEVEL } from "../level";
 import type { EffectUptime, SkillRow } from "../report";
 import { COMBO_ROWS } from "./combo-data";
 
@@ -24,7 +25,7 @@ type Combo = Readonly<{
   breaks: boolean;
 }>;
 
-export const COMBOS: ReadonlyMap<number, Combo> = new Map(
+const rows: ReadonlyMap<number, Combo> = new Map(
   COMBO_ROWS.trim()
     .split("\n")
     .map((line): [number, Combo] => {
@@ -42,6 +43,34 @@ export const COMBOS: ReadonlyMap<number, Combo> = new Map(
       ];
     }),
 );
+
+// Fuga is Fuko below level 86; the source lists only actions of level 100.
+const FUGA = 7483;
+const FUKO = 25780;
+export const COMBOS: ReadonlyMap<number, Combo> = new Map(
+  [...rows].flatMap(([id, combo]) =>
+    id === FUKO
+      ? [
+          [id, combo],
+          [FUGA, combo],
+        ]
+      : [
+          [
+            id,
+            combo.from.includes(FUKO)
+              ? { ...combo, from: [...combo.from, FUGA] }
+              : combo,
+          ],
+        ],
+  ),
+);
+// At a synced level a step also ends the combo when every action that follows it is still to be learned.
+const endsAt = (actionId: number, combo: Combo, level: number) =>
+  combo.end ||
+  (level < MAX_LEVEL &&
+    ![...COMBOS].some(
+      ([id, next]) => next.from.includes(actionId) && learned(id, level),
+    ));
 
 const TIMEOUT_MS = 30000;
 const DOWNTIME_GRACE_MS = 1000;
@@ -65,6 +94,7 @@ export function comboIssues(
   effects: readonly EffectUptime[],
   deaths: readonly number[],
   downtime: readonly Span[],
+  level = MAX_LEVEL,
 ): ComboIssue[] {
   const steps: Step[] = [];
   for (const s of skills) {
@@ -131,7 +161,7 @@ export function comboIssues(
       broken(step);
       return true;
     }
-    if (combo.from.includes(last)) return !combo.end;
+    if (combo.from.includes(last)) return !endsAt(step.actionId, combo, level);
     broken(step);
     return false;
   };

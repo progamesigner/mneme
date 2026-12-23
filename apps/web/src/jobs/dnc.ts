@@ -256,4 +256,10 @@ export const DNC: JobRules = {
     tincture,
   ],
   verified: [],
+  synced: [
+    [devilment, 70],
+    [standardFinish, 70],
+    [closedPosition, 70],
+    [tincture, 70],
+  ],
 };

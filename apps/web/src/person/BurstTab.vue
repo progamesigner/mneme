@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BurstCell } from "../burst";
 import { useFormat } from "../format";
+import { MIN_LEVEL } from "../level";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { eventSpan } from "../pull/event-span";
@@ -118,7 +119,10 @@ const rows = computed(() =>
         {{
           analysis.pvp
             ? t("burst.pvp")
-            : t("burst.synced", { level: analysis.row.level ?? 0 })
+            : t("burst.synced", {
+                level: analysis.row.level ?? 0,
+                min: MIN_LEVEL,
+              })
         }}
       </p>
       <p v-else-if="table.rows.length === 0" class="note">

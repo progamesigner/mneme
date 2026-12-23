@@ -9,8 +9,10 @@ import {
 import { type BadWeave, badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
 import { jobResult, verifiedKeys } from "./jobs";
+import { MAX_LEVEL, MIN_LEVEL } from "./level";
+import { checksFrom, cyclesKnown, jobKnown } from "./patch";
 import { type DeathReport, pvpWindow, type WindowReport } from "./report";
-import { astDraw, divinationExtras } from "./rotation/ast";
+import { astDraw, DRAW_CYCLE_7_0_MS, divinationExtras } from "./rotation/ast";
 import { blmCycles, blmTriplecast } from "./rotation/blm";
 import { COMBOS, comboIssues } from "./rotation/combos";
 import { dncDances } from "./rotation/dnc";
@@ -160,12 +162,21 @@ function analyze(window: WindowReport, player: number) {
           row.level,
         );
   const pvp = pvpWindow(window);
-  // Why the level 100 PvE checks are skipped: PvP has its own actions, synced duties other skills.
+  const level = row.level ?? 0;
+  const known = jobKnown(row.abbreviation, window.patch);
+  // Why the checks that expect every skill of level 100 are skipped: PvP has its own actions, a synced player lacks
+  // some skills, and the job worked differently in the game version shown.
   const skip = pvp
     ? ("pvp" as const)
-    : (row.level ?? 0) < 100
+    : level < MAX_LEVEL
       ? ("synced" as const)
-      : undefined;
+      : known
+        ? undefined
+        : ("version" as const);
+  // The checks that go by what the player has learned.
+  const judged = !pvp && level >= MIN_LEVEL && known;
+  // Black Mage's DoTs and cycles, in versions where the rules hold.
+  const cycles = row.abbreviation !== "BLM" || cyclesKnown(window.patch);
   const windowRules = jobWindowRules(row.abbreviation, window.patch);
   const jobWindows =
     windowRules === undefined || windowRules.length === 0
@@ -196,6 +207,7 @@ function analyze(window: WindowReport, player: number) {
           row.skills,
           window.durationMs ?? 0,
           row.level,
+          window.patch,
         ),
     burst: pvp
       ? undefined
@@ -214,19 +226,24 @@ function analyze(window: WindowReport, player: number) {
           window.patch,
         ),
     statuses: personalStatuses(row, mitigationNames(window.rows)),
-    // Job buff window checks; undefined without rules for the job, else "synced" or "pvp" when skipped.
+    // Job buff window checks; undefined without rules for the job, else why they are skipped.
     jobWindows,
     // AST Draw, Divination cards and Lightspeed; undefined for other jobs, below level 100 or in PvP.
     ast:
       divination === undefined
         ? undefined
         : {
-            draw: astDraw(row.skills, deaths, window.durationMs ?? 0),
+            draw: astDraw(
+              row.skills,
+              deaths,
+              window.durationMs ?? 0,
+              window.patch === "7.0" ? DRAW_CYCLE_7_0_MS : undefined,
+            ),
             divination: divinationExtras(divination.windows, row.statusEvents),
           },
-    // Combo mistakes; undefined below level 100, in PvP or when the player cast no combo action.
+    // Combo mistakes; undefined when not judged or when the player cast no combo action.
     combos:
-      skip !== undefined ||
+      !judged ||
       !row.skills.some((s) => !s.pet && COMBOS.get(s.actionId)?.combo)
         ? undefined
         : comboIssues(
@@ -235,28 +252,33 @@ function analyze(window: WindowReport, player: number) {
             row.effects,
             deaths,
             window.downtime,
+            level,
           ),
-    // Proc use; undefined below level 100, in PvP or for jobs without tracked procs.
-    procs:
-      skip !== undefined
-        ? undefined
-        : procCheck(
-            row.abbreviation,
-            row.skills,
-            row.statusEvents,
-            deaths,
-            deadSpans(window, player),
-            window.downtime,
-            window.durationMs ?? 0,
-          ),
-    // DoT uptime and clipping; undefined below level 100, in PvP or for jobs without tracked DoTs.
+    // Proc use; undefined when not judged or for jobs without tracked procs.
+    procs: !judged
+      ? undefined
+      : procCheck(
+          row.abbreviation,
+          row.skills,
+          row.statusEvents,
+          deaths,
+          deadSpans(window, player),
+          window.downtime,
+          window.durationMs ?? 0,
+        ),
+    // DoT uptime and clipping; undefined when not judged or for jobs without tracked DoTs.
     dots:
-      skip !== undefined
+      !judged || !cycles
         ? undefined
-        : dotCheck(row.abbreviation, row.statusEvents, window.durationMs ?? 0),
+        : dotCheck(
+            row.abbreviation,
+            row.statusEvents,
+            window.durationMs ?? 0,
+            level,
+          ),
     // BLM fire-phase cycles (level-cap MP and gauge); undefined for other jobs, below level 100, in PvP.
     blm:
-      row.abbreviation !== "BLM" || skip !== undefined
+      row.abbreviation !== "BLM" || skip !== undefined || !cycles
         ? undefined
         : blmCycles(
             row.skills,
@@ -267,7 +289,7 @@ function analyze(window: WindowReport, player: number) {
           ),
     // BLM Triplecast windows; same condition as blm.
     triplecast:
-      row.abbreviation !== "BLM" || skip !== undefined
+      row.abbreviation !== "BLM" || skip !== undefined || !cycles
         ? undefined
         : blmTriplecast(
             row.skills,
@@ -286,9 +308,9 @@ function analyze(window: WindowReport, player: number) {
             window.downtime,
             window.durationMs ?? 0,
           ),
-    // DNC dances; undefined for other jobs, below level 100 or in PvP.
+    // DNC dances (both are learned by MIN_LEVEL); undefined for other jobs or when not judged.
     dances:
-      row.abbreviation !== "DNC" || skip !== undefined
+      row.abbreviation !== "DNC" || !judged
         ? undefined
         : dncDances(
             row.skills,
@@ -301,10 +323,19 @@ function analyze(window: WindowReport, player: number) {
       row.abbreviation !== "DRK" || skip !== undefined
         ? undefined
         : esteemWindows(row.skills, row.statusEvents, window.durationMs ?? 0),
-    // Job goals and findings (jobs/); undefined without rules for the job, below level 100 or in PvP.
+    // Job goals and findings (jobs/); undefined without rules for the job, when not judged or in PvP.
     job: pvp ? undefined : jobResult(window, row),
-    // Keys of the job's rules matched against real logs; the others are checked on synthetic cases only.
-    jobVerified: verifiedKeys(row.abbreviation),
+    // Which checks are left out: those that need level 100, or those of a version from which the job's checks start.
+    partial: pvp
+      ? undefined
+      : level < MAX_LEVEL
+        ? ("synced" as const)
+        : known && cycles
+          ? undefined
+          : ("version" as const),
+    checksFrom: checksFrom(row.abbreviation),
+    // Keys of the job's rules matched against real logs, all at level 100; the others only on synthetic cases.
+    jobVerified: level < MAX_LEVEL ? [] : verifiedKeys(row.abbreviation),
     // The gauge replay is the costliest part, so it runs only when a view reads it.
     get gauges() {
       gauges ??= { value: playerGauges(window, player) };

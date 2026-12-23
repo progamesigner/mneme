@@ -8,6 +8,8 @@ const OFFENSIVE_CARDS = [3887, 3889];
 const LIGHTSPEED = 841;
 // Draw's 55 s cooldown plus the 5 s xivanalysis adds to line it up with Divination.
 const DRAW_CYCLE_MS = 60000;
+// In 7.0 alone the cooldown was 60 s.
+export const DRAW_CYCLE_7_0_MS = 65000;
 // xivanalysis: about 3 GCDs at the end, and the opener draw held for burst.
 const OGCD_ALLOWANCE_MS = 7500;
 const OPENER_DRIFT_MS = 7500;
@@ -27,6 +29,7 @@ export function astDraw(
   skills: readonly SkillRow[],
   deaths: readonly number[],
   durationMs: number,
+  cycleMs = DRAW_CYCLE_MS,
 ): AstDraw {
   type Step = { at: number; order: number; id: number };
   const steps: Step[] = [];
@@ -48,7 +51,7 @@ export function astDraw(
     } else if (id === ASTRAL_DRAW || id === UMBRAL_DRAW) {
       if (at > 0) {
         drift += Math.max(0, at - readyAt);
-        readyAt = DRAW_CYCLE_MS + Math.max(readyAt, at);
+        readyAt = cycleMs + Math.max(readyAt, at);
         draws++;
       }
       if (play || lord) overwritten++;
@@ -60,13 +63,12 @@ export function astDraw(
   drift += Math.max(0, durationMs - readyAt) - OGCD_ALLOWANCE_MS;
   drift = Math.min(durationMs, drift);
   const fromDraws = Math.ceil(
-    Math.max(0, durationMs - OGCD_ALLOWANCE_MS - OPENER_DRIFT_MS) /
-      DRAW_CYCLE_MS,
+    Math.max(0, durationMs - OGCD_ALLOWANCE_MS - OPENER_DRIFT_MS) / cycleMs,
   );
   return Object.freeze({
     cards: 1 + draws,
     maxCards: fromDraws + 1,
-    missed: Math.max(0, Math.floor(drift / DRAW_CYCLE_MS)),
+    missed: Math.max(0, Math.floor(drift / cycleMs)),
     overwritten,
   });
 }

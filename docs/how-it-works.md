@@ -111,7 +111,7 @@ Downtime is when no enemy can be attacked: every enemy that players hit has not 
 
 Whether an action is a GCD or an off-GCD ability, and its base recast, come from the game's action table through XIVAPI (7.3 data). Cooldowns and charges at level 100 come from xivanalysis, which already includes most traits and patch changes. Actions that traits change use the trait values from the game data at every level: Aurora has 2 charges at level 100, and in synced content Lightspeed is 90 seconds before level 68 and 60 seconds after. Two actions use the game data instead of xivanalysis, because the sample logs used them more often than xivanalysis allows: Thin Air (60 seconds, 2 charges) and Subtractive Palette (a 1 second recast, so it is not treated as a long cooldown).
 
-The log does not say which game version it comes from, so you set it for each file. For 7.4 and later, the page then applies what changed since 7.3: recasts and charges, gauge rules, buff windows, mitigation and area attack thresholds. Setting another version changes the results at once without reading the log again, because the report keeps the values read from the log and the page applies the version when it shows them. A version without its own data uses the 7.3 rules and is marked as not verified. [support.md](support.md) lists the versions and every change.
+The log does not say which game version it comes from, so you set it for each file. The rules are written for 7.3, and for any other version from 7.0 on the page applies what differs: recasts and charges, gauge rules, buff windows, mitigation and area attack thresholds. The Chinese, Korean and Traditional Chinese versions of a number can hold the skills of a later Global patch, so the region decides which rules a version uses. Setting another version changes the results at once without reading the log again, because the report keeps the values read from the log and the page applies the version when it shows them. A version without its own data uses the 7.3 rules and is marked as not verified. [support.md](support.md) lists the versions and every change.
 
 ### One cast, several lines
 
@@ -203,7 +203,7 @@ Each table on the rotation tab explains only its own rule, next to its title, so
 - Dancer steps: a dance runs from Standard or Technical Step to its finish, the next step or a death. A finish that hit nothing, a finish short of the full dance (2 steps for Standard, 4 for Technical) when there was time, more steps than the dance has, and a finish with no steps are problems.
 - Dark Knight Esteem: each Scorn starts a window that runs to the next one or the end of the pull. At level 100 it should hold Abyssal Drain, Shadowbringer, Edge of Shadow, Bloodspiller and Disesteem once each, and a missing Abyssal Drain, Edge of Shadow or Bloodspiller can be made up by an extra one of the others.
 - Cooldowns: cooldown cuts that the game's descriptions state, such as Machinist's Heat Blast and Warrior's Fell Cleave, are included. Other cuts make a skill look used before its cooldown, and such skills are marked uncertain.
-- Gauges: a combo step adds gauge only when the combo continues, and a skill that must land adds nothing when it misses. In synced content the rules differ, so the numbers would be off and the table is not shown.
+- Gauges: a combo step adds gauge only when the combo continues, and a skill that must land adds nothing when it misses. In synced content the page uses the gains, costs and caps of that level, such as 5 Ninki from Armor Crush below level 78.
 - Defensives: names come from the game data; when an action is missing there, the page shows the log's name or the English one.
 
 Mneme differs from xivanalysis on purpose in a few places:
@@ -212,7 +212,13 @@ Mneme differs from xivanalysis on purpose in a few places:
 - A window cut short by the player's death or the end of the fight is listed but not scored.
 - A Black Mage opener cast that started before the fight began is assumed, because otherwise most openers would be reported as wrong.
 
-Checks need level 100 and a PvE fight. In synced content, gauges, burst alignment and job checks are skipped, and the page says why.
+Checks need a PvE fight at level 70 or above. In a fight synced to between level 70 and 99, such as an ultimate:
+
+- A check is shown only when the skills learned by that level are enough to judge it. A check that expects a skill from a later level is left out, and the page says so.
+- Combos, procs, damage over time, burst alignment, defensives and gauges use the skills of that level. When a later trait turns a skill into another one, the earlier skill is counted: Vengeance below level 92, for example, where Damnation is learned.
+- Buff windows, area attack targets, positionals and overheal are judged at level 100 only, because their expected numbers assume the full set of skills.
+
+Below level 70, gauges, burst alignment and job checks are skipped, because more of each job works differently there. A few jobs worked differently in the first 7.x versions, and their checks are left out there. [support.md](support.md) lists them. The page says why each time.
 
 A fight is a PvP match when any player in it uses an action that the game data marks as PvP-only. Those actions cannot be used outside PvP, and no PvE fight in the sample logs has one. In a PvP match, gauges, burst alignment, defensives and job checks are skipped, and the page says why: PvP jobs have their own actions, gauges and buffs, which these rules do not describe. Damage, deaths and healing are shown as usual.
 

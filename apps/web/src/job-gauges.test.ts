@@ -77,7 +77,7 @@ test("playerGauges replays a row with its deaths; other jobs and open windows gi
   });
 });
 
-test("a player below level 100 gets no gauges, only the reason; an unknown level is treated as 100", () => {
+test("a player below level 70 gets no gauges, only the reason; an unknown level is treated as 100", () => {
   expect(playerGauges(window("WAR", 10000, 50), 1)).toEqual({
     tracks: [],
     missing: { key: "synced", level: 50 },

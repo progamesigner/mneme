@@ -1,3 +1,4 @@
+import { MIN_LEVEL } from "../level";
 import { ownCasts } from "../rotation/windows";
 import type { Finding, Goal, JobInput, JobModule, JobRules } from "./finding";
 import { uptimeAfterOpener } from "./uptime";
@@ -6,7 +7,7 @@ import { uptimeAfterOpener } from "./uptime";
 const OPENER_GCDS = 3;
 
 export const vprBuffs: JobModule = (input) => {
-  if ((input.row.level ?? 0) < 100) return { goals: [], findings: [] };
+  if ((input.row.level ?? 0) < MIN_LEVEL) return { goals: [], findings: [] };
   const results = (
     [
       ["huntersInstinct", 3668],
@@ -131,4 +132,5 @@ export const vprVices: JobModule = (input) =>
 export const VPR: JobRules = {
   modules: [vprBuffs, vprTail, vprVices],
   verified: [],
+  synced: [[vprBuffs, 70]],
 };

@@ -309,4 +309,5 @@ export const BLM: JobRules = {
     "job.BLM.hotBlizzard3",
     "job.BLM.tincture",
   ],
+  synced: [[tincture, 70]],
 };

@@ -71,6 +71,8 @@ export type JobModule = (input: JobInput) => JobResult;
 export type JobRules = Readonly<{
   modules: readonly JobModule[];
   verified: readonly string[];
+  // The modules that also hold for a synced player, with the level from which nothing they expect is missing.
+  synced?: readonly (readonly [module: JobModule, level: number])[];
 }>;
 
 const total = (spans: readonly Span[]) =>

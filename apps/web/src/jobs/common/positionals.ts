@@ -1,3 +1,4 @@
+import { jobKnown } from "../../patch";
 import type { Finding, JobModule, JobRules } from "../finding";
 
 const SOURCE = "core/modules/Positionals.tsx";
@@ -25,7 +26,8 @@ const ACTIONS: Readonly<
 const missedPositionals: JobModule = (input) => {
   const job = input.row.abbreviation;
   const actions = ACTIONS[job];
-  if (!actions || input.row.level !== 100) return { goals: [], findings: [] };
+  if (!actions || input.row.level !== 100 || !jobKnown(job, input.window.patch))
+    return { goals: [], findings: [] };
   let total = 0;
   let missed = 0;
   const missing: number[] = [];

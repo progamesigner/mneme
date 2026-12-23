@@ -16,4 +16,8 @@ export const driftingEa = (input: Parameters<typeof driftOf>[0]) =>
     source: "brd/modules/DriftingEa.tsx",
   });
 
-export const BRD: JobRules = { modules: [driftingEa], verified: [] };
+export const BRD: JobRules = {
+  modules: [driftingEa],
+  verified: [],
+  synced: [[driftingEa, 70]],
+};

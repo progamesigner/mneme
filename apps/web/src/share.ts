@@ -1,5 +1,5 @@
 import { ANALYSIS_VERSION } from "./analysis-version";
-import { PATCHES, type Patch, patchOf, since } from "./patch";
+import { PATCHES, type Patch, rulesFor } from "./patch";
 import type { DeathSource, Report } from "./report";
 import { type SliceScope, sliceReport } from "./report-slice";
 import { APP_VERSION } from "./version";
@@ -21,7 +21,7 @@ export type SharePayload = Readonly<{
   // A pull share's number on the sharer's page, counted across every log they had open. Shares made before this
   // field have none, and the viewer counts from 1.
   pullNumber?: number;
-  // Format 2: the game version whose rules the sharer's page used, later than 7.3.
+  // Format 2: the version whose rules the sharer's page used (patch.ts), when not 7.3.
   gameVersion?: Patch;
   report: Report;
 }>;
@@ -231,12 +231,13 @@ export function sharePayload(
   names: boolean,
   analysisVersion = ANALYSIS_VERSION,
   pullNumber?: number,
+  // The rule version, "" for 7.3 rules.
   gameVersion = "",
 ): SharePayload {
-  const patch = patchOf(gameVersion);
-  const later = patch !== undefined && since(patch, "7.4");
+  const patch = rulesFor("", gameVersion);
+  const other = patch !== undefined && patch !== "7.3";
   return Object.freeze({
-    format: later ? SHARE_FORMAT : 1,
+    format: other ? SHARE_FORMAT : 1,
     analysisVersion,
     appVersion: APP_VERSION,
     scope,
@@ -244,7 +245,7 @@ export function sharePayload(
     ...(scope.kind === "window" && pullNumber !== undefined
       ? { pullNumber }
       : {}),
-    ...(later ? { gameVersion: patch } : {}),
+    ...(other ? { gameVersion: patch } : {}),
     report: shareSlice(report, scope, names),
   });
 }
@@ -372,7 +373,7 @@ export function parsePayload(text: string): SharePayload {
     (p.format !== 1 && p.format !== SHARE_FORMAT) ||
     (p.format === 1
       ? p.gameVersion !== undefined
-      : !PATCHES.some((v) => v === p.gameVersion && since(v, "7.4"))) ||
+      : !PATCHES.some((v) => v === p.gameVersion && v !== "7.3")) ||
     !Number.isInteger(p.analysisVersion) ||
     typeof p.appVersion !== "string" ||
     typeof p.names !== "boolean" ||

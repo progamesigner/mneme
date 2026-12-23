@@ -1,5 +1,6 @@
 import { actionInfo } from "@review/source-act";
 import { outside } from "../../cooldowns";
+import { timingBefore } from "../../patch";
 import type {
   Finding,
   Goal,
@@ -79,7 +80,10 @@ export function spareUses(
 
 function spare(input: JobInput, job: string): readonly Finding[] {
   return (TRACKED[job] ?? []).flatMap((actionId) => {
-    const info = actionInfo(actionId, input.row.level);
+    const read = actionInfo(actionId, input.row.level);
+    const info =
+      read &&
+      timingBefore(actionId, read, input.window.patch, input.row.level ?? 100);
     if (info === undefined || info.recastMs <= 0) return [];
     const times =
       input.row.skills.find((s) => !s.pet && s.actionId === actionId)?.times ??

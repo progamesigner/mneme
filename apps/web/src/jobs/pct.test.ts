@@ -61,7 +61,7 @@ test.each([
       ],
       findings: [],
     });
-    const synced = jobInputOf({ job, level: 99 });
+    const synced = jobInputOf({ job, level: 69 });
     expect(jobResult(synced.window, synced.row)).toBeUndefined();
   },
 );

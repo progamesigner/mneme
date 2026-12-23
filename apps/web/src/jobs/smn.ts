@@ -201,4 +201,8 @@ export const tincture: JobModule = (input) => tinctureGoal(input, "SMN");
 export const SMN: JobRules = {
   modules: [summons, aetherflow, physick, slipstream, tincture],
   verified: [],
+  synced: [
+    [physick, 70],
+    [tincture, 70],
+  ],
 };

@@ -198,4 +198,9 @@ export const RDM: JobRules = {
     "job.RDM.meleeFinisher",
     "job.RDM.tincture",
   ],
+  synced: [
+    [dualcast, 70],
+    [meleeCombos, 90],
+    [tincture, 70],
+  ],
 };

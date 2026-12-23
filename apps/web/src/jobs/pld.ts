@@ -204,4 +204,10 @@ export const PLD: JobRules = {
     "job.PLD.oathGauge",
     "job.PLD.tincture",
   ],
+  synced: [
+    [confiteor, 90],
+    [royalAuthority, 70],
+    [oathGauge, 70],
+    [tincture, 70],
+  ],
 };

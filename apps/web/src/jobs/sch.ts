@@ -1,5 +1,6 @@
 import { simulateGauges } from "../gauges";
 import { JOB_GAUGES } from "../job-gauges";
+import { MIN_LEVEL } from "../level";
 import { ownCasts } from "../rotation/windows";
 import type { Finding, Goal, JobModule, JobRules, Span } from "./finding";
 import { tinctureGoal } from "./tincture";
@@ -7,7 +8,7 @@ import { tinctureGoal } from "./tincture";
 const SOURCE = "sch/modules/Aetherflow.tsx";
 
 export const aetherflow: JobModule = (input) => {
-  if ((input.row.level ?? 0) < 100 || input.activeMs <= 0)
+  if ((input.row.level ?? 0) < MIN_LEVEL || input.activeMs <= 0)
     return { goals: [], findings: [] };
   const base = JOB_GAUGES["SCH"]?.gauges.find((s) => s.key === "aetherflow");
   if (!base) return { goals: [], findings: [] };
@@ -64,7 +65,7 @@ export const aetherflow: JobModule = (input) => {
 };
 
 export const aetherflowDrift: JobModule = (input) => {
-  if ((input.row.level ?? 0) < 100 || input.activeMs <= 0)
+  if ((input.row.level ?? 0) < MIN_LEVEL || input.activeMs <= 0)
     return { goals: [], findings: [] };
   const goals: Goal[] = [];
   const findings: Finding[] = [];
@@ -129,5 +130,10 @@ export const SCH: JobRules = {
     "job.SCH.aetherflowDrift",
     "job.SCH.dissipationDrift",
     "job.SCH.tincture",
+  ],
+  synced: [
+    [aetherflow, 70],
+    [aetherflowDrift, 70],
+    [tincture, 70],
   ],
 };

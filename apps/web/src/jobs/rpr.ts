@@ -1,8 +1,9 @@
 import { outside } from "../cooldowns";
+import { MIN_LEVEL } from "../level";
 import { ownCasts } from "../rotation/windows";
 import type { Finding, Goal, JobInput, JobModule, JobRules } from "./finding";
 
-const enabled = (input: JobInput) => (input.row.level ?? 0) >= 100;
+const enabled = (input: JobInput) => (input.row.level ?? 0) >= MIN_LEVEL;
 const activeAt = (input: JobInput, at: number) =>
   input.active.some(([a, b]) => a <= at && at <= b);
 
@@ -266,5 +267,12 @@ export const RPR: JobRules = {
     "job.RPR.executioner",
     "job.RPR.harvestMoon",
     "job.RPR.reaver",
+  ],
+  synced: [
+    [rprDesign, 70],
+    [rprDrift, 76],
+    [rprHarvestMoon, 82],
+    [rprReaver, 70],
+    [rprExecutioner, 96],
   ],
 };

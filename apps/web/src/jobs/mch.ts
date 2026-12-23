@@ -379,4 +379,12 @@ export const MCH: JobRules = {
     "job.MCH.queen",
     "job.MCH.tincture",
   ],
+  synced: [
+    [drift, 76],
+    [hypercharge, 70],
+    [reassemble, 82],
+    [wildfire, 70],
+    [queen, 86],
+    [tincture, 70],
+  ],
 };

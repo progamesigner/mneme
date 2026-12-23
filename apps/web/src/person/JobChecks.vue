@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import type { Goal } from "../jobs/finding";
 import { messageParams } from "../jobs/view";
+import { MIN_LEVEL } from "../level";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import EstimateMark from "../ui/EstimateMark.vue";
@@ -25,6 +26,12 @@ const { elapsed, seconds, skillName, jobName } = useFormat();
 const { review } = usePull();
 
 const result = computed(() => jobChecks(props.analysis));
+const versionNote = computed(() =>
+  t("jobResult.version", {
+    job: jobName(props.analysis.row.abbreviation),
+    from: props.analysis.checksFrom,
+  }),
+);
 const title = (key: string) => (te(`${key}.title`) ? t(`${key}.title`) : key);
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const amount = (g: Goal) =>
@@ -176,11 +183,20 @@ const level = computed(() => props.analysis.row.level ?? 100);
       {{
         analysis.pvp
           ? t("jobResult.pvp")
-          : level < 100
-            ? t("jobResult.synced", { level })
-            : t("jobResult.noRules", {
-                job: jobName(analysis.row.abbreviation),
-              })
+          : level < MIN_LEVEL
+            ? t("jobResult.synced", { level, min: MIN_LEVEL })
+            : analysis.partial === "version"
+              ? versionNote
+              : t("jobResult.noRules", {
+                  job: jobName(analysis.row.abbreviation),
+                })
+      }}
+    </p>
+    <p v-else-if="analysis.partial" class="note">
+      {{
+        analysis.partial === "synced"
+          ? t("jobResult.partial", { level })
+          : versionNote
       }}
     </p>
     <p v-if="cards.length === 0" class="note">{{ t("jobResult.none") }}</p>

@@ -12,6 +12,9 @@ type Proc = Readonly<{
   actions: readonly number[];
 }>;
 
+// Wide Volley is Shadowbite below level 72; the source lists only actions of level 100.
+const HAWKS_EYE = 3861;
+const WIDE_VOLLEY = 36974;
 const rows = PROC_ROWS.trim()
   .split("\n")
   .map((line) => line.split(" "));
@@ -25,7 +28,10 @@ export const PROCS: ReadonlyMap<string, readonly Proc[]> = rows.reduce(
         mayOverwrite: flags[0] === "1",
         reportsDrops: flags[1] === "1",
         reportsOverwrites: flags[2] === "1",
-        actions: actions.split(",").map(Number),
+        actions: [
+          ...actions.split(",").map(Number),
+          ...(Number(status) === HAWKS_EYE ? [WIDE_VOLLEY] : []),
+        ],
       },
     ]),
   new Map<string, Proc[]>(),

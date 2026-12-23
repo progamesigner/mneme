@@ -1,5 +1,5 @@
 import type { LogHeader } from "@review/source-act";
-import { PATCHES, type Patch } from "./patch";
+import { RELEASES } from "./patch";
 
 // Combinations checked end to end against real logs with independent scripts.
 // Add a row only with samples and passing checks; the rest is supported (below) or unverified.
@@ -16,12 +16,15 @@ export const VERIFIED = Object.freeze([
 // page uses. Add a row only after that comparison; docs/support.md says how.
 export const SUPPORTED: readonly Readonly<{
   region: string;
-  versions: readonly Patch[];
-}>[] = Object.freeze([
-  { region: "Global", versions: PATCHES },
-  { region: "Chinese", versions: PATCHES },
-  { region: "Korean", versions: PATCHES },
-]);
+  versions: readonly string[];
+}>[] = Object.freeze(
+  Object.entries(RELEASES).map(([region, releases]) => ({
+    region,
+    versions: releases.flatMap(([v]) =>
+      VERIFIED.some((x) => x.region === region && x.version === v) ? [] : [v],
+    ),
+  })),
+);
 
 // verified: matched against real logs; supported: the game data was compared, but no real log was;
 // unverified: neither, or not known.
@@ -74,10 +77,6 @@ export function supportOf(
 
 // Game versions the file table offers for a region: the verified and supported ones; anything else is "other" and
 // stays unverified.
-export const versionsOf = (region: string): readonly string[] => [
-  ...new Set([
-    ...VERIFIED.filter((v) => v.region === region).map((v) => v.version),
-    ...SUPPORTED.filter((s) => s.region === region).flatMap((s) => s.versions),
-  ]),
-];
+export const versionsOf = (region: string): readonly string[] =>
+  (RELEASES[region] ?? []).map(([v]) => v);
 export const OTHER_VERSION = "other";

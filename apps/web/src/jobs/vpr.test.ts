@@ -47,7 +47,7 @@ test.each([3668, 3669])(
         [45001, 100000],
       ]).findings,
     ).toHaveLength(1);
-    expect(run([], { level: 90 }).goals).toEqual([]);
+    expect(run([], { level: 69 }).goals).toEqual([]);
   },
 );
 const input = (casts: [number, number][], extra = {}) =>

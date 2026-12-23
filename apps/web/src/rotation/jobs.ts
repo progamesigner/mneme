@@ -74,13 +74,14 @@ const PLD: readonly WindowRule[] = [
 const DRAGONFIRE_DIVE = 96;
 const RISE_OF_THE_DRAGON = 36953;
 const GEIRSKOGUL = 3555;
+const NASTROND = 7400;
 const DRG_SET = [
   16478,
   7399,
   DRAGONFIRE_DIVE,
   RISE_OF_THE_DRAGON,
   GEIRSKOGUL,
-  7400,
+  NASTROND,
   16480,
   36956,
 ].map(one);
@@ -632,6 +633,16 @@ const GNB_7_4: readonly WindowRule[] = GNB.map((rule) =>
     : rule,
 );
 
+// Before 7.1 Geirskogul gave three Nastronds, all expected in each window (same modules, commit 20acf40a).
+const DRG_7_0: readonly WindowRule[] = DRG.map((rule) => ({
+  ...rule,
+  expect: (rule.expect ?? []).map((g) =>
+    g.actions[0] === NASTROND ? per(3, NASTROND) : g,
+  ),
+}));
+// In 7.2 alone a Starry Muse may hold one additive spell, so there is nothing to limit.
+const PCT_7_2: readonly WindowRule[] = [];
+
 export const JOB_WINDOWS: Readonly<Record<string, readonly WindowRule[]>> = {
   PLD: [
     ...PLD,
@@ -671,12 +682,13 @@ export const JOB_WINDOWS: Readonly<Record<string, readonly WindowRule[]>> = {
 export const jobWindowRules = (
   job: string,
   patch?: Patch,
-): readonly WindowRule[] | undefined =>
-  since(patch, "7.4") && job === "RDM"
-    ? RDM_7_4
-    : since(patch, "7.4") && job === "GNB"
-      ? GNB_7_4
-      : JOB_WINDOWS[job];
+): readonly WindowRule[] | undefined => {
+  if (job === "RDM" && since(patch, "7.4")) return RDM_7_4;
+  if (job === "GNB" && since(patch, "7.4")) return GNB_7_4;
+  if (job === "DRG" && !since(patch, "7.1")) return DRG_7_0;
+  if (job === "PCT" && patch === "7.2") return PCT_7_2;
+  return JOB_WINDOWS[job];
+};
 
 // 3+ scored real level 100 PvE windows, matched by an independent script that caught a planted error.
 export const VERIFIED: ReadonlySet<string> = new Set([

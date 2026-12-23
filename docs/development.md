@@ -27,7 +27,7 @@ npm run format     # apply Biome formatting
 
 `npm test -w @review/source-act` runs only the `source-act` package tests (decoding, fight splitting and the core analyses). The build goes to `apps/web/dist`.
 
-Generated files are not edited by hand: the action name files in `apps/web/public/names` and the game data tables (`action-data.ts`, `cooldown-data.ts` and the rest). Their sources and versions are listed in [support.md](support.md).
+Generated files are not edited by hand: the action name files in `apps/web/public/names` and the game data tables (`action-data.ts`, `cooldown-data.ts`, `level-data.ts` and the rest). Their sources and versions are listed in [support.md](support.md).
 
 ## Rules for changes
 

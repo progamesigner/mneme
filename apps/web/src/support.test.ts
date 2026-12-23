@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { PATCHES } from "./patch";
+import { PATCHES, rulesFor } from "./patch";
 import { SUPPORTED, supportOf, VERIFIED, versionsOf } from "./support";
 
 test("a file is verified only for a checked plugin, region and game version", () => {
@@ -28,7 +28,7 @@ test("a file is verified only for a checked plugin, region and game version", ()
 
 test("compared game data without a real log is supported, never verified", () => {
   for (const region of ["Global", "Chinese", "Korean"])
-    for (const version of ["7.3", "7.4", "7.5"])
+    for (const version of ["7.0", "7.1", "7.2", "7.3", "7.4", "7.5"])
       expect(
         supportOf({ plugin: "3.0.3.7", region }, "", version),
       ).toMatchObject({ level: "supported", missing: [] });
@@ -39,15 +39,28 @@ test("compared game data without a real log is supported, never verified", () =>
     level: "unverified",
     missing: ["combination"],
   });
-  expect(
-    supportOf({ plugin: "3.0.3.7", region: "Global" }, "", "7.2").level,
-  ).toBe("unverified");
+  const tc = { plugin: "3.0.3.7", region: "TraditionalChinese" };
+  for (const version of ["7.0", "7.1", "7.2"])
+    expect(supportOf(tc, "", version).level).toBe("supported");
+  expect(supportOf(tc, "", "7.3").level).toBe("verified");
+  // Only the Global version had 7.01 with rules of its own.
+  const korean = { plugin: "3.0.3.7", region: "Korean" };
+  expect(supportOf(korean, "", "7.01").level).toBe("unverified");
 });
 
 test("the picker offers each region's own versions, all with rules", () => {
-  expect(versionsOf("TraditionalChinese")).toEqual(["7.3"]);
-  expect(versionsOf("Global")).toEqual(["7.3", "7.4", "7.5"]);
+  expect(versionsOf("TraditionalChinese")).toEqual([
+    "7.0",
+    "7.1",
+    "7.2",
+    "7.3",
+  ]);
+  const later = ["7.0", "7.1", "7.2", "7.3", "7.4", "7.5"];
+  expect(versionsOf("Chinese")).toEqual(later);
+  expect(versionsOf("Korean")).toEqual(later);
+  expect(versionsOf("Global")).toEqual(PATCHES);
   expect(versionsOf("")).toEqual([]);
   for (const r of [...VERIFIED, ...SUPPORTED])
-    for (const v of versionsOf(r.region)) expect(PATCHES).toContain(v);
+    for (const v of versionsOf(r.region))
+      expect(PATCHES).toContain(rulesFor(r.region, v));
 });

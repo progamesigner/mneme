@@ -40,7 +40,7 @@ import { fightMemberNumbers } from "./members";
 import { openShares, useMyShares } from "./my-shares";
 import { createNav, type Place, restoredFocus, samePlace } from "./nav";
 import PullView from "./PullView.vue";
-import { reportAt } from "./patch";
+import { reportAt, rulesFor } from "./patch";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import {
   type ActorReport,
@@ -265,11 +265,12 @@ const scopeBusy = computed(() =>
     return s === "waiting" || s === "reading";
   }),
 );
+const regionOf = (e: Entry) => e.region || e.header?.region || "";
 const groups = computed(() =>
   groupFiles(
     entries.value.map((e) =>
       inScope.value.has(keyOf(e)) && e.report
-        ? reportAt(e.report, e.version)
+        ? reportAt(e.report, e.version, regionOf(e))
         : undefined,
     ),
   ),
@@ -396,11 +397,12 @@ const shareChoices = computed(() => {
 });
 // The share as it would be sent, encrypted once for its size and kept to send as it is.
 const prepared = preparedShares();
+const rulesOf = (e: Entry) => rulesFor(regionOf(e), e.version) ?? "";
 function prepare(choice: Choice, names: boolean) {
   const entry = entries.value[choice.file];
   const report = entry?.report;
   if (!report) return Promise.reject(Error("no report"));
-  const gameVersion = entry.version;
+  const gameVersion = rulesOf(entry);
   return prepared.get(`${choice.id}|${names}|${gameVersion}`, report, () =>
     afterPaint().then(() =>
       prepareShare({
@@ -454,7 +456,7 @@ async function makeShare(
       names,
       retention,
       analysisVersion: entry.stale ?? ANALYSIS_VERSION,
-      gameVersion: entry.version,
+      gameVersion: rulesOf(entry),
       ...(choice.pullNumber === undefined
         ? {}
         : { pullNumber: choice.pullNumber }),

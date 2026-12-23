@@ -77,6 +77,14 @@ const absent = computed(() => {
     <p v-else-if="checks === 'synced'" class="note">
       {{ t("rotation.synced", { level: analysis.row.level ?? 0 }) }}
     </p>
+    <p v-else-if="checks === 'version'" class="note">
+      {{
+        t("jobResult.version", {
+          job: jobName(analysis.row.abbreviation),
+          from: analysis.checksFrom,
+        })
+      }}
+    </p>
     <template v-else>
       <p v-if="absent.length" class="note">
         {{ t("rotation.absent", { names: absent.join(t("listSep")) }) }}

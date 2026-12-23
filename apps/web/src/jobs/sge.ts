@@ -1,10 +1,11 @@
 import { mergeSpans, outside } from "../cooldowns";
+import { MIN_LEVEL } from "../level";
 import type { JobModule, JobRules, Span } from "./finding";
 import { buffUptime } from "./uptime";
 
 // ACT has self Kardia (2604) and partner Kardion (2605), opposite to xivanalysis's comment.
 export const kardia: JobModule = (input) => {
-  if ((input.row.level ?? 0) < 100 || input.activeMs <= 0)
+  if ((input.row.level ?? 0) < MIN_LEVEL || input.activeMs <= 0)
     return { goals: [], findings: [] };
   const gaps: Span[] = [];
   let target: string | undefined;
@@ -63,4 +64,5 @@ export const kardia: JobModule = (input) => {
 export const SGE: JobRules = {
   modules: [kardia],
   verified: ["job.SGE.kardia"],
+  synced: [[kardia, 70]],
 };

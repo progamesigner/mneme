@@ -73,7 +73,7 @@ test("Design ignores applying GCD, inactive casts, sync, and flags absent status
       }),
     ).findings,
   ).toEqual([]);
-  expect(rprDesign(input([[24373, 1000]], { level: 90 })).goals).toEqual([]);
+  expect(rprDesign(input([[24373, 1000]], { level: 69 })).goals).toEqual([]);
   expect(rprDesign(input([[24373, 1000]])).findings[0]).toMatchObject({
     confidence: "missing",
     impact: 0,
@@ -146,7 +146,7 @@ test.each([
             [gain, 0],
             [24373, 2500],
           ],
-          { level: 90 },
+          { level: 69 },
         ),
       ).goals,
     ).toEqual([]);
@@ -289,13 +289,13 @@ test("Gluttony drift skips a lone opener and below-level-cap casts", () => {
           [24393, 0],
           [24393, 90000],
         ],
-        { durationMs: 120000, level: 90 },
+        { durationMs: 120000, level: 69 },
       ),
     ).findings,
   ).toEqual([]);
 });
 test("Harvest Moon skips synced and wholly unavailable windows", () => {
-  expect(rprHarvestMoon(input([], { level: 90 }))).toEqual({
+  expect(rprHarvestMoon(input([], { level: 69 }))).toEqual({
     goals: [],
     findings: [],
   });

@@ -114,8 +114,9 @@
     "chakra": "Chakra comes from chance procs on critical hits and the party's Brotherhood; the log does not show each gain, so it is not rebuilt.",
     "brd": "A bard's Soul Voice and Repertoire come from chance procs on DoT critical hits; the log has no gauge changes, so they are not rebuilt.",
     "dnc": "A dancer's Fourfold Feathers come from 50% procs and part of Esprit from party members' chance procs; the log has no gauge changes, so they are not rebuilt.",
-    "synced": "This window was synced to level {level}; the gauge rules are for level 100 (lower levels have different skills and gains), so gauges are not estimated.",
-    "pvp": "This is a PvP match; the gauge rules are for PvE skills, so gauges are not estimated."
+    "synced": "This window was synced to level {level}; the gauge rules cover levels {min} to 100, so gauges are not estimated.",
+    "pvp": "This is a PvP match; the gauge rules are for PvE skills, so gauges are not estimated.",
+    "version": "{job} gauges worked differently before version {from}, so they are not estimated."
   },
   "gaugeTable": {
     "down": "Broke {n} time, {s} s in all | Broke {n} times, {s} s in all",
@@ -144,7 +145,7 @@
   },
   "burst": {
     "title": "Burst alignment",
-    "synced": "This window was synced to level {level}; the burst list is for level 100 and some actions are not learned yet, so it is not checked.",
+    "synced": "This window was synced to level {level}; burst is checked from level {min} up.",
     "pvp": "This is a PvP match; the burst list is for PvE skills, so it is not checked.",
     "none": "xivanalysis has no burst window module for this job, and no potion was used in this window.",
     "potionMiss": "{name} (from {at}): no party buff overlap; the nearest, {buff}, started at {buffAt}.",
@@ -478,7 +479,7 @@
     },
     "castsNote": "The first row is every GCD: red stretches are gaps of 2 s or more, a thin line under them marks too many abilities woven. On ability rows, hatching is time the cooldown sat ready.",
     "statusesNote": "Green is mitigation someone used in this fight, blue is any other status; party buffs and statuses up almost the whole fight are left out.",
-    "gaugesNote": "Rebuilt from casts with level 100 rules; red dots are overcap, red stretches are a timer running out.",
+    "gaugesNote": "Rebuilt from casts with the rules for this level; red dots are overcap, red stretches are a timer running out.",
     "tipDeaths": "Died: {list}",
     "only": "Only {range}",
     "dragHint": "Drag on the chart to pick a stretch",
@@ -690,7 +691,7 @@
   },
   "rotation": {
     "none": "{job} has no buff window rules.",
-    "synced": "Synced to level {level}; these rules apply at level 100 only.",
+    "synced": "Synced to level {level}; these windows expect skills learned later, so they are judged at level 100 only.",
     "pvp": "PvP match; these rules apply to PvE only.",
     "window": "Window",
     "anyOf": "{name} + {n} kinds",
@@ -1499,10 +1500,12 @@
     "basis": "Rules come from xivanalysis job modules, adjusted to what ACT records can establish. Uptime and counts use active time only: the fight minus your dead time and full-party downtime. Time before a buff could first be applied in the opener is excluded. Estimated values are labeled as estimates; checks with missing log data explain what is missing and give no advice.",
     "none": "No areas to improve were found in this fight.",
     "noRules": "No job analysis rules are available for {job} yet.",
-    "synced": "Synced to level {level}; job analysis applies only at level 100.",
+    "synced": "Synced to level {level}; job analysis covers levels {min} to 100.",
     "pvp": "PvP match; job analysis applies to PvE only.",
     "missing": "The log is missing data needed for this check, so no advice is given.",
-    "met": "Met"
+    "met": "Met",
+    "partial": "Synced to level {level}: only checks that fit the skills learned by then are shown.",
+    "version": "{job} worked differently before version {from}, so some checks are left out."
   },
   "common": {
     "aoe": {
@@ -1900,7 +1903,7 @@
       "reset": "Each pull starts from 0, and a death empties it; skills that must land add nothing when they miss.",
       "timer": "White Mage and Sage timed resources build up over time by the game's rules.",
       "shortfall": "\"No source found\" is mostly gauge built before the pull.",
-      "source": "The rules come from xivanalysis and hold at level 100 only."
+      "source": "The rules come from xivanalysis; below level 100 they follow the skill descriptions for that level."
     },
     "cooldown": {
       "what": "Time after a skill's cooldown (or charges) is back and before you use it counts as held, with every skill ready at the start; time from a death to the raise and time when no enemy can be targeted are left out.",

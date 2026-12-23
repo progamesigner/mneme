@@ -1,5 +1,7 @@
 import { actionInfo, recastReductions } from "@review/source-act";
 import { DEFENSIVE_NAMES, DEFENSIVE_ROWS } from "./defensive-data";
+import { learned } from "./level";
+import type { Patch } from "./patch";
 import type { SkillRow, WindowReport } from "./report";
 
 // Only cooldowns at least this long are checked; shorter ones are spent as they come.
@@ -229,19 +231,38 @@ export type DefensiveUse = Readonly<{
 
 // The job's defensive actions as xivanalysis tracks them (defensive-data.ts), each with uses and possible uses.
 // Actions sharing a cooldown group are listed one by one, so their possible uses overlap.
+// What a synced player has in place of a defensive learned later: its action id and English name.
+const UPGRADED_FROM: ReadonlyMap<number, readonly [number, string]> = new Map([
+  [36920, [17, "Sentinel"]], // Guardian
+  [36923, [44, "Vengeance"]], // Damnation
+  [25751, [3551, "Raw Intuition"]], // Bloodwhetting
+  [36927, [3636, "Shadow Wall"]], // Shadowed Vigil
+  [36935, [16148, "Nebula"]], // Great Nebula
+  [25758, [16161, "Heart of Stone"]], // Heart of Corundum
+  [24302, [24288, "Physis"]], // Physis II
+  [36962, [7498, "Third Eye"]], // Tengentsu
+]);
+
 export function defensiveUses(
   abbreviation: string,
   skills: readonly SkillRow[],
   durationMs: number,
   level?: number,
+  patch?: Patch,
 ): readonly DefensiveUse[] {
-  return (defensiveJobs.get(abbreviation) ?? []).map((actionId) => {
+  const known = (defensiveJobs.get(abbreviation) ?? []).flatMap((id) => {
+    const at = learned(id, level, patch)
+      ? ([id, defensiveNames.get(id)] as const)
+      : UPGRADED_FROM.get(id);
+    return at && learned(at[0], level, patch) ? [at] : [];
+  });
+  return known.map(([actionId, english]) => {
     const own = skills.find((k) => !k.pet && k.actionId === actionId);
     const info = actionInfo(actionId, level);
     const recastMs = info?.recastMs;
     return Object.freeze({
       actionId,
-      name: own?.name || defensiveNames.get(actionId) || String(actionId),
+      name: own?.name || english || String(actionId),
       uses: own?.casts ?? 0,
       possible:
         recastMs && recastMs > 0

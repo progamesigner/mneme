@@ -83,4 +83,10 @@ export const tincture: JobModule = (input) => tinctureGoal(input, "DRG");
 export const DRG: JobRules = {
   modules: [powerSurge, lifeSurge, tincture],
   verified: ["job.DRG.powerSurge", "job.DRG.lifeSurge", "job.DRG.tincture"],
+  synced: [
+    [powerSurge, 70],
+    // Sonic Thrust, a bad use at level 100, is the best area skill until Coerthan Torment.
+    [lifeSurge, 72],
+    [tincture, 70],
+  ],
 };

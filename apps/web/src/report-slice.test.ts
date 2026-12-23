@@ -59,10 +59,10 @@ test("the synthetic log reaches every part a pull view reads", () => {
     expect(w.buffBands.length).toBeGreaterThan(0);
     expect(w.progress?.curve).toBeDefined();
   }
-  // Job checks run at level 100 and are skipped when synced.
+  // A synced pull keeps the job checks that hold at its level, and no buff windows.
   const [first, , synced] = pulls as [FileWindow, FileWindow, FileWindow];
   expect(first.rows.some((r) => jobResult(first, r) !== undefined)).toBe(true);
-  expect(synced.rows.every((r) => jobResult(synced, r) === undefined)).toBe(
+  expect(synced.rows.some((r) => jobResult(synced, r) !== undefined)).toBe(
     true,
   );
   expect(

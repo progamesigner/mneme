@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { useFormat } from "../format";
+import { MIN_LEVEL } from "../level";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import EstimateMark from "../ui/EstimateMark.vue";
@@ -14,6 +16,7 @@ import { usePartTips } from "./part-tips";
 // values, so every amount is an estimate from the casts.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
+const { jobName } = useFormat();
 
 const { review } = usePull();
 const MAX_TIMES = 4;
@@ -32,7 +35,12 @@ const view = computed(() => {
   return {
     missing:
       g.missing &&
-      t(`gaugeMissing.${g.missing.key}`, { level: g.missing.level }),
+      t(`gaugeMissing.${g.missing.key}`, {
+        level: g.missing.level,
+        min: MIN_LEVEL,
+        job: jobName(props.analysis.row.abbreviation),
+        from: g.missing.from,
+      }),
     rows: g.tracks.map((track) => {
       const s = (x: number) =>
         track.timer ? t("seconds", { s: Math.round(x / 1000) }) : n(x);

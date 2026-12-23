@@ -95,7 +95,11 @@ export function gaugeWaste(
     source: string;
   }>,
 ): JobResult {
-  const specs = gaugeSpecs(input.row.abbreviation, input.window.patch);
+  const specs = gaugeSpecs(
+    input.row.abbreviation,
+    input.window.patch,
+    input.row.level,
+  );
   if (specs === undefined) return { goals: [], findings: [] };
   const track = simulateGauges(
     specs,

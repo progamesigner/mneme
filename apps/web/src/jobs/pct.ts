@@ -5,4 +5,5 @@ export const tincture: JobModule = (input) => tinctureGoal(input, "PCT");
 export const PCT: JobRules = {
   modules: [tincture],
   verified: ["job.PCT.tincture"],
+  synced: [[tincture, 70]],
 };

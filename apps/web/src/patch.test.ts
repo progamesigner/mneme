@@ -6,7 +6,7 @@ import { gaugeSpecs, playerGauges } from "./job-gauges";
 import { aoeUsage } from "./jobs/common/aoe";
 import { jobInputOf } from "./jobs/fixture";
 import { ammo } from "./jobs/gnb";
-import { type Patch, patchOf, reportAt, since } from "./patch";
+import { type Patch, reportAt, rulesFor, since } from "./patch";
 import { personalAnalysis } from "./personal";
 import type { Report, ReportRow, SkillRow, WindowReport } from "./report";
 import { buildReport } from "./report";
@@ -66,14 +66,14 @@ test("the personal page and the gauges follow the version the report is shown fo
   });
 });
 
-test("only a version with later rules changes a report, and the one read stays as it was", () => {
+test("only a version with other rules changes a report, and the one read stays as it was", () => {
   const read = synthetic();
   const before = JSON.stringify(read);
-  for (const version of ["", "7.3", "7.2", "other"])
+  for (const version of ["", "7.3", "6.5", "other"])
     expect(reportAt(read, version)).toBe(read);
-  for (const version of ["7.4", " 7.5 "]) {
+  for (const version of ["7.0", "7.2", "7.4", " 7.5 "]) {
     const shown = reportAt(read, version);
-    expect(shown.windows.every((w) => w.patch === patchOf(version))).toBe(true);
+    expect(shown.windows.every((w) => w.patch === version.trim())).toBe(true);
     // The page keeps identities between renders by asking for the same report again.
     expect(reportAt(read, version)).toBe(shown);
   }
@@ -298,4 +298,149 @@ test("Collective Unconscious on its caster no longer mitigates since 7.4", () =>
   expect(at.coverage).toEqual([]);
   expect(at.unmitigated).toBe(true);
   expect(at.targets?.flatMap((t) => t.mitigation)).toEqual([]);
+});
+
+test("a region's version stands for the Global patch whose skills it ships", () => {
+  expect(rulesFor("TraditionalChinese", "7.0")).toBe("7.2");
+  expect(rulesFor("TraditionalChinese", "7.1")).toBe("7.2");
+  expect(rulesFor("TraditionalChinese", "7.2")).toBe("7.3");
+  expect(rulesFor("TraditionalChinese", "7.4")).toBeUndefined();
+  for (const region of ["Chinese", "Korean"]) {
+    expect(rulesFor(region, "7.0")).toBe("7.05");
+    expect(rulesFor(region, "7.1")).toBe("7.1");
+  }
+  expect(rulesFor("Global", "7.0")).toBe("7.0");
+  expect(rulesFor("elsewhere", "7.4")).toBeUndefined();
+  // A shared report has no region: its version is already the one whose rules apply.
+  expect(rulesFor("", "7.2")).toBe("7.2");
+  const read = synthetic();
+  expect(reportAt(read, "7.2", "TraditionalChinese")).toBe(read);
+  expect(
+    reportAt(read, "7.0", "TraditionalChinese").windows.every(
+      (w) => w.patch === "7.2",
+    ),
+  ).toBe(true);
+});
+
+test("skills keep the recast and charges they had before 7.3", () => {
+  const at = (
+    id: number,
+    now: Partial<SkillRow>,
+    version: string,
+    level = 100,
+  ) => {
+    const k = { ...(skills([[id, 0]], [])[0] as SkillRow), charges: 0, ...now };
+    const row = reportAt(
+      report({ rows: [player(1, { level, skills: [k] })] }),
+      version,
+    ).windows[0]?.rows[0]?.skills[0];
+    return [row?.recastMs, row?.charges];
+  };
+  const lightspeed = { recastMs: 60000, charges: 2 };
+  expect(at(3606, lightspeed, "7.0")).toEqual([90000, 0]);
+  expect(at(3606, lightspeed, "7.0", 60)).toEqual([120000, 0]);
+  expect(at(3606, lightspeed, "7.01")).toEqual([60000, 2]);
+  const leyLines = { recastMs: 120000, charges: 2 };
+  expect(at(3573, leyLines, "7.05")).toEqual([120000, 0]);
+  expect(at(3573, leyLines, "7.1")).toEqual([120000, 2]);
+  expect(at(7492, { recastMs: 5000 }, "7.05")).toEqual([10000, 0]);
+  expect(at(7492, { recastMs: 5000 }, "7.1")).toEqual([5000, 0]);
+  expect(at(37017, { recastMs: 55000 }, "7.0")).toEqual([60000, 0]);
+  expect(at(24394, { recastMs: 5000 }, "7.2")).toEqual([15000, 0]);
+  expect(at(24394, { recastMs: 5000 }, "7.3")).toEqual([5000, 0]);
+});
+
+test("area skills keep the targets they needed before 7.3", () => {
+  const wasted = (job: string, id: number, targets: number, patch?: Patch) =>
+    aoeUsage(
+      jobInputOf({
+        job,
+        skills: skills([[id, 1000]], [id]).map((s) => ({
+          ...s,
+          enemies: [
+            Array.from({ length: targets }, (_, i) => `4000000${i + 1}`),
+          ],
+        })),
+        ...(patch && { patch }),
+      }),
+    ).findings.length;
+  // Two targets were enough for Bioblaster, three for Tri-disaster.
+  expect([wasted("MCH", 16499, 2, "7.2"), wasted("MCH", 16499, 2)]).toEqual([
+    0, 1,
+  ]);
+  expect([wasted("SMN", 25826, 3, "7.2"), wasted("SMN", 25826, 3)]).toEqual([
+    0, 1,
+  ]);
+  // Painflare: three until 7.2, four in 7.2.
+  expect([
+    wasted("SMN", 3578, 3, "7.1"),
+    wasted("SMN", 3578, 3, "7.2"),
+  ]).toEqual([0, 1]);
+});
+
+test("job rules follow the version before 7.3 too", () => {
+  const doubleDown = (patch?: Patch) =>
+    simulateGauges(
+      gaugeSpecs("GNB", patch) ?? [],
+      skills(
+        [
+          [16145, 1000],
+          [16145, 2000],
+          [DOUBLE_DOWN, 3000],
+        ],
+        [16145, DOUBLE_DOWN],
+      ).map((s) => ({ ...s, combo: s.times.map(() => true) })),
+      [],
+      [],
+      10000,
+    )[0]?.spent;
+  expect(doubleDown("7.05")).toBe(2);
+  expect(doubleDown("7.1")).toBe(1);
+  const nastronds = (patch?: Patch) =>
+    jobWindowRules("DRG", patch)
+      ?.flatMap((r) => r.expect ?? [])
+      .find((g) => g.actions[0] === 7400)?.per;
+  expect(nastronds("7.05")).toBe(3);
+  expect(nastronds("7.1")).toBe(1);
+  expect(jobWindowRules("PCT", "7.1")).toHaveLength(1);
+  expect(jobWindowRules("PCT", "7.2")).toEqual([]);
+});
+
+test("a job whose rules start later is left out, with the version it starts from", () => {
+  const read = report({
+    durationMs: 60000,
+    deaths: [],
+    revives: [],
+    downtime: [],
+    enemyDeaths: [],
+    rows: ["MNK", "SAM", "VPR", "BLM", "WAR"].map((abbreviation, i) =>
+      player(i + 1, { abbreviation, statusEvents: [], cancels: [], heals: [] }),
+    ),
+  });
+  const at = (version: string, n: number) =>
+    personalAnalysis(reportAt(read, version).windows[0] as WindowReport, n);
+  expect(at("7.0", 1)).toMatchObject({
+    partial: "version",
+    checksFrom: "7.01",
+    jobWindows: "version",
+    job: undefined,
+    gauges: { tracks: [], missing: { key: "version", from: "7.01" } },
+  });
+  expect(at("7.01", 1)?.partial).toBeUndefined();
+  expect(at("7.01", 2)?.job).toBeUndefined();
+  expect(at("7.05", 2)?.job).toBeDefined();
+  expect(at("7.01", 3)?.partial).toBe("version");
+  // Black Mage loses its cycles and DoTs only.
+  expect(at("7.1", 4)).toMatchObject({
+    partial: "version",
+    checksFrom: "7.2",
+    blm: undefined,
+    triplecast: undefined,
+    dots: undefined,
+  });
+  expect(at("7.1", 4)?.job?.goals.map((g) => g.key)).toContain(
+    "job.BLM.tincture",
+  );
+  expect(at("7.2", 4)?.blm).toBeDefined();
+  expect(at("7.0", 5)?.partial).toBeUndefined();
 });
