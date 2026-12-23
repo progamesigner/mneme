@@ -24,7 +24,11 @@ const OLD =
   "The older analysis did not keep this. Open the log again to get it.";
 
 // The members table of one window on one scale, as the pull page shows it.
-async function table(window: FileWindow, metric: MemberMetric) {
+async function table(
+  window: FileWindow,
+  metric: MemberMetric,
+  buffs = { showBuffs: false, splitIds: false },
+) {
   const Page = defineComponent(() => {
     provide(PULL, {
       window: computed(() => window),
@@ -38,8 +42,7 @@ async function table(window: FileWindow, metric: MemberMetric) {
         metric,
         range: undefined,
         checks: [],
-        showBuffs: false,
-        splitIds: false,
+        ...buffs,
       });
   });
   const app = createSSRApp(Page);
@@ -93,4 +96,37 @@ test("damage taken names the wipe attacks it leaves out, under the table and on 
   expect((await table(wiped, "taken")).text).toContain(note);
   expect((await table(wiped, "dps")).text).not.toContain(note);
   expect((await table(clean, "taken")).text).not.toContain("Doom");
+});
+
+test("on a phone, party buff coverage is a line under each member's bar, from the same figures as the columns", async () => {
+  const report = buildReport([new TextEncoder().encode(syntheticLog())]);
+  const window = groupFiles([report])[0]?.windows.find(
+    (w) => w.status === "summary" && w.partyBuffs.length > 1,
+  ) as FileWindow;
+  expect(window).toBeDefined();
+  const pct = (b: number) => (b > 0 ? `${Math.round(b * 100)}%` : "—");
+  for (const splitIds of [false, true]) {
+    const { html } = await table(window, "dps", { showBuffs: true, splitIds });
+    const lines = [
+      ...html.matchAll(/<td class="buff-line"[^>]*>([\s\S]*?)<\/td>/g),
+    ].map(([, body]) =>
+      (body ?? "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+    expect(lines).toHaveLength(window.rows.length);
+    const names = (splitIds ? window.partyBuffs : window.mergedBuffs).map(
+      (c) => c.name,
+    );
+    for (const row of window.rows) {
+      const shares = splitIds ? row.buffs : row.mergedBuffs;
+      const want = names
+        .map((n, i) => `${n} ${pct(shares[i] ?? 0)}`)
+        .join(en.members.coverageSep);
+      expect(lines, `split ${splitIds}`).toContain(want.replace(/\s+/g, " "));
+    }
+  }
+  const { html } = await table(window, "dps");
+  expect(html).not.toContain("buff-line");
 });

@@ -214,11 +214,9 @@ const level = computed(() => props.analysis.row.level ?? 100);
           >{{ met ? t("check.passed", { n: met }, met) : ""
           }}<template v-if="met && observed">{{ t("partSep") }}</template></span
         ><span class="more"
-          ><template v-if="observed"
-            >{{ t("partSep") }}{{
-              t("check.observed", { n: observed }, observed)
-            }}</template
-          ><span class="names">{{ passedNames }}</span></span
+          ><template v-if="observed">{{
+            t("check.observed", { n: observed }, observed)
+          }}</template><span class="names">{{ passedNames }}</span></span
         >
         <span class="arrow" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
       </button>

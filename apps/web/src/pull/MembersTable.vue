@@ -119,6 +119,14 @@ const buffColumns = computed(() =>
     (c) => c.name,
   ),
 );
+// A member's buff coverage per column, for the columns and the phone's line under the bar.
+const sharesOf = (player: number) =>
+  (props.splitIds ? rowOf(player)?.buffs : rowOf(player)?.mergedBuffs) ?? [];
+const coverage = (player: number) =>
+  buffColumns.value.map((name, i) => {
+    const b = sharesOf(player)[i] ?? 0;
+    return `${name} ${b > 0 ? percent(b) : "—"}`;
+  });
 const OLD = "members.oldAnalysis";
 // A click anywhere on a row opens the member, unless it landed on another control in the row.
 const rowClick = (player: number, event: MouseEvent) => {
@@ -313,14 +321,14 @@ const rowClick = (player: number, event: MouseEvent) => {
             }}</template>
           </td>
           <template v-if="showBuffs && metric === 'dps'">
-            <td
-              v-for="(b, i) in splitIds
-                ? (rowOf(s.player)?.buffs ?? [])
-                : (rowOf(s.player)?.mergedBuffs ?? [])"
-              :key="i"
-              class="num buff"
-            >
+            <td v-for="(b, i) in sharesOf(s.player)" :key="i" class="num buff">
               {{ b > 0 ? percent(b) : "—" }}
+            </td>
+            <td class="buff-line">
+              <template v-for="(c, i) in coverage(s.player)" :key="i"
+                ><template v-if="i">{{ t("members.coverageSep") }}</template
+                ><span>{{ c }}</span></template
+              >
             </td>
           </template>
           <td class="go" aria-hidden="true">›</td>
@@ -523,6 +531,10 @@ small.raid {
 .buff {
   color: var(--muted);
 }
+/* The coverage columns' phone form, a line under the bar; the columns show it on wider tables. */
+.buff-line {
+  display: none;
+}
 .foot {
   padding: 12px 16px;
   border-top: var(--bw) solid var(--hair);
@@ -604,6 +616,17 @@ small.raid {
   }
   td.buff {
     display: none;
+  }
+  td.buff-line {
+    display: block;
+    grid-column: 1 / 3;
+    margin-block-start: 4px;
+    padding-inline-start: 54px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  td.buff-line span {
+    white-space: nowrap;
   }
   /* DPS rows on a phone: no GCD line under the bar. */
   .dps td.num:not(.value) {

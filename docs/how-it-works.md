@@ -87,7 +87,7 @@ Downtime is when no enemy can be attacked: every enemy that players hit has not 
 
 - A status starts with a gain line and ends with a loss line. If no loss line arrives, it ends when its stated duration runs out. Some statuses in the sample logs never got a loss line, and one got it 184 seconds late.
 - Coverage is counted per player and status, merging every source, so two copies of the same buff do not add up to more than 100%.
-- The party buff columns use cactbot's list of party buffs. Embolden has two ids (one for the party, one for the Red Mage) and is shown as one column, with an option to split it.
+- The party buff columns use cactbot's list of party buffs. Embolden has two ids (one for the party, one for the Red Mage) and is shown as one column, with an option to split it. On a phone the same figures appear as a line of small text under each member's bar.
 - **Mitigation** statuses are recognised from the game's own status descriptions ("damage taken is reduced", "nullifying damage", and so on).
 
 ## Deaths and recovery

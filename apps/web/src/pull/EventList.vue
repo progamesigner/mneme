@@ -108,7 +108,11 @@ const detail = (e: Row) => {
           action: recapName(b),
         }),
     `−${number(b.damage)}`,
-    b.hp === undefined ? "" : t("event.blowHp", { hp: number(b.hp) }),
+    b.hp === undefined
+      ? ""
+      : b.maxHp
+        ? t("event.blowShare", { p: percent(b.hp / b.maxHp) })
+        : t("event.blowHp", { hp: number(b.hp) }),
   ]
     .filter(Boolean)
     .join(t("partSep"));

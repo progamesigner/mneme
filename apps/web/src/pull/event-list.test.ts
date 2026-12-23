@@ -6,6 +6,7 @@ import { SHOW_NAMES, TIME_OF_DAY } from "../format";
 import en from "../locales/en.json";
 import { buildReport, type FileWindow } from "../report";
 import { syntheticLog } from "../synthetic-log";
+import { killingBlow } from "../timeline";
 import { PULL } from "./context";
 import EventList from "./EventList.vue";
 
@@ -14,10 +15,10 @@ const window = report.windows.find(
   (w) => w.status === "summary" && w.revives.length > 0,
 ) as FileWindow;
 
-async function rows(props: Record<string, unknown> = {}) {
+async function rows(props: Record<string, unknown> = {}, shown = window) {
   const Page = defineComponent(() => {
     provide(PULL, {
-      window: computed(() => window),
+      window: computed(() => shown),
       label: (n: number) => `Player ${n}`,
       review: () => {},
       showDeath: () => {},
@@ -97,4 +98,29 @@ test("a wipe attack is its own kind of raidwide row: its tag and mark, no mitiga
     expect(r.body).toMatch(/event-mark[^"]*\bwipe\b/);
     expect(r.text).not.toContain(en.raidwide.bare);
   }
+});
+
+test("a death row gives the HP before the killing blow as a share of max HP, or as HP when max HP is unknown", async () => {
+  const i = window.deaths.findIndex((d) => {
+    const b = killingBlow(d);
+    return b?.hp !== undefined && b.maxHp;
+  });
+  const b = killingBlow(window.deaths[i] ?? { recap: [] });
+  expect(b?.maxHp).toBeTruthy();
+  const hp = en.event.blowHp.replace("{hp}", (b?.hp ?? 0).toLocaleString("en"));
+  const share = `${Math.round(((b?.hp ?? 0) / (b?.maxHp ?? 1)) * 100)}%`;
+  const deathRows = async (shown: FileWindow) =>
+    (await rows({}, shown)).filter((r) => r.kind === "death");
+  const row = (await deathRows(window))[i];
+  expect(row?.text).toContain(en.event.blowShare.replace("{p}", share));
+  expect(row?.text).not.toContain(hp);
+  // Without max HP, the same row falls back to the HP number.
+  const bare = {
+    ...window,
+    deaths: window.deaths.map((d) => ({
+      ...d,
+      recap: d.recap.map((e) => ({ ...e, maxHp: undefined })),
+    })),
+  } as FileWindow;
+  expect((await deathRows(bare))[i]?.text).toContain(hp);
 });
