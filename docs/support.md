@@ -70,7 +70,7 @@ These rules change with the version you set. Everything else in the jobs' game d
 | 7.4   | Astrologian | Collective Unconscious no longer mitigates for its caster through the aura status; the status on the party still does                                                                       |
 | 7.5   | Summoner    | Painflare is right from 3 targets, not 4                                                                                                                                                    |
 
-The page marks only the exception. The home list and the fights page label a log that is not verified and say nothing about a verified one. The pull page puts a small green check beside the title of a verified log. The check, and the label on the fights and pull pages, open what was checked or what is missing.
+The page marks only the exception. The home list and the fights page put an icon on a log that is not verified and say nothing about a verified one: a check in a dashed ring for a supported one, a warning triangle for one that is not verified. The pull page also puts a green check beside the title of a verified log. Every icon opens what was checked or what is missing.
 
 ## Known limits
 

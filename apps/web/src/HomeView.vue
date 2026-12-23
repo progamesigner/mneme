@@ -15,8 +15,10 @@ import { routePath } from "./route";
 import { freshness, readable, type SavedMeta, summaryOf } from "./saved";
 import { summarize } from "./saved-state";
 import { OTHER_VERSION, supportOf, versionsOf } from "./support";
+import DetectIcon from "./ui/DetectIcon.vue";
 import IconButton from "./ui/IconButton.vue";
 import InfoTip from "./ui/InfoTip.vue";
+import MarkTip from "./ui/MarkTip.vue";
 import StaleTip from "./ui/StaleTip.vue";
 import TabStrip from "./ui/TabStrip.vue";
 import VerifyMark from "./ui/VerifyMark.vue";
@@ -607,28 +609,34 @@ onBeforeUnmount(() => {
                       </option>
                     </template>
                   </select>
-                  <span v-if="gameOf(r).guessed">{{ t("home.guessed") }}</span>
-                  <span v-if="pullsText(r)">{{ pullsText(r) }}</span>
+                  <MarkTip v-if="gameOf(r).guessed" :label="t('ui.guessedWhy')">
+                    <template #icon><DetectIcon /></template>
+                    {{ t("home.guessed") }}
+                  </MarkTip>
                   <VerifyMark
                     v-if="gameValue(r)"
                     :support="support(r)"
-                    place="row"
+                    place="list"
                   />
                   <StaleTip
                     v-if="r.stale !== undefined"
                     :v="r.stale"
                     look="icon"
                   />
+                  <span v-if="pullsText(r)">{{ pullsText(r) }}</span>
                 </span>
               </div>
               <span v-if="r.header" class="game">
                 <VerifyMark
                   v-if="gameValue(r)"
                   :support="support(r)"
-                  place="row"
+                  place="list"
                 />
                 <span class="game-line">
-                  <span v-if="gameOf(r).guessed">{{ t("home.guessed") }}</span>
+                  <MarkTip v-if="gameOf(r).guessed" :label="t('ui.guessedWhy')">
+                    <template #icon><DetectIcon /></template>
+                    {{ t("home.guessed") }}
+                  </MarkTip>
                   <select
                     :class="gameValue(r) ? 'picked' : 'ask'"
                     :value="gameValue(r)"
@@ -881,6 +889,10 @@ input[type="file"] {
   font-size: 16px;
 }
 .empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 140px;
   padding: 28px 24px;
   border: var(--bw) solid var(--line);
   border-radius: 12px;
@@ -1171,10 +1183,6 @@ select.picked.small {
     gap: 6px;
     color: var(--muted);
     font-size: 13px;
-  }
-  .sub :deep(.tag) {
-    padding: 0 8px;
-    font-size: 12px;
   }
   .rows:not(.editing) .act:is(.delete, .dismiss) {
     display: none;

@@ -6,6 +6,7 @@ import ContentCard from "./ui/ContentCard.vue";
 import { lastShown } from "./ui/last-shown";
 import ScrollRegion from "./ui/ScrollRegion.vue";
 import SideSheet from "./ui/SideSheet.vue";
+import VerifyIcon from "./ui/VerifyIcon.vue";
 
 // The explanations behind the footer links: how the numbers are worked out, which regions and versions are checked,
 // and what data leaves the device. Each also opens from its old address (#method, #support, #privacy).
@@ -104,14 +105,26 @@ const TITLES = {
                 <td>
                   {{ t("home.sampleCount", { n: v.samples }, v.samples) }}
                 </td>
-                <td><span class="tag good">{{ t("home.verified") }}</span></td>
+                <td>
+                  <span class="tag good"
+                    ><VerifyIcon level="verified" />{{
+                      t("home.verified")
+                    }}</span
+                  >
+                </td>
               </tr>
               <tr v-for="s in SUPPORTED" :key="s.region">
                 <td>{{ regionText(s.region) }}</td>
                 <td>{{ s.versions.join(t("dotSep")) }}</td>
                 <td>—</td>
                 <td>—</td>
-                <td><span class="tag">{{ t("home.supported") }}</span></td>
+                <td>
+                  <span class="tag"
+                    ><VerifyIcon level="supported" />{{
+                      t("home.supported")
+                    }}</span
+                  >
+                </td>
               </tr>
               <tr>
                 <td>{{ t("home.otherRegions") }}</td>
@@ -119,7 +132,11 @@ const TITLES = {
                 <td>—</td>
                 <td>—</td>
                 <td>
-                  <span class="tag warn">{{ t("home.unverified") }}</span>
+                  <span class="tag warn"
+                    ><VerifyIcon level="unverified" />{{
+                      t("home.unverified")
+                    }}</span
+                  >
                 </td>
               </tr>
             </tbody>

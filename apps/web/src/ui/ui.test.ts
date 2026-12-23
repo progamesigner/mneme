@@ -94,17 +94,13 @@ test("the verify mark shows only the exception, and is itself the button that sa
       missing: ["plugin", "version"],
     },
   };
-  for (const place of ["row", "list"])
-    expect(text(await html(VerifyMark, { ...ok, place }))).toBe("");
-  const row = await html(VerifyMark, { ...no, place: "row" });
-  expect(row).not.toContain("<button");
-  expect(row).toMatch(/class="(warn tag|tag warn)"/);
-  expect(text(row)).toBe(en.home.unverified);
+  expect(text(await html(VerifyMark, { ...ok, place: "list" }))).toBe("");
   for (const place of ["list", "title"]) {
     const s = await html(VerifyMark, { ...no, place });
     expect(s.match(/<button/g)).toHaveLength(1);
+    expect(s).toContain('class="mark-tip warn"');
     expect(s).toMatch(
-      /<button[^>]*aria-label="Not verified, see why"[^>]*>\s*<span class="(warn tag|tag warn)"/,
+      /<button[^>]*aria-label="Not verified, see why"[^>]*>(<!--.*?-->)*<svg/,
     );
     expect(s).toContain("Not verified: plugin version not found");
   }
@@ -122,10 +118,8 @@ test("a supported log says so without the warning colour", async () => {
     version: "7.5",
     missing: [],
   };
-  const row = await html(VerifyMark, { support, place: "row" });
-  expect(text(row)).toBe(en.home.supported);
-  expect(row).not.toContain("warn");
   const list = await html(VerifyMark, { support, place: "list" });
+  expect(list).not.toContain("warn");
   expect(list).toContain('aria-label="Supported but untested, see why"');
   expect(list).toContain("Global 7.5: the skill data was checked");
 });

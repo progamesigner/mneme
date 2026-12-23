@@ -183,6 +183,10 @@ const askOne = (s: MyShare) => {
   margin: 0;
 }
 .empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 140px;
   padding: 28px 24px;
   border: var(--bw) solid var(--line);
   border-radius: 12px;

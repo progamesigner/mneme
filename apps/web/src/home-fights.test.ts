@@ -205,18 +205,19 @@ test("a row is two zones: the title and › open it, the trash beside them only 
   );
 });
 
-test("a row says only when a log is not verified, as words that do not open anything", async () => {
+test("a row marks only a log that is not verified, with an icon that says why", async () => {
   const saved = meta({ ref: "abcdefghij", summary: summarize(report) });
   // Checked game data read by a plugin version that was not: supported, without the warning.
   const other = await home([
     { ...saved, header: { ...header, plugin: "2.9.9.9" } },
   ]);
-  expect(other.text).toContain(en.home.supported);
-  expect(other.text).not.toContain(en.home.unverified);
-  const { html, text } = await home([
+  expect(other.html).toContain(`aria-label="${en.ui.supportedWhy}"`);
+  expect(other.html).not.toContain(`aria-label="${en.ui.unverifiedWhy}"`);
+  expect((await home([saved])).html).not.toMatch(/aria-label="[^"]*see why"/);
+  const { html } = await home([
     { ...saved, header: { ...header, plugin: undefined } },
   ]);
-  expect(text).toContain(en.home.unverified);
+  expect(html).toContain(`aria-label="${en.ui.unverifiedWhy}"`);
   const zone = html.slice(
     html.indexOf('class="zone"'),
     html.search(/class="[^"]*\bact\b/),
@@ -224,6 +225,8 @@ test("a row says only when a log is not verified, as words that do not open anyt
   expect(zone.match(/<(a|button|select|input)\b/g)).toEqual([
     "<a",
     "<select",
+    "<button",
+    "<button",
     "<select",
   ]);
 });
@@ -336,7 +339,7 @@ test("a fight from an older analysis carries its mark beside the name, after the
     html.indexOf('class="title-line"'),
     html.indexOf('class="meta"'),
   );
-  const unverified = title.indexOf(en.home.unverified);
+  const unverified = title.indexOf(en.ui.unverifiedWhy);
   const mark = title.indexOf(en.stale.mark.replace("{v}", "2"));
   expect(unverified).toBeGreaterThan(title.indexOf("</h2>"));
   expect(mark).toBeGreaterThan(unverified);
@@ -398,9 +401,9 @@ test("a guessed version is chosen in the picker and marked as a guess; the playe
   expect(auto.html).toContain('<select class="picked"');
   expect(auto.html).not.toContain('<select class="ask"');
   // Beside the picker of a desktop row and of a phone row.
-  expect(auto.text.split(en.home.guessed)).toHaveLength(3);
+  expect(auto.html.split(`aria-label="${en.ui.guessedWhy}"`)).toHaveLength(3);
   const own = await home([{ ...saved, region: "Global", version: "7.5" }]);
-  expect(own.text).not.toContain(en.home.guessed);
+  expect(own.html).not.toContain(en.ui.guessedWhy);
   expect(own.html).toContain('<select class="picked"');
   // A guess in a shape this page does not know is no guess.
   const odd = { region: "Moon", version: "9.9" };
