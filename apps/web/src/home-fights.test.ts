@@ -411,3 +411,16 @@ test("a guessed version is chosen in the picker and marked as a guess; the playe
     '<select class="ask"',
   );
 });
+
+test("a file that is not an ACT log has a row that says so, without a version to choose", async () => {
+  const file = new File(["hello"], "notes.txt", { lastModified: 7 });
+  const read = {
+    ...(addFiles([], [file]).entries[0] as Entry),
+    state: "done" as const,
+    header: { ...header, records: 0, invalid: 1 },
+  };
+  const { html, text } = await home([], [read]);
+  expect(text).toContain("notes.txt");
+  expect(text).toContain(en.file.notAct);
+  expect(html).not.toContain("<select");
+});

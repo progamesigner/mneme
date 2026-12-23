@@ -99,12 +99,13 @@ const summaryChips = (
 const titleOf = (zones: readonly string[] | undefined, name: string) =>
   zones?.length ? list(zones) : name;
 
-// Files read in this visit that have no saved report: still reading, stopped, failed, or not kept.
+// Files read in this visit that have no saved report: still reading, stopped, failed, not an ACT log, or not kept.
 const entryRow = (e: Entry, i: number): Row[] => {
   const key = fileKey(e.file);
   const unsaved =
     e.state !== "done" ||
     e.partial ||
+    !e.report ||
     (e.kept !== undefined && e.kept !== "saved");
   if (e.sample || e.savedAt !== undefined || !unsaved) return [];
   const s = e.report ? summarize(e.report) : undefined;
@@ -139,7 +140,7 @@ const entryRow = (e: Entry, i: number): Row[] => {
       openable: fights > 0,
       entry: i,
       id: undefined,
-      header: e.header,
+      header: e.report && e.header,
       region: e.region,
       version: e.version,
       guess: e.guess,
