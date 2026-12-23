@@ -6,6 +6,18 @@ Mneme is a fight review tool for FINAL FANTASY XIV. You open an ACT log in your 
 
 Live site: [mneme.0x148.com](https://mneme.0x148.com)
 
+## How to use it
+
+To see a report before you have a log, open [mneme.0x148.com](https://mneme.0x148.com) and press "See a sample report". It opens the report of a made-up log.
+
+With a log of your own:
+
+1. In ACT, find your network logs. The FFXIV plugin writes them as `Network_*.log`, by default under `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`.
+2. Open [mneme.0x148.com](https://mneme.0x148.com) and drop one or more files on the page.
+3. Set the region and game version for each file. The log does not record the game version, and the page needs it to tell whether the results are verified.
+4. Pick a fight, then a pull. Open a member to see their personal analysis.
+5. To show a pull to someone, press Share, choose the pull or the whole log, and send the link. It shows player numbers unless you tick "Include character names".
+
 ## Why it is built this way
 
 After a pull, a player wants answers to three questions: why the pull failed, what they can do better, and where in the fight to look. Four facts about the problem decide the design.
@@ -28,16 +40,6 @@ After a pull, a player wants answers to three questions: why the pull failed, wh
 
 The interface is in Traditional Chinese, Simplified Chinese, English and Japanese, with light, dark and two retro themes. Players show by character name. One switch replaces names with numbers, for screenshots you want to share.
 
-## How to use it
-
-1. In ACT, find your network logs. The FFXIV plugin writes them as `Network_*.log`, by default under `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`.
-2. Open [mneme.0x148.com](https://mneme.0x148.com) and drop one or more files on the page.
-3. Set the region and game version for each file. The log does not record the game version, and the page needs it to tell whether the results are verified.
-4. Pick a fight, then a pull. Open a member to see their personal analysis.
-5. To show a pull to someone, press Share, choose the pull or the whole log, and send the link. It shows player numbers unless you tick "Include character names".
-
-No log at hand? "See a sample report" on the home page opens the report of a made-up log.
-
 ## How it works
 
 ```
@@ -51,6 +53,16 @@ file → byte slices → lines → typed events → fight windows → analyses �
 
 The core packages are plain TypeScript with no DOM, network or clock access, so each layer can be tested without the others.
 
+## Documentation
+
+| I want to…                                                                 | Start here                                   |
+| -------------------------------------------------------------------------- | -------------------------------------------- |
+| know where a number comes from, or what leaves my browser                  | [docs/how-it-works.md](docs/how-it-works.md) |
+| check whether my region and game version are verified, or verify a new one | [docs/support.md](docs/support.md)           |
+| see how each analysis compared with real logs                              | [docs/verification.md](docs/verification.md) |
+| change the code, run the checks, or deploy my own copy                     | [docs/development.md](docs/development.md)   |
+| change the code with a coding agent                                        | [AGENTS.md](AGENTS.md)                       |
+
 ## Development
 
 Requires Node 24 and npm 11.
@@ -60,14 +72,6 @@ npm ci
 npm run dev      # local dev server
 npm run check    # lint, type checks, tests and production build
 ```
-
-| Document                                     | Read it for                                                                |
-| -------------------------------------------- | -------------------------------------------------------------------------- |
-| [docs/how-it-works.md](docs/how-it-works.md) | How a log becomes the report, and why each number is computed that way     |
-| [docs/support.md](docs/support.md)           | Verified combinations, known limits, how to verify a new region or version |
-| [docs/verification.md](docs/verification.md) | Results of the real-log comparisons, per analysis                          |
-| [docs/development.md](docs/development.md)   | Repository layout, commands, checks and deployment                         |
-| [AGENTS.md](AGENTS.md)                       | What coding agents need to know before changing the code                   |
 
 ## License
 

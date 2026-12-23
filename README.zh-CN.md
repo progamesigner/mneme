@@ -6,6 +6,18 @@ Mneme 是《最终幻想 XIV》的战斗复盘工具。在浏览器里打开 ACT
 
 网站：[mneme.0x148.com](https://mneme.0x148.com)
 
+## 怎么用
+
+还没有日志也能先看报表：打开 [mneme.0x148.com](https://mneme.0x148.com)，点击“查看示例报表”，就会打开一份虚构日志的报表。
+
+使用自己的日志：
+
+1. 找到 ACT 的 network 日志。FFXIV 插件会写成 `Network_*.log`，默认位于 `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`。
+2. 打开 [mneme.0x148.com](https://mneme.0x148.com)，把一份或多份文件拖到页面上。
+3. 为每份文件选择地区和游戏版本。日志里没有游戏版本，页面要靠它判断结果是否已验证。
+4. 选择副本，再选择其中一场。点击成员即可查看个人分析。
+5. 想给别人看某一场，就按“分享”，选择这一场或整份日志，再把链接发出去。除非勾选“包含角色名称”，链接里的玩家都以编号显示。
+
 ## 为什么这样设计
 
 打完一场，玩家想知道三件事：为什么灭团、自己怎样打得更好、该回看战斗的哪一段。下面四个事实决定了 Mneme 的做法。
@@ -28,16 +40,6 @@ Mneme 是《最终幻想 XIV》的战斗复盘工具。在浏览器里打开 ACT
 
 界面有繁体中文、简体中文、英文和日文，配色有浅色、深色和两种复古风格。玩家以角色名显示；要分享截图时，切换一下即可改成编号。
 
-## 怎么用
-
-1. 找到 ACT 的 network 日志。FFXIV 插件会写成 `Network_*.log`，默认位于 `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`。
-2. 打开 [mneme.0x148.com](https://mneme.0x148.com)，把一份或多份文件拖到页面上。
-3. 为每份文件选择地区和游戏版本。日志里没有游戏版本，页面要靠它判断结果是否已验证。
-4. 选择副本，再选择其中一场。点击成员即可查看个人分析。
-5. 想给别人看某一场，就按“分享”，选择这一场或整份日志，再把链接发出去。除非勾选“包含角色名称”，链接里的玩家都以编号显示。
-
-手边还没有日志？点击首页的“查看示例报表”，就能打开一份虚构日志的报表。
-
 ## 工作原理
 
 ```
@@ -51,6 +53,16 @@ Mneme 是《最终幻想 XIV》的战斗复盘工具。在浏览器里打开 ACT
 
 核心包是纯 TypeScript，不访问 DOM、网络或系统时间，因此每一层都能单独测试。
 
+## 文档
+
+| 我想……                                             | 从这里开始                                   |
+| -------------------------------------------------- | -------------------------------------------- |
+| 了解某个数字是怎么算出来的，或哪些数据会离开浏览器 | [docs/how-it-works.md](docs/how-it-works.md) |
+| 确认我的地区和游戏版本是否已验证，或验证新的组合   | [docs/support.md](docs/support.md)           |
+| 查看各项分析与真实日志的比对结果                   | [docs/verification.md](docs/verification.md) |
+| 修改代码、运行检查，或部署自己的网站               | [docs/development.md](docs/development.md)   |
+| 让 coding agent 修改代码                           | [AGENTS.md](AGENTS.md)                       |
+
 ## 开发
 
 需要 Node 24 和 npm 11。
@@ -60,14 +72,6 @@ npm ci
 npm run dev      # 本地开发服务器
 npm run check    # lint、类型检查、测试和生产构建
 ```
-
-| 文档                                         | 用途                                           |
-| -------------------------------------------- | ---------------------------------------------- |
-| [docs/how-it-works.md](docs/how-it-works.md) | 日志怎样变成报表，以及每个数字为什么这样算     |
-| [docs/support.md](docs/support.md)           | 已验证的组合、已知限制、如何验证新的地区或版本 |
-| [docs/verification.md](docs/verification.md) | 各项分析在真实日志上的比对结果                 |
-| [docs/development.md](docs/development.md)   | 目录结构、命令、检查与部署                     |
-| [AGENTS.md](AGENTS.md)                       | coding agent 改代码前需要知道的事              |
 
 ## 许可
 

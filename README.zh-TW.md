@@ -6,6 +6,18 @@ Mneme 是《FINAL FANTASY XIV》的戰鬥復盤工具。在瀏覽器裡打開 AC
 
 網站：[mneme.0x148.com](https://mneme.0x148.com)
 
+## 怎麼用
+
+還沒有紀錄也能先看報表：打開 [mneme.0x148.com](https://mneme.0x148.com)，按「看範例報表」，就會打開一份虛構紀錄的報表。
+
+用自己的紀錄：
+
+1. 找到 ACT 的 network 紀錄。FFXIV 外掛會寫成 `Network_*.log`，預設在 `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`。
+2. 打開 [mneme.0x148.com](https://mneme.0x148.com)，把一份或多份檔案拖到頁面上。
+3. 替每份檔案選地區和遊戲版本。紀錄裡沒有遊戲版本，頁面要靠它判斷結果是否已驗證。
+4. 選副本，再選其中一場。點成員就能看個人分析。
+5. 想給別人看某一場，就按「分享」，選這一場或整份紀錄，再把連結傳出去。除非勾選「包含角色名稱」，連結裡的玩家都以編號顯示。
+
 ## 為什麼這樣設計
 
 打完一場，玩家想知道三件事：為什麼滅團、自己能怎麼打得更好、該回去看戰鬥的哪一段。下面四個事實決定了 Mneme 的做法。
@@ -28,16 +40,6 @@ Mneme 是《FINAL FANTASY XIV》的戰鬥復盤工具。在瀏覽器裡打開 AC
 
 介面有繁體中文、簡體中文、英文和日文，配色有淺色、深色和兩種復古風格。玩家以角色名稱顯示；要分享截圖時，切換一下就改成編號。
 
-## 怎麼用
-
-1. 找到 ACT 的 network 紀錄。FFXIV 外掛會寫成 `Network_*.log`，預設在 `%APPDATA%\Advanced Combat Tracker\FFXIVLogs`。
-2. 打開 [mneme.0x148.com](https://mneme.0x148.com)，把一份或多份檔案拖到頁面上。
-3. 替每份檔案選地區和遊戲版本。紀錄裡沒有遊戲版本，頁面要靠它判斷結果是否已驗證。
-4. 選副本，再選其中一場。點成員就能看個人分析。
-5. 想給別人看某一場，就按「分享」，選這一場或整份紀錄，再把連結傳出去。除非勾選「包含角色名稱」，連結裡的玩家都以編號顯示。
-
-手邊還沒有紀錄？按首頁的「看範例報表」，就能打開一份虛構紀錄的報表。
-
 ## 運作方式
 
 ```
@@ -51,6 +53,16 @@ Mneme 是《FINAL FANTASY XIV》的戰鬥復盤工具。在瀏覽器裡打開 AC
 
 核心套件是純 TypeScript，不碰 DOM、網路或系統時間，所以每一層都能單獨測試。
 
+## 文件
+
+| 我想…                                            | 從這裡開始                                   |
+| ------------------------------------------------ | -------------------------------------------- |
+| 知道某個數字怎麼算出來，或哪些資料會離開瀏覽器   | [docs/how-it-works.md](docs/how-it-works.md) |
+| 確認我的地區和遊戲版本是否已驗證，或驗證新的組合 | [docs/support.md](docs/support.md)           |
+| 看各項分析和真實紀錄比對的結果                   | [docs/verification.md](docs/verification.md) |
+| 改程式、跑檢查，或部署自己的網站                 | [docs/development.md](docs/development.md)   |
+| 讓 coding agent 改程式                           | [AGENTS.md](AGENTS.md)                       |
+
 ## 開發
 
 需要 Node 24 和 npm 11。
@@ -60,14 +72,6 @@ npm ci
 npm run dev      # 本機開發伺服器
 npm run check    # lint、型別檢查、測試和正式建置
 ```
-
-| 文件                                         | 要找什麼就讀它                                 |
-| -------------------------------------------- | ---------------------------------------------- |
-| [docs/how-it-works.md](docs/how-it-works.md) | 紀錄怎麼變成報表，以及每個數字為什麼這樣算     |
-| [docs/support.md](docs/support.md)           | 已驗證的組合、已知限制、如何驗證新的地區或版本 |
-| [docs/verification.md](docs/verification.md) | 各項分析在真實紀錄上的比對結果                 |
-| [docs/development.md](docs/development.md)   | 目錄結構、指令、檢查與部署                     |
-| [AGENTS.md](AGENTS.md)                       | coding agent 改程式前需要知道的事              |
 
 ## 授權
 
