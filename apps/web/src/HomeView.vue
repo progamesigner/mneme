@@ -15,6 +15,7 @@ import { freshness, readable, type SavedMeta, summaryOf } from "./saved";
 import { summarize } from "./saved-state";
 import { OTHER_VERSION, supportOf, versionsOf } from "./support";
 import IconButton from "./ui/IconButton.vue";
+import InfoTip from "./ui/InfoTip.vue";
 import StaleTip from "./ui/StaleTip.vue";
 import TabStrip from "./ui/TabStrip.vue";
 import VerifyMark from "./ui/VerifyMark.vue";
@@ -358,13 +359,15 @@ onBeforeUnmount(() => {
         <path d="M14 3v5h5M12 18v-6M9 14l3-3 3 3" />
       </svg>
       <div class="drop-text">
-        <p class="drop-title">{{ t("home.drop") }}</p>
-        <p class="where">
-          <Translation keypath="home.where">
-            <template #file><code>Network_….log</code></template>
-          </Translation>
-          <span class="drag">{{ t("home.drag") }}</span>
-        </p>
+        <div class="drop-title">
+          {{ t("home.drop") }}
+          <InfoTip :label="t('home.whereLabel')">
+            <Translation keypath="home.where">
+              <template #file><code>Network_….log</code></template>
+            </Translation>
+          </InfoTip>
+        </div>
+        <p class="drag">{{ t("home.drag") }}</p>
         <p class="lock">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -729,9 +732,6 @@ onBeforeUnmount(() => {
   margin: 0;
   max-width: 60ch;
 }
-.drag {
-  display: block;
-}
 .file-icon {
   flex: none;
   width: 52px;
@@ -830,17 +830,7 @@ input[type="file"] {
     font-size: 21px;
   }
   .lock {
-    order: 1;
     font-size: 14px;
-  }
-  .where {
-    order: 2;
-    line-height: 1.5;
-  }
-  .where code {
-    padding: 0;
-    background: none;
-    font: inherit;
   }
   .drag,
   .many {
