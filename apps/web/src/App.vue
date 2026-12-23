@@ -14,7 +14,14 @@ import {
 import { useI18n } from "vue-i18n";
 import AboutSheet, { type AboutTopic } from "./AboutSheet.vue";
 import { ANALYSIS_VERSION } from "./analysis-version";
-import { addFiles, type Entry, fileKey, type Kept } from "./entry";
+import {
+  addFiles,
+  type Entry,
+  fileKey,
+  type Kept,
+  openSavedIn,
+  settled,
+} from "./entry";
 import FightsView from "./FightsView.vue";
 import { SHOW_NAMES, TIME_OF_DAY, useFormat } from "./format";
 import HomeView from "./HomeView.vue";
@@ -540,7 +547,8 @@ const until = (ready: () => boolean) =>
 // Adds a saved report after the open files, numbered as if its log were read next; while files are being read it
 // waits, because their player numbers are not final yet.
 async function openKept(meta: SavedMeta): Promise<boolean> {
-  const open = () => entries.value.some((e) => keyOf(e) === meta.id);
+  const open = () =>
+    entries.value.some((e) => keyOf(e) === meta.id && settled(e));
   if (open()) return true;
   await until(() => !busy.value);
   const body = await saved.load(meta.id);
@@ -555,15 +563,17 @@ async function openKept(meta: SavedMeta): Promise<boolean> {
     return false;
   }
   players = [...map];
-  entries.value = [...entries.value, entryOf(meta, report)];
+  entries.value = openSavedIn(entries.value, meta, entryOf(meta, report));
   return true;
 }
 // The files a page opens, by key: open ones as they are, saved ones loaded. A report from an earlier analysis
 // version opens with a warning; one from a newer version, or in a shape this page does not know, does not.
 async function load(keys: readonly string[]): Promise<boolean> {
   for (const key of keys) {
-    if (entries.value.some((e) => keyOf(e) === key)) continue;
     const meta = saved.list.value.find((m) => m.id === key);
+    const at = entries.value.find((e) => keyOf(e) === key);
+    // A new read of a saved report's log that failed or stopped gives way to the saved report.
+    if (at && (settled(at) || !meta)) continue;
     const fresh = meta && freshness(meta);
     if (!meta || (fresh !== "current" && fresh !== "older")) return false;
     if (!(await openKept(meta))) return false;
@@ -656,8 +666,8 @@ function pump() {
   own.postMessage(request);
 }
 function open(list: FileList | null | undefined) {
-  const next = addFiles(entries.value, [...(list ?? [])]);
-  duplicates.value = next.duplicates;
+  const next = addFiles(entries.value, [...(list ?? [])], saved.list.value);
+  duplicates.value = next.duplicates.length;
   entries.value = next.entries;
   const picked = new Set([...(list ?? [])].map(fileKey));
   hidden.value = new Set([...hidden.value].filter((k) => !picked.has(k)));
@@ -704,6 +714,8 @@ async function deleteSaved(id: string, title: string) {
   const meta = saved.list.value.find((m) => m.id === id);
   const body = await saved.load(id);
   if (!(await saved.remove(id))) return;
+  // A failed or stopped new read of its log goes with it.
+  dismiss(id);
   deleted.value = {
     title,
     restore:

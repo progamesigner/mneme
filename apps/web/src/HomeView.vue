@@ -88,64 +88,63 @@ const titleOf = (zones: readonly string[] | undefined, name: string) =>
   zones?.length ? list(zones) : name;
 
 // Files read in this visit that have no saved report: still reading, stopped, failed, or not kept.
+const entryRow = (e: Entry, i: number): Row[] => {
+  const key = fileKey(e.file);
+  const unsaved =
+    e.state !== "done" ||
+    e.partial ||
+    (e.kept !== undefined && e.kept !== "saved");
+  if (e.sample || e.savedAt !== undefined || !unsaved) return [];
+  const s = e.report ? summarize(e.report) : undefined;
+  const fights =
+    e.report?.windows.filter((w) => w.status === "summary").length ?? 0;
+  const note: Chip | undefined =
+    e.state === "waiting"
+      ? { text: t("file.waiting") }
+      : e.state === "error"
+        ? {
+            text: e.failureKind
+              ? t(`file.${e.failureKind}`)
+              : t("file.error", { reason: e.failure }),
+            tone: "bad",
+          }
+        : e.state === "done" && !e.report
+          ? { text: t("file.notAct"), tone: "bad" }
+          : e.partial && e.state === "done"
+            ? { text: t("home.stopped") }
+            : e.kept && e.kept !== "saved"
+              ? {
+                  text: t(`kept.${e.kept}`),
+                  tone: e.kept === "saving" ? undefined : "hold",
+                }
+              : undefined;
+  return [
+    {
+      key,
+      title: titleOf(s?.zones, e.file.name),
+      when: s?.startMs ?? e.file.lastModified,
+      href: undefined,
+      openable: fights > 0,
+      entry: i,
+      id: undefined,
+      header: e.header,
+      region: e.region,
+      version: e.version,
+      chips: e.report && e.state !== "reading" ? summaryChips(s, fights) : [],
+      progress: e.state === "reading" ? e.read / (e.file.size || 1) : undefined,
+      note,
+      action:
+        e.state === "reading" || e.state === "waiting" ? "stop" : "dismiss",
+    },
+  ];
+};
+const savedIds = computed(() => new Set(props.saved.map((m) => m.id)));
 const entryRows = computed<Row[]>(() =>
-  props.entries.flatMap((e, i) => {
-    const key = fileKey(e.file);
-    const unsaved =
-      e.state !== "done" ||
-      e.partial ||
-      (e.kept !== undefined && e.kept !== "saved");
-    if (
-      e.sample ||
-      e.savedAt !== undefined ||
-      props.hidden.has(key) ||
-      !unsaved
-    )
-      return [];
-    const s = e.report ? summarize(e.report) : undefined;
-    const fights =
-      e.report?.windows.filter((w) => w.status === "summary").length ?? 0;
-    const note: Chip | undefined =
-      e.state === "waiting"
-        ? { text: t("file.waiting") }
-        : e.state === "error"
-          ? {
-              text: e.failureKind
-                ? t(`file.${e.failureKind}`)
-                : t("file.error", { reason: e.failure }),
-              tone: "bad",
-            }
-          : e.state === "done" && !e.report
-            ? { text: t("file.notAct"), tone: "bad" }
-            : e.partial && e.state === "done"
-              ? { text: t("home.stopped") }
-              : e.kept && e.kept !== "saved"
-                ? {
-                    text: t(`kept.${e.kept}`),
-                    tone: e.kept === "saving" ? undefined : "hold",
-                  }
-                : undefined;
-    return [
-      {
-        key,
-        title: titleOf(s?.zones, e.file.name),
-        when: s?.startMs ?? e.file.lastModified,
-        href: undefined,
-        openable: fights > 0,
-        entry: i,
-        id: undefined,
-        header: e.header,
-        region: e.region,
-        version: e.version,
-        chips: e.report && e.state !== "reading" ? summaryChips(s, fights) : [],
-        progress:
-          e.state === "reading" ? e.read / (e.file.size || 1) : undefined,
-        note,
-        action:
-          e.state === "reading" || e.state === "waiting" ? "stop" : "dismiss",
-      },
-    ];
-  }),
+  props.entries.flatMap((e, i) =>
+    savedIds.value.has(fileKey(e.file)) || props.hidden.has(fileKey(e.file))
+      ? []
+      : entryRow(e, i),
+  ),
 );
 const savedRows = computed<Row[]>(() =>
   props.saved.map((m) => {
@@ -158,7 +157,7 @@ const savedRows = computed<Row[]>(() =>
         text: t(`home.${fresh}`, { v: m.analysis }),
         tone: fresh === "older" ? "warn" : "hold",
       });
-    return {
+    const row: Row = {
       key: m.id,
       title: titleOf(s?.zones, m.name),
       when: ok ? (s?.startMs ?? m.lastModified) : undefined,
@@ -172,7 +171,23 @@ const savedRows = computed<Row[]>(() =>
       chips,
       progress: undefined,
       note: undefined,
-      action: "delete" as const,
+      action: "delete",
+    };
+    // The same log being read again, or whose new read failed or stopped: its progress or problem shows here,
+    // and the saved report opens until a new one is read to the end.
+    const i = props.entries.findIndex((e) => fileKey(e.file) === m.id);
+    const e = props.entries[i];
+    const [read] = e ? entryRow(e, i) : [];
+    if (!e || !read) return row;
+    const busy = e.state === "waiting" || e.state === "reading";
+    const finished = e.state === "done" && !e.partial && e.report;
+    return {
+      ...row,
+      chips: finished ? read.chips : row.chips,
+      progress: read.progress,
+      note: read.note,
+      openable: finished ? read.openable : row.openable && !busy,
+      action: busy ? "stop" : "delete",
     };
   }),
 );

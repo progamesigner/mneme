@@ -4,6 +4,7 @@ import { type Component, createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
 import { ANALYSIS_VERSION } from "./analysis-version";
+import { addFiles, type Entry } from "./entry";
 import FightsView from "./FightsView.vue";
 import HomeView from "./HomeView.vue";
 import en from "./locales/en.json";
@@ -50,9 +51,9 @@ const meta = (change: Partial<SavedMeta>): SavedMeta => ({
   head: "",
   ...change,
 });
-const home = (saved: SavedMeta[]) =>
+const home = (saved: SavedMeta[], entries: Entry[] = []) =>
   render(HomeView, {
-    entries: [],
+    entries,
     hidden: new Set(),
     duplicates: 0,
     saved,
@@ -204,4 +205,24 @@ test("a row says only when a log is not verified, as words that do not open anyt
     html.search(/class="[^"]*\bact\b/),
   );
   expect(zone.match(/<(a|button|select|input)\b/g)).toEqual(["<a"]);
+});
+
+// Reading a saved report's log again shows on its row; if that fails or stops, the saved report still opens there.
+test("a saved report being read again is one row, and stays openable after the read fails or stops", async () => {
+  const old = meta({ ref: "abcdefghij", analysis: ANALYSIS_VERSION - 1 });
+  const file = new File(["x".repeat(10)], "Network_30307_20261207.log", {
+    lastModified: 7,
+  });
+  const base = addFiles([], [file], [old]).entries[0] as Entry;
+  const states: [Partial<Entry>, boolean, string][] = [
+    [{ state: "reading", read: 5 }, false, "50%"],
+    [{ state: "error", failure: "bad" }, true, "Could not read: bad"],
+    [{ state: "done", partial: true, report }, true, en.home.stopped],
+  ];
+  for (const [change, opens, note] of states) {
+    const { html, text } = await home([old], [{ ...base, ...change }]);
+    expect(html.match(/<li class="row"/g)).toHaveLength(1);
+    expect(html.includes('href="/r/abcdefghij"')).toBe(opens);
+    expect(text).toContain(note);
+  }
 });
