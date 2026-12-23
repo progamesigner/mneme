@@ -7,6 +7,10 @@ export const STALE: InjectionKey<(file: number) => number | undefined> =
 
 export const useStale = () => inject(STALE, () => undefined);
 
+// Logs chosen from a stale report's tip, read as if chosen on the home page.
+export const PICK_LOGS: InjectionKey<(files: FileList | null) => void> =
+  Symbol("pick-logs");
+
 // The warning over the page: banner names the one older version that computed everything shown; mixed means some
 // of the pulls shown come from older versions and are marked. stale holds each file's entry (Entry.stale); files
 // are the positions of the files on the fights page.

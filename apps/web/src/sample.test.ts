@@ -61,7 +61,7 @@ async function homeText() {
       h(HomeView, {
         entries: [],
         hidden: new Set<string>(),
-        duplicates: 0,
+        notice: undefined,
         saved: [],
         savedStatus: "ready",
         savedProblem: undefined,

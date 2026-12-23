@@ -11,6 +11,7 @@ import en from "./locales/en.json";
 import { buildReport, type FileWindow, groupFiles } from "./report";
 import type { SavedMeta } from "./saved";
 import { summarize } from "./saved-state";
+import { STALE } from "./stale";
 import { syntheticLog } from "./synthetic-log";
 import { listFights } from "./trends";
 
@@ -22,8 +23,13 @@ vi.stubGlobal("matchMedia", () => ({
 
 const report = buildReport([new TextEncoder().encode(syntheticLog())]);
 
-async function render(component: Component, props: Record<string, unknown>) {
+async function render(
+  component: Component,
+  props: Record<string, unknown>,
+  stale: (file: number) => number | undefined = () => undefined,
+) {
   const app = createSSRApp({ render: () => h(component, props) });
+  app.provide(STALE, stale);
   app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
   const html = await renderToString(app);
   return { html, text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ") };
@@ -51,11 +57,17 @@ const meta = (change: Partial<SavedMeta>): SavedMeta => ({
   head: "",
   ...change,
 });
-const home = (saved: SavedMeta[], entries: Entry[] = []) =>
+const home = (
+  saved: SavedMeta[],
+  entries: Entry[] = [],
+  notice:
+    | { kind: "duplicate" | "updated"; keys: string[] }
+    | undefined = undefined,
+) =>
   render(HomeView, {
     entries,
     hidden: new Set(),
-    duplicates: 0,
+    notice,
     saved,
     savedStatus: "ready",
     savedProblem: undefined,
@@ -225,4 +237,84 @@ test("a saved report being read again is one row, and stays openable after the r
     expect(html.includes('href="/r/abcdefghij"')).toBe(opens);
     expect(text).toContain(note);
   }
+});
+
+const zones = ["Test Arena", "Test Dungeon"].join(en.listSep);
+
+// The note after choosing files names the row it means, the way the row shows it, and says what to do next.
+test("a log already listed is named as its row shows it, with a way to open it; several are counted", async () => {
+  const one = meta({ ref: "abcdefghij", summary: summarize(report) });
+  const two = {
+    ...one,
+    id: "Network_30307_20261208.log|10|7",
+    ref: "bcdefghijk",
+  };
+  const single = await home([one, two], [], {
+    kind: "duplicate",
+    keys: [one.id],
+  });
+  expect(single.html).toMatch(/class="notice"[^>]*role="status"/);
+  expect(single.text).toContain(en.home.duplicateOne.replace("{title}", zones));
+  expect(single.text).toContain(en.home.viewReport);
+  expect(single.text).not.toMatch(/size|modified/i);
+  const both = await home([one, two], [], {
+    kind: "duplicate",
+    keys: [one.id, two.id],
+  });
+  expect(both.text).toContain(en.home.duplicateMany.replace("{n}", "2"));
+  expect(both.text).not.toContain(en.home.viewReport);
+  const updated = await home([one], [], { kind: "updated", keys: [one.id] });
+  expect(updated.text).toContain(en.home.updatedOne.replace("{title}", zones));
+});
+
+// An older report says so with one small button by its game version; its tip says how to update it.
+test("a report from an older analysis is marked by a button that explains how to update it, not a long label", async () => {
+  const { html, text } = await home([
+    meta({
+      ref: "abcdefghij",
+      analysis: ANALYSIS_VERSION - 1,
+      summary: summarize(report),
+    }),
+  ]);
+  expect(html).toContain('href="/r/abcdefghij"');
+  expect(html).toContain(`aria-label="${en.stale.tipLabel}"`);
+  expect(text).toContain(
+    en.stale.tipTitle.replace("{v}", String(ANALYSIS_VERSION - 1)),
+  );
+  expect(text).toContain(en.stale.tipHow);
+  expect(text).toContain(en.stale.pick);
+  expect(html).toMatch(/<input type="file"/g);
+  const game = html.indexOf('class="game"');
+  const tip = html.indexOf(`aria-label="${en.stale.tipLabel}"`, game);
+  expect(tip).toBeGreaterThan(game);
+  expect(tip).toBeLessThan(html.indexOf('class="go"'));
+  expect(text).not.toContain("read the log again to update");
+});
+
+// The fights page puts the analysis mark by the fight's name, after the unverified mark, never in the details line.
+test("a fight from an older analysis carries its mark beside the name, after the unverified mark", async () => {
+  const { html } = await render(
+    FightsView,
+    {
+      fights: listFights(groupFiles([report])),
+      title: "",
+      idle: 0,
+      support: () => ({
+        verified: false,
+        missing: ["version"],
+        region: undefined,
+        version: undefined,
+      }),
+    },
+    () => 2,
+  );
+  const title = html.slice(
+    html.indexOf('class="title-line"'),
+    html.indexOf('class="meta"'),
+  );
+  const unverified = title.indexOf(en.home.unverified);
+  const mark = title.indexOf(en.stale.mark.replace("{v}", "2"));
+  expect(unverified).toBeGreaterThan(title.indexOf("</h2>"));
+  expect(mark).toBeGreaterThan(unverified);
+  expect(title).toContain(en.stale.tipHow);
 });

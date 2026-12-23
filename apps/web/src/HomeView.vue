@@ -15,6 +15,7 @@ import { freshness, readable, type SavedMeta, summaryOf } from "./saved";
 import { summarize } from "./saved-state";
 import { OTHER_VERSION, supportOf, VERSIONS } from "./support";
 import IconButton from "./ui/IconButton.vue";
+import StaleTip from "./ui/StaleTip.vue";
 import TabStrip from "./ui/TabStrip.vue";
 import VerifyMark from "./ui/VerifyMark.vue";
 
@@ -24,7 +25,10 @@ const props = defineProps<{
   entries: readonly Entry[];
   // Rows of unsaved files the player removed from the list.
   hidden: ReadonlySet<string>;
-  duplicates: number;
+  // After choosing files: the rows of logs already listed, or of logs just read again with the latest analysis.
+  notice:
+    | { kind: "duplicate" | "updated"; keys: readonly string[] }
+    | undefined;
   saved: readonly SavedMeta[];
   savedStatus: "loading" | "ready" | "unavailable" | "blocked" | "closed";
   savedProblem: "failed" | undefined;
@@ -43,6 +47,7 @@ const emit = defineEmits<{
   deleteSaved: [id: string, title: string];
   undo: [];
   forget: [];
+  closeNotice: [];
 }>();
 const { t } = useI18n();
 const { list, remaining, monthDay } = useFormat();
@@ -66,6 +71,8 @@ type Row = {
   progress: number | undefined;
   note: Chip | undefined;
   action: "stop" | "delete" | "dismiss" | undefined;
+  // The older analysis version that computed a saved report.
+  stale: number | undefined;
 };
 
 const summaryChips = (
@@ -135,6 +142,7 @@ const entryRow = (e: Entry, i: number): Row[] => {
       note,
       action:
         e.state === "reading" || e.state === "waiting" ? "stop" : "dismiss",
+      stale: undefined,
     },
   ];
 };
@@ -152,11 +160,8 @@ const savedRows = computed<Row[]>(() =>
     const s = ok ? summaryOf(m) : undefined;
     const fresh = freshness(m);
     const chips = ok ? summaryChips(s, m.fights) : [];
-    if (fresh !== "current")
-      chips.push({
-        text: t(`home.${fresh}`, { v: m.analysis }),
-        tone: fresh === "older" ? "warn" : "hold",
-      });
+    if (fresh === "newer" || fresh === "unknown")
+      chips.push({ text: t(`home.${fresh}`), tone: "hold" });
     const row: Row = {
       key: m.id,
       title: titleOf(s?.zones, m.name),
@@ -172,6 +177,7 @@ const savedRows = computed<Row[]>(() =>
       progress: undefined,
       note: undefined,
       action: "delete",
+      stale: fresh === "older" ? m.analysis : undefined,
     };
     // The same log being read again, or whose new read failed or stopped: its progress or problem shows here,
     // and the saved report opens until a new one is read to the end.
@@ -287,6 +293,49 @@ const pick = (event: Event) => {
   input.value = "";
 };
 
+// The note after choosing files names a row as the row shows it; rows it means light up briefly, on the logs tab
+// and scrolled into view (instantly when the player asks for less motion).
+const noticeRows = computed(() =>
+  (props.notice?.keys ?? []).flatMap((k) =>
+    rows.value.filter((r) => r.key === k),
+  ),
+);
+const noticeText = computed(() => {
+  const n = props.notice;
+  const [one] = noticeRows.value;
+  if (!n || !one) return undefined;
+  const kind = n.kind === "duplicate" ? "duplicate" : "updated";
+  return noticeRows.value.length === 1
+    ? t(`home.${kind}One`, { title: one.title })
+    : t(`home.${kind}Many`, { n: noticeRows.value.length });
+});
+const flashed = ref<ReadonlySet<string>>(new Set());
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
+const rowList = useTemplateRef<HTMLElement>("rowList");
+watch(
+  () => props.notice,
+  async (n) => {
+    clearTimeout(flashTimer);
+    flashed.value = new Set(n?.kind === "duplicate" ? n.keys : []);
+    if (n?.kind !== "duplicate") return;
+    tab.value = "logs";
+    await nextTick();
+    const first = rowList.value?.querySelector<HTMLElement>(".row.flash");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    first?.scrollIntoView({
+      block: "nearest",
+      behavior: reduce ? "auto" : "smooth",
+    });
+    flashTimer = setTimeout(() => {
+      flashed.value = new Set();
+    }, 2_000);
+  },
+);
+const openNoticed = (event: MouseEvent) => {
+  const [r] = noticeRows.value;
+  if (r) openRow(event, r);
+};
+
 // The undo offer stays ten seconds. The deleted row took focus with it, so focus goes to the offer,
 // and back to the list once the offer closes.
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -304,7 +353,10 @@ watch(
       document.getElementById("home-tab-logs")?.focus();
   },
 );
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  clearTimeout(flashTimer);
+});
 </script>
 
 <template>
@@ -344,9 +396,29 @@ onBeforeUnmount(() => clearTimeout(timer));
         </button>
       </div>
     </section>
-    <p v-if="duplicates > 0" class="note" role="status">
-      {{ t("files.duplicates", { n: duplicates }, duplicates) }}
-    </p>
+    <div v-if="noticeText" class="notice" role="status">
+      <p>
+        {{ noticeText }}
+        <a
+          v-if="
+            notice?.kind === 'duplicate' &&
+            noticeRows.length === 1 &&
+            noticeRows[0]?.openable
+          "
+          class="view"
+          :href="noticeRows[0]?.href ?? '#'"
+          @click="openNoticed"
+          >{{
+            t("home.viewReport")
+          }}</a
+        >
+      </p>
+      <IconButton :label="t('home.later')" @click="emit('closeNotice')">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </IconButton>
+    </div>
 
     <section class="lists" :aria-label="t('home.lists')">
       <TabStrip
@@ -417,8 +489,13 @@ onBeforeUnmount(() => clearTimeout(timer));
           <h2>{{ t("home.empty") }}</h2>
           <p>{{ t("home.emptyBody") }}</p>
         </div>
-        <ul v-else class="rows" :class="{ picking, editing }">
-          <li v-for="r in rows" :key="r.key" class="row">
+        <ul v-else ref="rowList" class="rows" :class="{ picking, editing }">
+          <li
+            v-for="r in rows"
+            :key="r.key"
+            class="row"
+            :class="{ flash: flashed.has(r.key) }"
+          >
             <div class="zone">
               <input
                 v-if="picking && r.openable"
@@ -515,11 +592,23 @@ onBeforeUnmount(() => clearTimeout(timer));
                       </option>
                     </template>
                   </select>
+                  <StaleTip
+                    v-if="r.stale !== undefined"
+                    :v="r.stale"
+                    look="icon"
+                  />
                 </span>
               </div>
               <span v-if="r.header" class="game">
                 <template v-if="r.version">
-                  <span>{{ gameText(r) }}</span>
+                  <span
+                    >{{ gameText(r)
+                    }}<StaleTip
+                      v-if="r.stale !== undefined"
+                      :v="r.stale"
+                      look="icon"
+                    /></span
+                  >
                   <VerifyMark :support="support(r)" place="row" />
                 </template>
                 <select
@@ -1035,11 +1124,15 @@ select.ask.small {
   inset-inline: 12px;
   bottom: 16px;
   z-index: 20;
+  max-width: 560px;
+  margin-inline: auto;
+}
+/* The note after choosing files looks like the undo offer, in the page above the list. */
+.toast,
+.notice {
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: 560px;
-  margin-inline: auto;
   padding: 12px 12px 12px 16px;
   border: var(--bw) solid var(--line);
   border-inline-start: 4px solid var(--accent);
@@ -1047,7 +1140,8 @@ select.ask.small {
   background: var(--panel);
   box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 0.18));
 }
-.toast p {
+.toast p,
+.notice p {
   flex: 1;
   margin: 0;
   font-size: 13px;
@@ -1056,7 +1150,37 @@ select.ask.small {
   display: block;
   font-size: var(--fs-body);
 }
-.toast .btn {
+.toast .btn,
+.notice .view {
   min-height: var(--hit);
+}
+.notice {
+  box-shadow: none;
+}
+.notice p {
+  font-size: var(--fs-body);
+}
+.notice .view {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.row.flash {
+  animation: flash 2s ease-out;
+}
+@keyframes flash {
+  0%,
+  60% {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row.flash {
+    animation: none;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
 }
 </style>

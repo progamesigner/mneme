@@ -194,7 +194,6 @@
     "regionOf": "Region of {file}",
     "versionOf": "Game version of {file}",
     "stop": "Stop",
-    "duplicates": "Skipped {n} file already added (same name, size and modified time). | Skipped {n} files already added (same name, size and modified time).",
     "noWindows": "No combat windows found in these logs.",
     "otherVersion": "Other"
   },
@@ -557,7 +556,6 @@
     "pulls": "{n} pull | {n} pulls",
     "clears": "{n} cleared",
     "best": "Best {hp} left",
-    "older": "Older analysis (v{v})・read the log again to update",
     "newer": "Saved by a newer Mneme・reload to open",
     "unknown": "Unreadable format・read the log again",
     "pickVersion": "Choose version",
@@ -576,7 +574,12 @@
     "many": "several at once is fine",
     "edit": "Manage",
     "editDone": "Done",
-    "needVersion": "Choose a version"
+    "needVersion": "Choose a version",
+    "duplicateOne": "“{title}” is already on the list, so there is no need to add it again.",
+    "duplicateMany": "{n} logs are already on the list, so there is no need to add them again.",
+    "updatedOne": "“{title}” now uses the latest analysis.",
+    "updatedMany": "{n} logs now use the latest analysis.",
+    "viewReport": "Open report ›"
   },
   "method": {
     "fights": {
@@ -1611,10 +1614,15 @@
     "failed": "Not saved: the browser refused to store it"
   },
   "stale": {
-    "banner": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}). Open its log again to update it.",
-    "mixed": "Pulls marked with an analysis version were computed by an older version, so their numbers may differ from the current version ({now}). Open their logs again to update them.",
+    "banner": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}). Put the same log in again on the home page to update it.",
+    "mixed": "Pulls marked with an analysis version were computed by an older version, so their numbers may differ from the current version ({now}). Put those logs in again on the home page to update them.",
     "mark": "Analysis v{v}",
-    "shared": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now})."
+    "shared": "This report was computed by analysis version {v}, so its numbers may differ from the current version ({now}).",
+    "tipLabel": "Older analysis, how to update",
+    "tipTitle": "Older analysis (v{v})",
+    "tipBody": "This report was computed with older rules, so its numbers may differ from now. You can still read it as usual.",
+    "tipHow": "Put the same log in again to compute it with the latest version. The new report replaces this one.",
+    "pick": "Choose log file"
   },
   "share": {
     "button": "Share",

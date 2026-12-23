@@ -132,15 +132,12 @@ test("plural forms follow the count", async () => {
     " (pet)",
     " (possibly a mechanic)",
   ]);
-  expect(t("files.duplicates", { n: 2 }, { plural: 2, locale: "zh-TW" })).toBe(
-    "略過 2 個已經加入的檔案（名稱、大小與修改時間都相同）。",
-  );
 });
 
 // Messages the page calls with a plural count; only these may have "a | b" forms.
 const PLURAL = new Set(
   `file.fights gaugeTable.down idle.skipped weave.long cooldown.chargeCount
-  cooldown.early files.duplicates viewer.bannerFile share.made share.fileSub
+  cooldown.early viewer.bannerFile share.made share.fileSub
   person.idleShare person.weaveCount person.castCount person.allSkills home.sampleCount
   timeline.weaveTitle burst.skipped finding.raidwide
   finding.burst session.idle rotation.blm.summary rotation.triplecast.summary rotation.dance.moves

@@ -80,7 +80,7 @@ import {
   sharePlacePath,
 } from "./share-flow";
 import { sharePreview } from "./share-preview";
-import { STALE, staleNotice } from "./stale";
+import { PICK_LOGS, STALE, staleNotice } from "./stale";
 import { supportOf } from "./support";
 import TopBar from "./TopBar.vue";
 import {
@@ -108,8 +108,14 @@ const { startDay, startDays } = useFormat();
 type Fight = FightTrend<FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
 const keyOf = (e: Entry) => fileKey(e.file);
-// Files dropped at the last pick because they were chosen before.
-const duplicates = ref(0);
+// The note after choosing files: logs already listed, or logs read again with the latest analysis once done.
+const notice = shallowRef<{
+  kind: "duplicate" | "updated";
+  keys: readonly string[];
+}>();
+// Logs of the last pick being read again because their report came from an older analysis, and those done.
+let updating: readonly string[] = [];
+let updated: readonly string[] = [];
 // Actor id to player number, carried from file to file so a player keeps one number.
 let players: [number, number][] = [];
 // The map of the latest partial report, which numbers it if reading stops before the file is done.
@@ -586,7 +592,7 @@ async function show(keys: readonly string[]) {
     savedProblem.value = "failed";
     return;
   }
-  duplicates.value = 0;
+  notice.value = undefined;
   showFights(keys);
 }
 let dog: ReturnType<typeof watchdog> | undefined;
@@ -667,12 +673,38 @@ function pump() {
 }
 function open(list: FileList | null | undefined) {
   const next = addFiles(entries.value, [...(list ?? [])], saved.list.value);
-  duplicates.value = next.duplicates.length;
+  notice.value =
+    next.duplicates.length > 0
+      ? { kind: "duplicate", keys: next.duplicates }
+      : undefined;
+  updating = next.updates;
+  updated = [];
   entries.value = next.entries;
   const picked = new Set([...(list ?? [])].map(fileKey));
   hidden.value = new Set([...hidden.value].filter((k) => !picked.has(k)));
   pump();
 }
+// A log read again for an older report says so once it is read to the end; one that failed or stopped drops out.
+watch(entries, (list) => {
+  if (updating.length === 0) return;
+  const state = (key: string) => list.find((e) => keyOf(e) === key);
+  const done = updating.filter((k) => {
+    const e = state(k);
+    return e?.state === "done" && !e.partial;
+  });
+  updating = updating.filter((k) => {
+    const e = state(k);
+    return e?.state === "waiting" || e?.state === "reading";
+  });
+  if (done.length === 0) return;
+  updated = [...updated, ...done];
+  notice.value = { kind: "updated", keys: updated };
+});
+// Logs chosen from a stale report's tip go home, where their reading shows.
+provide(PICK_LOGS, (files) => {
+  open(files);
+  if (view.value !== "home") goHome();
+});
 // The sample is read like a chosen log, once per visit.
 async function sampleKey() {
   const at = entries.value.find((e) => e.sample);
@@ -683,7 +715,7 @@ async function sampleKey() {
   return fileKey(file);
 }
 async function openSample() {
-  duplicates.value = 0;
+  notice.value = undefined;
   showFights([await sampleKey()]);
 }
 // Stops reading; files already read stay, and so do the windows already shown of the file being read.
@@ -1125,7 +1157,7 @@ onBeforeUnmount(() => {
       v-else-if="view === 'home'"
       :entries="entries"
       :hidden="hidden"
-      :duplicates="duplicates"
+      :notice="notice"
       :saved="saved.list.value"
       :saved-status="saved.status.value"
       :saved-problem="savedProblem"
@@ -1142,6 +1174,7 @@ onBeforeUnmount(() => {
       @patch-saved="changeSaved"
       @delete-saved="deleteSaved"
       @undo="undo"
+      @close-notice="notice = undefined"
       @forget="deleted = undefined"
     >
       <template v-if="myShares" #shares>

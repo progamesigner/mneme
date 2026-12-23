@@ -111,16 +111,16 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
     >
       <div class="head">
         <div class="name">
-          <h2 :id="`fight-${f.pulls[0]?.window.key}`">{{ fightName(f) }}</h2>
-          <p class="meta">
-            <span>{{ meta(f) }}</span>
+          <div class="title-line">
+            <h2 :id="`fight-${f.pulls[0]?.window.key}`">{{ fightName(f) }}</h2>
             <VerifyMark
               v-if="support(f.pulls[0]?.window.file ?? -1)"
               :support="support(f.pulls[0]?.window.file ?? -1) as Support"
               place="list"
             />
             <StaleMark v-for="file in files(f)" :key="file" :file="file" />
-          </p>
+          </div>
+          <p class="meta">{{ meta(f) }}</p>
         </div>
         <button
           v-if="lead(f)"
@@ -207,6 +207,14 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
   gap: 6px;
   min-width: 0;
 }
+/* The marks sit beside the name and wrap below it when it is long; the name itself never shortens. */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
 h2 {
   display: flex;
   align-items: center;
@@ -223,10 +231,6 @@ h2::before {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
   margin: 0;
   color: var(--muted);
   font-size: var(--fs-body);
