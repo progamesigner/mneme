@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { heldCooldowns } from "../cooldowns";
 import { useFormat } from "../format";
 import { actionIcon } from "../icons";
 import type { PersonalAnalysis } from "../personal";
@@ -13,7 +14,7 @@ import SectionHead from "../ui/SectionHead.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
 import { usePartTips } from "./part-tips";
 
-// Long cooldowns held ready (damage first, then longest held), and the job's defensives with when each was used.
+// Long held cooldowns that are not defensives, and the job's defensives with when each was used.
 const props = defineProps<{ analysis: PersonalAnalysis }>();
 const { t } = useI18n();
 const tips = usePartTips();
@@ -24,12 +25,7 @@ const MAX_ROWS = 8;
 const tone = (share: number) =>
   share >= 0.2 ? "bad" : share >= 0.1 ? "hold" : "muted";
 const cooldowns = computed(() =>
-  props.analysis.cooldowns
-    .filter((u) => u.heldMs > 0)
-    .sort(
-      (a, b) =>
-        Number(b.dealsDamage) - Number(a.dealsDamage) || b.heldMs - a.heldMs,
-    )
+  heldCooldowns(props.analysis.cooldowns, props.analysis.defensives)
     .slice(0, MAX_ROWS)
     .map((u) => {
       const longest = u.held.reduce((a, b) =>

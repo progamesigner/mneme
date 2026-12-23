@@ -10,9 +10,9 @@ export function usePartTips() {
     ruleLabel: (title: string) => t("rotation.ruleTip", { title }),
     cooldown: () => [
       t("partTip.cooldown.what"),
+      t("partTip.cooldown.defensives"),
       t("partTip.cooldown.uses"),
       t("partTip.cooldown.data"),
-      t("cooldown.role"),
       t("cooldown.next"),
     ],
     defensive: () => [t("partTip.defensive.what"), t("person.defensiveNext")],

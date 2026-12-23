@@ -182,6 +182,21 @@ export function cooldownUses(
   );
 }
 
+// The held cooldowns for the cooldown table, damage first then longest held. Those the defensives
+// table lists are left out there, so each skill is in exactly one of the two tables.
+export function heldCooldowns(
+  cooldowns: readonly CooldownUse[],
+  defensives: readonly DefensiveUse[],
+): readonly CooldownUse[] {
+  const listed = new Set(defensives.map((d) => d.actionId));
+  return cooldowns
+    .filter((u) => u.heldMs > 0 && !u.actionIds.some((id) => listed.has(id)))
+    .sort(
+      (a, b) =>
+        Number(b.dealsDamage) - Number(a.dealsDamage) || b.heldMs - a.heldMs,
+    );
+}
+
 const defensiveJobs = new Map(
   DEFENSIVE_ROWS.trim()
     .split("\n")

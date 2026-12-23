@@ -135,12 +135,11 @@
   "cooldown": {
     "early": "Used {n} time earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain. | Used {n} times earlier than the data's cooldown allows, possibly due to a cooldown reduction; this item is uncertain.",
     "base": "Cooldown and charges are XIVAPI base values and may not include level traits.",
-    "role": "This skill dealt no damage; it may be defensive or healing, so holding it is not necessarily wrong.",
     "title": "Cooldown delays",
     "next": "Next time, try: spend a charge as soon as it is ready, or plan it into a fixed burst window instead of waiting for the next burst.",
     "chargeCount": "{n} charge | {n} charges",
     "supportTag": "No damage",
-    "none": "No skill with a cooldown of 20 s or more sat ready unused in this window."
+    "none": "No skill with a cooldown of 20 s or more sat ready unused in this window. Defensives are listed on the right."
   },
   "burst": {
     "title": "Burst alignment",
@@ -1893,8 +1892,9 @@
     },
     "cooldown": {
       "what": "Time after a skill's cooldown (or charges) is back and before you use it counts as held, with every skill ready at the start; time from a death to the raise and time when no enemy can be targeted are left out.",
-      "uses": "Most uses possible is the charges plus the pull length over the cooldown. Held time is not the same as a lost use; read them together.",
-      "data": "Cooldowns and charges are xivanalysis's max-level values, shared charges counted together; a skill used before its listed cooldown may have a cooldown cut and is marked uncertain."
+      "uses": "Most uses possible is the charges plus the pull length over the cooldown; held time is not the same as a lost use.",
+      "data": "Cooldowns and charges are xivanalysis's max-level values, shared charges counted together; a skill used before its listed cooldown may have a cooldown cut and is marked uncertain.",
+      "defensives": "Defensives wait for damage, so they are in the table on the right; other skills that dealt no damage, such as heals, may be held for a reason too."
     },
     "defensive": {
       "what": "The list follows xivanalysis's Defensives module (job actions plus role actions). Most uses possible is the charges plus the pull length over the max-level cooldown; actions that share a cooldown are listed apart, so their counts overlap."

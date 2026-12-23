@@ -143,6 +143,7 @@ For every action with a recast of 20 seconds or more, Mneme simulates charges an
 - Time while the player was dead does not count, and neither does downtime.
 - Actions that reduce another action's recast are included (for example, Blazing Shot on Double Check and Checkmate).
 - If the log shows an action used before it should be ready, the page marks that action uncertain instead of trusting the data.
+- The cooldown table leaves out the defensives, which the defensives table lists instead. A defensive waits for damage, so time spent ready is not a delay. Other support cooldowns, such as Arcane Circle, True North and Battle Voice, stay in the cooldown table.
 
 ### Defensives
 
