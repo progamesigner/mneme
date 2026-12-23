@@ -14,7 +14,7 @@ const report = { windows: [], diagnostics: 0, names: {} };
 
 test("a file chosen again is skipped once it was read to the end", () => {
   const a = file("Network_1.log");
-  const done = entry(a, { state: "done", read: 10, report });
+  const done = entry(a, { state: "done", read: 10, report, kept: "failed" });
   const next = addFiles([done], [file("Network_1.log"), file("Network_2.log")]);
   expect(next.duplicates).toEqual([fileKey(a)]);
   expect(next.entries.map((e) => [e.file.name, e.state])).toEqual([
@@ -159,6 +159,32 @@ test("a failed or stopped update opens the saved report in the file's place; a f
   expect(openSavedIn([stopped, other], saved, old)).toEqual([old, other]);
   expect(openSavedIn([fresh], saved, old)).toEqual([fresh]);
   expect(openSavedIn([other], saved, old)).toEqual([other, old]);
+});
+
+// Deleting a saved report leaves its file among the open ones, where the home page does not list it.
+test("a file whose saved report was deleted is read again like a new one", () => {
+  const a = file("Network_1.log");
+  const deleted = entry(a, {
+    state: "done",
+    read: 10,
+    report,
+    region: "Global",
+    version: "7.4",
+  });
+  const next = addFiles([deleted], [file("Network_1.log")]);
+  expect(next.duplicates).toEqual([]);
+  expect(next.entries).toHaveLength(1);
+  expect(next.entries[0]).toMatchObject({
+    state: "waiting",
+    report: undefined,
+    region: "",
+    version: "",
+  });
+  // Put back within the time to undo, it is on the list again.
+  const back = [meta(a, { analysis: ANALYSIS_VERSION })];
+  expect(addFiles([deleted], [file("Network_1.log")], back).duplicates).toEqual(
+    [fileKey(a)],
+  );
 });
 
 // Whatever state shows "drop the file again to update", dropping the same file never counts as a duplicate.

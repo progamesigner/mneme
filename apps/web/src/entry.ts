@@ -65,7 +65,7 @@ const again = (e: Entry, file: File): Entry =>
   });
 
 // Adds files not chosen before (same name, size and time), in name order: ACT names files by date. A file
-// stopped, failed, or opened from a report of an older analysis is read again in its place. A saved report
+// stopped, failed, whose saved report was deleted, or opened from a report of an older analysis is read again in its place. A saved report
 // (saved) of an older analysis or in a shape this page cannot read is read again with the player's region and
 // version; one of the current analysis is already listed. duplicates and updates are file keys.
 export function addFiles(
@@ -82,6 +82,9 @@ export function addFiles(
     const file = chosen.get(key(e.file));
     if (!file) return e;
     chosen.delete(key(e.file));
+    // Its saved report was deleted, so no list shows it.
+    if (e.state === "done" && !e.partial && !e.kept && !metas.has(key(file)))
+      return Object.freeze({ ...again(e, file), region: "", version: "" });
     if (e.stale !== undefined) updates.push(key(e.file));
     else if (!(e.state === "error" || (e.state === "done" && e.partial))) {
       duplicates.push(key(e.file));
