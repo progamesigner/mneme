@@ -8,7 +8,7 @@ Live site: [mneme.0x148.com](https://mneme.0x148.com)
 
 ## How to use it
 
-To see a report before you have a log, open [mneme.0x148.com](https://mneme.0x148.com) and press "See a sample report". It opens the report of a made-up log.
+To see a report before you have a log, open [mneme.0x148.com](https://mneme.0x148.com) and press "See a sample". It opens the report of a made-up log.
 
 With a log of your own:
 
@@ -16,13 +16,13 @@ With a log of your own:
 2. Open [mneme.0x148.com](https://mneme.0x148.com) and drop one or more files on the page.
 3. Set the region and game version for each file. The log does not record the game version, and the page needs it to tell whether the results are verified.
 4. Pick a fight, then a pull. Open a member to see their personal analysis.
-5. To show a pull to someone, press Share, choose the pull or the whole log, and send the link. It shows player numbers unless you tick "Include character names".
+5. To show a pull to someone, press Share, choose the pull or the whole log, and send the link. It shows player numbers unless you turn on character names, and the dialog lists the members as the shared page will show them.
 
 ## Why it is built this way
 
 After a pull, a player wants answers to three questions: why the pull failed, what they can do better, and where in the fight to look. Four facts about the problem decide the design.
 
-1. Combat logs are personal and large. One night of raiding is a few hundred MB, and the log records the other players too. Mneme reads the file inside your browser, in a background worker, a slice at a time, and the file never leaves your browser. Finished reports stay in this browser until you delete them, with no account, and after the first visit the site works offline. Data leaves your browser only when you press a button that says it sends data. Share uploads one report, encrypted in your browser with a key that exists only in the link, with player numbers instead of names unless you tick "Include character names". There is no tracking or analytics; the only other site the page contacts is XIVAPI, for game icons.
+1. Combat logs are personal and large. One night of raiding is a few hundred MB, and the log records the other players too. Mneme reads the file inside your browser, in a background worker, a slice at a time, and the file never leaves your browser. Finished reports stay in this browser until you delete them, with no account, and after the first visit the site works offline. Data leaves your browser only when you press a button that says it sends data. Share uploads one report, encrypted in your browser with a key that exists only in the link, with player numbers instead of names unless you turn character names on. There is no tracking or analytics; the only other site the page contacts is XIVAPI, for game icons.
 2. A wrong number is worse than no number. Every analysis was compared line by line with separately written scripts on real logs, and both had to agree exactly. When a value is an estimate, the page says so. When the log lacks the data, the page says what is missing.
 3. Game data changes with every patch and region. Recast times, job gauges and buff ids differ between versions. Every data table records the version it came from, and the page only marks a log as verified when its region, game version and ACT plugin version have been checked against real logs.
 4. Advice has to be checkable. Each finding says when it happened, what it is based on, and how sure it is, and it links back to that moment on the timeline. Mneme gives no overall score, assigns no blame, and does not claim damage gains it cannot show.
