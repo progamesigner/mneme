@@ -42,7 +42,7 @@ export const BURST_NAMES = `
 1971 7521 30000 Manafication
 2593 24394 30000 Enshrouded
 2599 24405 20000 Arcane Circle
-2703 25842 30000 Searing Light
+2703 25801 30000 Searing Light
 2964 25785 20000 Radiant Finale
 3670 34626 30000 Reawakened
 3685 34675 20000 Starry Muse

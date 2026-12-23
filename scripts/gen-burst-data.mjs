@@ -33,23 +33,27 @@ const data = await loadXaData(join(dir, "src"), patch);
 const statuses = new Map(
   Object.entries(data.statuses).map(([key, s]) => [
     key,
-    { id: s.id, name: s.name, duration: s.duration ?? 0 },
+    { key, id: s.id, name: s.name, duration: s.duration ?? 0 },
   ]),
 );
 // Actions by lower-case English name, to name statuses the player never had in the shown language;
 // layers retire an action by spreading SHARED.UNKNOWN over it.
-const actions = new Map(
-  Object.entries(data.actions)
-    .filter(
-      ([key, a]) => key === "UNKNOWN" || a.id !== data.actions.UNKNOWN?.id,
-    )
-    .map(([, a]) => [a.name.toLowerCase(), a.id]),
-);
-// The action of the same name; statuses like Enshrouded and Reawakened drop their "ed".
-const actionOf = (name) =>
-  actions.get(name.toLowerCase()) ??
-  actions.get(name.toLowerCase().replace(/ed$/, "")) ??
-  0;
+const actions = new Map();
+for (const [key, a] of Object.entries(data.actions)) {
+  if (key !== "UNKNOWN" && a.id === data.actions.UNKNOWN?.id) continue;
+  const name = a.name.toLowerCase();
+  actions.set(name, [...(actions.get(name) ?? []), a]);
+}
+// The action of the same name; statuses like Enshrouded and Reawakened drop their "ed". Of several with
+// that name (Searing Light: the summoner's and the pet's), the one that applies the status.
+const actionOf = (s) => {
+  const named =
+    actions.get(s.name.toLowerCase()) ??
+    actions.get(s.name.toLowerCase().replace(/ed$/, "")) ??
+    [];
+  const applies = named.find((a) => a.statusesApplied?.includes(s.key));
+  return (applies ?? named.at(-1))?.id ?? 0;
+};
 const files = (path) =>
   readdirSync(path, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
@@ -93,7 +97,7 @@ ${rows.join("\n")}
 export const BURST_NAMES = \`
 ${[...names]
   .sort((a, b) => a[0] - b[0])
-  .map(([id, s]) => `${id} ${actionOf(s.name)} ${s.duration} ${s.name}`)
+  .map(([id, s]) => `${id} ${actionOf(s)} ${s.duration} ${s.name}`)
   .join("\n")}
 \`;
 `,

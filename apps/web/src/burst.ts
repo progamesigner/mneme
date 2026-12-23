@@ -36,14 +36,20 @@ type Span = readonly [number, number];
 // Burst statuses whose action is opened by the job gauge rather than its cooldown (Enshroud, Reawaken).
 const GAUGE_OPENED = new Set([2593, 3670]);
 
+// Technical Finish (status 1822) is a GCD; its cooldown is Technical Step's (15998).
+const RECAST_FROM = new Map([[1822, 15998]]);
+// Every Technical Finish action (16004 and Single to Quadruple, 16193-16196) presses status 1822.
+const PRESSED_BY = new Map([[1822, [16004, 16193, 16194, 16195, 16196]]]);
+
 // The cooldown that limits how often a burst status can be opened, or undefined when it does not apply: no
 // cooldown known, two charges or more, a GCD, or opened by the gauge. Burst is only checked at level 100.
 export function burstRecastMs(effectId: number): number | undefined {
-  const actionId = burstNames.get(effectId)?.actionId;
+  const from = RECAST_FROM.get(effectId);
+  const actionId = from ?? burstNames.get(effectId)?.actionId;
   const info = actionId ? actionInfo(actionId, 100) : undefined;
   if (
     info?.recastMs === undefined ||
-    info.kind !== "ogcd" ||
+    (from === undefined && info.kind !== "ogcd") ||
     (info.charges ?? 0) >= 2 ||
     GAUGE_OPENED.has(effectId)
   )
@@ -54,10 +60,11 @@ export function burstRecastMs(effectId: number): number | undefined {
 // A status lands up to this long after the cast that applied it.
 const PRESS_LEAD_MS = 2000;
 
-// One counted party buff window of a status: the presses that met it, in time order; none when missed.
+// A listed party buff window of a status; a met one always has a press (the status start if none logged).
 export type WindowUses = Readonly<{
   fromMs: number;
   toMs: number;
+  met: boolean;
   uses: readonly number[];
 }>;
 
@@ -71,14 +78,13 @@ export function outOfReach(
 ): readonly boolean[] {
   let ready = Number.NEGATIVE_INFINITY;
   return windows.map((w, i) => {
-    const last = w.uses.at(-1);
-    if (last !== undefined) {
-      ready = Math.max(ready, last + recastMs);
+    if (w.met) {
+      ready = Math.max(ready, (w.uses.at(-1) ?? w.fromMs) + recastMs);
       return false;
     }
     const press = Math.max(w.fromMs, ready);
     const next =
-      windows.slice(i + 1).find((x) => x.uses.length)?.uses[0] ??
+      windows.slice(i + 1).find((x) => x.met)?.uses[0] ??
       Number.POSITIVE_INFINITY;
     if (press < w.toMs && press + recastMs <= next) {
       ready = press + recastMs;
@@ -169,10 +175,13 @@ function statusWindows(
           [],
         )
       : (byId.get(id)?.spans ?? []);
+    const pressedBy = PRESSED_BY.get(id) ?? [info?.actionId];
+    const logged = row.skills
+      .filter((s) => !s.pet && pressedBy.includes(s.actionId))
+      .flatMap((s) => s.times)
+      .sort((a, b) => a - b);
     // Presses: the casts when logged; else each status span's start (a merged span hides later presses).
-    const presses = casts?.times.length
-      ? casts.times
-      : own.map(([from]) => from);
+    const presses = logged.length ? logged : own.map(([from]) => from);
     const recastMs = burstRecastMs(id);
     const gone =
       recastMs === undefined
@@ -180,14 +189,16 @@ function statusWindows(
         : outOfReach(
             listed.map(([fromMs, toMs]) => {
               const first = own.find(([a, b]) => a < toMs && b > fromMs);
+              if (!first) return { fromMs, toMs, met: false, uses: [] };
+              const uses = presses.filter(
+                (p) => p >= first[0] - PRESS_LEAD_MS && p < toMs,
+              );
+              // No cast logged for it (pressed before the log, or landed late): the status start stands in.
               return {
                 fromMs,
                 toMs,
-                uses: first
-                  ? presses.filter(
-                      (p) => p >= first[0] - PRESS_LEAD_MS && p < toMs,
-                    )
-                  : [],
+                met: true,
+                uses: uses.length ? uses : [first[0]],
               };
             }),
             recastMs,
