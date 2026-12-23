@@ -124,3 +124,125 @@ test("a death row gives the HP before the killing blow as a share of max HP, or 
   } as FileWindow;
   expect((await deathRows(bare))[i]?.text).toContain(hp);
 });
+
+// Eight members hit; party mitigation (half or more) has a ring, personal mitigation sits in one group at the end.
+const target = (player: number, mitigation: number[]) => ({
+  player,
+  damage: 1000,
+  left: 0.8,
+  mitigation,
+});
+const members = [1, 2, 3, 4, 5, 6, 7, 8];
+const raid = (over: Partial<FileWindow["raidwides"][number]>) => ({
+  offsetMs: 5000,
+  actionId: 1,
+  action: "Blast",
+  hit: 8,
+  damage: 8000,
+  lowest: 0.7,
+  unmitigated: false,
+  coverage: [],
+  ...over,
+});
+const covered = {
+  ...window,
+  deaths: [],
+  revives: [],
+  phases: [],
+  downtime: [],
+  raidwides: [
+    raid({
+      coverage: [
+        { id: 2618, name: "Kerachole", kind: "t", count: 8 },
+        { id: 2609, name: "Eukrasian Prognosis", kind: "s", count: 7 },
+        { id: 1195, name: "Feint", kind: "d", count: 8 },
+        { id: 299, name: "Sacred Soil", kind: "t", count: 3 },
+        { id: 1191, name: "Rampart", kind: "t", count: 1 },
+      ],
+      targets: members.map((p) =>
+        target(p, [
+          2618,
+          ...(p === 8 ? [] : [2609]),
+          ...(p <= 3 ? [299] : []),
+          ...(p === 1 ? [1191] : []),
+        ]),
+      ),
+    }),
+    raid({
+      offsetMs: 9000,
+      unmitigated: true,
+      coverage: [{ id: 864, name: "Dark Force", kind: "t", count: 1 }],
+      targets: members.map((p) => target(p, p === 2 ? [864] : [])),
+    }),
+    raid({
+      offsetMs: 12000,
+      coverage: [
+        { id: 2609, name: "Eukrasian Prognosis", kind: "s", count: 6 },
+        { id: 1191, name: "Rampart", kind: "t", count: 1 },
+      ],
+    }),
+  ],
+} as FileWindow;
+const tip = (body: string, label: string) => {
+  const at = body.indexOf(`aria-label="${label}"`);
+  const open = body.indexOf(">", body.indexOf('popover class="tip"', at)) + 1;
+  return (body.slice(open, body.indexOf("</div>", open)) ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+test("party mitigation is a ring with its icon and name, the count only when someone lacked it", async () => {
+  const [first] = (await rows({}, covered)).filter(
+    (r) => r.kind === "raidwide",
+  );
+  const body = first?.body ?? "";
+  const party = [
+    ...body.matchAll(/<span class="mit party"[\s\S]*?<\/button>/g),
+  ].map((m) => m[0]);
+  expect(party).toHaveLength(3);
+  for (const p of party) {
+    expect(p).toContain('class="ring"');
+    expect(p).toMatch(/class="icon"[^>]*aria-hidden="true"[\s\S]*<img/);
+    expect(p).toMatch(/<span class="ring-wrap"[^>]*aria-hidden="true"/);
+  }
+  expect(party[0]).toContain('aria-label="Kerachole 8/8"');
+  expect(party[0]).toMatch(/class="visually-hidden"[^>]*>8\/8</);
+  expect(party[1]).toContain('aria-label="Eukrasian Prognosis 7/8"');
+  expect(party[1]).toMatch(/class="miss"[^>]*>7\/8</);
+  expect(party[2]).toContain('aria-label="Feint 8/8"');
+  expect(tip(body, "Kerachole 8/8")).toBe(
+    `Kerachole 8/8 ${en.raidwide.allHad}`,
+  );
+  expect(tip(body, "Eukrasian Prognosis 7/8")).toBe(
+    `Eukrasian Prognosis 7/8 ${en.raidwide.without.replace("{names}", "Player 8")}`,
+  );
+});
+
+test("personal mitigation is one group at the end that lists who had each", async () => {
+  const [first, bare, old] = (await rows({}, covered)).filter(
+    (r) => r.kind === "raidwide",
+  );
+  const body = first?.body ?? "";
+  expect(body.match(/class="mit personal"/g)).toHaveLength(1);
+  expect(body.lastIndexOf('class="mit party"')).toBeLessThan(
+    body.indexOf('class="mit personal"'),
+  );
+  const label = `${en.raidwide.personal}${en.dotSep}Sacred Soil 3/8${en.listSep}Rampart 1/8`;
+  expect(body).toContain(`aria-label="${label}"`);
+  expect(tip(body, label)).toBe(
+    `${en.raidwide.personal} ${en.raidwide.had.replace("{name}", "Sacred Soil").replace("{names}", "Player 1, Player 2, Player 3")} ${en.raidwide.had.replace("{name}", "Rampart").replace("{names}", "Player 1")}`,
+  );
+  // Unmitigated keeps its tag, then the personal group; an icon the data lacks shows the name's first letter.
+  expect(bare?.text).toContain(en.raidwide.bare);
+  expect(bare?.body).toContain('class="mit personal"');
+  expect(bare?.body).toMatch(/class="icon letter"[^>]*>(<!--[^>]*-->)?D/);
+  // A report without targets gives names and counts, no guesses at who.
+  const oldLabel = `${en.raidwide.personal}${en.dotSep}Rampart 1/8`;
+  expect(tip(old?.body ?? "", oldLabel)).toBe(
+    `${en.raidwide.personal} Rampart 1/8`,
+  );
+  expect(tip(old?.body ?? "", "Eukrasian Prognosis 6/8")).toBe(
+    "Eukrasian Prognosis 6/8",
+  );
+});

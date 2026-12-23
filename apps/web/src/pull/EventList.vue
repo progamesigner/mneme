@@ -7,6 +7,7 @@ import { type WindowEvent, windowEvents } from "../timeline";
 import EventMark from "../ui/EventMark.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import { usePull, usePullText } from "./context";
+import MitigationTags from "./MitigationTags.vue";
 
 // Events in time order: time, mark, what over its detail, a tag or action; filters, range and player narrow it.
 const props = defineProps<{
@@ -117,10 +118,6 @@ const detail = (e: Row) => {
     .filter(Boolean)
     .join(t("partSep"));
 };
-const cover = (r: RaidwideReport) =>
-  r.coverage.map((c) =>
-    t("raidwide.count", { name: c.name, n: c.count, hit: r.hit }),
-  );
 const span = (e: Row) => ({
   fromMs: e.kind === "death" ? e.offsetMs - 10000 : e.offsetMs,
   toMs: e.kind === "downtime" ? e.toMs : e.offsetMs + 2000,
@@ -158,19 +155,7 @@ const empty = computed(() =>
           <span v-if="e.kind === 'raidwide' && isWipe(e.raid)" class="tag">{{
             t("raidwide.wipe")
           }}</span>
-          <template v-else-if="e.kind === 'raidwide'">
-            <span v-if="e.raid.unmitigated" class="tag bad">{{
-              t("raidwide.bare")
-            }}</span>
-            <span
-              v-for="c in e.raid.unmitigated ? [] : cover(e.raid)"
-              :key="c"
-              class="tag good"
-              >{{
-                c
-              }}</span
-            >
-          </template>
+          <MitigationTags v-else-if="e.kind === 'raidwide'" :raid="e.raid" />
           <span v-else-if="e.kind === 'downtime'" class="tag">{{
             t("event.noGcd")
           }}</span>
@@ -201,7 +186,8 @@ ol {
 }
 li {
   display: grid;
-  grid-template-columns: 4.5em 14px minmax(0, 1fr) auto;
+  /* The title keeps 12em; mitigation takes the rest of the row and wraps only past it. */
+  grid-template-columns: 4.5em 14px minmax(min(12em, 100%), 1fr) auto;
   align-items: center;
   gap: 4px 12px;
   box-sizing: border-box;
@@ -236,9 +222,9 @@ li:last-child {
 .end {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 6px;
-  max-width: 22em;
+  gap: 0 14px;
 }
 .end .tag {
   white-space: normal;
@@ -250,11 +236,13 @@ li:last-child {
 @media (width < 560px) {
   li {
     grid-template-columns: 4.5em 14px minmax(0, 1fr);
+    column-gap: 10px;
+    padding-inline: 12px;
   }
   .end {
     grid-column: 3;
     justify-content: flex-start;
-    max-width: none;
+    gap: 0 10px;
   }
   .end:empty {
     display: none;

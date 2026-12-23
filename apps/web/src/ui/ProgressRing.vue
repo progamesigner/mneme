@@ -9,14 +9,14 @@ const props = withDefaults(
     max?: number;
     label: string;
     valueText?: string;
-    // s: inline beside text, m: a headline number, l: the pull's boss HP.
-    size?: "s" | "m" | "l";
+    // s: inline beside text, icon: around a 20 px game icon, m: a headline number, l: the pull's boss HP.
+    size?: "s" | "icon" | "m" | "l";
     tone?: "accent" | "gold" | "hold" | "bad" | "good" | "muted";
     segments?: number;
   }>(),
   { max: 1, size: "s", tone: "accent", segments: 1 },
 );
-const SIZES = { s: [20, 3], m: [48, 5], l: [88, 9] } as const;
+const SIZES = { s: [20, 3], icon: [32, 3], m: [48, 5], l: [88, 9] } as const;
 const px = computed(() => SIZES[props.size][0]);
 const stroke = computed(() => SIZES[props.size][1]);
 const slots = defineSlots<{ default?: () => unknown }>();

@@ -1,13 +1,18 @@
 import { jobAbbreviations } from "@review/source-act";
 import { ICON_ROWS, ICON_VERSION } from "./icon-data";
+import { MITIGATION_ICON_ROWS } from "./mitigation-icon-data";
 
 // Game icons are linked from XIVAPI's asset endpoint at the game version icon-data.ts was made from, not bundled
 // (Square Enix art, and XIVAPI encourages linking). The service worker caches each one on first use.
-const actionIcons = new Map(
-  ICON_ROWS.trim()
-    .split("\n")
-    .map((line) => line.split(" ").map(Number) as [number, number]),
-);
+const rows = (text: string) =>
+  new Map(
+    text
+      .trim()
+      .split("\n")
+      .map((line) => line.split(" ").map(Number) as [number, number]),
+  );
+const actionIcons = rows(ICON_ROWS);
+const mitigationActions = rows(MITIGATION_ICON_ROWS);
 // Framed job icons are numbered 62100 + job code in the game data.
 const jobIcons = new Map(
   Object.entries(jobAbbreviations).map(([code, abbr]) => [
@@ -23,6 +28,11 @@ const url = (icon: number) => {
 export const actionIcon = (actionId: number) => {
   const icon = actionIcons.get(actionId);
   return icon === undefined ? undefined : url(icon);
+};
+// A mitigation status shows the icon of the player action that gives it (mitigation-icon-data.ts).
+export const mitigationIcon = (statusId: number) => {
+  const action = mitigationActions.get(statusId);
+  return action === undefined ? undefined : actionIcon(action);
 };
 export const jobIcon = (abbreviation: string) => {
   const icon = jobIcons.get(abbreviation);
