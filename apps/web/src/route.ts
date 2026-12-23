@@ -18,7 +18,9 @@ const COUNT = /^[1-9]\d{0,5}$/;
 export const isRef = (ref: string) => ref === SAMPLE_REF || REF.test(ref);
 
 // 50 random bits in lowercase base32: ten letters and digits that cannot be read as anything.
-export function newRef(random: (bytes: Uint8Array) => void): string {
+export function newRef(
+  random: (bytes: Uint8Array<ArrayBuffer>) => void,
+): string {
   const bytes = new Uint8Array(10);
   random(bytes);
   return Array.from(

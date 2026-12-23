@@ -25,7 +25,8 @@ const CHANNEL = "mneme-saved";
 export function useSaved(
   open: (onClosed: () => void, onBlocked: () => void) => Promise<SavedStore>,
   now: () => number = Date.now,
-  random: (bytes: Uint8Array) => void = (b) => crypto.getRandomValues(b),
+  random: (bytes: Uint8Array<ArrayBuffer>) => void = (b) =>
+    crypto.getRandomValues(b),
 ) {
   const status = ref<
     "loading" | "ready" | "unavailable" | "blocked" | "closed"
