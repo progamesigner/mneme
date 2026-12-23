@@ -349,7 +349,9 @@ const rowClick = (player: number, event: MouseEvent) => {
 </template>
 
 <style scoped>
+/* relative: hidden labels inside are positioned here, not past the page edge. */
 .members-region {
+  position: relative;
   container: members / inline-size;
   overflow-x: auto;
 }
