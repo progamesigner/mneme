@@ -2,14 +2,14 @@
 
 ## Layout
 
-| Path                  | What it holds                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/source-act` | Reads ACT network logs: splits lines, decodes events, finds fights and runs every analysis. Entry point: `summarizeLog` in `fast-summary.ts`           |
-| `packages/combat`     | Statistics that do not depend on the log format: fight totals and per-second series                                                                    |
-| `apps/api`            | The Worker behind `/api/`: keeps encrypted share blobs in R2. `protocol.ts` holds what it and the page agree on                                        |
-| `apps/web`            | The Vue 3 site. `report.worker.ts` reads files in a worker, `report.ts` builds the report, `jobs/` holds the job checks, `locales/` the four languages |
-| `scripts`             | Generators for game data tables (XIVAPI, xivanalysis, datamining CSVs). Usage is at the top of each file                                               |
-| `third-party`         | Licences and notes on using third-party data and assets                                                                                                |
+| Path                  | What it holds                                                                                                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/source-act` | Reads ACT network logs: splits lines, decodes events, finds fights and runs every analysis. Entry point: `summarizeLog` in `fast-summary.ts`                                                                     |
+| `packages/combat`     | Statistics that do not depend on the log format: fight totals and per-second series                                                                                                                              |
+| `apps/api`            | The Worker behind `/api/`: keeps encrypted share blobs in R2. `protocol.ts` holds what it and the page agree on                                                                                                  |
+| `apps/web`            | The Vue 3 site. `report.worker.ts` reads files in a worker, `report.ts` builds the report, `jobs/` holds the job checks, `locales/` the four languages. What changes with a game version is in `*-data.ts` files |
+| `scripts`             | Generators for game data tables (XIVAPI, xivanalysis, datamining CSVs). Usage is at the top of each file                                                                                                         |
+| `third-party`         | Licences and notes on using third-party data and assets                                                                                                                                                          |
 
 Dependencies point one way: `apps/web` → `source-act` → `combat`, and `apps/web` uses only `protocol.ts` from `apps/api`. The two packages are plain TypeScript with no DOM, Vue, network or clock access, so each layer can be tested on its own.
 

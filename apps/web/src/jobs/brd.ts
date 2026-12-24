@@ -1,11 +1,12 @@
-import type { JobRules } from "./finding";
+import type { JobModule } from "./finding";
+import { jobRules } from "./kit";
 import { driftOf } from "./ranged";
 
 // BRD: Empyreal Arrow drift (brd/modules/DriftingEa.tsx: 15 s cooldown, 2 s buffer, 4 s after a downtime over 15 s).
 // Not ported: Coda, Repertoire, SoulVoice (random or log-hidden gauge), the burst windows (rotation/jobs.ts) and the
 // Tincture table (rotation/jobs.ts).
-export const driftingEa = (input: Parameters<typeof driftOf>[0]) =>
-  driftOf(input, {
+export const driftingEa: JobModule = (i) =>
+  driftOf(i, {
     job: "BRD",
     key: "job.BRD.driftingEa",
     ids: [3558],
@@ -16,8 +17,4 @@ export const driftingEa = (input: Parameters<typeof driftOf>[0]) =>
     source: "brd/modules/DriftingEa.tsx",
   });
 
-export const BRD: JobRules = {
-  modules: [driftingEa],
-  verified: [],
-  synced: [[driftingEa, 70]],
-};
+export const BRD = jobRules("BRD", [[driftingEa, 70]]);

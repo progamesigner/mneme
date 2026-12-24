@@ -1,3 +1,4 @@
+import { groupBy } from "../lists";
 import type { OwnStatus } from "../report";
 import { DOT_ROWS } from "./dot-data";
 
@@ -73,6 +74,35 @@ export type DotCheck = Readonly<{
   rows: readonly DotRow[];
 }>;
 
+// One DoT on one enemy, from its applies and removals in order.
+function dotOn(
+  events: readonly OwnStatus[],
+  lastsMs: number,
+  durationMs: number,
+) {
+  let applications = 0;
+  let clippedMs = 0;
+  let upMs = 0;
+  let from: number | undefined;
+  let refreshed = 0;
+  const close = (to: number) => {
+    if (from !== undefined)
+      upMs += Math.max(0, Math.min(to, durationMs) - from);
+    from = undefined;
+  };
+  for (const { kind, at } of events) {
+    if (kind !== "add") {
+      close(at);
+      continue;
+    }
+    if (applications++) clippedMs += Math.max(0, lastsMs - (at - refreshed));
+    from ??= at;
+    refreshed = at;
+  }
+  close(refreshed + lastsMs);
+  return { applications, clippedMs, upMs };
+}
+
 // After xivanalysis core DoTs and Statuses.getUptime, on the player's own 26/30 lines on enemies (40 ids):
 // an apply opens, a remove closes; an apply still open at the end runs to its last refresh plus the data duration.
 // Time is cut to the pull; untargetable time is not left out (xivanalysis leaves out only invulnerability).
@@ -85,51 +115,26 @@ export function dotCheck(
   const rule = dotsOf(job, level);
   if (rule === undefined || durationMs <= 0) return undefined;
   const rows = rule.dots.map((dot): DotRow => {
-    const byTarget = new Map<string, OwnStatus[]>();
-    for (const s of statuses)
-      if (s.effectId === dot.statusId && !s.self && s.targetId.startsWith("40"))
-        byTarget.set(s.targetId, [...(byTarget.get(s.targetId) ?? []), s]);
-    let clip = 0;
-    let uptimes = 0;
-    let applications = 0;
-    let targets = 0;
-    for (const events of byTarget.values()) {
-      const adds = events.filter((e) => e.kind === "add");
-      if (adds.length === 0) continue;
-      targets++;
-      applications += adds.length;
-      let clipped = 0;
-      for (let i = 1; i < adds.length; i++)
-        clipped += Math.max(
-          0,
-          dot.durationMs - ((adds[i]?.at ?? 0) - (adds[i - 1]?.at ?? 0)),
-        );
-      clip += Math.round(clipped / (durationMs / 60000));
-      let uptime = 0;
-      let apply: number | undefined;
-      let refresh = 0;
-      const span = (from: number, to: number) => {
-        uptime += Math.max(0, Math.min(to, durationMs) - from);
-      };
-      for (const e of events) {
-        if (e.kind === "add") {
-          apply ??= e.at;
-          refresh = e.at;
-        } else if (apply !== undefined) {
-          span(apply, e.at);
-          apply = undefined;
-        }
-      }
-      if (apply !== undefined) span(apply, refresh + dot.durationMs);
-      uptimes += uptime / durationMs;
-    }
+    const onEnemies = statuses.filter(
+      (s) =>
+        s.effectId === dot.statusId && !s.self && s.targetId.startsWith("40"),
+    );
+    const enemies = [...groupBy(onEnemies, (s) => s.targetId).values()]
+      .map((events) => dotOn(events, dot.durationMs, durationMs))
+      .filter((e) => e.applications > 0);
+    const total = (of: (e: (typeof enemies)[number]) => number) =>
+      enemies.reduce((sum, e) => sum + of(e), 0);
     return {
       statusId: dot.statusId,
       actionId: dot.actionId,
-      uptime: targets === 0 ? 0 : (uptimes / targets) * 100,
-      clipPerMinute: clip,
-      applications,
-      targets,
+      uptime: enemies.length
+        ? (total((e) => e.upMs / durationMs) / enemies.length) * 100
+        : 0,
+      clipPerMinute: total((e) =>
+        Math.round(e.clippedMs / (durationMs / 60000)),
+      ),
+      applications: total((e) => e.applications),
+      targets: enemies.length,
     };
   });
   const uptimeOf = (id: number) =>

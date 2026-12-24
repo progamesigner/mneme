@@ -1,24 +1,25 @@
-import type { WindowSeries } from "@review/combat";
 import {
   type ActionKind,
   type ActorOwner,
   actionInfo,
   type BossProgress,
-  type BuffShareWindow,
-  type CancelWindow,
   type CastBar,
-  type CastWindow,
+  deepFreeze,
   downtimeSpans,
   type EncounterOutcome,
-  type HealingWindow,
+  entry,
+  hex8,
   isPlayer,
   isPvpAction,
+  NO_TARGET,
+  type PlayerCast,
   type PlayerDeath,
+  parseId,
   partyBuffs,
   type ReviveWindow,
-  type StatusEventWindow,
   summarizeLog,
-  type UptimeWindow,
+  type UptimeRow,
+  type WindowItem,
 } from "@review/source-act";
 import type { Patch } from "./patch";
 import { type RaidwideReport, raidwidesOf } from "./raidwides";
@@ -281,37 +282,29 @@ export function groupWindows<
     "visit" | "zone" | "startMs" | "outcome" | "progress"
   >,
 >(windows: readonly W[]): readonly WindowGroup<W>[] {
-  const groups: {
-    visit: number;
-    zone: W["zone"];
-    startMs: number;
-    windows: W[];
-  }[] = [];
+  const groups: W[][] = [];
   for (const window of windows) {
     const last = groups.at(-1);
-    if (last && last.visit === window.visit) last.windows.push(window);
-    else
-      groups.push({
-        visit: window.visit,
-        zone: window.zone,
-        startMs: window.startMs,
-        windows: [window],
-      });
+    if (last?.[0]?.visit === window.visit) last.push(window);
+    else groups.push([window]);
   }
-  return Object.freeze(
-    groups.map((g) =>
-      Object.freeze({
-        ...g,
-        windows: Object.freeze(g.windows),
-        clears: g.windows.filter((w) => w.outcome === "clear").length,
-        wipes: g.windows.filter((w) => w.outcome === "wipe").length,
-        bestWipe: g.windows.reduce<number | undefined>((best, w) => {
-          if (w.outcome !== "wipe" || w.progress === undefined) return best;
-          const share = w.progress.hp / w.progress.maxHp;
-          return best === undefined || share < best ? share : best;
-        }, undefined),
-      }),
-    ),
+  return deepFreeze(
+    groups.map((own) => {
+      const { visit, zone, startMs } = own[0] as W;
+      const wipes = own.filter((w) => w.outcome === "wipe");
+      const left = wipes.flatMap(({ progress: p }) =>
+        p ? [p.hp / p.maxHp] : [],
+      );
+      return {
+        visit,
+        zone,
+        startMs,
+        windows: own,
+        clears: own.filter((w) => w.outcome === "clear").length,
+        wipes: wipes.length,
+        bestWipe: left.length ? Math.min(...left) : undefined,
+      };
+    }),
   );
 }
 
@@ -341,17 +334,9 @@ export function groupFiles(
   const wrap = (w: WindowReport, file: number, index: number) => {
     const known = wrapped.get(w) ?? new Map<string, FileWindow>();
     wrapped.set(w, known);
-    const at = `${file}:${index}`;
-    const found = known.get(at);
-    if (found) return found;
-    const made = Object.freeze({
-      ...w,
-      file,
-      index,
-      key: `${file}:${w.windowId}`,
-    });
-    known.set(at, made);
-    return made;
+    return entry(known, `${file}:${index}`, () =>
+      deepFreeze({ ...w, file, index, key: `${file}:${w.windowId}` }),
+    );
   };
   const groups = reports.flatMap((report, file) =>
     groupWindows((report?.windows ?? []).map((w, i) => wrap(w, file, i + 1))),
@@ -359,203 +344,104 @@ export function groupFiles(
   return Object.freeze(groups.sort((a, b) => a.startMs - b.startMs));
 }
 
-const partyOrder = [...partyBuffs.keys()];
-
-function effectsOf(uptime: UptimeWindow | undefined, actor: number) {
-  const startMs = uptime?.startMs ?? 0;
-  const effects = (uptime?.rows ?? [])
-    .filter((row) => Number.parseInt(row.target, 16) === actor)
-    .map((row) =>
-      Object.freeze({
-        effectId: row.effectId,
-        name: row.effectName,
-        share: row.share,
-        party: partyBuffs.has(row.effectId),
-        spans: Object.freeze(
-          row.spans.map(([from, to]) =>
-            Object.freeze([from - startMs, to - startMs] as const),
-          ),
-        ),
-      }),
-    );
-  effects.sort((a, b) => b.share - a.share || a.effectId - b.effectId);
-  return effects;
+// A window's items by the actor they belong to.
+function byActor<T>(
+  items: readonly T[] | undefined,
+  actorOf: (item: T) => string,
+) {
+  const lists = new Map<string, T[]>();
+  for (const item of items ?? [])
+    entry(lists, actorOf(item), () => []).push(item);
+  return (actor: string): readonly T[] => lists.get(actor) ?? [];
 }
 
-// Two statuses can share a name (embolden 511 for the party, 4D7 on the caster); add the id to tell them apart.
-function columnsOf(effects: readonly EffectUptime[][]): BuffColumn[] {
-  const found = new Map<number, string>();
-  for (const list of effects)
-    for (const e of list) if (e.party) found.set(e.effectId, e.name);
-  const ids = partyOrder.filter((id) => found.has(id));
-  const names = ids.map((id) => found.get(id) ?? "");
-  return ids.map((effectId, i) => {
-    const name = names[i] ?? "";
-    const shared = names.indexOf(name) !== names.lastIndexOf(name);
-    return Object.freeze({
-      effectId,
-      name: shared ? `${name}（${effectId.toString(16).toUpperCase()}）` : name,
-    });
-  });
-}
+const effectsOf = (rows: readonly UptimeRow[], startMs: number) =>
+  rows
+    .map((row) => ({
+      effectId: row.effectId,
+      name: row.effectName,
+      share: row.share,
+      party: partyBuffs.has(row.effectId),
+      spans: row.spans.map(
+        ([from, to]) => [from - startMs, to - startMs] as const,
+      ),
+    }))
+    .sort((a, b) => b.share - a.share || a.effectId - b.effectId);
 
-function mergedOf(found: readonly EffectUptime[][]): MergedColumn[] {
-  const names = new Map<number, string>();
-  for (const list of found)
-    for (const e of list) if (e.party) names.set(e.effectId, e.name);
-  const columns = new Map<string, string>();
-  for (const id of partyOrder) {
-    const group = partyBuffs.get(id) as string;
-    const name = names.get(id);
-    if (name !== undefined && !columns.has(group)) columns.set(group, name);
-  }
-  return [...columns].map(([group, name]) => Object.freeze({ group, name }));
-}
-
-function seriesOf(window: WindowSeries | undefined): ReportSeries | undefined {
-  if (window === undefined) return undefined;
-  const length = window.actors[0]?.buckets.length ?? 0;
-  const total = new Array<number>(length).fill(0);
-  for (const { buckets } of window.actors)
-    buckets.forEach((v, i) => {
-      total[i] = (total[i] as number) + v;
-    });
-  const list = window.actors.map((a) =>
-    Object.freeze({ player: a.actor, buckets: a.buckets }),
+// The party buffs some member had, in cactbot order: each id, and each group under its first id's name. Two statuses
+// can share a name (embolden 511 for the party, 4D7 on the caster); the id is added to tell them apart.
+function columnsOf(effects: readonly EffectUptime[]) {
+  const names = new Map(
+    effects.flatMap((e) => (e.party ? [[e.effectId, e.name]] : [])),
   );
-  return Object.freeze({
-    bucketMs: window.bucketMs,
-    total: Object.freeze(total),
-    players: Object.freeze(list),
+  const found = [...partyBuffs].flatMap(([effectId, group]) => {
+    const name = names.get(effectId);
+    return name === undefined ? [] : [{ effectId, group, name }];
   });
+  const merged = new Map<string, string>();
+  for (const { group, name } of found)
+    if (!merged.has(group)) merged.set(group, name);
+  return {
+    partyBuffs: found.map(({ effectId, name }) => ({
+      effectId,
+      name:
+        found.filter((c) => c.name === name).length > 1
+          ? `${name}（${effectId.toString(16).toUpperCase()}）`
+          : name,
+    })),
+    mergedBuffs: [...merged].map(([group, name]) => ({ group, name })),
+  };
 }
 
-function progressOf(boss: BossProgress | undefined) {
-  if (boss === undefined) return undefined;
-  const { name, hp, maxHp, curve } = boss;
-  return Object.freeze({ name, hp, maxHp, curve });
+function seriesOf(series: WindowItem["series"]): ReportSeries | undefined {
+  if (series === undefined) return undefined;
+  const total = new Array<number>(series.actors[0]?.buckets.length ?? 0).fill(
+    0,
+  );
+  for (const { buckets } of series.actors)
+    for (const [i, v] of buckets.entries()) total[i] = (total[i] as number) + v;
+  return {
+    bucketMs: series.bucketMs,
+    total,
+    players: series.actors.map((a) => ({
+      player: a.actor,
+      buckets: a.buckets,
+    })),
+  };
 }
 
 // A cast's own cast bar (20) may start this long before the bar's logged cast time ends: slidecasting and latency.
 export const BAR_SLACK_MS = 1000;
 
-// When the GCD of each own cast began: the start of the latest unused cast bar of the same actor and action that
-// starts at most castMs + BAR_SLACK_MS before the cast, else the cast's own time.
-function startsOf(
-  casts: readonly { actionId: number; timeMs: number }[],
-  bars: readonly CastBar[],
-) {
-  const used = new Set<CastBar>();
-  return casts.map(({ actionId, timeMs }) => {
-    let found: CastBar | undefined;
-    for (const b of bars)
-      if (
-        b.actionId === actionId &&
-        b.castMs !== undefined &&
-        b.timeMs <= timeMs &&
-        timeMs - b.timeMs <= b.castMs + BAR_SLACK_MS &&
-        !used.has(b) &&
-        (found === undefined || b.timeMs >= found.timeMs)
-      )
-        found = b;
-    if (found) used.add(found);
-    return [found?.timeMs ?? timeMs, found?.castMs ?? 0] as const;
-  });
-}
+type Skill = {
+  -readonly [K in keyof SkillRow]-?: SkillRow[K] extends
+    | readonly (infer T)[]
+    | undefined
+    ? T[]
+    : SkillRow[K];
+};
 
-function ownStatuses(
-  events: StatusEventWindow | undefined,
-  actor: number,
-): readonly OwnStatus[] {
-  if (events === undefined) return Object.freeze([]);
-  return Object.freeze(
-    events.events
-      .filter((e) => e.sourceId === actor)
-      .map((e) =>
-        Object.freeze({
-          kind: e.kind,
-          effectId: e.effectId,
-          self: e.targetId === actor,
-          targetId: e.targetId.toString(16).toUpperCase().padStart(8, "0"),
-          at: e.timeMs - events.startMs,
-          durationMs: e.durationMs,
-          count: e.count,
-        }),
-      ),
-  );
-}
-
-function ownCancels(
-  window: CancelWindow | undefined,
-  actor: number,
-): readonly OwnCancel[] {
-  if (window === undefined) return Object.freeze([]);
-  return Object.freeze(
-    window.cancels
-      .filter((c) => Number.parseInt(c.sourceId, 16) === actor)
-      .map((c) =>
-        Object.freeze({
-          offsetMs: c.timeMs - window.startMs,
-          actionId: c.actionId,
-          name: c.actionName,
-          missedMs: c.missedMs,
-        }),
-      ),
-  );
-}
-
-// Recast and charges are those of the player's level (synced in level-synced duties).
+// Recast and charges are those of the player's level (synced in level-synced duties). A cast's GCD began at the latest
+// unused cast bar of the same action that starts at most castMs + BAR_SLACK_MS before the cast, else at the cast.
 function skillsOf(
-  window: CastWindow | undefined,
-  actor: number,
-  bars: readonly CastBar[] = [],
-  level?: number,
-) {
-  const found = new Map<
-    string,
-    {
-      actionId: number;
-      name: string;
-      pet: boolean;
-      casts: number;
-      damage: number;
-      heal: number;
-      times: number[];
-      starts: number[];
-      castMs: number[];
-      combo: boolean[];
-      hit: boolean[];
-      bonusPercent: (number | undefined)[];
-      mp: (number | undefined)[];
-      enemies: (readonly string[])[];
-      kind: ActionKind;
-      recastMs: number | undefined;
-      charges: number | undefined;
-      gcdMs: number | undefined;
-      group: string | undefined;
-      levelCap: boolean;
-    }
-  >();
-  const own = (window?.casts ?? []).filter(
-    (c) => !c.pet && Number.parseInt(c.player, 16) === actor,
-  );
-  const ownStarts = startsOf(
-    own,
-    bars.filter((b) => Number.parseInt(b.sourceId, 16) === actor),
-  );
-  const starts = new Map(
-    own.map((c, i) => [c, ownStarts[i] as readonly [number, number]]),
-  );
-  for (const cast of window?.casts ?? []) {
-    if (Number.parseInt(cast.player, 16) !== actor) continue;
-    const key = `${cast.pet ? "p" : "s"}${cast.actionId}`;
-    let row = found.get(key);
-    if (row === undefined) {
-      const info = cast.pet ? undefined : actionInfo(cast.actionId, level);
-      row = {
-        actionId: cast.actionId,
-        name: cast.name,
-        pet: cast.pet,
+  casts: readonly PlayerCast[],
+  bars: readonly CastBar[],
+  startMs: number,
+  level: number | undefined,
+): readonly SkillRow[] {
+  const found = new Map<number, Skill>();
+  const unused = new Map<number, CastBar[]>();
+  for (const bar of bars)
+    if (bar.castMs !== undefined)
+      entry(unused, bar.actionId, () => []).push(bar);
+  for (const cast of casts) {
+    const { actionId, name, pet, timeMs } = cast;
+    const row = entry(found, pet ? -1 - actionId : actionId, (): Skill => {
+      const info = pet ? undefined : actionInfo(actionId, level);
+      return {
+        actionId,
+        name,
+        pet,
         casts: 0,
         damage: 0,
         heal: 0,
@@ -574,74 +460,33 @@ function skillsOf(
         group: info?.group,
         levelCap: info?.levelCap ?? false,
       };
-      found.set(key, row);
-    }
+    });
+    let bar: CastBar | undefined;
+    const own = pet ? undefined : unused.get(actionId);
+    for (const b of own ?? [])
+      if (
+        b.timeMs <= timeMs &&
+        timeMs - b.timeMs <= (b.castMs ?? 0) + BAR_SLACK_MS &&
+        (bar === undefined || b.timeMs >= bar.timeMs)
+      )
+        bar = b;
+    if (bar) own?.splice(own.indexOf(bar), 1);
     row.casts++;
     row.damage += cast.damage;
     row.heal += cast.heal;
-    row.times.push(cast.timeMs - (window?.startMs ?? 0));
-    const [start, castMs] = starts.get(cast) ?? [cast.timeMs, 0];
-    row.starts.push(start - (window?.startMs ?? 0));
-    row.castMs.push(castMs);
+    row.times.push(timeMs - startMs);
+    row.starts.push((bar?.timeMs ?? timeMs) - startMs);
+    row.castMs.push(bar?.castMs ?? 0);
     row.combo.push(cast.combo);
     row.hit.push(cast.damage > 0);
     row.bonusPercent.push(cast.bonusPercent);
     row.mp.push(cast.mp);
     row.enemies.push(cast.enemies);
   }
-  return Object.freeze(
-    [...found.values()]
-      .sort(
-        (a, b) =>
-          b.damage - a.damage || b.casts - a.casts || a.actionId - b.actionId,
-      )
-      .map((row) =>
-        Object.freeze({
-          ...row,
-          times: Object.freeze(row.times),
-          starts: Object.freeze(row.starts),
-          castMs: Object.freeze(row.castMs),
-          combo: Object.freeze(row.combo),
-          hit: Object.freeze(row.hit),
-          bonusPercent: Object.freeze(row.bonusPercent),
-          mp: Object.freeze(row.mp),
-          enemies: Object.freeze(row.enemies),
-        }),
-      ),
+  return [...found.values()].sort(
+    (a, b) =>
+      b.damage - a.damage || b.casts - a.casts || a.actionId - b.actionId,
   );
-}
-
-function sharesOf(window: BuffShareWindow | undefined, actor: number) {
-  const row = window?.rows.find((r) => Number.parseInt(r.actor, 16) === actor);
-  return {
-    external: row?.external ?? 0,
-    given: row?.given ?? 0,
-    single: row?.single ?? 0,
-  };
-}
-
-function figuresOf(window: HealingWindow | undefined, actor: number) {
-  const row = window?.rows.find((r) => Number.parseInt(r.player, 16) === actor);
-  return {
-    taken: row?.taken ?? 0,
-    healing: row?.healing ?? 0,
-    overheal: row?.overheal ?? 0,
-    heals: Object.freeze(
-      (window?.heals ?? [])
-        .filter((h) => Number.parseInt(h.player, 16) === actor)
-        .map((h) =>
-          Object.freeze({
-            offsetMs: h.timeMs - (window?.startMs ?? 0),
-            actionId: h.actionId,
-            target: Number.parseInt(h.target, 16),
-            pet: h.pet,
-            amount: h.amount,
-            overheal: h.overheal,
-            hpKnown: h.hpKnown,
-          }),
-        ),
-    ),
-  };
 }
 
 // A report whose player fields hold actor ids instead of numbers, and the 03 names of every actor in the file.
@@ -653,8 +498,6 @@ export type ActorReport = Readonly<{
   names: Readonly<Record<number, string>>;
 }>;
 
-// Players are numbered by first appearance in a summary row, then in a death, so the report shows no ids or names.
-// Reports numbered with one players map (actor id to number) keep each player's number across files.
 // A report of the windows so far and the player map its numbers come from (reading can stop and go on with it).
 export type Snapshot = Readonly<{
   report: Report;
@@ -667,110 +510,70 @@ export const pvpWindow = (window: Pick<WindowReport, "rows">): boolean =>
     row.skills.some((s) => !s.pet && isPvpAction(s.actionId)),
   );
 
-// Numbers an actor report; new players are added to the given map. Row players get numbers window by window, and
-// each window's heal targets and series look numbers up right after its rows; deaths and revives come last.
-// A heal target or series actor without a number gets 0. Reading files in order with one map and numbering their
-// actor reports in the same order with one map give the same reports.
+// Numbers an actor report's players by first appearance in a summary row, then in a death, so the report shows no ids
+// or names; new players are added to the given map. Row players get numbers window by window, and each window's heal
+// targets and series look numbers up right after its rows; deaths and revives come last. A heal target or series actor
+// without a number gets 0. Files numbered in the order they were read with one map keep each player's number.
 export function numberReport(
   actors: ActorReport,
   players: Map<number, number>,
 ): Report {
-  const number = (actor: number) => {
-    if (!players.has(actor)) players.set(actor, players.size + 1);
-    return players.get(actor) ?? 0;
-  };
+  const number = (actor: number) =>
+    entry(players, actor, () => players.size + 1);
   const look = (actor: number) => players.get(actor) ?? 0;
-  const owned = (owner: NpcOwner) =>
-    Object.freeze({ ...owner, player: look(owner.player) });
+  const looked = <T extends { readonly player: number }>(item: T): T => ({
+    ...item,
+    player: look(item.player),
+  });
+  const byPlayer = <T extends { readonly player: number }>(
+    items: readonly T[],
+  ) => items.map(looked).sort((a, b) => a.player - b.player);
   const source = (s: DeathSource): DeathSource =>
     s.kind === "player"
-      ? Object.freeze({ kind: "player", player: number(s.player) })
+      ? { kind: "player", player: number(s.player) }
       : s.kind === "enemy" && s.owner
-        ? Object.freeze({ ...s, owner: owned(s.owner) })
+        ? { ...s, owner: looked(s.owner) }
         : s;
   const numbered = actors.windows.map((window) => {
     for (const row of window.rows) number(row.player);
-    const rows = window.rows.map((row) =>
-      Object.freeze({
-        ...row,
-        player: look(row.player),
-        heals: Object.freeze(
-          row.heals.map((h) => Object.freeze({ ...h, target: look(h.target) })),
-        ),
-      }),
-    );
-    const series =
-      window.series &&
-      Object.freeze({
-        ...window.series,
-        players: Object.freeze(
-          window.series.players
-            .map((p) => Object.freeze({ ...p, player: look(p.player) }))
-            .sort((a, b) => a.player - b.player),
-        ),
-      });
-    const enemyCasts = Object.freeze(
-      window.enemyCasts.map((c) =>
-        c.owner ? Object.freeze({ ...c, owner: owned(c.owner) }) : c,
-      ),
-    );
-    return { window, rows, series, enemyCasts };
-  });
-  const windows = numbered.map(({ window, rows, series, enemyCasts }) =>
-    Object.freeze({
+    return {
       ...window,
-      rows: Object.freeze(rows),
-      series,
-      enemyCasts,
-      deaths: Object.freeze(
-        window.deaths.map((d) =>
-          Object.freeze({
-            ...d,
-            player: number(d.player),
-            source: source(d.source),
-            recap: Object.freeze(
-              d.recap.map((e) =>
-                Object.freeze({ ...e, source: source(e.source) }),
-              ),
-            ),
-          }),
-        ),
+      rows: window.rows.map((row) => ({
+        ...looked(row),
+        heals: row.heals.map((h) => ({ ...h, target: look(h.target) })),
+      })),
+      series: window.series && {
+        ...window.series,
+        players: byPlayer(window.series.players),
+      },
+      enemyCasts: window.enemyCasts.map((c) =>
+        c.owner ? { ...c, owner: looked(c.owner) } : c,
       ),
-      raidwides: Object.freeze(
-        window.raidwides.map((r) =>
-          r.targets === undefined
-            ? r
-            : Object.freeze({
-                ...r,
-                targets: Object.freeze(
-                  r.targets
-                    .map((t) => Object.freeze({ ...t, player: look(t.player) }))
-                    .sort((a, b) => a.player - b.player),
-                ),
-              }),
-        ),
-      ),
-      revives: Object.freeze(
-        window.revives.map((r) =>
-          Object.freeze({
-            ...r,
-            player: number(r.player),
-            raiser: r.raiser === undefined ? undefined : number(r.raiser),
-          }),
-        ),
-      ),
-    }),
-  );
-  const named: Record<number, string> = {};
+    };
+  });
+  const windows = numbered.map((window) => ({
+    ...window,
+    deaths: window.deaths.map((d) => ({
+      ...d,
+      player: number(d.player),
+      source: source(d.source),
+      recap: d.recap.map((e) => ({ ...e, source: source(e.source) })),
+    })),
+    raidwides: window.raidwides.map((r) =>
+      r.targets ? { ...r, targets: byPlayer(r.targets) } : r,
+    ),
+    revives: window.revives.map((r) => ({
+      ...r,
+      player: number(r.player),
+      raiser: r.raiser === undefined ? undefined : number(r.raiser),
+    })),
+  }));
+  const names: Record<number, string> = {};
   for (const [actor, player] of players) {
     const name = actors.names[actor];
-    if (name !== undefined) named[player] = name;
+    if (name !== undefined) names[player] = name;
   }
-  return Object.freeze({
-    windows: Object.freeze(windows),
-    diagnostics: actors.diagnostics,
-    names: Object.freeze(named),
-  });
+  return deepFreeze({ windows, diagnostics: actors.diagnostics, names });
 }
 
 export function buildReport(
@@ -785,13 +588,148 @@ export function buildReport(
         onWindow(() => {
           // A copy keeps the numbers the final report gives players seen only in deaths or revives.
           const copy = new Map(players);
-          return Object.freeze({
-            report: numberReport(snapshot(), copy),
-            players: copy,
-          });
+          return { report: numberReport(snapshot(), copy), players: copy };
         })),
   );
   return numberReport(actors, players);
+}
+
+type OwnerAt = (id: number, line: number) => NpcOwner | undefined;
+// What is known of a window at its close. Its outcome can wait for lines after its summary, and deaths and revives just
+// after its end arrive later, so those are joined when the report is assembled.
+type ClosedWindow = Omit<
+  WindowReport,
+  "deaths" | "revives" | "zone" | "visit" | "outcome" | "progress"
+>;
+
+function windowOf(item: WindowItem, ownerAt: OwnerAt): ClosedWindow {
+  const { uptime, healing, casts, bars, cancels, targetable } = item;
+  const { windowId, startMs, endMs, skills } = item.result;
+  const summary = skills.status === "summary" ? skills.summary : undefined;
+  const members = summary?.rows ?? [];
+  const toggles = targetable?.toggles ?? [];
+  const lifecycle = targetable?.lifecycle ?? [];
+  const enemies = item.progress?.enemies ?? [];
+  const down =
+    endMs === undefined
+      ? []
+      : downtimeSpans(toggles, lifecycle, enemies, startMs, endMs);
+  const uptimeRows = byActor(uptime?.rows, (r) => r.target);
+  const groups = byActor(uptime?.groups, (g) => g.target);
+  const figures = byActor(healing?.rows, (r) => r.player);
+  const heals = byActor(healing?.heals, (h) => h.player);
+  const shares = byActor(item.buffShares?.rows, (r) => r.actor);
+  const castsOf = byActor(casts?.casts, (c) => c.player);
+  const barsOf = byActor(bars?.bars, (b) => b.sourceId);
+  const cancelsOf = byActor(cancels?.cancels, (c) => c.sourceId);
+  const statusesOf = byActor(item.statusEvents?.events, (e) =>
+    hex8(e.sourceId),
+  );
+  const effects = members.map((row) =>
+    effectsOf(uptimeRows(hex8(row.actor)), startMs),
+  );
+  const { partyBuffs, mergedBuffs } = columnsOf(effects.flat());
+  const rows = members.map((row, i): ReportRow => {
+    const id = hex8(row.actor);
+    const own = effects[i] ?? [];
+    const [figure] = figures(id);
+    const [share] = shares(id);
+    return {
+      player: row.actor,
+      abbreviation: row.abbreviation,
+      level: row.level,
+      damage: row.damage,
+      dps: row.dps,
+      share: row.damage / (summary?.damage || 1),
+      buffs: partyBuffs.map(
+        (c) => own.find((e) => e.effectId === c.effectId)?.share ?? 0,
+      ),
+      mergedBuffs: mergedBuffs.map(
+        (c) => groups(id).find((g) => g.group === c.group)?.share ?? 0,
+      ),
+      effects: own,
+      taken: figure?.taken ?? 0,
+      healing: figure?.healing ?? 0,
+      overheal: figure?.overheal ?? 0,
+      heals: heals(id).map((h) => ({
+        offsetMs: h.timeMs - startMs,
+        actionId: h.actionId,
+        target: parseId(h.target),
+        pet: h.pet,
+        amount: h.amount,
+        overheal: h.overheal,
+        hpKnown: h.hpKnown,
+      })),
+      external: share?.external ?? 0,
+      given: share?.given ?? 0,
+      single: share?.single ?? 0,
+      skills: skillsOf(castsOf(id), barsOf(id), startMs, row.level),
+      statusEvents: statusesOf(id).map((e) => ({
+        kind: e.kind,
+        effectId: e.effectId,
+        self: e.targetId === row.actor,
+        targetId: hex8(e.targetId),
+        at: e.timeMs - startMs,
+        durationMs: e.durationMs,
+        count: e.count,
+      })),
+      cancels: cancelsOf(id).map((c) => ({
+        offsetMs: c.timeMs - startMs,
+        actionId: c.actionId,
+        name: c.actionName,
+        missedMs: c.missedMs,
+      })),
+    };
+  });
+  const ids = new Set<number>(members.map((r) => r.actor));
+  return {
+    windowId,
+    startMs,
+    durationMs: endMs === undefined ? undefined : endMs - startMs,
+    status: skills.status,
+    damage: summary?.damage ?? 0,
+    dps: summary?.dps ?? 0,
+    rows,
+    partyBuffs,
+    mergedBuffs,
+    hot: healing?.hot ?? 0,
+    givenOutside: (item.buffShares?.rows ?? [])
+      .filter((r) => !ids.has(parseId(r.actor)))
+      .reduce((sum, r) => sum + r.given, 0),
+    series: summary && seriesOf(item.series),
+    buffBands: mergedBuffs.flatMap(({ group, name }) => {
+      const band = uptime?.bands.find((b) => b.group === group);
+      const spans = band?.spans.map(
+        ([from, to]) => [from - startMs, to - startMs] as const,
+      );
+      return spans ? [{ name, spans }] : [];
+    }),
+    raidwides: raidwidesOf(item.raidwides, startMs, ids),
+    downtime: down.map((d) => [d.fromMs - startMs, d.toMs - startMs] as const),
+    enemyDeaths: lifecycle
+      .filter((e) => e.kind === "death")
+      .map((e) => ({ targetId: e.targetId, offsetMs: e.timeMs - startMs })),
+    downtimeLikely: down
+      .filter((d) => !d.proven)
+      .map((d) => ({
+        fromMs: d.fromMs - startMs,
+        toMs: d.toMs - startMs,
+        open: d.open,
+      })),
+    enemyCasts: (bars?.bars ?? [])
+      .filter((b) => b.sourceId.startsWith("40"))
+      .map((b) => {
+        const owner = ownerAt(parseId(b.sourceId), b.lineNumber);
+        return {
+          offsetMs: b.timeMs - startMs,
+          source: b.sourceName,
+          ...(owner && { owner }),
+          actionId: b.actionId,
+          action: b.actionName,
+          castMs: b.castMs,
+        };
+      }),
+  };
 }
 
 // onWindow runs after each summarized window with a way to build the report read so far; outcomes, deaths and
@@ -802,296 +740,103 @@ export function buildActorReport(
   // A player's home world id, which the report does not hold; again when that player is renamed.
   onWorld?: (player: number, worldId: number) => void,
 ): ActorReport {
-  const windows: Omit<
-    WindowReport,
-    "deaths" | "revives" | "zone" | "visit" | "outcome" | "progress"
-  >[] = [];
+  const windows: ClosedWindow[] = [];
   const progress = new Map<number, BossProgress>();
-  // A window's outcome can wait for lines after its summary, so outcomes are joined at the end too.
   const outcomes = new Map<number, EncounterOutcome>();
-  // Revives and the main target are joined with the deaths, at the end.
   const revives = new Map<number, ReviveWindow>();
+  const deaths = new Map<number, PlayerDeath[]>();
   const names = new Map<number, string>();
   // Per NPC id, its owner rows (ActorOwner) in line order, as ids are reused.
   const owners = new Map<number, ActorOwner[]>();
+  let diagnostics = 0;
   // The owner of an NPC at a line, with the owner's actor id in player.
-  const ownerAt = (id: number, line: number): NpcOwner | undefined => {
+  const ownerAt: OwnerAt = (id, line) => {
     const found = owners.get(id)?.findLast((o) => o.lineNumber < line);
     return found?.owner === undefined
       ? undefined
-      : Object.freeze({
-          player: Number.parseInt(found.owner, 16),
-          custom: found.custom,
-        });
+      : { player: parseId(found.owner), custom: found.custom };
   };
-  // Deaths just after a window's end arrive after its summary, so they are joined at the end.
-  const deaths = new Map<number, PlayerDeath[]>();
-  let diagnostics = 0;
+  const sourceOf = (at: {
+    sourceId: string;
+    sourceName: string;
+    lineNumber: number;
+  }): DeathSource => {
+    const id = parseId(at.sourceId);
+    if (isPlayer(id)) return { kind: "player", player: id };
+    if (id === NO_TARGET || at.sourceName === "") return { kind: "none" };
+    const owner = ownerAt(id, at.lineNumber);
+    return { kind: "enemy", name: at.sourceName, ...(owner && { owner }) };
+  };
   // Builds the report from what has been read, with actor ids in the player fields.
-  const assemble = (): ActorReport => {
-    const sourceOf = (
-      sourceId: string,
-      sourceName: string,
-      line: number,
-    ): DeathSource => {
-      const id = Number.parseInt(sourceId, 16);
-      if (isPlayer(id)) return Object.freeze({ kind: "player", player: id });
-      if (id === 0xe0000000 || sourceName === "")
-        return Object.freeze({ kind: "none" });
-      const owner = ownerAt(id, line);
-      return Object.freeze(
-        owner
-          ? { kind: "enemy", name: sourceName, owner }
-          : { kind: "enemy", name: sourceName },
-      );
-    };
-    const reports = windows.map((window) =>
-      Object.freeze({
-        ...window,
-        zone: outcomes.get(window.windowId)?.zone,
-        visit: outcomes.get(window.windowId)?.visit ?? 0,
-        outcome: outcomes.get(window.windowId)?.outcome ?? "unknown",
-        progress: progressOf(
-          window.status === "summary"
-            ? progress.get(window.windowId)
-            : undefined,
-        ),
-        deaths: Object.freeze(
-          (deaths.get(window.windowId) ?? []).map((death) =>
-            Object.freeze({
-              player: Number.parseInt(death.player, 16),
-              offsetMs: death.timeMs - window.startMs,
-              source: sourceOf(
-                death.sourceId,
-                death.sourceName,
-                death.lineNumber,
-              ),
-              afterEnd: death.afterEnd,
-              recap: Object.freeze(
-                death.recap.map((e) =>
-                  Object.freeze({
-                    offsetMs: e.timeMs - death.timeMs,
-                    kind: e.kind,
-                    actionId: e.id,
-                    name: e.name,
-                    source: sourceOf(e.sourceId, e.sourceName, e.lineNumber),
-                    damage: e.damage,
-                    heal: e.heal,
-                    hp: e.hp,
-                    maxHp: e.maxHp,
-                  }),
-                ),
-              ),
-            }),
-          ),
-        ),
-        revives: Object.freeze(
-          (revives.get(window.windowId)?.revives ?? []).map((r) =>
-            Object.freeze({
-              player: Number.parseInt(r.player, 16),
-              offsetMs: r.timeMs - window.startMs,
-              raiser:
-                r.raiser === undefined
-                  ? undefined
-                  : Number.parseInt(r.raiser, 16),
-              raiseOffsetMs:
-                r.raiseMs === undefined
-                  ? undefined
-                  : r.raiseMs - window.startMs,
-            }),
-          ),
-        ),
+  const assemble = (): ActorReport =>
+    deepFreeze({
+      kind: "actors",
+      windows: windows.map((window): WindowReport => {
+        const { windowId, startMs, status } = window;
+        const outcome = outcomes.get(windowId);
+        const boss = status === "summary" ? progress.get(windowId) : undefined;
+        return {
+          ...window,
+          zone: outcome?.zone,
+          visit: outcome?.visit ?? 0,
+          outcome: outcome?.outcome ?? "unknown",
+          progress: boss && {
+            name: boss.name,
+            hp: boss.hp,
+            maxHp: boss.maxHp,
+            curve: boss.curve,
+          },
+          deaths: (deaths.get(windowId) ?? []).map((death) => ({
+            player: parseId(death.player),
+            offsetMs: death.timeMs - startMs,
+            source: sourceOf(death),
+            afterEnd: death.afterEnd,
+            recap: death.recap.map((e) => ({
+              offsetMs: e.timeMs - death.timeMs,
+              kind: e.kind,
+              actionId: e.id,
+              name: e.name,
+              source: sourceOf(e),
+              damage: e.damage,
+              heal: e.heal,
+              hp: e.hp,
+              maxHp: e.maxHp,
+            })),
+          })),
+          revives: (revives.get(windowId)?.revives ?? []).map((r) => ({
+            player: parseId(r.player),
+            offsetMs: r.timeMs - startMs,
+            raiser: r.raiser === undefined ? undefined : parseId(r.raiser),
+            raiseOffsetMs:
+              r.raiseMs === undefined ? undefined : r.raiseMs - startMs,
+          })),
+        };
       }),
-    );
-    return Object.freeze({
-      kind: "actors" as const,
-      windows: Object.freeze(reports),
       diagnostics,
-      names: Object.freeze(Object.fromEntries(names)),
+      names: Object.fromEntries(names),
     });
-  };
   for (const item of summarizeLog(chunks, partyBuffs)) {
     if (item.type === "death") {
       const { windowId } = item.death;
-      if (windowId === undefined) continue;
-      const list = deaths.get(windowId) ?? [];
-      list.push(item.death);
-      deaths.set(windowId, list);
-      continue;
-    }
-    if (item.type === "outcome") {
+      if (windowId !== undefined)
+        entry(deaths, windowId, () => []).push(item.death);
+    } else if (item.type === "outcome")
       outcomes.set(item.outcome.windowId, item.outcome);
-      continue;
-    }
-    if (item.type === "name") {
-      const { id, name, worldId } = item.name;
-      const player = Number.parseInt(id, 16);
+    else if (item.type === "name") {
+      const { name, worldId } = item.name;
+      const player = parseId(item.name.id);
       names.set(player, name);
       if (worldId !== undefined) onWorld?.(player, worldId);
-      continue;
+    } else if (item.type === "owner")
+      entry(owners, parseId(item.owner.id), () => []).push(item.owner);
+    else if (item.type === "diagnostic") diagnostics++;
+    else {
+      const { windowId } = item.result;
+      if (item.progress) progress.set(windowId, item.progress);
+      if (item.revives) revives.set(windowId, item.revives);
+      windows.push(deepFreeze(windowOf(item, ownerAt)));
+      onWindow?.(assemble);
     }
-    if (item.type === "owner") {
-      const id = Number.parseInt(item.owner.id, 16);
-      const list = owners.get(id) ?? [];
-      list.push(item.owner);
-      owners.set(id, list);
-      continue;
-    }
-    if (item.type === "diagnostic") {
-      diagnostics++;
-      continue;
-    }
-    const {
-      uptime,
-      healing: healed,
-      series,
-      casts,
-      bars,
-      cancels,
-      targetable,
-      statusEvents,
-      buffShares,
-      raidwides,
-    } = item;
-    const { windowId, startMs, endMs, skills } = item.result;
-    if (item.progress) progress.set(windowId, item.progress);
-    if (item.revives) revives.set(windowId, item.revives);
-    const summary = skills.status === "summary" ? skills.summary : undefined;
-    const down =
-      endMs === undefined
-        ? []
-        : downtimeSpans(
-            targetable?.toggles ?? [],
-            targetable?.lifecycle ?? [],
-            progress.get(windowId)?.enemies ?? [],
-            startMs,
-            endMs,
-          );
-    const effects = (summary?.rows ?? []).map((row) =>
-      effectsOf(uptime, row.actor),
-    );
-    const partyBuffs = columnsOf(effects);
-    const mergedBuffs = mergedOf(effects);
-    const groups = uptime?.groups ?? [];
-    const rows = (summary?.rows ?? []).map((row, i) => {
-      const own = effects[i] ?? [];
-      return Object.freeze({
-        player: row.actor,
-        abbreviation: row.abbreviation,
-        level: row.level,
-        damage: row.damage,
-        dps: row.dps,
-        share: row.damage / (summary?.damage || 1),
-        buffs: Object.freeze(
-          partyBuffs.map(
-            (c) => own.find((e) => e.effectId === c.effectId)?.share ?? 0,
-          ),
-        ),
-        mergedBuffs: Object.freeze(
-          mergedBuffs.map(
-            (c) =>
-              groups.find(
-                (g) =>
-                  g.group === c.group &&
-                  Number.parseInt(g.target, 16) === row.actor,
-              )?.share ?? 0,
-          ),
-        ),
-        effects: Object.freeze(own),
-        ...figuresOf(healed, row.actor),
-        ...sharesOf(buffShares, row.actor),
-        skills: skillsOf(casts, row.actor, bars?.bars, row.level),
-        statusEvents: ownStatuses(statusEvents, row.actor),
-        cancels: ownCancels(cancels, row.actor),
-      });
-    });
-    const bands = uptime?.bands ?? [];
-    const buffBands = mergedBuffs.flatMap((c) => {
-      const band = bands.find((b) => b.group === c.group);
-      if (!band) return [];
-      return [
-        Object.freeze({
-          name: c.name,
-          spans: Object.freeze(
-            band.spans.map(([from, to]) =>
-              Object.freeze([from - startMs, to - startMs] as const),
-            ),
-          ),
-        }),
-      ];
-    });
-    windows.push({
-      windowId,
-      startMs,
-      durationMs: endMs === undefined ? undefined : endMs - startMs,
-      status: skills.status,
-      damage: summary?.damage ?? 0,
-      dps: summary?.dps ?? 0,
-      rows: Object.freeze(rows),
-      partyBuffs: Object.freeze(partyBuffs),
-      mergedBuffs: Object.freeze(mergedBuffs),
-      hot: healed?.hot ?? 0,
-      givenOutside: (buffShares?.rows ?? [])
-        .filter(
-          (r) =>
-            !summary?.rows.some(
-              (m) => m.actor === Number.parseInt(r.actor, 16),
-            ),
-        )
-        .reduce((sum, r) => sum + r.given, 0),
-      series: skills.status === "summary" ? seriesOf(series) : undefined,
-      buffBands: Object.freeze(buffBands),
-      raidwides: raidwidesOf(
-        raidwides,
-        startMs,
-        new Set((summary?.rows ?? []).map((r) => r.actor)),
-      ),
-      downtime: Object.freeze(
-        down.map((d) =>
-          Object.freeze([d.fromMs - startMs, d.toMs - startMs] as const),
-        ),
-      ),
-      enemyDeaths: Object.freeze(
-        (targetable?.lifecycle ?? [])
-          .filter((e) => e.kind === "death")
-          .map((e) =>
-            Object.freeze({
-              targetId: e.targetId,
-              offsetMs: e.timeMs - startMs,
-            }),
-          ),
-      ),
-      downtimeLikely: Object.freeze(
-        down
-          .filter((d) => !d.proven)
-          .map((d) =>
-            Object.freeze({
-              fromMs: d.fromMs - startMs,
-              toMs: d.toMs - startMs,
-              open: d.open,
-            }),
-          ),
-      ),
-      enemyCasts: Object.freeze(
-        (bars?.bars ?? [])
-          .filter((b) => b.sourceId.startsWith("40"))
-          .map((b) => {
-            const owner = ownerAt(
-              Number.parseInt(b.sourceId, 16),
-              b.lineNumber,
-            );
-            return Object.freeze({
-              offsetMs: b.timeMs - startMs,
-              source: b.sourceName,
-              ...(owner && { owner }),
-              actionId: b.actionId,
-              action: b.actionName,
-              castMs: b.castMs,
-            });
-          }),
-      ),
-    });
-    onWindow?.(assemble);
   }
   return assemble();
 }

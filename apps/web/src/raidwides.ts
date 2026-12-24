@@ -1,6 +1,7 @@
 import {
   MIN_TARGETS,
   type MitigationKind,
+  parseId,
   type RaidwideWindow,
 } from "@review/source-act";
 
@@ -90,25 +91,20 @@ export function raidwidesOf(
   startMs: number,
   members: ReadonlySet<number>,
 ): readonly RaidwideReport[] {
-  if (window === undefined || members.size === 0) return Object.freeze([]);
+  if (window === undefined || members.size === 0) return [];
   const need = Math.max(MIN_TARGETS, Math.ceil(members.size * RAIDWIDE_SHARE));
   const byId = new Map(window.statuses.map((s) => [s.id, s]));
-  const out: RaidwideReport[] = [];
-  for (const h of window.hits) {
-    const targets = h.targets.filter((t) =>
-      members.has(Number.parseInt(t.actor, 16)),
-    );
-    if (targets.length < need) continue;
-    const counts = new Map<number, number>();
-    for (const id of h.enemy) counts.set(id, targets.length);
-    for (const t of targets)
-      for (const id of t.mitigation) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return window.hits.flatMap((h): RaidwideReport[] => {
+    const targets = h.targets.filter((t) => members.has(parseId(t.actor)));
+    const hit = targets.length;
+    if (hit < need) return [];
+    const counts = new Map(h.enemy.map((id) => [id, hit]));
+    for (const id of targets.flatMap((t) => t.mitigation))
+      counts.set(id, (counts.get(id) ?? 0) + 1);
     const coverage = [...counts]
       .flatMap(([id, count]) => {
         const s = byId.get(id);
-        return s
-          ? [Object.freeze({ id, name: s.name, kind: s.kind, count })]
-          : [];
+        return s ? [{ id, name: s.name, kind: s.kind, count }] : [];
       })
       .sort(
         (a, b) =>
@@ -116,36 +112,33 @@ export function raidwidesOf(
           b.count - a.count ||
           a.id - b.id,
       );
-    const each = targets.map((t) =>
-      Object.freeze({
-        player: Number.parseInt(t.actor, 16),
-        damage: t.damage,
-        left:
-          t.hp !== undefined && t.maxHp
-            ? Math.max(0, t.hp - t.damage) / t.maxHp
-            : undefined,
-        mitigation: Object.freeze([...t.mitigation]),
-      }),
-    );
+    const each = targets.map(({ actor, damage, hp, maxHp, mitigation }) => ({
+      player: parseId(actor),
+      damage,
+      left:
+        hp !== undefined && maxHp
+          ? Math.max(0, hp - damage) / maxHp
+          : undefined,
+      mitigation,
+    }));
     const left = each.flatMap((t) => (t.left === undefined ? [] : [t.left]));
     const sized = targets.filter((t) => t.maxHp);
     const huge = sized.filter(
       (t) => t.damage >= WIPE_MULTIPLE * (t.maxHp ?? 0),
     );
-    out.push(
-      Object.freeze({
+    return [
+      {
         offsetMs: h.timeMs - startMs,
         actionId: h.actionId,
         action: h.actionName,
-        hit: targets.length,
+        hit,
         damage: targets.reduce((sum, t) => sum + t.damage, 0),
         lowest: left.length ? Math.min(...left) : undefined,
-        coverage: Object.freeze(coverage),
-        unmitigated: unmitigated(coverage, targets.length),
-        targets: Object.freeze(each),
-        ...(huge.length * 2 > sized.length ? { wipe: true as const } : {}),
-      }),
-    );
-  }
-  return Object.freeze(out);
+        coverage,
+        unmitigated: unmitigated(coverage, hit),
+        targets: each,
+        ...(huge.length * 2 > sized.length && { wipe: true as const }),
+      },
+    ];
+  });
 }

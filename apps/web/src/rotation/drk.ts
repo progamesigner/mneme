@@ -1,3 +1,5 @@
+import { deepFreeze } from "@review/source-act";
+import { petCasts } from "../own";
 import type { OwnStatus, SkillRow } from "../report";
 
 const SCORN = 3837;
@@ -14,7 +16,7 @@ export const ESTEEM_ACTIONS = [
   BLOODSPILLER,
   DISESTEEM,
 ];
-const EQUIVALENT = [ABYSSAL_DRAIN, EDGE_OF_SHADOW, BLOODSPILLER, 17907, 17915];
+const EQUIVALENT = [ABYSSAL_DRAIN, EDGE_OF_SHADOW, BLOODSPILLER];
 
 export type EsteemWindow = Readonly<{
   start: number;
@@ -36,32 +38,23 @@ export function esteemWindows(
     .filter((s) => s.self && s.kind === "add" && s.effectId === SCORN)
     .map((s) => s.at)
     .sort((a, b) => a - b);
-  return starts.map((start, i) => {
-    const end = starts[i + 1] ?? durationMs;
-    const count = (id: number) =>
-      skills
-        .filter((s) => s.pet && s.actionId === id)
-        .flatMap((s) => s.times)
-        .filter((at) => at >= start && at < end).length;
-    const uses = ESTEEM_ACTIONS.map(count);
-    let full = true;
-    let required = 0;
-    ESTEEM_ACTIONS.forEach((id, k) => {
-      const n = uses[k] ?? 0;
-      if (n === 0) {
-        if (EQUIVALENT.includes(id)) required++;
-        else full = false;
-      }
-      if (n > 1) {
-        if (EQUIVALENT.includes(id)) required -= n - 1;
-        else full = false;
-      }
-    });
-    return Object.freeze({
-      start,
-      end,
-      uses: Object.freeze(uses),
-      full: full && required <= 0,
-    });
-  });
+  return deepFreeze(
+    starts.map((start, i) => {
+      const end = starts[i + 1] ?? durationMs;
+      const inside = petCasts(skills).filter(
+        (c) => c.at >= start && c.at < end,
+      );
+      const uses = ESTEEM_ACTIONS.map(
+        (id) => inside.filter((c) => c.id === id).length,
+      );
+      const standIns = uses.filter((_, k) =>
+        EQUIVALENT.includes(ESTEEM_ACTIONS[k] ?? 0),
+      );
+      const full =
+        uses.every(
+          (n, k) => n === 1 || EQUIVALENT.includes(ESTEEM_ACTIONS[k] ?? 0),
+        ) && standIns.reduce((sum, n) => sum + n, 0) >= standIns.length;
+      return { start, end, uses, full };
+    }),
+  );
 }

@@ -1,139 +1,106 @@
-import { simulateGauges } from "../gauges";
-import { JOB_GAUGES } from "../job-gauges";
+import type { GaugeSpec } from "../gauges";
 import { MIN_LEVEL } from "../level";
-import { ownCasts } from "../rotation/windows";
-import type { Finding, Goal, JobModule, JobRules, Span } from "./finding";
-import { tinctureGoal } from "./tincture";
+import { byLength, lengthOf } from "../spans";
+import type { Finding, Goal } from "./finding";
+import {
+  activeAt,
+  fromLevel,
+  jobRules,
+  rulesOf,
+  type Span,
+  sum,
+  tier,
+  timesOf,
+} from "./kit";
+import { gaugeTrack } from "./rules";
+import { tinctureOf } from "./tincture";
 
-const SOURCE = "sch/modules/Aetherflow.tsx";
+const r = rulesOf("SCH");
+const MODULE = "Aetherflow.tsx";
 
-export const aetherflow: JobModule = (input) => {
-  if ((input.row.level ?? 0) < MIN_LEVEL || input.activeMs <= 0)
-    return { goals: [], findings: [] };
-  const base = JOB_GAUGES["SCH"]?.gauges.find((s) => s.key === "aetherflow");
-  if (!base) return { goals: [], findings: [] };
-  // The common gauge omits Recitation; its free Indomitability/Excogitation must not spend a stack.
-  const spec = {
-    ...base,
-    rules: base.rules.flatMap((r) =>
-      r.delta < 0
-        ? [
-            { ...r, ids: r.ids.filter((id) => ![3583, 7434].includes(id)) },
-            { ...r, ids: [3583, 7434], freeWith: [1896] },
-          ]
-        : [r],
-    ),
-  };
-  const track = simulateGauges(
-    [spec],
-    input.row.skills,
-    input.row.effects,
-    input.deaths,
-    input.durationMs,
-  )[0];
-  const wastes =
-    track?.wastes.filter(([at]) =>
-      input.active.some(([a, b]) => a <= at && at < b),
-    ) ?? [];
-  const lost = wastes.reduce((sum, [, n]) => sum + n, 0);
-  return {
-    goals: [
-      {
-        job: "SCH",
-        key: "job.SCH.aetherflow",
-        actual: lost,
-        target: 0,
-        unit: "count",
-        higherIsBetter: false,
-        confidence: "estimated",
-        source: SOURCE,
-      },
+// The common gauge omits Recitation; its free Indomitability/Excogitation must not spend a stack.
+const RECITATION = 1896;
+const STACKS: readonly GaugeSpec[] = [
+  {
+    key: "aetherflow",
+    max: 3,
+    rules: [
+      { ids: [166, 3587], on: "cast", delta: 3, refill: true },
+      { ids: [167, 189, 188], on: "cast", delta: -1 },
+      { ids: [3583, 7434], on: "cast", delta: -1, freeWith: [RECITATION] },
     ],
-    findings: wastes.map(([at, stacks]) => ({
-      job: "SCH",
-      key: "job.SCH.aetherflow",
-      severity: stacks >= 3 ? "major" : "medium",
-      confidence: "estimated",
-      fromMs: at,
-      toMs: at,
-      evidence: [at],
-      impact: stacks,
-      params: { stacks },
-      source: SOURCE,
-    })),
-  };
-};
-
-export const aetherflowDrift: JobModule = (input) => {
-  if ((input.row.level ?? 0) < MIN_LEVEL || input.activeMs <= 0)
-    return { goals: [], findings: [] };
-  const goals: Goal[] = [];
-  const findings: Finding[] = [];
-  for (const [actionId, recast] of [
-    [166, 60000],
-    [3587, 180000],
-  ] as const) {
-    const uses = ownCasts(input.row.skills).filter(
-      (c) => c.actionId === actionId,
+  },
+];
+const stacks = r("aetherflow", MODULE, "estimated");
+export const aetherflow = fromLevel(
+  MIN_LEVEL,
+  (i) => {
+    const wastes = (gaugeTrack(i, "aetherflow", STACKS)?.wastes ?? []).filter(
+      ([at]) => activeAt(i, at),
     );
-    if (!uses.length) continue;
-    const held: Span[] = [];
-    for (let i = 0; i < uses.length; i++) {
-      const ready = (uses[i]?.at ?? 0) + recast;
-      const end = uses[i + 1]?.at ?? input.durationMs;
-      for (const [a, b] of input.active) {
-        // A cooldown finishing while unable to act allows three GCDs after returning (xivanalysis).
-        const start = Math.max(ready, a + (a > ready ? 7500 : 0));
-        if (Math.min(b, end) > start) held.push([start, Math.min(b, end)]);
-      }
-    }
-    const heldMs = held.reduce((s, [a, b]) => s + b - a, 0);
-    const missed = Math.floor(heldMs / recast);
-    const key =
-      actionId === 166 ? "job.SCH.aetherflowDrift" : "job.SCH.dissipationDrift";
-    goals.push({
-      job: "SCH",
-      key,
-      actual: uses.length,
-      target: uses.length + missed,
-      unit: "count",
-      higherIsBetter: true,
-      confidence: "estimated",
-      source: SOURCE,
-    });
-    const worst = [...held].sort(
-      (a, b) => b[1] - b[0] - (a[1] - a[0]) || a[0] - b[0],
-    )[0];
-    if (missed && worst)
-      findings.push({
-        job: "SCH",
-        key,
-        severity: missed >= 2 ? "major" : "medium",
-        confidence: "estimated",
-        fromMs: worst[0],
-        toMs: worst[1],
-        evidence: uses.map((c) => c.at),
-        impact: heldMs,
-        params: { actionId, heldMs, missed },
-        source: SOURCE,
+    return {
+      goals: [stacks.limit(sum(wastes, ([, n]) => n))],
+      findings: wastes.map(([at, n]) =>
+        stacks.finding(tier(n, 1, 3), [at, at], n, { stacks: n }),
+      ),
+    };
+  },
+  true,
+);
+
+const REFILLS = [
+  { rule: r("aetherflowDrift", MODULE, "estimated"), id: 166, ms: 60000 },
+  { rule: r("dissipationDrift", MODULE, "estimated"), id: 3587, ms: 180000 },
+];
+// A cooldown finishing while unable to act allows three GCDs after returning (xivanalysis).
+const RETURN_MS = 7500;
+export const aetherflowDrift = fromLevel(
+  MIN_LEVEL,
+  (i) => {
+    const goals: Goal[] = [];
+    const findings: Finding[] = [];
+    for (const { rule, id, ms } of REFILLS) {
+      const uses = timesOf(i, [id]);
+      if (!uses.length) continue;
+      const held = uses.flatMap((at, n) => {
+        const ready = at + ms;
+        const end = uses[n + 1] ?? i.durationMs;
+        return i.active
+          .map(
+            ([a, b]): Span => [
+              Math.max(ready, a + (a > ready ? RETURN_MS : 0)),
+              Math.min(b, end),
+            ],
+          )
+          .filter(([a, b]) => b > a);
       });
-  }
-  return { goals, findings };
-};
+      const heldMs = lengthOf(held);
+      const missed = Math.floor(heldMs / ms);
+      goals.push(rule.goal(uses.length, uses.length + missed));
+      const [worst] = held.sort(byLength);
+      if (missed && worst)
+        findings.push(
+          rule.finding(
+            tier(missed, 1, 2),
+            worst,
+            heldMs,
+            { actionId: id, heldMs, missed },
+            { evidence: uses },
+          ),
+        );
+    }
+    return { goals, findings };
+  },
+  true,
+);
+export const tincture = tinctureOf("SCH");
 
-export const tincture: JobModule = (input) => tinctureGoal(input, "SCH");
-
-export const SCH: JobRules = {
-  modules: [aetherflow, aetherflowDrift, tincture],
-  verified: [
-    "job.SCH.aetherflow",
-    "job.SCH.aetherflowDrift",
-    "job.SCH.dissipationDrift",
-    "job.SCH.tincture",
-  ],
-  synced: [
+export const SCH = jobRules(
+  "SCH",
+  [
     [aetherflow, 70],
     [aetherflowDrift, 70],
     [tincture, 70],
   ],
-};
+  "aetherflow aetherflowDrift dissipationDrift tincture",
+);

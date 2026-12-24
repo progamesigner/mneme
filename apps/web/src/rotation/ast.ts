@@ -1,3 +1,4 @@
+import { ownCasts } from "../own";
 import type { OwnStatus, SkillRow } from "../report";
 
 const ASTRAL_DRAW = 37017;
@@ -31,21 +32,19 @@ export function astDraw(
   durationMs: number,
   cycleMs = DRAW_CYCLE_MS,
 ): AstDraw {
-  type Step = { at: number; order: number; id: number };
-  const steps: Step[] = [];
-  for (const s of skills)
-    if (!s.pet)
-      for (const at of s.times) steps.push({ at, order: 0, id: s.actionId });
-  for (const at of deaths) steps.push({ at, order: 1, id: 0 });
-  steps.sort((a, b) => a.at - b.at || a.order - b.order);
+  const DEATH = 0;
+  const steps = [
+    ...ownCasts(skills).map(({ at, id }) => ({ at, id })),
+    ...deaths.map((at) => ({ at, id: DEATH })),
+  ].sort((a, b) => a.at - b.at);
   let readyAt = 0;
   let drift = 0;
   let draws = 0;
   let overwritten = 0;
   let play = true;
   let lord = true;
-  for (const { at, order, id } of steps) {
-    if (order === 1) {
+  for (const { at, id } of steps) {
+    if (id === DEATH) {
       play = false;
       lord = false;
     } else if (id === ASTRAL_DRAW || id === UMBRAL_DRAW) {

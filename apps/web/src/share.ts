@@ -1,3 +1,4 @@
+import { deepFreeze } from "@review/source-act";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { PATCHES, type Patch, rulesFor } from "./patch";
 import type { DeathSource, Report } from "./report";
@@ -159,14 +160,11 @@ export function shareSlice(
   names: boolean,
 ): Report {
   const slice = sliceReport(report, scope);
-  const first = slice.windows.reduce(
-    (min, w) => Math.min(min, w.startMs),
-    Number.POSITIVE_INFINITY,
-  );
+  const first = Math.min(...slice.windows.map((w) => w.startMs));
   const shift = names || !Number.isFinite(first) ? 0 : dayOf(first) - first;
   const unnamed = (source: DeathSource): DeathSource =>
     !names && source.kind === "enemy" && source.owner?.custom
-      ? Object.freeze({ ...source, name: "" })
+      ? { ...source, name: "" }
       : source;
   const ids = new Map<string, string>();
   const standIn = (id: string) => {
@@ -178,49 +176,28 @@ export function shareSlice(
     }
     return found;
   };
-  return Object.freeze({
+  return deepFreeze({
     ...slice,
-    names: names ? slice.names : Object.freeze({}),
-    windows: Object.freeze(
-      slice.windows.map((window) =>
-        Object.freeze({
-          ...window,
-          startMs: window.startMs + shift,
-          rows: Object.freeze(
-            window.rows.map((row) =>
-              Object.freeze({
-                ...row,
-                statusEvents: Object.freeze(
-                  row.statusEvents.map((s) =>
-                    Object.freeze({ ...s, targetId: standIn(s.targetId) }),
-                  ),
-                ),
-              }),
-            ),
-          ),
-          deaths: Object.freeze(
-            window.deaths.map((d) =>
-              Object.freeze({
-                ...d,
-                source: unnamed(d.source),
-                recap: Object.freeze(
-                  d.recap.map((e) =>
-                    Object.freeze({ ...e, source: unnamed(e.source) }),
-                  ),
-                ),
-              }),
-            ),
-          ),
-          enemyCasts: Object.freeze(
-            window.enemyCasts.map((c) =>
-              !names && c.owner?.custom
-                ? Object.freeze({ ...c, source: "" })
-                : c,
-            ),
-          ),
-        }),
+    names: names ? slice.names : {},
+    windows: slice.windows.map((window) => ({
+      ...window,
+      startMs: window.startMs + shift,
+      rows: window.rows.map((row) => ({
+        ...row,
+        statusEvents: row.statusEvents.map((s) => ({
+          ...s,
+          targetId: standIn(s.targetId),
+        })),
+      })),
+      deaths: window.deaths.map((d) => ({
+        ...d,
+        source: unnamed(d.source),
+        recap: d.recap.map((e) => ({ ...e, source: unnamed(e.source) })),
+      })),
+      enemyCasts: window.enemyCasts.map((c) =>
+        !names && c.owner?.custom ? { ...c, source: "" } : c,
       ),
-    ),
+    })),
   });
 }
 

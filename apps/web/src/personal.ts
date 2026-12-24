@@ -10,8 +10,9 @@ import { type BadWeave, badWeaves, estimateGcdMs, gcdIdle } from "./gcd";
 import { playerGauges } from "./job-gauges";
 import { jobResult, verifiedKeys } from "./jobs";
 import { MAX_LEVEL, MIN_LEVEL } from "./level";
+import { once } from "./memo";
 import { checksFrom, cyclesKnown, jobKnown } from "./patch";
-import { type DeathReport, pvpWindow, type WindowReport } from "./report";
+import { pvpWindow, type WindowReport } from "./report";
 import { astDraw, DRAW_CYCLE_7_0_MS, divinationExtras } from "./rotation/ast";
 import { blmCycles, blmTriplecast } from "./rotation/blm";
 import { COMBOS, comboIssues } from "./rotation/combos";
@@ -57,76 +58,74 @@ export function playerAdvice(
   const row = window.rows.find((r) => r.player === player);
   const end = window.durationMs;
   if (row === undefined || end === undefined) return [];
+  const longest = <T extends Readonly<{ fromMs: number; toMs: number }>>(
+    items: readonly T[],
+  ) => items.toSorted((a, b) => b.toMs - b.fromMs - (a.toMs - a.fromMs))[0];
   const out: Advice[] = [];
+  const add = (
+    { fromMs, toMs }: Readonly<{ fromMs: number; toMs: number }>,
+    rest: Omit<Advice, "fromMs" | "toMs" | "scoreMs">,
+  ) => out.push({ ...rest, fromMs, toMs, scoreMs: toMs - fromMs });
+
   const dead = deadSpans(window, player);
-  const deaths = window.deaths.flatMap((d, i) =>
-    d.player === player && d.offsetMs < end ? [i] : [],
-  );
-  const worst = deaths
-    .map((i) => {
-      const from = (window.deaths[i] as DeathReport).offsetMs;
-      const span = dead.find(([a, b]) => a <= from && from <= b);
-      return { i, from, to: span?.[1] ?? end };
-    })
-    .sort((a, b) => b.to - b.from - (a.to - a.from))[0];
-  if (worst)
-    out.push({
+  const deaths = window.deaths.flatMap((d, deathIndex) => {
+    if (d.player !== player || d.offsetMs >= end) return [];
+    const fromMs = d.offsetMs;
+    const span = dead.find(([a, b]) => a <= fromMs && fromMs <= b);
+    return [{ deathIndex, fromMs, toMs: span?.[1] ?? end }];
+  });
+  const death = longest(deaths);
+  if (death)
+    add(death, {
       kind: "death",
-      fromMs: worst.from,
-      toMs: worst.to,
-      scoreMs: worst.to - worst.from,
       count: deaths.length,
-      deathIndex: worst.i,
+      deathIndex: death.deathIndex,
     });
-  const deathTimes = deaths.map(
-    (i) => (window.deaths[i] as DeathReport).offsetMs,
+
+  const deathTimes = deaths.map((d) => d.fromMs);
+  const gaps = (
+    gcdIdle(row.skills, deathTimes, window.downtime)?.gaps ?? []
+  ).flatMap(({ offsetMs, idleMs, long }) =>
+    long ? [] : [{ fromMs: offsetMs, toMs: offsetMs + idleMs }],
   );
-  const idle = gcdIdle(row.skills, deathTimes, window.downtime);
-  const gaps = idle?.gaps.filter((g) => !g.long) ?? [];
-  const gap = [...gaps].sort((a, b) => b.idleMs - a.idleMs)[0];
-  const weave = gap
-    ? badWeaves(row.skills, deathTimes, window.downtime).find(
-        (w) => !w.long && w.fromMs <= gap.offsetMs && gap.offsetMs < w.toMs,
-      )
-    : undefined;
+  const gap = longest(gaps);
+  const weave =
+    gap &&
+    badWeaves(row.skills, deathTimes, window.downtime).find(
+      (w) => !w.long && w.fromMs <= gap.fromMs && gap.fromMs < w.toMs,
+    );
   if (gap)
-    out.push({
+    add(gap, {
       kind: "idle",
-      fromMs: gap.offsetMs,
-      toMs: gap.offsetMs + gap.idleMs,
-      scoreMs: gap.idleMs,
       count: gaps.length,
-      ...(weave ? { weave } : {}),
+      ...(weave && { weave }),
     });
+
   const holds = (
     cooldowns ??
     cooldownUses(row.skills, end, mergeSpans(dead, window.downtime), row.level)
   )
     .filter((u) => u.dealsDamage)
-    .flatMap((u) =>
-      u.held
+    .flatMap((cooldown) =>
+      cooldown.held
         .filter(([a, b]) => b - a >= ADVICE_HOLD_MS)
-        .map(([a, b]) => ({ u, a, b })),
+        .map(([fromMs, toMs]) => ({ cooldown, fromMs, toMs })),
     );
-  const hold = [...holds].sort((x, y) => y.b - y.a - (x.b - x.a))[0];
+  const hold = longest(holds);
   if (hold)
-    out.push({
+    add(hold, {
       kind: "cooldown",
-      fromMs: hold.a,
-      toMs: hold.b,
-      scoreMs: hold.b - hold.a,
-      count: new Set(holds.map((h) => h.u)).size,
-      cooldown: hold.u,
+      count: new Set(holds.map((h) => h.cooldown)).size,
+      cooldown: hold.cooldown,
     });
   return out.slice(0, MAX_ADVICE);
 }
 
 export type PersonalAnalysis = NonNullable<ReturnType<typeof analyze>>;
 
-const memo = new WeakMap<
-  WindowReport,
-  Map<number, PersonalAnalysis | undefined>
->();
+const analyses = once(
+  (_: WindowReport) => new Map<number, PersonalAnalysis | undefined>(),
+);
 
 // One player's analyses in one window, shared by the personal view and the timeline. Windows are immutable,
 // so each result is computed once and kept as long as its window object; undefined for a player not in it.
@@ -134,36 +133,32 @@ export function personalAnalysis(
   window: WindowReport,
   player: number,
 ): PersonalAnalysis | undefined {
-  let byPlayer = memo.get(window);
-  if (byPlayer === undefined) {
-    byPlayer = new Map();
-    memo.set(window, byPlayer);
-  }
-  if (!byPlayer.has(player)) byPlayer.set(player, analyze(window, player));
-  return byPlayer.get(player);
+  const known = analyses(window);
+  if (!known.has(player)) known.set(player, analyze(window, player));
+  return known.get(player);
 }
+
+const namesOf = once((rows: WindowReport["rows"]) => mitigationNames(rows));
 
 function analyze(window: WindowReport, player: number) {
   const row = window.rows.find((r) => r.player === player);
   if (row === undefined) return undefined;
+  const { abbreviation: job, skills, effects, statusEvents, level = 0 } = row;
+  const { downtime, patch, durationMs = 0 } = window;
   // Every death of the player, after-end ones included (advice uses only those inside the window).
   const deaths = window.deaths
     .filter((d) => d.player === player)
     .map((d) => d.offsetMs);
-  let gauges: { value: ReturnType<typeof playerGauges> } | undefined;
+  const dead = deadSpans(window, player);
   // Pets' skills are "other" and have no cooldown rows.
   const cooldowns =
     window.durationMs === undefined
       ? []
-      : cooldownUses(
-          row.skills,
-          window.durationMs,
-          mergeSpans(deadSpans(window, player), window.downtime),
-          row.level,
-        );
+      : cooldownUses(skills, durationMs, mergeSpans(dead, downtime), row.level);
   const pvp = pvpWindow(window);
-  const level = row.level ?? 0;
-  const known = jobKnown(row.abbreviation, window.patch);
+  const known = jobKnown(job, patch);
+  // Black Mage's DoTs and cycles, in versions where the rules hold.
+  const cycles = job !== "BLM" || cyclesKnown(patch);
   // Why the checks that expect every skill of level 100 are skipped: PvP has its own actions, a synced player lacks
   // some skills, and the job worked differently in the game version shown.
   const skip = pvp
@@ -175,171 +170,94 @@ function analyze(window: WindowReport, player: number) {
         : ("version" as const);
   // The checks that go by what the player has learned.
   const judged = !pvp && level >= MIN_LEVEL && known;
-  // Black Mage's DoTs and cycles, in versions where the rules hold.
-  const cycles = row.abbreviation !== "BLM" || cyclesKnown(window.patch);
-  const windowRules = jobWindowRules(row.abbreviation, window.patch);
-  const jobWindows =
-    windowRules === undefined || windowRules.length === 0
-      ? undefined
-      : (skip ??
-        checkWindows(row, windowRules, {
-          durationMs: window.durationMs ?? 0,
-          gcdMs: estimateGcdMs(row.skills, deaths) ?? 2500,
-          dead: deadSpans(window, player),
-          downtime: window.downtime,
-        }));
+  // A check of one job, undefined for the others and where its rules do not hold.
+  const only = <T>(name: string, holds: boolean, check: () => T) =>
+    job === name && holds ? check() : undefined;
+  const full = skip === undefined && cycles;
+  const windowRules = jobWindowRules(job, patch) ?? [];
+  const jobWindows = windowRules.length
+    ? (skip ??
+      checkWindows(row, windowRules, {
+        durationMs,
+        gcdMs: estimateGcdMs(skills, deaths) ?? 2500,
+        dead,
+        downtime,
+      }))
+    : undefined;
   const divination =
     typeof jobWindows === "object"
       ? jobWindows.find((r) => r.rule.key === "divination")
       : undefined;
+  const gauges = once(() => playerGauges(window, player));
   return {
     row,
     pvp,
-    idle: gcdIdle(row.skills, deaths, window.downtime),
-    weaves: badWeaves(row.skills, deaths, window.downtime),
+    idle: gcdIdle(skills, deaths, downtime),
+    weaves: badWeaves(skills, deaths, downtime),
     cooldowns,
     advice: playerAdvice(window, player, cooldowns),
     // Defensives and burst are lists of PvE actions; in PvP they would all read as unused.
     defensives: pvp
       ? []
-      : defensiveUses(
-          row.abbreviation,
-          row.skills,
-          window.durationMs ?? 0,
-          row.level,
-          window.patch,
-        ),
-    burst: pvp
-      ? undefined
-      : burstCheck(
-          row,
-          window.durationMs ?? 0,
-          deadSpans(window, player),
-          window.patch,
-        ),
-    burstRows: pvp
-      ? undefined
-      : burstRows(
-          row,
-          window.durationMs ?? 0,
-          deadSpans(window, player),
-          window.patch,
-        ),
-    statuses: personalStatuses(row, mitigationNames(window.rows)),
+      : defensiveUses(job, skills, durationMs, row.level, patch),
+    burst: pvp ? undefined : burstCheck(row, durationMs, dead, patch),
+    burstRows: pvp ? undefined : burstRows(row, durationMs, dead, patch),
+    statuses: personalStatuses(row, namesOf(window.rows)),
     // Job buff window checks; undefined without rules for the job, else why they are skipped.
     jobWindows,
     // AST Draw, Divination cards and Lightspeed; undefined for other jobs, below level 100 or in PvP.
-    ast:
-      divination === undefined
-        ? undefined
-        : {
-            draw: astDraw(
-              row.skills,
-              deaths,
-              window.durationMs ?? 0,
-              window.patch === "7.0" ? DRAW_CYCLE_7_0_MS : undefined,
-            ),
-            divination: divinationExtras(divination.windows, row.statusEvents),
-          },
+    ast: divination && {
+      draw: astDraw(
+        skills,
+        deaths,
+        durationMs,
+        patch === "7.0" ? DRAW_CYCLE_7_0_MS : undefined,
+      ),
+      divination: divinationExtras(divination.windows, statusEvents),
+    },
     // Combo mistakes; undefined when not judged or when the player cast no combo action.
     combos:
-      !judged ||
-      !row.skills.some((s) => !s.pet && COMBOS.get(s.actionId)?.combo)
-        ? undefined
-        : comboIssues(
-            row.abbreviation,
-            row.skills,
-            row.effects,
-            deaths,
-            window.downtime,
-            level,
-          ),
+      judged && skills.some((s) => !s.pet && COMBOS.get(s.actionId)?.combo)
+        ? comboIssues(job, skills, effects, deaths, downtime, level)
+        : undefined,
     // Proc use; undefined when not judged or for jobs without tracked procs.
-    procs: !judged
-      ? undefined
-      : procCheck(
-          row.abbreviation,
-          row.skills,
-          row.statusEvents,
-          deaths,
-          deadSpans(window, player),
-          window.downtime,
-          window.durationMs ?? 0,
-        ),
+    procs: judged
+      ? procCheck(job, skills, statusEvents, deaths, dead, downtime, durationMs)
+      : undefined,
     // DoT uptime and clipping; undefined when not judged or for jobs without tracked DoTs.
     dots:
-      !judged || !cycles
-        ? undefined
-        : dotCheck(
-            row.abbreviation,
-            row.statusEvents,
-            window.durationMs ?? 0,
-            level,
-          ),
-    // BLM fire-phase cycles (level-cap MP and gauge); undefined for other jobs, below level 100, in PvP.
-    blm:
-      row.abbreviation !== "BLM" || skip !== undefined || !cycles
-        ? undefined
-        : blmCycles(
-            row.skills,
-            row.statusEvents,
-            deaths,
-            window.downtime,
-            window.durationMs ?? 0,
-          ),
-    // BLM Triplecast windows; same condition as blm.
-    triplecast:
-      row.abbreviation !== "BLM" || skip !== undefined || !cycles
-        ? undefined
-        : blmTriplecast(
-            row.skills,
-            row.statusEvents,
-            deaths,
-            window.durationMs ?? 0,
-          ),
-    // MNK forms, Perfect Balance, nadi, bookending; undefined for other jobs, below level 100 or in PvP.
-    mnk:
-      row.abbreviation !== "MNK" || skip !== undefined
-        ? undefined
-        : mnkCheck(
-            row.skills,
-            row.statusEvents,
-            deaths,
-            window.downtime,
-            window.durationMs ?? 0,
-          ),
-    // DNC dances (both are learned by MIN_LEVEL); undefined for other jobs or when not judged.
-    dances:
-      row.abbreviation !== "DNC" || !judged
-        ? undefined
-        : dncDances(
-            row.skills,
-            deaths,
-            window.downtime,
-            window.durationMs ?? 0,
-          ),
-    // DRK Esteem windows; undefined for other jobs, below level 100 or in PvP.
-    esteem:
-      row.abbreviation !== "DRK" || skip !== undefined
-        ? undefined
-        : esteemWindows(row.skills, row.statusEvents, window.durationMs ?? 0),
+      judged && cycles
+        ? dotCheck(job, statusEvents, durationMs, level)
+        : undefined,
+    // BLM fire-phase cycles (level-cap MP and gauge) and Triplecast windows, at level 100.
+    blm: only("BLM", full, () =>
+      blmCycles(skills, statusEvents, deaths, downtime, durationMs),
+    ),
+    triplecast: only("BLM", full, () =>
+      blmTriplecast(skills, statusEvents, deaths, durationMs),
+    ),
+    // MNK forms, Perfect Balance, nadi, bookending, at level 100.
+    mnk: only("MNK", full, () =>
+      mnkCheck(skills, statusEvents, deaths, downtime, durationMs),
+    ),
+    // DNC dances (both are learned by MIN_LEVEL).
+    dances: only("DNC", judged, () =>
+      dncDances(skills, deaths, downtime, durationMs),
+    ),
+    // DRK Esteem windows, at level 100.
+    esteem: only("DRK", full, () =>
+      esteemWindows(skills, statusEvents, durationMs),
+    ),
     // Job goals and findings (jobs/); undefined without rules for the job, when not judged or in PvP.
     job: pvp ? undefined : jobResult(window, row),
     // Which checks are left out: those that need level 100, or those of a version from which the job's checks start.
-    partial: pvp
-      ? undefined
-      : level < MAX_LEVEL
-        ? ("synced" as const)
-        : known && cycles
-          ? undefined
-          : ("version" as const),
-    checksFrom: checksFrom(row.abbreviation),
+    partial: pvp ? undefined : (skip ?? (cycles ? undefined : "version")),
+    checksFrom: checksFrom(job),
     // Keys of the job's rules matched against real logs, all at level 100; the others only on synthetic cases.
-    jobVerified: level < MAX_LEVEL ? [] : verifiedKeys(row.abbreviation),
+    jobVerified: level < MAX_LEVEL ? [] : verifiedKeys(job),
     // The gauge replay is the costliest part, so it runs only when a view reads it.
     get gauges() {
-      gauges ??= { value: playerGauges(window, player) };
-      return gauges.value;
+      return gauges(window);
     },
   };
 }

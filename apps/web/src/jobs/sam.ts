@@ -1,118 +1,67 @@
 import { MIN_LEVEL } from "../level";
-import type { Finding, JobModule, JobRules } from "./finding";
-import { tinctureGoal } from "./tincture";
-import { uptimeAfterOpener } from "./uptime";
+import type { Finding } from "./finding";
+import { castsOf, fromLevel, has, jobRules, rulesOf, together } from "./kit";
+import { uptime } from "./rules";
+import { tinctureOf } from "./tincture";
 
-// Opener grace in GCDs: Gekko and Kasha are third combo steps.
-const OPENER_GCDS = 3;
+const r = rulesOf("SAM");
+// Gekko and Kasha, which give the buffs, are third combo steps.
+const buff = (name: string, status: number) =>
+  uptime(r(name, "Buffs.tsx"), { up: [status], target: 95, openerGcds: 3 });
+export const samBuffs = fromLevel(
+  MIN_LEVEL,
+  together(buff("fugetsu", 1298), buff("fuka", 1299)),
+);
 
-export const samBuffs: JobModule = (input) => {
-  if ((input.row.level ?? 0) < MIN_LEVEL) return { goals: [], findings: [] };
-  const results = (
-    [
-      ["fugetsu", 1298],
-      ["fuka", 1299],
-    ] as const
-  ).map(([key, status]) =>
-    uptimeAfterOpener(input, OPENER_GCDS * input.gcdMs, {
-      job: "SAM",
-      key: `job.SAM.${key}`,
-      statuses: [status],
-      target: 95,
-      source: "sam/modules/Buffs.tsx",
-    }),
-  );
-  return {
-    goals: results.flatMap((r) => r.goals),
-    findings: results.flatMap((r) => r.findings),
-  };
-};
-
-export const samSen: JobModule = (input) => {
-  if ((input.row.level ?? 0) < MIN_LEVEL) return { goals: [], findings: [] };
-  const source = "sam/modules/Sen.tsx";
-  const seals = new Map<number, number>();
+// The Sen each finisher gives: Setsu, Getsu, Ka.
+const SEN = new Map([
+  [7480, "setsu"],
+  [7481, "getsu"],
+  [7484, "getsu"],
+  [7482, "ka"],
+  [7485, "ka"],
+]);
+// Iaijutsu and Hagakure spend every Sen.
+const SPENDERS = [7489, 7488, 36965, 7487, 36966, 7495];
+const MEIKYO = 1233;
+const sen = r("sen", "Sen.tsx");
+export const samSen = fromLevel(MIN_LEVEL, (i) => {
+  const held = new Map<string, number>();
   const findings: Finding[] = [];
   let generated = 0;
-  const events = input.row.skills
-    .filter((s) => !s.pet)
-    .flatMap((s) =>
-      s.times.map((at, i) => ({
-        at,
-        id: s.actionId,
-        combo: s.combo[i],
-        hit: s.hit[i],
-      })),
-    )
-    .sort((a, b) => a.at - b.at);
-  let deathIndex = 0;
-  for (const c of events) {
-    while ((input.deaths[deathIndex] ?? Infinity) <= c.at) {
-      seals.clear();
-      deathIndex++;
-    }
-    if ([7489, 7488, 36965, 7487, 36966, 7495].includes(c.id)) {
-      seals.clear();
-      continue;
-    }
-    const seal =
-      c.id === 7480
-        ? 0
-        : [7481, 7484].includes(c.id)
-          ? 1
-          : [7482, 7485].includes(c.id)
-            ? 2
-            : undefined;
-    const meikyo = input.row.effects.some(
-      (e) =>
-        e.effectId === 1233 && e.spans.some(([a, b]) => a <= c.at && c.at <= b),
-    );
-    if (seal === undefined || !c.hit || (!c.combo && !meikyo)) continue;
+  let deaths = 0;
+  for (const c of castsOf(i)) {
+    // Death loss is already actionable in death advice; report only avoidable Sen overwrites here.
+    for (; (i.deaths[deaths] ?? Infinity) <= c.at; deaths++) held.clear();
+    if (SPENDERS.includes(c.id)) held.clear();
+    const seal = SEN.get(c.id);
+    if (!seal || !c.hit || !(c.combo || has(i, MEIKYO, c.at))) continue;
     generated++;
-    const before = seals.get(seal);
+    const before = held.get(seal);
     if (before !== undefined)
-      findings.push({
-        job: "SAM",
-        key: "job.SAM.sen",
-        severity: "minor",
-        confidence: "verified",
-        fromMs: before,
-        toMs: c.at,
-        evidence: [before, c.at],
-        impact: 1,
-        params: { wasted: 1, reason: "overwrite" },
-        source,
-      });
-    seals.set(seal, c.at);
+      findings.push(
+        sen.finding(
+          "minor",
+          [before, c.at],
+          1,
+          { wasted: 1, reason: "overwrite" },
+          { evidence: [before, c.at] },
+        ),
+      );
+    held.set(seal, c.at);
   }
-  // Death loss is already actionable in death advice; report only avoidable Sen overwrites here.
   return {
-    goals: generated
-      ? [
-          {
-            job: "SAM",
-            key: "job.SAM.sen",
-            actual: generated - findings.length,
-            target: generated,
-            unit: "count",
-            higherIsBetter: true,
-            confidence: "verified",
-            source,
-          },
-        ]
-      : [],
+    goals: generated ? [sen.goal(generated - findings.length, generated)] : [],
     findings,
   };
-};
+});
 
-export const samTincture: JobModule = (input) => tinctureGoal(input, "SAM");
-
-export const SAM: JobRules = {
-  modules: [samBuffs, samSen, samTincture],
-  verified: ["job.SAM.fugetsu", "job.SAM.fuka", "job.SAM.sen"],
-  synced: [
+export const SAM = jobRules(
+  "SAM",
+  [
     [samBuffs, 70],
     [samSen, 70],
-    [samTincture, 70],
+    [tinctureOf("SAM"), 70],
   ],
-};
+  "fugetsu fuka sen",
+);

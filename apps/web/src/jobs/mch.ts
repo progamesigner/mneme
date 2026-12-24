@@ -1,385 +1,223 @@
-import type {
-  Finding,
-  Goal,
-  JobInput,
-  JobModule,
-  JobResult,
-  JobRules,
-} from "./finding";
-import { castTimes, driftOf, overlapMs, petCastTimes, tier } from "./ranged";
-import { tinctureGoal } from "./tincture";
+import { overlap } from "../spans";
+import type { JobInput, JobModule } from "./finding";
+import {
+  castsOf,
+  deadIn,
+  jobRules,
+  NONE,
+  petTimesOf,
+  type Rule,
+  rulesOf,
+  statusSpans,
+  sum,
+  tier,
+  timesOf,
+  together,
+} from "./kit";
+import { driftOf } from "./ranged";
+import { tinctureOf } from "./tincture";
 
-const NONE: JobResult = { goals: [], findings: [] };
-const goal = (
-  key: string,
-  actual: number,
-  target: number,
-  source: string,
-  unit: Goal["unit"] = "percent",
-): Goal => ({
-  job: "MCH",
-  key: `job.MCH.${key}`,
-  actual,
-  target,
-  unit,
-  higherIsBetter: true,
-  confidence: "verified",
-  source,
-});
-const finding = (
-  key: string,
-  f: Pick<
-    Finding,
-    "severity" | "fromMs" | "toMs" | "evidence" | "impact" | "params"
-  > &
-    Partial<Pick<Finding, "confidence">>,
-  source: string,
-): Finding => ({
-  job: "MCH",
-  key: `job.MCH.${key}`,
-  confidence: "verified",
-  source,
-  ...f,
-});
+const r = rulesOf("MCH");
 
-// Drift of Air Anchor (40 s) and Chain Saw (60 s, 7.3 data) (mch/modules/Drift.tsx: 1.5 s buffer, 12.5 s after a
-// downtime over 15 s); driftOf takes one cooldown, so each action has its own call.
-const driftAirAnchor: JobModule = (input) =>
-  driftOf(input, {
-    job: "MCH",
-    key: "job.MCH.drift",
-    ids: [16500],
-    cooldownMs: 40000,
-    bufferMs: 1500,
-    reopenerMs: 12500,
-    minDowntimeMs: 15000,
-    source: "mch/modules/Drift.tsx",
-  });
-const driftChainSaw: JobModule = (input) =>
-  driftOf(input, {
-    job: "MCH",
-    key: "job.MCH.drift",
-    ids: [25788],
-    cooldownMs: 60000,
-    bufferMs: 1500,
-    reopenerMs: 12500,
-    minDowntimeMs: 15000,
-    source: "mch/modules/Drift.tsx",
-  });
+// Drift of Air Anchor (40 s) and Chain Saw (60 s, 7.3 data) (1.5 s buffer, 12.5 s after a downtime over 15 s).
+const drifting =
+  (id: number, cooldownMs: number): JobModule =>
+  (i) =>
+    driftOf(i, {
+      job: "MCH",
+      key: "job.MCH.drift",
+      ids: [id],
+      cooldownMs,
+      bufferMs: 1500,
+      reopenerMs: 12500,
+      minDowntimeMs: 15000,
+      source: "mch/modules/Drift.tsx",
+    });
+export const drift = together(drifting(16500, 40000), drifting(25788, 60000));
 
-export const drift: JobModule = (input) => ({
-  goals: [],
-  findings: [driftAirAnchor(input), driftChainSaw(input)].flatMap(
-    (r) => r.findings,
-  ),
-});
-
-type Win = { from: number; to: number };
+type Filled = Readonly<{ from: number; to: number; n: number; want: number }>;
 // A window the rules can judge: not cut by the pull's end, no death and no downtime in it.
-const judged = (input: JobInput, w: Win, nominalEnd = w.to) =>
-  nominalEnd <= input.durationMs &&
-  overlapMs(w.from, w.to, input.dead) === 0 &&
-  overlapMs(w.from, w.to, input.downtime) === 0;
+const judged = (i: JobInput) => (w: Filled) =>
+  w.to <= i.durationMs &&
+  !deadIn(i, w.from, w.to) &&
+  overlap(i.downtime, w.from, w.to) === 0;
+// One finding for the windows with too few hits, at the emptiest one.
+const shortest = (
+  rule: Rule,
+  rows: readonly Filled[],
+  worstKey: string,
+  sure = true,
+) => {
+  const short = rows.filter((w) => w.n < w.want);
+  const [worst] = short.toSorted((a, b) => a.n - b.n);
+  if (!worst) return [];
+  const missing = sum(short, (w) => w.want - w.n);
+  return [
+    rule.finding(
+      tier(missing, 2, 3),
+      [worst.from, worst.to],
+      missing,
+      {
+        windows: rows.length,
+        short: short.length,
+        missing,
+        [worstKey]: worst.n,
+      },
+      {
+        evidence: short.map((w) => w.from),
+        confidence: sure ? "verified" : "estimated",
+      },
+    ),
+  ];
+};
 
+const HYPERCHARGE = { action: 17209, durationMs: 10000, gcds: 5 };
 const HYPERCHARGE_GCDS = [7410, 36978, 16497];
-// mch/modules/Hypercharge.tsx: five Heat Blast, Blazing Shot or Auto Crossbow in the 10 s of Hypercharge.
-export const hypercharge: JobModule = (input) => {
-  const casts = castTimes(input, HYPERCHARGE_GCDS);
-  const rows = castTimes(input, [17209])
-    .map((from) => ({
-      from,
-      to: from + 10000,
-      gcds: casts.filter((t) => t >= from && t <= from + 10000).length,
-    }))
-    .filter((w) => judged(input, w));
-  if (rows.length === 0) return NONE;
-  const source = "mch/modules/Hypercharge.tsx";
-  const short = rows.filter((w) => w.gcds < 5);
-  const missing = short.reduce((s, w) => s + 5 - w.gcds, 0);
-  const worst = short.reduce<(typeof short)[number] | undefined>(
-    (a, w) => (a === undefined || w.gcds < a.gcds ? w : a),
-    undefined,
-  );
+const heat = r("hypercharge", "Hypercharge.tsx");
+// Five Heat Blast, Blazing Shot or Auto Crossbow in the 10 s of Hypercharge.
+export const hypercharge: JobModule = (i) => {
+  const gcds = timesOf(i, HYPERCHARGE_GCDS);
+  const want = HYPERCHARGE.gcds;
+  const rows = timesOf(i, [HYPERCHARGE.action])
+    .map((from) => {
+      const to = from + HYPERCHARGE.durationMs;
+      const n = gcds.filter((t) => t >= from && t <= to).length;
+      return { from, to, n, want };
+    })
+    .filter(judged(i));
+  if (!rows.length) return NONE;
   return {
-    goals: [
-      goal(
-        "hypercharge",
-        rows.reduce((s, w) => s + w.gcds, 0) / rows.length,
-        5,
-        source,
-        "count",
-      ),
-    ],
-    findings:
-      worst === undefined
-        ? []
-        : [
-            finding(
-              "hypercharge",
-              {
-                severity: tier(missing, 2, 3),
-                fromMs: worst.from,
-                toMs: worst.to,
-                evidence: short.map((w) => w.from),
-                impact: missing,
-                params: {
-                  windows: rows.length,
-                  short: short.length,
-                  missing,
-                  worstGcds: worst.gcds,
-                },
-              },
-              source,
-            ),
-          ],
+    goals: [heat.goal(sum(rows, (w) => w.n) / rows.length, want)],
+    findings: shortest(heat, rows, "worstGcds"),
   };
 };
 
+const REASSEMBLED = 851;
 const REASSEMBLE_GOOD = [25788, 36981, 16500, 16498, 25786];
 const REASSEMBLE_OTHER = [16499, 36978, 7410, 16497, 7411, 7412, 7413];
-// mch/modules/Reassemble.tsx: Reassembled goes on Chain Saw, Excavator, Air Anchor, Drill or Scattergun, and is spent.
+const REASSEMBLE = "Reassemble.tsx";
+const reassembled = r("reassemble", REASSEMBLE);
+// Reassembled goes on Chain Saw, Excavator, Air Anchor, Drill or Scattergun, and is spent.
 // A use is a Reassembled span; the first listed GCD in it (or within 100 ms after it) spends it.
-export const reassemble: JobModule = (input) => {
-  const source = "mch/modules/Reassemble.tsx";
-  const gcds = [
-    ...REASSEMBLE_GOOD.map((id) => ({ id, times: castTimes(input, [id]) })),
-    ...REASSEMBLE_OTHER.map((id) => ({ id, times: castTimes(input, [id]) })),
-  ]
-    .flatMap((g) => g.times.map((at) => ({ id: g.id, at })))
-    .sort((a, b) => a.at - b.at);
-  const spans = input.row.effects.find((e) => e.effectId === 851)?.spans ?? [];
-  const uses: {
-    from: number;
-    to: number;
-    at: number | undefined;
-    bad: boolean;
-  }[] = [];
-  for (const [a, b] of spans) {
+export const reassemble: JobModule = (i) => {
+  const gcds = castsOf(i, [...REASSEMBLE_GOOD, ...REASSEMBLE_OTHER]);
+  const uses = statusSpans(i, REASSEMBLED)
     // The player died with it up, or the pull ended: not a drop.
-    if (overlapMs(a, b + 500, input.dead) > 0 || b >= input.durationMs - 100)
-      continue;
-    const spent = gcds.find((g) => g.at >= a && g.at <= b + 100);
-    uses.push({
-      from: a,
-      to: b,
-      at: spent?.at,
-      bad: spent !== undefined && !REASSEMBLE_GOOD.includes(spent.id),
-    });
-  }
-  if (uses.length === 0) return NONE;
-  const bad = uses.filter((u) => u.bad);
-  const dropped = uses.filter((u) => u.at === undefined);
-  const findings: Finding[] = [];
-  if (bad.length > 0)
-    findings.push(
-      finding(
-        "reassembleGcd",
-        {
-          severity: tier(bad.length, 2, 3),
-          fromMs: bad[0]?.at ?? 0,
-          toMs: bad.at(-1)?.at ?? 0,
-          evidence: bad.map((u) => u.at ?? 0),
-          impact: bad.length,
-          params: { bad: bad.length, uses: uses.length },
-        },
-        source,
-      ),
-    );
-  if (dropped.length > 0)
-    findings.push(
-      finding(
-        "reassembleDropped",
-        {
-          severity: dropped.length >= 2 ? "major" : "medium",
-          fromMs: dropped[0]?.from ?? 0,
-          toMs: dropped[0]?.to ?? 0,
-          evidence: dropped.map((u) => u.from),
-          impact: dropped.length,
-          params: { dropped: dropped.length, uses: uses.length },
-        },
-        source,
-      ),
-    );
+    .filter(([a, b]) => !deadIn(i, a, b + 500) && b < i.durationMs - 100)
+    .map((span) => ({
+      span,
+      spent: gcds.find((c) => c.at >= span[0] && c.at <= span[1] + 100),
+    }));
+  if (!uses.length) return NONE;
+  const bad = uses.flatMap(({ spent }) =>
+    spent && !REASSEMBLE_GOOD.includes(spent.id) ? [spent.at] : [],
+  );
+  const dropped = uses.filter((u) => !u.spent).map((u) => u.span);
   return {
     goals: [
-      goal(
-        "reassemble",
-        ((uses.length - bad.length - dropped.length) / uses.length) * 100,
-        100,
-        source,
+      reassembled.percent(
+        uses.length - bad.length - dropped.length,
+        uses.length,
       ),
     ],
-    findings,
+    findings: [
+      ...r("reassembleGcd", REASSEMBLE).moments(tier(bad.length, 2, 3), bad, {
+        bad: bad.length,
+        uses: uses.length,
+      }),
+      ...r("reassembleDropped", REASSEMBLE).moments(
+        tier(dropped.length, 1, 2),
+        dropped.map(([a]) => a),
+        { dropped: dropped.length, uses: uses.length },
+        { toMs: dropped[0]?.[1] ?? 0 },
+      ),
+    ],
   };
 };
 
+const WILDFIRE = { action: 2878, stacks: 861, durationMs: 10000 };
+const OVERHEATED = 2688;
+const STACK_LAG_MS = 1000;
+// xivanalysis expects 6; of 76 real windows (all under Hypercharge) 0 reached 6, 49 reached 5, so the target is 5.
+const WILDFIRE_HYPERCHARGE_TARGET = 5;
+const fire = r("wildfire", "Wildfire.tsx");
 // Wildfire: 10 s after each own cast. A hit is a weaponskill cast after it that landed on the Wildfire target within
 // the 10 s; the 26 stack count (status 861, one more per hit) is the other witness, and the larger of the two counts
 // (the log's 26 for the last hit can come after the status ended: 8 of 76 real windows). Without Hypercharge the target is
 // what fits in 10 s at the player's GCD, and a finding is only an estimate. A fizzled Wildfire needs the damage row, which the report does not carry: not judged.
-const WILDFIRE_MS = 10000;
-const WILDFIRE_STACK_LAG_MS = 1000;
-// xivanalysis expects 6; of 76 real windows (all under Hypercharge) 0 reached 6, 49 reached 5, so the target is 5.
-const WILDFIRE_HYPERCHARGE_TARGET = 5;
-export const wildfire: JobModule = (input) => {
-  const source = "mch/modules/Wildfire.tsx";
-  const gcds = input.row.skills.filter((s) => !s.pet && s.kind === "gcd");
-  const stacks = input.row.statusEvents.filter(
-    (e) => e.effectId === 861 && e.kind === "add" && !e.self,
+export const wildfire: JobModule = (i) => {
+  const gcds = castsOf(i).filter((c) => c.gcd);
+  const stacks = i.row.statusEvents.filter(
+    (e) => e.effectId === WILDFIRE.stacks && e.kind === "add" && !e.self,
   );
-  const overheated =
-    input.row.effects.find((e) => e.effectId === 2688)?.spans ?? [];
-  const rows = input.row.skills
-    .filter((s) => !s.pet && s.actionId === 2878)
-    .flatMap((s) =>
-      s.times.map((from, i) => ({ from, targets: s.enemies[i] ?? [] })),
-    )
-    .sort((a, b) => a.from - b.from)
-    .map(({ from, targets }) => {
-      const to = from + WILDFIRE_MS;
+  const rows = castsOf(i, [WILDFIRE.action])
+    .map(({ at: from, enemies }) => {
+      const to = from + WILDFIRE.durationMs;
       const onTarget = (list: readonly string[]) =>
-        targets.length === 0 || list.some((t) => targets.includes(t));
-      const landed = gcds.reduce(
-        (n, s) =>
-          n +
-          s.times.filter(
-            (at, i) => at > from && at <= to && onTarget(s.enemies[i] ?? []),
-          ).length,
-        0,
-      );
+        !enemies.length || list.some((t) => enemies.includes(t));
+      const landed = gcds.filter(
+        (c) => c.at > from && c.at <= to && onTarget(c.enemies),
+      ).length;
       const counted = stacks
         .filter(
           (e) =>
-            e.at >= from &&
-            e.at <= to + WILDFIRE_STACK_LAG_MS &&
-            onTarget([e.targetId]),
+            e.at >= from && e.at <= to + STACK_LAG_MS && onTarget([e.targetId]),
         )
-        .reduce((m, e) => Math.max(m, e.count), 0);
-      const underHypercharge = overlapMs(from, to, overheated) > 0;
-      return {
-        from,
-        to,
-        hits: Math.max(landed, counted),
-        underHypercharge,
-        expected: underHypercharge
-          ? WILDFIRE_HYPERCHARGE_TARGET
-          : Math.floor(WILDFIRE_MS / input.gcdMs),
-      };
+        .map((e) => e.count);
+      const heated = overlap(statusSpans(i, OVERHEATED), from, to) > 0;
+      const want = heated
+        ? WILDFIRE_HYPERCHARGE_TARGET
+        : Math.floor(WILDFIRE.durationMs / i.gcdMs);
+      return { from, to, n: Math.max(landed, ...counted), want, heated };
     })
-    .filter((w) => judged(input, w));
-  if (rows.length === 0) return NONE;
-  const short = rows.filter((w) => w.hits < w.expected);
-  const missing = short.reduce((s, w) => s + w.expected - w.hits, 0);
-  const worst = short.reduce<(typeof short)[number] | undefined>(
-    (a, w) => (a === undefined || w.hits < a.hits ? w : a),
-    undefined,
+    .filter(judged(i));
+  if (!rows.length) return NONE;
+  const goal = fire.percent(
+    sum(rows, (w) => w.n),
+    sum(rows, (w) => w.want),
   );
-  const hitsTotal = rows.reduce((s, w) => s + w.hits, 0);
-  const expectedTotal = rows.reduce((s, w) => s + w.expected, 0);
   return {
-    goals: [
-      goal(
-        "wildfire",
-        Math.min(100, (hitsTotal / expectedTotal) * 100),
-        100,
-        source,
-      ),
-    ],
-    findings:
-      worst === undefined
-        ? []
-        : [
-            finding(
-              "wildfire",
-              {
-                severity: tier(missing, 2, 3),
-                confidence: short.every((w) => w.underHypercharge)
-                  ? "verified"
-                  : "estimated",
-                fromMs: worst.from,
-                toMs: worst.to,
-                evidence: short.map((w) => w.from),
-                impact: missing,
-                params: {
-                  windows: rows.length,
-                  short: short.length,
-                  missing,
-                  worstHits: worst.hits,
-                },
-              },
-              source,
-            ),
-          ],
+    goals: [{ ...goal, actual: Math.min(100, goal.actual) }],
+    findings: shortest(
+      fire,
+      rows,
+      "worstHits",
+      rows.every((w) => w.heated || w.n >= w.want),
+    ),
   };
 };
 
-// Automaton Queen (mch/modules/YassQueen.tsx): each summon should end with Crowned Collider. In 167 real summons the
-// Collider came 14.6 to 16.4 s after it, so the window is 16.4 s + 1 s. A summon cut by the pull's end or a death is
-// not judged. Collider counts until the next summon.
-const QUEEN_SPAN = 17412;
-export const queen: JobModule = (input) => {
-  const source = "mch/modules/YassQueen.tsx";
-  const summons = castTimes(input, [16501]);
-  const colliders = petCastTimes(input, [25787]);
-  const rows = summons
-    .map((from, i) => {
-      const next = summons[i + 1] ?? Number.POSITIVE_INFINITY;
-      return {
-        from,
-        to: from + QUEEN_SPAN,
-        ended: colliders.some((t) => t >= from && t < next),
-      };
-    })
-    .filter(
-      (w) =>
-        w.to <= input.durationMs && overlapMs(w.from, w.to, input.dead) === 0,
-    );
-  if (rows.length === 0) return NONE;
+const QUEEN = { action: 16501, collider: 25787, spanMs: 17412 };
+const summoned = r("queen", "YassQueen.tsx");
+// Automaton Queen: each summon should end with Crowned Collider. In 167 real summons the Collider came 14.6 to 16.4 s
+// after it, so the window is 16.4 s + 1 s. A summon cut by the pull's end or a death is not judged. Collider counts
+// until the next summon.
+export const queen: JobModule = (i) => {
+  const colliders = petTimesOf(i, [QUEEN.collider]);
+  const rows = timesOf(i, [QUEEN.action])
+    .map((from, n, all) => ({
+      from,
+      to: from + QUEEN.spanMs,
+      ended: colliders.some((t) => t >= from && t < (all[n + 1] ?? Infinity)),
+    }))
+    .filter((w) => w.to <= i.durationMs && !deadIn(i, w.from, w.to));
+  if (!rows.length) return NONE;
   const missed = rows.filter((w) => !w.ended);
   return {
-    goals: [
-      goal(
-        "queen",
-        ((rows.length - missed.length) / rows.length) * 100,
-        100,
-        source,
-      ),
-    ],
-    findings:
-      missed.length === 0
-        ? []
-        : [
-            finding(
-              "queen",
-              {
-                severity: missed.length >= 3 ? "major" : "medium",
-                fromMs: missed[0]?.from ?? 0,
-                toMs: missed[0]?.to ?? 0,
-                evidence: missed.map((w) => w.from),
-                impact: missed.length,
-                params: { missed: missed.length, summons: rows.length },
-              },
-              source,
-            ),
-          ],
+    goals: [summoned.percent(rows.length - missed.length, rows.length)],
+    findings: summoned.moments(
+      tier(missed.length, 1, 3),
+      missed.map((w) => w.from),
+      { missed: missed.length, summons: rows.length },
+      { toMs: missed[0]?.to ?? 0 },
+    ),
   };
 };
+export const tincture = tinctureOf("MCH");
 
-export const tincture: JobModule = (input) => tinctureGoal(input, "MCH");
-
-export const MCH: JobRules = {
-  modules: [drift, hypercharge, reassemble, wildfire, queen, tincture],
-  verified: [
-    "job.MCH.drift",
-    "job.MCH.hypercharge",
-    "job.MCH.reassemble",
-    "job.MCH.reassembleGcd",
-    "job.MCH.reassembleDropped",
-    "job.MCH.wildfire",
-    "job.MCH.queen",
-    "job.MCH.tincture",
-  ],
-  synced: [
+export const MCH = jobRules(
+  "MCH",
+  [
     [drift, 76],
     [hypercharge, 70],
     [reassemble, 82],
@@ -387,4 +225,5 @@ export const MCH: JobRules = {
     [queen, 86],
     [tincture, 70],
   ],
-};
+  "drift hypercharge reassemble reassembleGcd reassembleDropped wildfire queen tincture",
+);

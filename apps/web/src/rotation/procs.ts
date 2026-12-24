@@ -1,7 +1,7 @@
+import { ownCasts } from "../own";
 import type { OwnStatus, SkillRow } from "../report";
+import { type Span, within } from "../spans";
 import { PROC_ROWS } from "./proc-data";
-
-type Span = readonly [number, number];
 
 type Proc = Readonly<{
   statusId: number;
@@ -72,11 +72,6 @@ export const DEATH_LEAD_MS = 2500;
 const GIBBET_IGNORE_MS = 2300;
 const ENHANCED_GIBBET = 2588;
 
-const inSpans = (at: number, spans: readonly Span[]) =>
-  spans.some(([a, b]) => a <= at && at <= b);
-
-type Open = { uses: number };
-
 // deaths: the player's 25 offsets; dead: spans from a death to its revive (deadSpans).
 // Same-ms order: proc applies, then casts, then removals (status lines trail the cast by about 600 ms).
 export function procCheck(
@@ -90,94 +85,75 @@ export function procCheck(
 ): ProcCheck | undefined {
   const procs = PROCS.get(job);
   if (procs === undefined) return undefined;
-  const byStatus = new Map(procs.map((p) => [p.statusId, p]));
-  type Step =
-    | { at: number; order: number; kind: "cast"; actionId: number }
-    | { at: number; order: number; kind: "add" | "remove"; s: OwnStatus };
-  const steps: Step[] = [];
-  for (const s of skills)
-    if (!s.pet)
-      for (const at of s.times)
-        steps.push({ at, order: 1, kind: "cast", actionId: s.actionId });
-  for (const s of statuses)
-    if (s.self && byStatus.has(s.effectId))
-      steps.push({
-        at: s.at,
-        order: s.kind === "add" ? 0 : 2,
-        kind: s.kind,
-        s,
-      });
-  steps.sort((a, b) => a.at - b.at || a.order - b.order);
-
-  const deadAt = (at: number) =>
-    inSpans(at, dead) || deaths.some((d) => d - DEATH_LEAD_MS <= at && at <= d);
-  // Insertion order is the order procs opened; a cast consumes the earliest open proc it can.
-  const open = new Map<number, Open>();
-  const totals = new Map(
-    procs.map((p) => [
-      p.statusId,
-      { gained: 0, used: 0, dropped: 0, overwritten: 0 },
-    ]),
-  );
+  const rows = procs.map(({ statusId }) => ({
+    statusId,
+    gained: 0,
+    used: 0,
+    dropped: 0,
+    overwritten: 0,
+  }));
   const issues: ProcIssue[] = [];
-  let gibbetUntil = Number.NEGATIVE_INFINITY;
-  const close = (p: Proc, at: number, overwritten: boolean) => {
-    const w = open.get(p.statusId);
-    if (w === undefined) return;
-    open.delete(p.statusId);
-    const lost = Math.max(0, p.stacks - w.uses);
-    const total = totals.get(p.statusId);
-    if (lost === 0 || total === undefined) return;
-    if (overwritten) {
-      if (p.mayOverwrite || !p.reportsOverwrites) return;
-      total.overwritten += lost;
-      issues.push({ type: "overwritten", statusId: p.statusId, at, lost });
-    } else {
-      if (!p.reportsDrops || at >= durationMs) return;
-      if (deadAt(at) || inSpans(at, downtime)) return;
-      total.dropped += lost;
-      issues.push({ type: "dropped", statusId: p.statusId, at, lost });
-    }
+  // Uses of each open proc. Insertion order is the order procs opened; a cast consumes the earliest one it can.
+  const open = new Map<number, number>();
+  const excused = [
+    ...dead,
+    ...deaths.map((d) => [d - DEATH_LEAD_MS, d] as const),
+    ...downtime,
+  ];
+  const close = (n: number, p: Proc, at: number, type: ProcIssue["type"]) => {
+    const lost = Math.max(0, p.stacks - (open.get(n) ?? p.stacks));
+    open.delete(n);
+    const reported =
+      type === "overwritten"
+        ? !p.mayOverwrite && p.reportsOverwrites
+        : p.reportsDrops && at < durationMs && !within(excused, at);
+    const row = rows[n];
+    if (lost === 0 || !reported || !row) return;
+    row[type] += lost;
+    issues.push({ type, statusId: p.statusId, at, lost });
   };
-  for (const step of steps) {
-    if (step.kind === "cast") {
-      if (inSpans(step.at, downtime)) continue;
-      for (const [statusId, w] of open) {
-        if (!byStatus.get(statusId)?.actions.includes(step.actionId)) continue;
-        w.uses++;
-        const total = totals.get(statusId);
-        if (total) total.used++;
-        if (!MAY_CONSUME_MORE.has(step.actionId)) break;
-      }
-      continue;
-    }
-    const p = byStatus.get(step.s.effectId);
-    if (p === undefined) continue;
-    if (step.kind === "remove") {
-      close(p, step.at, false);
-      continue;
-    }
+  let gibbetUntil = -Infinity;
+  const gain = (n: number, p: Proc, { at, count }: OwnStatus) => {
     if (p.statusId === ENHANCED_GIBBET) {
-      if (gibbetUntil > step.at) continue;
-      gibbetUntil = step.at + GIBBET_IGNORE_MS;
+      if (gibbetUntil > at) return;
+      gibbetUntil = at + GIBBET_IGNORE_MS;
     }
     // The log repeats the 26 line with a lower count as stacks are spent; those are not new procs.
-    if (p.stacks > 1 && step.s.count < p.stacks) continue;
-    const w = open.get(p.statusId);
-    if (w) close(p, step.at, true);
-    open.set(p.statusId, { uses: 0 });
-    const total = totals.get(p.statusId);
-    if (total) total.gained += p.stacks;
-  }
-  return {
-    rows: procs.flatMap((p) => {
-      const t = totals.get(p.statusId);
-      // Procs xivanalysis does not report still take part above (they decide which proc a cast consumes).
-      const reported = p.reportsDrops || p.reportsOverwrites;
-      return t && reported && t.gained > 0
-        ? [{ statusId: p.statusId, ...t }]
-        : [];
+    if (p.stacks > 1 && count < p.stacks) return;
+    close(n, p, at, "overwritten");
+    open.set(n, 0);
+    const row = rows[n];
+    if (row) row.gained += p.stacks;
+  };
+  const use = (id: number) => {
+    for (const [n, uses] of open) {
+      const row = rows[n];
+      if (!row || !procs[n]?.actions.includes(id)) continue;
+      open.set(n, uses + 1);
+      row.used++;
+      if (!MAY_CONSUME_MORE.has(id)) break;
+    }
+  };
+  const steps = [
+    ...ownCasts(skills)
+      .filter((c) => !within(downtime, c.at))
+      .map((c) => ({ at: c.at, order: 1, run: () => use(c.id) })),
+    ...statuses.flatMap((s) => {
+      const n = s.self ? procs.findIndex((p) => p.statusId === s.effectId) : -1;
+      const p = procs[n];
+      if (!p) return [];
+      return s.kind === "add"
+        ? [{ at: s.at, order: 0, run: () => gain(n, p, s) }]
+        : [{ at: s.at, order: 2, run: () => close(n, p, s.at, "dropped") }];
     }),
+  ].sort((a, b) => a.at - b.at || a.order - b.order);
+  for (const { run } of steps) run();
+  return {
+    // Procs xivanalysis does not report still take part above (they decide which proc a cast consumes).
+    rows: rows.filter(
+      (r, n) =>
+        r.gained > 0 && (procs[n]?.reportsDrops || procs[n]?.reportsOverwrites),
+    ),
     issues: issues.sort((a, b) => a.at - b.at),
   };
 }

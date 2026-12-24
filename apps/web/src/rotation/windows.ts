@@ -1,15 +1,6 @@
+import { type Cast, ownCasts, petCasts, spansOf } from "../own";
 import type { EffectUptime, SkillRow } from "../report";
-
-type Span = readonly [number, number];
-
-// One own cast: its time from the pull start and whether the action table calls it a GCD.
-// enemies: distinct non-player targets the cast hit (SkillRow.enemies).
-export type Cast = Readonly<{
-  actionId: number;
-  at: number;
-  gcd: boolean;
-  enemies?: readonly string[];
-}>;
+import { during, mergeSpans, overlap, type Span } from "../spans";
 
 // This many casts of any of the actions per window; with limit, at most this many (LimitedActions), and the
 // extra casts are wrong. statusEnds: count the ends of this own status from the window's first GCD (or first
@@ -68,6 +59,12 @@ export type WindowRule = Readonly<{
     adjust?: (w: AdjustInput) => number;
   }>;
   expect?: readonly Group[];
+  // Added to the expectation of the groups that start with these actions in a window that opens this early in the pull
+  // (xivanalysis TINCTURE_OPENER_BUFFER, rpr OPENER_BUFFER).
+  opener?: Readonly<{
+    withinMs: number;
+    add: Readonly<Record<number, number>>;
+  }>;
   // Added to a group's expectation.
   adjust?: (w: AdjustInput, group: Group) => number;
 }>;
@@ -107,186 +104,163 @@ const WEAVE_DELAY_MS = 250;
 // A window ending within this of the pull's end, before its duration, ran into the end.
 const END_SLACK_MS = 1000;
 
-const overlap = (from: number, to: number, spans: readonly Span[]) =>
-  spans.reduce(
-    (sum, [a, b]) => sum + Math.max(0, Math.min(to, b) - Math.max(from, a)),
-    0,
-  );
+const short = (c: Count | undefined) =>
+  c ? Math.max(0, c.expected - c.actual) : 0;
 
 // Touching or overlapping spans of the listed statuses become one window; with all, only where every one is up.
-function windowsOf(
+const windowsOf = (
   effects: readonly EffectUptime[],
   statuses: readonly number[],
   all = false,
-) {
-  if (all) {
-    let common: Span[] = [[-Infinity, Infinity]];
-    for (const status of statuses) {
-      const own = effects.find((e) => e.effectId === status)?.spans ?? [];
-      common = common.flatMap(([a, b]) =>
-        own
-          .map(([c, d]): Span => [Math.max(a, c), Math.min(b, d)])
-          .filter(([c, d]) => c < d),
-      );
-    }
-    return common.map(([a, b]): [number, number] => [a, b]);
-  }
-  const spans = effects
-    .filter((e) => statuses.includes(e.effectId))
-    .flatMap((e) => e.spans)
-    .sort((a, b) => a[0] - b[0]);
-  const out: [number, number][] = [];
-  for (const [from, to] of spans) {
-    const last = out.at(-1);
-    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
-    else out.push([from, to]);
-  }
-  return out;
-}
+) =>
+  all
+    ? statuses.reduce<readonly Span[]>(
+        (common, status) =>
+          common.flatMap(([a, b]) =>
+            spansOf(effects, status)
+              .map(([c, d]): Span => [Math.max(a, c), Math.min(b, d)])
+              .filter(([c, d]) => c < d),
+          ),
+        [[-Infinity, Infinity]],
+      )
+    : mergeSpans(...statuses.map((id) => spansOf(effects, id)));
 
-export function ownCasts(
-  skills: readonly SkillRow[],
-  pets: readonly number[] = [],
-): Cast[] {
-  return skills
-    .filter((s) => !s.pet || pets.includes(s.actionId))
-    .flatMap((s) =>
-      s.times.map((at, i) => ({
-        actionId: s.actionId,
-        at,
-        gcd: s.kind === "gcd",
-        enemies: s.enemies[i] ?? [],
-      })),
-    )
-    .sort((a, b) => a.at - b.at);
-}
-
-export function checkWindows(
+export const checkWindows = (
   row: Readonly<{
     effects: readonly EffectUptime[];
     skills: readonly SkillRow[];
   }>,
   rules: readonly WindowRule[],
   ctx: WindowContext,
-): RuleResult[] {
-  const spansOf = (status: number) =>
-    row.effects.find((e) => e.effectId === status)?.spans ?? [];
-  const has = (at: number) => (status: number) =>
-    spansOf(status).some(([a, b]) => a <= at && at < b);
-  return rules.map((rule) => {
-    const casts = ownCasts(row.skills, rule.pets);
-    const seen = casts.filter(
-      (c) =>
-        (rule.track === undefined || rule.track.includes(c.actionId)) &&
-        !rule.ignore?.includes(c.actionId) &&
-        !rule.skip?.(c, has(c.at)),
-    );
-    const opens = rule.fromCasts;
-    const spans = opens
-      ? casts
-          .filter((c) => opens.includes(c.actionId))
-          .map((c): [number, number] => [
-            c.at,
-            Math.min(c.at + rule.durationMs, ctx.durationMs),
-          ])
-      : windowsOf(row.effects, rule.statuses, rule.all);
-    let previous: readonly Cast[] | undefined;
-    const windows = spans.map(([fromMs, toMs]): WindowResult => {
-      const inside = seen.filter(
-        (c) =>
-          c.at >= fromMs && (rule.sameTimestamp ? c.at <= toMs : c.at < toMs),
-      );
-      const uptime = toMs - fromMs - overlap(fromMs, toMs, ctx.downtime);
-      const nominalEnd = fromMs + rule.durationMs;
-      const input: AdjustInput = {
-        fromMs,
-        uptimeMs: rule.durationMs - overlap(fromMs, nominalEnd, ctx.downtime),
-        gcdMs: ctx.gcdMs,
-        inside,
-        previous,
-        casts: seen,
-        inDowntime: (at) => ctx.downtime.some(([a, b]) => a <= at && at < b),
-        spansOf,
-      };
-      previous = inside;
-      const ownGcds = inside.filter((c) => c.gcd);
-      const allowed = rule.gcds?.allowed;
-      const r = rule.gcds;
-      const gcds = r && {
-        actual: allowed
-          ? ownGcds.filter((c) => allowed.includes(c.actionId)).length
-          : ownGcds.length,
-        expected: Math.max(
-          0,
-          (r.required
-            ? r.expected
-            : Math.min(
-                r.expected,
-                Math.ceil(
-                  (uptime - (r.stacks ? 0 : WEAVE_DELAY_MS)) / ctx.gcdMs,
-                ),
-              )) + (r.adjust?.(input) ?? 0),
-        ),
-      };
-      const startOf = (after: readonly number[] | undefined) =>
-        (after ? inside.find((c) => after.includes(c.actionId)) : ownGcds[0])
-          ?.at;
-      const all = (rule.expect ?? []).map((g) => {
-        const from = g.statusEnds === undefined ? 0 : startOf(g.after);
-        const actual =
-          g.statusEnds === undefined
-            ? inside.filter((c) => g.actions.includes(c.actionId)).length
-            : from === undefined
-              ? 0
-              : spansOf(g.statusEnds).filter(
-                  ([, end]) => end >= from && end <= toMs,
-                ).length;
-        const count = {
-          actual,
-          expected: Math.max(0, g.per + (rule.adjust?.(input, g) ?? 0)),
-        };
-        return { limit: g.limit === true, count };
-      });
-      const groups = all.map((g) => g.count);
-      const over = all
-        .filter((g) => g.limit)
-        .reduce(
-          (sum, g) => sum + Math.max(0, g.count.actual - g.count.expected),
-          0,
-        );
-      const wrong =
-        allowed || all.some((g) => g.limit)
-          ? over +
-            (allowed
-              ? ownGcds.filter((c) => !allowed.includes(c.actionId)).length
-              : 0)
-          : undefined;
-      const state =
-        overlap(fromMs, toMs, ctx.dead) > 0
-          ? "dead"
-          : nominalEnd > ctx.durationMs && toMs >= ctx.durationMs - END_SLACK_MS
-            ? "cut"
-            : "counted";
-      const short = (c: Count) => Math.max(0, c.expected - c.actual);
-      const missed =
-        state === "counted"
-          ? (gcds ? short(gcds) : 0) +
-            all.reduce((sum, g) => sum + (g.limit ? 0 : short(g.count)), 0)
-          : 0;
-      return { fromMs, toMs, state, gcds, wrong, groups, missed };
-    });
+): RuleResult[] =>
+  rules.map((rule) => {
+    const windows = checkRule(row, rule, ctx);
     const counted = windows.filter((w) => w.state === "counted");
-    const missedGcds = counted.reduce(
-      (sum, w) =>
-        sum + (w.gcds ? Math.max(0, w.gcds.expected - w.gcds.actual) : 0),
-      0,
-    );
+    const total = (of: (w: WindowResult) => number) =>
+      counted.reduce((n, w) => n + of(w), 0);
+    const missedGcds = total((w) => short(w.gcds));
     return {
       rule,
       windows,
       missedGcds,
-      missedActions: counted.reduce((sum, w) => sum + w.missed, 0) - missedGcds,
-      wrongGcds: counted.reduce((sum, w) => sum + (w.wrong ?? 0), 0),
+      missedActions: total((w) => w.missed) - missedGcds,
+      wrongGcds: total((w) => w.wrong ?? 0),
+    };
+  });
+
+function checkRule(
+  { effects, skills }: Parameters<typeof checkWindows>[0],
+  rule: WindowRule,
+  ctx: WindowContext,
+): WindowResult[] {
+  const { gcds: g, opener, pets, fromCasts, track, ignore } = rule;
+  const own = ownCasts(skills);
+  const casts = pets
+    ? [...own, ...petCasts(skills).filter((c) => pets.includes(c.id))].sort(
+        (a, b) => a.at - b.at,
+      )
+    : own;
+  const seen = casts.filter(
+    (c) =>
+      track?.includes(c.id) !== false &&
+      !ignore?.includes(c.id) &&
+      !rule.skip?.(c, (status) => during(spansOf(effects, status), c.at)),
+  );
+  const spans = fromCasts
+    ? casts
+        .filter((c) => fromCasts.includes(c.id))
+        .map(
+          ({ at }): Span => [
+            at,
+            Math.min(at + rule.durationMs, ctx.durationMs),
+          ],
+        )
+    : windowsOf(effects, rule.statuses, rule.all);
+  let previous: readonly Cast[] | undefined;
+  return spans.map(([fromMs, toMs]): WindowResult => {
+    const inside = seen.filter(
+      (c) =>
+        c.at >= fromMs && (rule.sameTimestamp ? c.at <= toMs : c.at < toMs),
+    );
+    const nominalEnd = fromMs + rule.durationMs;
+    const input: AdjustInput = {
+      fromMs,
+      uptimeMs: rule.durationMs - overlap(ctx.downtime, fromMs, nominalEnd),
+      gcdMs: ctx.gcdMs,
+      inside,
+      previous,
+      casts: seen,
+      inDowntime: (at) => during(ctx.downtime, at),
+      spansOf: (status) => spansOf(effects, status),
+    };
+    previous = inside;
+    const ownGcds = inside.filter((c) => c.gcd);
+    const wrongGcds = g?.allowed
+      ? ownGcds.filter((c) => !g.allowed?.includes(c.id)).length
+      : 0;
+    // GCDs that fit in the window's uptime.
+    const room = () =>
+      Math.ceil(
+        (toMs -
+          fromMs -
+          overlap(ctx.downtime, fromMs, toMs) -
+          (g?.stacks ? 0 : WEAVE_DELAY_MS)) /
+          ctx.gcdMs,
+      );
+    const gcds = g && {
+      actual: ownGcds.length - wrongGcds,
+      expected: Math.max(
+        0,
+        (g.required ? g.expected : Math.min(g.expected, room())) +
+          (g.adjust?.(input) ?? 0),
+      ),
+    };
+    const used = ({ actions, statusEnds, after }: Group) => {
+      if (statusEnds === undefined)
+        return inside.filter((c) => actions.includes(c.id)).length;
+      const from = after
+        ? inside.find((c) => after.includes(c.id))
+        : ownGcds[0];
+      return from
+        ? spansOf(effects, statusEnds).filter(
+            ([, end]) => end >= from.at && end <= toMs,
+          ).length
+        : 0;
+    };
+    const early = opener && fromMs <= opener.withinMs ? opener.add : {};
+    const expect = rule.expect ?? [];
+    const groups = expect.map((group) => ({
+      actual: used(group),
+      expected: Math.max(
+        0,
+        group.per +
+          (early[group.actions[0] ?? 0] ?? 0) +
+          (rule.adjust?.(input, group) ?? 0),
+      ),
+    }));
+    const limits = groups.filter((_, n) => expect[n]?.limit);
+    const over = limits.reduce(
+      (n, c) => n + Math.max(0, c.actual - c.expected),
+      0,
+    );
+    const state =
+      overlap(ctx.dead, fromMs, toMs) > 0
+        ? "dead"
+        : nominalEnd > ctx.durationMs && toMs >= ctx.durationMs - END_SLACK_MS
+          ? "cut"
+          : "counted";
+    const missed = [gcds, ...groups.filter((_, n) => !expect[n]?.limit)].reduce(
+      (n, c) => n + short(c),
+      0,
+    );
+    return {
+      fromMs,
+      toMs,
+      state,
+      gcds,
+      wrong: g?.allowed || limits.length ? over + wrongGcds : undefined,
+      groups,
+      missed: state === "counted" ? missed : 0,
     };
   });
 }

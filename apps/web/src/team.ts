@@ -6,7 +6,13 @@ import {
   type RaidwideTarget,
   wipeTaken,
 } from "./raidwides";
-import type { DeathReport, FileWindow, SkillRow, WindowReport } from "./report";
+import type {
+  DeathReport,
+  FileWindow,
+  ReportRow,
+  SkillRow,
+  WindowReport,
+} from "./report";
 import { rangeStats } from "./timeline";
 
 // Members below this GCD uptime are flagged in the table and may become a finding.
@@ -182,53 +188,52 @@ export function memberScale(
   const raid = memberRaidwides(window.raidwides);
   const seconds = (window.durationMs ?? 0) / 1000;
   const perSecond = (damage: number) => (seconds ? damage / seconds : 0);
-  const rows = window.rows.map((row) => {
-    const mine = raid && (raid.get(row.player) ?? none);
+  const scale = (
+    row: ReportRow,
+    raidDamage: number | undefined,
+  ): Pick<MemberScale, "value" | "parts" | "rdps"> => {
+    if (ranged) {
+      const value = ranged.get(row.player) ?? 0;
+      return { value, parts: [value], rdps: undefined };
+    }
     if (metric === "dps") {
-      if (ranged) {
-        const value = ranged.get(row.player) ?? 0;
-        return {
-          player: row.player,
-          value,
-          parts: [value],
-          rdps: undefined,
-          raidwides: mine,
-        };
-      }
       const gained = Math.min(row.dps, perSecond(row.external));
       return {
-        player: row.player,
         value: row.dps,
         parts: [row.dps - gained, gained, perSecond(row.given)],
         rdps: perSecond(row.damage - row.external + row.given),
-        raidwides: mine,
       };
     }
     if (metric === "taken") {
       // row.taken is the log's total; wipe attacks come off it here, from the raidwides' targets.
-      const taken = Math.max(
+      const value = Math.max(
         0,
         row.taken - wipeTaken(window.raidwides, row.player),
       );
-      const from = Math.min(taken, mine?.damage ?? 0);
+      const from = Math.min(value, raidDamage ?? 0);
       return {
-        player: row.player,
-        value: taken,
-        parts: mine ? [from, taken - from] : [taken],
+        value,
+        parts: raidDamage === undefined ? [value] : [from, value - from],
         rdps: undefined,
-        raidwides: mine,
       };
     }
     const over = Math.min(row.overheal, row.healing);
     return {
-      player: row.player,
       value: row.healing,
       parts: [row.healing - over, over],
       rdps: undefined,
-      raidwides: mine,
     };
-  });
-  return rows.sort((a, b) => b.value - a.value);
+  };
+  return window.rows
+    .map((row) => {
+      const raidwides = raid && (raid.get(row.player) ?? none);
+      return {
+        player: row.player,
+        ...scale(row, raidwides?.damage),
+        raidwides,
+      };
+    })
+    .sort((a, b) => b.value - a.value);
 }
 const none: MemberRaidwides = {
   hits: 0,

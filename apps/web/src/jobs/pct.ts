@@ -1,9 +1,6 @@
-import type { JobModule, JobRules } from "./finding";
-import { tinctureGoal } from "./tincture";
+import { jobRules } from "./kit";
+import { tinctureOf } from "./tincture";
+
 // Core Tincture only observes uses; it has no potion-usage evaluation.
-export const tincture: JobModule = (input) => tinctureGoal(input, "PCT");
-export const PCT: JobRules = {
-  modules: [tincture],
-  verified: ["job.PCT.tincture"],
-  synced: [[tincture, 70]],
-};
+export const tincture = tinctureOf("PCT");
+export const PCT = jobRules("PCT", [[tincture, 70]], "tincture");

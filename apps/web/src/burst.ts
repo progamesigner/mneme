@@ -1,9 +1,11 @@
-import { actionInfo, partyBuffs } from "@review/source-act";
+import { actionInfo, deepFreeze, partyBuffs } from "@review/source-act";
 import { BURST_NAMES, BURST_ROWS } from "./burst-data";
-import { mergeSpans } from "./cooldowns";
 import { learned, MIN_LEVEL } from "./level";
+import { lastOf } from "./memo";
+import { ownCasts, spansOf } from "./own";
 import { type Patch, since } from "./patch";
-import type { EffectUptime, ReportRow } from "./report";
+import type { ReportRow } from "./report";
+import { mergeSpans, overlap, type Span } from "./spans";
 
 // Medicated (potion) applies to every job and is checked per use: it lasts too long to meet every window.
 export const MEDICATED = 49;
@@ -58,8 +60,6 @@ const burstOf = (job: string, patch: Patch | undefined, level: number) =>
     })
     .filter((id) => learned(burstNames.get(id)?.actionId ?? 0, level, patch));
 
-type Span = readonly [number, number];
-
 // Burst statuses whose action is opened by the job gauge rather than its cooldown (Enshroud, Reawaken).
 const GAUGE_OPENED = new Set([2593, 3670]);
 
@@ -106,16 +106,14 @@ export function outOfReach(
   windows: readonly WindowUses[],
   recastMs: number,
 ): readonly boolean[] {
-  let ready = Number.NEGATIVE_INFINITY;
+  let ready = -Infinity;
   return windows.map((w, i) => {
     if (w.met) {
       ready = Math.max(ready, (w.uses.at(-1) ?? w.fromMs) + recastMs);
       return false;
     }
     const press = Math.max(w.fromMs, ready);
-    const next =
-      windows.slice(i + 1).find((x) => x.met)?.uses[0] ??
-      Number.POSITIVE_INFINITY;
+    const next = windows.slice(i + 1).find((x) => x.met)?.uses[0] ?? Infinity;
     if (press < w.toMs && press + recastMs <= next) {
       ready = press + recastMs;
       return false;
@@ -163,167 +161,137 @@ export type BurstCheck = Readonly<{
   skipped: number;
 }>;
 
-const overlap = (spans: readonly Span[], from: number, to: number) =>
-  spans.reduce(
-    (sum, [a, b]) => sum + Math.max(0, Math.min(b, to) - Math.max(a, from)),
-    0,
-  );
+type BurstRow = Pick<
+  ReportRow,
+  "abbreviation" | "effects" | "level" | "skills"
+>;
+const meets =
+  (from: number, to: number) =>
+  ([a, b]: Span) =>
+    a < to && b > from;
+const partyEffects = (row: BurstRow) =>
+  row.effects.filter((e) => partyBuffs.has(e.effectId));
 
 // Per burst status of the player's job: the party buff windows it is checked against (others' groups only), those
 // listed (not dead in them, not starting in the last LATE_MS), those of them counted and those the cooldown put out
-// of reach (outOfReach), and the status's own spans.
-function statusWindows(
-  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
-  durationMs: number,
-  dead: readonly Span[],
-  patch: Patch | undefined,
-) {
-  const level = row.level ?? 100;
-  const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
-  const byId = new Map(row.effects.map((e) => [e.effectId, e]));
-  return burstOf(row.abbreviation, patch, level).map((id) => {
-    const group = partyBuffs.get(id);
-    const others = party.filter((e) => partyBuffs.get(e.effectId) !== group);
-    const windows = mergeSpans(
-      others.flatMap((e) => e.spans),
-      [],
-    );
-    const listed = windows.filter(
-      ([from, to]) =>
-        from < durationMs - LATE_MS && overlap(dead, from, to) === 0,
-    );
-    const info = burstNames.get(id);
-    const casts = row.skills.find(
-      (s) => !s.pet && info?.actionId && s.actionId === info.actionId,
-    );
-    const fromCasts =
-      !byId.has(id) && casts !== undefined && (info?.durationMs ?? 0) > 0;
-    const own: readonly Span[] = fromCasts
-      ? mergeSpans(
-          (casts?.times ?? []).map(
-            (at) =>
-              [at, Math.min(at + (info?.durationMs ?? 0), durationMs)] as const,
-          ),
-          [],
-        )
-      : (byId.get(id)?.spans ?? []);
-    const pressedBy = PRESSED_BY.get(id) ?? [info?.actionId];
-    const logged = row.skills
-      .filter((s) => !s.pet && pressedBy.includes(s.actionId))
-      .flatMap((s) => s.times)
-      .sort((a, b) => a - b);
-    // Presses: the casts when logged; else each status span's start (a merged span hides later presses).
-    const presses = logged.length ? logged : own.map(([from]) => from);
-    const recastMs = burstRecastMs(id, level);
-    const gone =
-      recastMs === undefined
-        ? listed.map(() => false)
-        : outOfReach(
-            listed.map(([fromMs, toMs]) => {
-              const first = own.find(([a, b]) => a < toMs && b > fromMs);
-              if (!first) return { fromMs, toMs, met: false, uses: [] };
-              const uses = presses.filter(
-                (p) => p >= first[0] - PRESS_LEAD_MS && p < toMs,
-              );
-              // No cast logged for it (pressed before the log, or landed late): the status start stands in.
-              return {
-                fromMs,
-                toMs,
-                met: true,
-                uses: uses.length ? uses : [first[0]],
-              };
-            }),
-            recastMs,
-          );
-    return {
-      id,
-      name: byId.get(id)?.name ?? info?.name ?? String(id),
-      actionId: info?.actionId ?? 0,
-      fromCasts,
-      others,
-      windows,
-      listed,
-      counted: listed.filter((_, i) => !gone[i]),
-      cooling: listed.filter((_, i) => gone[i]),
-      own,
-    };
-  });
-}
+// of reach (outOfReach), and the status's own spans. undefined below MIN_LEVEL.
+const statusWindows = lastOf(
+  (
+    row: BurstRow,
+    durationMs: number,
+    dead: readonly Span[],
+    patch: Patch | undefined,
+  ) => {
+    const { level = 100, effects } = row;
+    if (level < MIN_LEVEL) return undefined;
+    return burstOf(row.abbreviation, patch, level).map((id) => {
+      const {
+        actionId = 0,
+        durationMs: lasts = 0,
+        name,
+      } = burstNames.get(id) ?? {};
+      const logged = effects.find((e) => e.effectId === id);
+      const others = partyEffects(row).filter(
+        (e) => partyBuffs.get(e.effectId) !== partyBuffs.get(id),
+      );
+      const windows = mergeSpans(...others.map((e) => e.spans));
+      const listed = windows.filter(
+        ([from, to]) =>
+          from < durationMs - LATE_MS && overlap(dead, from, to) === 0,
+      );
+      const castsOf = (ids: readonly number[]) =>
+        ownCasts(row.skills)
+          .filter((c) => ids.includes(c.id))
+          .map((c) => c.at);
+      const casts = actionId ? castsOf([actionId]) : [];
+      const fromCasts = !logged && casts.length > 0 && lasts > 0;
+      const own = fromCasts
+        ? mergeSpans(
+            casts.map((at) => [at, Math.min(at + lasts, durationMs)] as const),
+          )
+        : (logged?.spans ?? []);
+      const pressed = castsOf(PRESSED_BY.get(id) ?? [actionId]);
+      // Presses: the casts when logged; else each status span's start (a merged span hides later presses).
+      const presses = pressed.length ? pressed : own.map(([from]) => from);
+      const usesIn = ([fromMs, toMs]: Span): WindowUses => {
+        const first = own.find(meets(fromMs, toMs))?.[0];
+        if (first === undefined) return { fromMs, toMs, met: false, uses: [] };
+        const uses = presses.filter(
+          (p) => p >= first - PRESS_LEAD_MS && p < toMs,
+        );
+        // No cast logged for it (pressed before the log, or landed late): the status start stands in.
+        return { fromMs, toMs, met: true, uses: uses.length ? uses : [first] };
+      };
+      const recastMs = burstRecastMs(id, level);
+      const gone = recastMs ? outOfReach(listed.map(usesIn), recastMs) : [];
+      return {
+        id,
+        name: logged?.name ?? name ?? String(id),
+        actionId,
+        fromCasts,
+        others,
+        windows,
+        listed,
+        counted: listed.filter((_, i) => !gone[i]),
+        cooling: listed.filter((_, i) => gone[i]),
+        own,
+      };
+    });
+  },
+);
 
 // Burst statuses (xivanalysis buff windows, burst-data.ts) against the party buff windows the player had: unions of
 // party buff spans, never counting a buff against its own group (Litany with Litany, either Embolden id).
 // Below level 100 only what is learned is checked; undefined below MIN_LEVEL.
 export function burstCheck(
-  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
+  row: BurstRow,
   durationMs: number,
   dead: readonly Span[],
   patch?: Patch,
 ): BurstCheck | undefined {
-  if (row.level !== undefined && row.level < MIN_LEVEL) return undefined;
-  const party = row.effects.filter((e) => partyBuffs.has(e.effectId));
-  const byId = new Map(row.effects.map((e) => [e.effectId, e]));
-  let skipped = 0;
-  const statuses = statusWindows(row, durationMs, dead, patch).map((w) => {
-    skipped = Math.max(skipped, w.windows.length - w.listed.length);
-    return Object.freeze({
+  const list = statusWindows(row, durationMs, dead, patch);
+  if (!list) return undefined;
+  const party = partyEffects(row);
+  const covering = mergeSpans(...party.map((e) => e.spans));
+  const potion = row.effects.find((e) => e.effectId === MEDICATED);
+  return deepFreeze({
+    statuses: list.map((w) => ({
       effectId: w.id,
       name: w.name,
       actionId: w.actionId,
       fromCasts: w.fromCasts,
       uses: w.own.length,
       windows: w.counted.length,
-      cooling: Object.freeze(
-        w.cooling.map(([fromMs, toMs]) => Object.freeze({ fromMs, toMs })),
-      ),
-      missed: Object.freeze(
-        w.counted
-          .filter(([from, to]) => overlap(w.own, from, to) === 0)
-          .map(([fromMs, toMs]) =>
-            Object.freeze({
-              fromMs,
-              toMs,
-              names: Object.freeze([
-                ...new Set(
-                  w.others
-                    .filter((e) => overlap(e.spans, fromMs, toMs) > 0)
-                    .map((e) => e.name),
-                ),
-              ]),
-            }),
-          ),
-      ),
-    });
-  });
-  const starts = party.flatMap((e: EffectUptime) =>
-    e.spans.map(([from]) => ({ name: e.name, from })),
-  );
-  const covering = mergeSpans(
-    party.flatMap((e) => e.spans),
-    [],
-  );
-  const potions = (byId.get(MEDICATED)?.spans ?? []).map(([fromMs, toMs]) => {
-    const near = starts.reduce<(typeof starts)[number] | undefined>(
-      (best, s) =>
-        best === undefined ||
-        Math.abs(s.from - fromMs) < Math.abs(best.from - fromMs)
-          ? s
-          : best,
-      undefined,
-    );
-    return Object.freeze({
-      name: byId.get(MEDICATED)?.name ?? "",
+      cooling: w.cooling.map(([fromMs, toMs]) => ({ fromMs, toMs })),
+      missed: w.counted
+        .filter((span) => overlap(w.own, ...span) === 0)
+        .map(([fromMs, toMs]) => ({
+          fromMs,
+          toMs,
+          names: [
+            ...new Set(
+              w.others
+                .filter((e) => overlap(e.spans, fromMs, toMs) > 0)
+                .map((e) => e.name),
+            ),
+          ],
+        })),
+    })),
+    potions: (potion?.spans ?? []).map(([fromMs, toMs]) => ({
+      name: potion?.name ?? "",
       fromMs,
       toMs,
       coveredMs: overlap(covering, fromMs, toMs),
-      nearest:
-        near &&
-        Object.freeze({ name: near.name, offsetMs: near.from - fromMs }),
-    });
-  });
-  return Object.freeze({
-    statuses: Object.freeze(statuses),
-    potions: Object.freeze(potions),
-    skipped,
+      nearest: party
+        .flatMap(({ name, spans }) =>
+          spans.map(([from]) => ({ name, offsetMs: from - fromMs })),
+        )
+        .sort((a, b) => Math.abs(a.offsetMs) - Math.abs(b.offsetMs))[0],
+    })),
+    skipped: Math.max(
+      0,
+      ...list.map((w) => w.windows.length - w.listed.length),
+    ),
   });
 }
 
@@ -340,60 +308,53 @@ export type BurstCell = Readonly<
   | { kind: "none" }
 >;
 
+type StatusWindows = NonNullable<ReturnType<typeof statusWindows>>[number];
+// What a status did in the party buff window that [from, to] belongs to.
+function burstCell(w: StatusWindows, from: number, to: number): BurstCell {
+  if (w.cooling.some(meets(from, to))) return { kind: "cooling" };
+  const window = w.counted.find(meets(from, to));
+  if (!window) return { kind: "none" };
+  const [opened, closed] = window;
+  const atMs = w.own.find(meets(opened, closed))?.[0];
+  if (atMs === undefined) {
+    const next = w.own.find(([a]) => a >= opened && a <= closed + NEXT_USE_MS);
+    return { kind: "miss", atMs: next?.[0] };
+  }
+  const lateMs = atMs - opened;
+  return lateMs > LATE_START_MS
+    ? { kind: "late", atMs, lateMs }
+    : { kind: "hit", atMs };
+}
+
 // The burst table: one row per party buff window (the listed windows of all statuses, merged where they overlap)
 // and per status whether it was up then; the potion column marks a potion overlapping the row.
 export function burstRows(
-  row: Pick<ReportRow, "abbreviation" | "effects" | "level" | "skills">,
+  row: BurstRow,
   durationMs: number,
   dead: readonly Span[],
   patch?: Patch,
 ) {
-  if (row.level !== undefined && row.level < MIN_LEVEL) return undefined;
   const list = statusWindows(row, durationMs, dead, patch);
-  const potions =
-    row.effects.find((e) => e.effectId === MEDICATED)?.spans ?? [];
-  const merged = mergeSpans(
-    list.flatMap((w) => w.listed),
-    [],
-  );
-  const cell = (w: (typeof list)[number], from: number, to: number) => {
-    if (w.cooling.some(([a, b]) => a < to && b > from))
-      return Object.freeze({ kind: "cooling" as const });
-    const own = w.counted.find(([a, b]) => a < to && b > from);
-    if (!own) return Object.freeze({ kind: "none" as const });
-    const [wFrom, wTo] = own;
-    const used = w.own.find(([a, b]) => a < wTo && b > wFrom);
-    if (used === undefined) {
-      const next = w.own.find(([a]) => a >= wFrom && a <= wTo + NEXT_USE_MS);
-      return Object.freeze({ kind: "miss" as const, atMs: next?.[0] });
-    }
-    const lateMs = used[0] - wFrom;
-    return Object.freeze(
-      lateMs > LATE_START_MS
-        ? { kind: "late" as const, atMs: used[0], lateMs }
-        : { kind: "hit" as const, atMs: used[0] },
-    );
-  };
-  return Object.freeze({
-    statuses: Object.freeze(
-      list.map((w) =>
-        Object.freeze({ effectId: w.id, name: w.name, actionId: w.actionId }),
-      ),
-    ),
-    rows: Object.freeze(
-      merged.map(([fromMs, toMs]) => {
-        const potion = potions.find(([a, b]) => a < toMs && b > fromMs);
-        return Object.freeze({
-          fromMs,
-          toMs,
-          cells: Object.freeze(list.map((w) => cell(w, fromMs, toMs))),
-          potion: Object.freeze(
-            potion
-              ? { kind: "hit" as const, atMs: potion[0] }
-              : { kind: "none" as const },
-          ),
-        });
-      }),
-    ),
+  if (!list) return undefined;
+  return deepFreeze({
+    statuses: list.map(({ id, name, actionId }) => ({
+      effectId: id,
+      name,
+      actionId,
+    })),
+    rows: mergeSpans(...list.map((w) => w.listed)).map(([fromMs, toMs]) => {
+      const atMs = spansOf(row.effects, MEDICATED).find(
+        meets(fromMs, toMs),
+      )?.[0];
+      return {
+        fromMs,
+        toMs,
+        cells: list.map((w) => burstCell(w, fromMs, toMs)),
+        potion:
+          atMs === undefined
+            ? { kind: "none" as const }
+            : { kind: "hit" as const, atMs },
+      };
+    }),
   });
 }

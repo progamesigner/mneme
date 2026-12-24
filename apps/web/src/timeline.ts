@@ -6,6 +6,7 @@ import type {
   ReportSeries,
   WindowReport,
 } from "./report";
+import { during, outside, type Span } from "./spans";
 import {
   byMitigationShare,
   mitigationNames,
@@ -154,7 +155,7 @@ export function cursorInfo(
     hpShare: hp === undefined || !p?.maxHp ? undefined : hp / p.maxHp,
     casting: [...casting.values()],
     buffs: window.buffBands
-      .filter((b) => b.spans.some(([a, z]) => a <= atMs && atMs < z))
+      .filter((b) => during(b.spans, atMs))
       .map((b) => b.name),
     last,
   });
@@ -162,19 +163,9 @@ export function cursorInfo(
 
 // Phases: the stretches between spans with no targetable enemy (window.downtime), numbered from 1.
 // One phase covering the window when there is no downtime.
-export function windowPhases(
+export const windowPhases = (
   window: Pick<WindowReport, "downtime" | "durationMs">,
-): readonly (readonly [number, number])[] {
-  const end = window.durationMs ?? 0;
-  const out: [number, number][] = [];
-  let at = 0;
-  for (const [a, b] of window.downtime) {
-    if (a > at) out.push([at, Math.min(a, end)]);
-    at = Math.max(at, b);
-  }
-  if (at < end) out.push([at, end]);
-  return out;
-}
+): readonly Span[] => outside(0, window.durationMs ?? 0, window.downtime);
 
 export type WindowEvent = Readonly<
   | { kind: "phase"; offsetMs: number; phase: number }
@@ -201,33 +192,33 @@ export function windowEvents(
   window: Pick<WindowReport, "downtime" | "durationMs" | "deaths" | "revives">,
 ): readonly WindowEvent[] {
   const phases = windowPhases(window);
-  const out: WindowEvent[] = [];
-  if (phases.length > 1)
-    for (const [i, [from]] of phases.entries())
-      out.push({ kind: "phase", offsetMs: from, phase: i + 1 });
-  for (const [a, b] of window.downtime)
-    out.push({ kind: "downtime", offsetMs: a, toMs: b });
-  window.deaths.forEach((d, deathIndex) => {
-    const blow = killingBlow(d);
-    out.push({
-      kind: "death",
+  // Events of one ms are in this order.
+  const events: WindowEvent[] = [
+    ...(phases.length > 1 ? phases : []).map(([offsetMs], i) => ({
+      kind: "phase" as const,
+      offsetMs,
+      phase: i + 1,
+    })),
+    ...window.downtime.map(([offsetMs, toMs]) => ({
+      kind: "downtime" as const,
+      offsetMs,
+      toMs,
+    })),
+    ...window.deaths.map((d, deathIndex) => ({
+      kind: "death" as const,
       offsetMs: d.offsetMs,
       player: d.player,
       deathIndex,
-      blow,
-    });
-  });
-  for (const r of window.revives)
-    out.push({
-      kind: "revive",
-      offsetMs: r.offsetMs,
-      player: r.player,
-      raiser: r.raiser,
-    });
-  const order = { phase: 0, downtime: 1, death: 2, revive: 3 } as const;
-  return out.sort(
-    (a, b) => a.offsetMs - b.offsetMs || order[a.kind] - order[b.kind],
-  );
+      blow: killingBlow(d),
+    })),
+    ...window.revives.map(({ offsetMs, player, raiser }) => ({
+      kind: "revive" as const,
+      offsetMs,
+      player,
+      raiser,
+    })),
+  ];
+  return events.sort((a, b) => a.offsetMs - b.offsetMs);
 }
 
 // The likely killing blow: the last hit at least the HP logged before it, else the last hit.

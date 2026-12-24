@@ -36,7 +36,7 @@ A region that starts late can ship a version number with the job changes of a la
 | Traditional Chinese | 7.0, 7.1    | 7.2        |
 | Traditional Chinese | 7.2         | 7.3        |
 
-Every other version uses the rules of its own number. `RELEASES` in `apps/web/src/patch.ts` holds this list.
+Every other version uses the rules of its own number. `RELEASES` in `apps/web/src/patch-data.ts` holds this list.
 
 A version includes the small patches after it: 7.5 covers 7.5 to 7.58. The type, recast, cast time, cooldown groups, charges, job and level of every player action, and every trait's job, level and value, are the same in the Global, Chinese and Korean game data at 7.3, 7.4, 7.45, 7.5 and 7.58. Status effects and tooltips were compared between versions of the Global data only.
 
@@ -89,13 +89,13 @@ These apply even to the verified combination:
 
 | Part                                        | Depends on              | Source                                                    | Risk when it changes                                     |
 | ------------------------------------------- | ----------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
-| Detected region and version                 | Home worlds, dates      | World ids and release days in `detect.ts`                 | A new world or a date past the list: the page asks       |
+| Detected region and version                 | Home worlds, dates      | World ids and release days in `patch-data.ts`             | A new world or a date past the list: the page asks       |
 | Line layout (field count and positions)     | ACT plugin version      | cactbot LogGuide, checked on 3.0.3.7                      | A line with moved fields is skipped, never misread       |
 | Player and pet ids (`10` and `40` prefixes) | ACT plugin version      | LogGuide 3.0.2.7, checked on 3.0.3.7                      | Low                                                      |
 | Job codes and abbreviations                 | Game version (new jobs) | cactbot, codes 1–43                                       | A new job shows as unknown                               |
 | Party buff ids                              | Game version            | cactbot buff tracker                                      | A buff with a new id is missing from the columns         |
-| GCD or ability, base recast, charges        | Game version            | XIVAPI, global 7.3 data; later changes in `patch.ts`      | Changed actions are wrong if a region lags behind global |
-| Level 100 cooldowns, charges, shared groups | Game version            | xivanalysis (commit 9ff56fb); later changes in `patch.ts` | Same as above                                            |
+| GCD or ability, base recast, charges        | Game version            | XIVAPI, global 7.3 data; later changes in `patch-data.ts` | Changed actions are wrong if a region lags behind global |
+| Level 100 cooldowns, charges, shared groups | Game version            | xivanalysis (commit 9ff56fb); later: `patch-data.ts`      | Same as above                                            |
 | Weaving and GCD length estimate             | The two rows above      | Rules from xivanalysis                                    | Same as above                                            |
 | Clear or wipe, targetability                | ACT plugin version      | LogGuide, checked on real logs                            | Low                                                      |
 | Action names                                | Game version            | Game data files for each interface language               | New actions fall back to the name in the log             |
@@ -105,10 +105,10 @@ These apply even to the verified combination:
 ## Adding a supported version
 
 1. Compare that version's player actions, traits, statuses and tooltips with the version before it, in the region's own game data.
-2. Put changed recasts, charges and types in `apps/web/src/patch.ts`, and changed rules beside the rule they replace, chosen by `since`. Test each with a case that gives another result under the older version.
+2. Put changed recasts, charges and types in `SKILL_CHANGES` in `apps/web/src/patch-data.ts`, changed gauge rules in `gauge-data.ts` and changed target counts in `jobs/common/aoe-data.ts`, and other changed rules beside the rule they replace, each with the version it starts from. Test each with a case that gives another result under the older version.
 3. Add the version to `PATCHES`, and to `RELEASES` for every region that has it, with the rules its skill data matches. Update the tables above. A saved or shared report keeps the values read from the log; the page applies the version when it shows it, so none of this makes older reports out of date.
 
-4. Add the version's release day in each region to `RELEASED` in `apps/web/src/detect.ts`, from that region's own notices, and move `KNOWN_UNTIL` to the first day the next version may be out.
+4. Add the version's release day in each region to `RELEASED` in `apps/web/src/patch-data.ts`, from that region's own notices, and move `KNOWN_UNTIL` to the first day the next version may be out.
 
 `KNOWN_UNTIL` is why a forgotten date does no harm: from that day on the page asks for the version instead of naming an old one. When a later version's date is announced or changes, update it there too.
 

@@ -1,4 +1,8 @@
+import { deepFreeze } from "@review/source-act";
+import { lastOf } from "./memo";
+import { ownCasts, petCasts, spansOf } from "./own";
 import type { EffectUptime, SkillRow } from "./report";
+import { within } from "./spans";
 
 // What triggers a rule: the player's own cast, a cast that landed a combo step, a cast that dealt damage,
 // a pet's cast, or a pet's cast that dealt damage (empty ids match every pet action).
@@ -70,40 +74,230 @@ export type GaugeTrack = Readonly<{
 // A stretch tolerance for status ticks: the last tick and the status's removal share a stamp.
 const STATUS_TICK_SLACK_MS = 500;
 
-// Inclusive end: a status the cast consumes is removed at the cast's own stamp.
-const has = (
-  effects: readonly EffectUptime[],
-  ids: readonly number[] | undefined,
-  t: number,
-) =>
-  ids !== undefined &&
-  effects.some(
-    (e) =>
-      ids.includes(e.effectId) &&
-      e.spans.some(([from, to]) => from <= t && t <= to),
-  );
-
-type State = {
-  spec: GaugeSpec;
+// One gauge during the replay.
+class Gauge {
   value: number;
   // The cap now (GaugeSpec.raise changes it).
   max: number;
-  expiry: number;
-  generated: number;
-  spent: number;
-  wasted: number;
-  shortfall: number;
-  wastes: [number, number][];
+  // When a timer gauge runs out.
+  expiry = 0;
+  generated = 0;
+  spent = 0;
+  wasted = 0;
+  shortfall = 0;
+  wastes: [number, number][] = [];
   steps: [number, number][];
-  down: [number, number][];
-  // Tick clock: the next gain, or null while stopped at the cap (since cappedAt).
-  nextAt: number | null;
-  cappedAt: number;
-};
+  down: [number, number][] = [];
+  // Tick clock: the next gain (Infinity while stopped at the cap, since cappedAt).
+  nextAt = Infinity;
+  cappedAt = 0;
 
-// Replays one player's casts through a job's gauge specs together, so a rule can read another gauge
-// (halveIf). Deaths empty every gauge (as xivanalysis's CoreGauge does).
-export function simulateGauges(
+  constructor(readonly spec: GaugeSpec) {
+    this.value = spec.initial ?? 0;
+    this.max = spec.max;
+    this.steps = [[0, this.value]];
+    if (spec.tick && !this.stopsTick()) this.nextAt = spec.tick.everyMs;
+  }
+  private stopsTick() {
+    const { tick, max } = this.spec;
+    return tick?.pauseAtCap === true && this.value + tick.amount > max;
+  }
+  private waste(t: number, lost: number) {
+    if (lost <= 0) return;
+    this.wasted += lost;
+    this.wastes.push([t, lost]);
+  }
+  private set(t: number, value: number) {
+    this.value = value;
+    this.steps.push([t, value]);
+  }
+  private extend(t: number, ms: number) {
+    const left = Math.max(0, this.expiry - t);
+    // The open down span either ran (close it here) or has not started yet (drop it).
+    const open = this.down.at(-1);
+    if (open && open[0] < t) open[1] = t;
+    else if (open) this.down.pop();
+    const over = Math.max(0, left + ms - this.max);
+    this.waste(t, over);
+    this.generated += ms - over;
+    this.expiry = t + left + ms - over;
+    this.down.push([this.expiry, Infinity]);
+    this.steps.push([t, this.expiry - t]);
+  }
+  gain(t: number, delta: number) {
+    if (this.spec.timer) return this.extend(t, delta);
+    const over = Math.max(0, this.value + delta - this.max);
+    this.waste(t, over);
+    this.generated += delta - over;
+    this.set(t, this.value + delta - over);
+  }
+  spend(t: number, { delta, all, ifAny }: GaugeRule) {
+    const take = all ? Math.max(-delta, this.value) : -delta;
+    const paid = Math.min(take, this.value);
+    if (!ifAny) this.shortfall += take - paid;
+    if (paid === 0) return;
+    this.spent += paid;
+    this.set(t, this.value - paid);
+    this.resumeTick(t);
+  }
+  refill(t: number, delta: number) {
+    this.waste(t, this.value);
+    this.generated += delta;
+    this.set(t, Math.min(this.spec.max, delta));
+  }
+  // Restarts a clock that stopped at the cap; the stopped time is waste.
+  resumeTick(t: number) {
+    const { tick } = this.spec;
+    if (!tick?.pauseAtCap || this.nextAt !== Infinity) return;
+    this.waste(
+      this.cappedAt,
+      ((t - this.cappedAt) / tick.everyMs) * tick.amount,
+    );
+    this.nextAt = t + tick.everyMs;
+  }
+  // Runs the tick clock up to t.
+  advance(t: number) {
+    const { tick } = this.spec;
+    while (tick && this.nextAt <= t) {
+      const at = this.nextAt;
+      this.gain(at, tick.amount);
+      this.nextAt = at + tick.everyMs;
+      if (!this.stopsTick()) continue;
+      this.nextAt = Infinity;
+      this.cappedAt = at;
+    }
+  }
+  raise(t: number, max: number, amount: number) {
+    this.max = max;
+    this.gain(t, amount);
+  }
+  lower(t: number) {
+    this.max = this.spec.max;
+    const over = this.value - this.max;
+    if (over <= 0) return;
+    this.waste(t, over);
+    this.set(t, this.max);
+  }
+  // Death empties every gauge (as xivanalysis's CoreGauge does).
+  die(t: number) {
+    const { timer, tick } = this.spec;
+    if (timer) {
+      if (this.expiry <= t) return;
+      this.expiry = t;
+      const last = this.down.at(-1);
+      if (last) last[0] = t;
+      this.steps.push([t, 0]);
+      return;
+    }
+    if (tick?.pauseAtCap) {
+      this.resumeTick(t);
+      this.nextAt = t + tick.everyMs;
+    }
+    if (this.value > 0) this.set(t, 0);
+  }
+  finish(durationMs: number): GaugeTrack {
+    this.advance(durationMs);
+    this.resumeTick(durationMs);
+    const { key, raise, max, timer = false } = this.spec;
+    const { steps, generated, spent, wasted, wastes, shortfall } = this;
+    const down = this.down
+      .map(([a, b]) => [a, Math.min(b, durationMs)] as const)
+      .filter(([a, b]) => b > a);
+    return {
+      key,
+      max: raise?.max ?? max,
+      timer,
+      steps,
+      generated,
+      spent,
+      wasted,
+      wastes,
+      shortfall,
+      down,
+    };
+  }
+}
+
+const replay = lastOf(
+  (
+    skills: readonly SkillRow[],
+    specs: readonly GaugeSpec[],
+    effects: readonly EffectUptime[],
+    deaths: readonly number[],
+    durationMs: number,
+    extra: readonly GaugeGain[],
+  ): readonly GaugeTrack[] => {
+    // Inclusive end: a status the cast consumes is removed at the cast's own stamp.
+    const has = (ids: readonly number[] | undefined, t: number) =>
+      ids?.some((id) => within(spansOf(effects, id), t)) === true;
+    const gauges = specs.map((spec) => new Gauge(spec));
+    const values = () =>
+      Object.fromEntries(gauges.map((g) => [g.spec.key, g.value]));
+    const apply = (g: Gauge, t: number, rule: GaugeRule) => {
+      if (has(rule.skipWith, t)) return;
+      if (rule.onlyWith && !has(rule.onlyWith, t)) return;
+      const { delta } = rule;
+      if (rule.refill) g.refill(t, delta);
+      else if (delta > 0)
+        g.gain(t, rule.halveIf?.(values()) ? Math.floor(delta / 2) : delta);
+      else if (!g.spec.timer && !has(rule.freeWith, t)) g.spend(t, rule);
+    };
+    // Events of one ms run in the order they are listed: gauge by gauge, its rules first.
+    const events: { t: number; run: () => void }[] = [];
+    const on = (t: number, run: () => void) => events.push({ t, run });
+    const own = ownCasts(skills);
+    for (const g of gauges) {
+      const { rules, gcdWhile, statusTick } = g.spec;
+      for (const rule of rules) {
+        const pet = rule.on === "pet-cast" || rule.on === "pet-hit";
+        const lands = rule.on === "hit" || rule.on === "pet-hit";
+        const anyPet = pet && rule.ids.length === 0;
+        for (const c of pet ? petCasts(skills) : own)
+          if (
+            (anyPet || rule.ids.includes(c.id)) &&
+            (rule.on !== "combo" || c.combo) &&
+            (!lands || c.hit)
+          )
+            on(c.at, () => apply(g, c.at, rule));
+      }
+      if (gcdWhile)
+        for (const c of own)
+          if (c.gcd && c.hit && has(gcdWhile.statuses, c.at))
+            on(c.at, () => g.gain(c.at, gcdWhile.amount));
+      if (statusTick)
+        for (const [from, to] of spansOf(effects, statusTick.status))
+          for (let k = 1; k <= statusTick.max; k++) {
+            const at = from + k * statusTick.everyMs;
+            if (at > to + STATUS_TICK_SLACK_MS) break;
+            on(at, () => g.gain(at, statusTick.amount));
+          }
+    }
+    for (const g of gauges) {
+      const { raise } = g.spec;
+      if (!raise) continue;
+      for (const [from, to] of spansOf(effects, raise.status)) {
+        on(from, () => g.raise(from, raise.max, raise.amount));
+        // A status still up at the end of the pull did not run out there.
+        if (to < durationMs) on(to, () => g.lower(to));
+      }
+    }
+    for (const { at, key, delta } of extra)
+      on(at, () => gauges.find((g) => g.spec.key === key)?.gain(at, delta));
+    for (const d of deaths)
+      on(d, () => {
+        for (const g of gauges) g.die(d);
+      });
+    events.sort((a, b) => a.t - b.t);
+    for (const { t, run } of events) {
+      for (const g of gauges) g.advance(t);
+      run();
+    }
+    return deepFreeze(gauges.map((g) => g.finish(durationMs)));
+  },
+);
+
+// Replays one player's casts through a job's gauge specs together, so a rule can read another gauge (halveIf).
+export const simulateGauges = (
   specs: readonly GaugeSpec[],
   skills: readonly SkillRow[],
   effects: readonly EffectUptime[],
@@ -111,226 +305,4 @@ export function simulateGauges(
   durationMs: number,
   // Gains the casts do not show, by gauge key (RPR Soul from a Death's Design target's death).
   extra: readonly GaugeGain[] = [],
-): readonly GaugeTrack[] {
-  const states: State[] = specs.map((spec) => {
-    const value = spec.initial ?? 0;
-    const paused =
-      spec.tick?.pauseAtCap === true && value + spec.tick.amount > spec.max;
-    return {
-      spec,
-      value,
-      max: spec.max,
-      expiry: 0,
-      generated: 0,
-      spent: 0,
-      wasted: 0,
-      shortfall: 0,
-      wastes: [],
-      steps: [[0, value]],
-      down: [],
-      nextAt: spec.tick && !paused ? spec.tick.everyMs : null,
-      cappedAt: 0,
-    };
-  });
-  const values = () =>
-    Object.fromEntries(states.map((s) => [s.spec.key, s.value]));
-  const resumeTick = (s: State, t: number) => {
-    const tick = s.spec.tick;
-    if (!tick?.pauseAtCap || s.nextAt !== null) return;
-    const lost = ((t - s.cappedAt) / tick.everyMs) * tick.amount;
-    if (lost > 0) {
-      s.wasted += lost;
-      s.wastes.push([s.cappedAt, lost]);
-    }
-    s.nextAt = t + tick.everyMs;
-  };
-  const gain = (s: State, t: number, delta: number) => {
-    if (s.spec.timer) {
-      const left = Math.max(0, s.expiry - t);
-      // The open down span either ran (close it here) or has not started yet (drop it).
-      const open = s.down.at(-1);
-      if (open && open[1] === Number.POSITIVE_INFINITY) {
-        if (open[0] < t) open[1] = t;
-        else s.down.pop();
-      }
-      const over = Math.max(0, left + delta - s.spec.max);
-      if (over > 0) {
-        s.wasted += over;
-        s.wastes.push([t, over]);
-      }
-      s.generated += delta - over;
-      s.expiry = t + Math.min(left + delta, s.spec.max);
-      s.down.push([s.expiry, Number.POSITIVE_INFINITY]);
-      s.steps.push([t, s.expiry - t]);
-      return;
-    }
-    const over = Math.max(0, s.value + delta - s.max);
-    if (over > 0) {
-      s.wasted += over;
-      s.wastes.push([t, over]);
-    }
-    s.generated += delta - over;
-    s.value = Math.min(s.max, s.value + delta);
-    s.steps.push([t, s.value]);
-  };
-  const spend = (s: State, t: number, cost: number, rule: GaugeRule) => {
-    const take = rule.all ? Math.max(cost, s.value) : cost;
-    if (take > s.value && !rule.ifAny) s.shortfall += take - s.value;
-    const paid = Math.min(take, s.value);
-    if (paid === 0) return;
-    s.spent += paid;
-    s.value -= paid;
-    s.steps.push([t, s.value]);
-    resumeTick(s, t);
-  };
-  const apply = (s: State, t: number, rule: GaugeRule) => {
-    if (has(effects, rule.skipWith, t)) return;
-    if (rule.onlyWith && !has(effects, rule.onlyWith, t)) return;
-    if (rule.refill) {
-      const lost = s.value;
-      if (lost > 0) {
-        s.wasted += lost;
-        s.wastes.push([t, lost]);
-      }
-      s.generated += rule.delta;
-      s.value = Math.min(s.spec.max, rule.delta);
-      s.steps.push([t, s.value]);
-      return;
-    }
-    if (rule.delta < 0) {
-      if (!s.spec.timer && !has(effects, rule.freeWith, t))
-        spend(s, t, -rule.delta, rule);
-      return;
-    }
-    const halved = rule.halveIf?.(values()) === true;
-    gain(s, t, halved ? Math.floor(rule.delta / 2) : rule.delta);
-  };
-  // Runs every tick clock up to t.
-  const advance = (t: number) => {
-    for (const s of states) {
-      const tick = s.spec.tick;
-      while (tick && s.nextAt !== null && s.nextAt <= t) {
-        const at = s.nextAt;
-        gain(s, at, tick.amount);
-        if (tick.pauseAtCap && s.value + tick.amount > s.spec.max) {
-          s.nextAt = null;
-          s.cappedAt = at;
-        } else s.nextAt = at + tick.everyMs;
-      }
-    }
-  };
-  const events: { t: number; order: number; run: () => void }[] = [];
-  const push = (t: number, run: () => void) =>
-    events.push({ t, order: events.length, run });
-  for (const s of states) {
-    for (const rule of s.spec.rules)
-      for (const k of skills) {
-        const petRule = rule.on === "pet-cast" || rule.on === "pet-hit";
-        if (k.pet !== petRule) continue;
-        if (!rule.ids.includes(k.actionId) && !(petRule && !rule.ids.length))
-          continue;
-        k.times.forEach((t, i) => {
-          if (rule.on === "combo" && !k.combo[i]) return;
-          if ((rule.on === "hit" || rule.on === "pet-hit") && !k.hit[i]) return;
-          push(t, () => apply(s, t, rule));
-        });
-      }
-    const gcd = s.spec.gcdWhile;
-    if (gcd)
-      for (const k of skills) {
-        if (k.pet || k.kind !== "gcd") continue;
-        k.times.forEach((t, i) => {
-          if (k.hit[i] && has(effects, gcd.statuses, t))
-            push(t, () => gain(s, t, gcd.amount));
-        });
-      }
-    const st = s.spec.statusTick;
-    if (st)
-      for (const e of effects) {
-        if (e.effectId !== st.status) continue;
-        for (const [from, to] of e.spans)
-          for (let k = 1; k <= st.max; k++) {
-            const at = from + k * st.everyMs;
-            if (at > to + STATUS_TICK_SLACK_MS) break;
-            push(at, () => gain(s, at, st.amount));
-          }
-      }
-  }
-  for (const s of states) {
-    const raise = s.spec.raise;
-    if (raise === undefined) continue;
-    for (const e of effects) {
-      if (e.effectId !== raise.status) continue;
-      for (const [from, to] of e.spans) {
-        push(from, () => {
-          s.max = raise.max;
-          gain(s, from, raise.amount);
-        });
-        // A status still up at the end of the pull did not run out there.
-        if (to >= durationMs) continue;
-        push(to, () => {
-          s.max = s.spec.max;
-          const over = s.value - s.max;
-          if (over <= 0) return;
-          s.wasted += over;
-          s.wastes.push([to, over]);
-          s.value = s.max;
-          s.steps.push([to, s.value]);
-        });
-      }
-    }
-  }
-  for (const g of extra) {
-    const s = states.find((x) => x.spec.key === g.key);
-    if (s) push(g.at, () => gain(s, g.at, g.delta));
-  }
-  for (const d of deaths)
-    push(d, () => {
-      for (const s of states) {
-        if (s.spec.timer) {
-          if (s.expiry > d) {
-            s.expiry = d;
-            const last = s.down.at(-1);
-            if (last) last[0] = d;
-            s.steps.push([d, 0]);
-          }
-          continue;
-        }
-        if (s.spec.tick?.pauseAtCap) {
-          resumeTick(s, d);
-          s.nextAt = d + s.spec.tick.everyMs;
-        }
-        if (s.value === 0) continue;
-        s.value = 0;
-        s.steps.push([d, 0]);
-      }
-    });
-  events.sort((a, b) => a.t - b.t || a.order - b.order);
-  for (const e of events) {
-    advance(e.t);
-    e.run();
-  }
-  advance(durationMs);
-  for (const s of states) {
-    if (s.spec.tick?.pauseAtCap && s.nextAt === null) resumeTick(s, durationMs);
-    for (const d of s.down) d[1] = Math.min(d[1], durationMs);
-  }
-  return Object.freeze(
-    states.map((s) =>
-      Object.freeze({
-        key: s.spec.key,
-        max: s.spec.raise?.max ?? s.spec.max,
-        timer: s.spec.timer ?? false,
-        steps: Object.freeze(s.steps.map((x) => Object.freeze(x))),
-        generated: s.generated,
-        spent: s.spent,
-        wasted: s.wasted,
-        wastes: Object.freeze(s.wastes.map((x) => Object.freeze(x))),
-        shortfall: s.shortfall,
-        down: Object.freeze(
-          s.down.filter(([a, b]) => b > a).map((x) => Object.freeze(x)),
-        ),
-      }),
-    ),
-  );
-}
+) => replay(skills, specs, effects, deaths, durationMs, extra);

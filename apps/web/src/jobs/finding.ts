@@ -1,8 +1,9 @@
-import { deadSpans, mergeSpans, outside } from "../cooldowns";
+import { deadSpans } from "../cooldowns";
 import { estimateGcdMs } from "../gcd";
 import type { ReportRow, WindowReport } from "../report";
+import { lengthOf, mergeSpans, outside, type Span } from "../spans";
 
-export type Span = readonly [number, number];
+export type { Span };
 
 // How bad a finding is; the page sorts by severity first, then by impact within it.
 export type Severity = "major" | "medium" | "minor";
@@ -75,9 +76,6 @@ export type JobRules = Readonly<{
   synced?: readonly (readonly [module: JobModule, level: number])[];
 }>;
 
-const total = (spans: readonly Span[]) =>
-  spans.reduce((sum, [a, b]) => sum + b - a, 0);
-
 // The shared denominator: [0, duration] minus the player's dead spans and the window's downtime.
 export function activeSpans(
   durationMs: number,
@@ -106,27 +104,9 @@ export function jobInput(
     dead,
     downtime: window.downtime,
     active,
-    activeMs: total(active),
+    activeMs: lengthOf(active),
     gcdMs: estimateGcdMs(row.skills, deaths) ?? 2500,
   };
-}
-
-// Time inside the active spans covered by the player's own spans of any of the statuses, as a percent of active time.
-export function activeUptime(
-  input: Pick<JobInput, "row" | "active" | "activeMs">,
-  statuses: readonly number[],
-): number {
-  if (input.activeMs <= 0) return 0;
-  const spans = mergeSpans(
-    [],
-    input.row.effects
-      .filter((e) => statuses.includes(e.effectId))
-      .flatMap((e) => e.spans),
-  );
-  let covered = 0;
-  for (const [a, b] of input.active)
-    covered += b - a - total(outside(a, b, spans));
-  return (covered / input.activeMs) * 100;
 }
 
 const RANK: Readonly<Record<Severity, number>> = {
