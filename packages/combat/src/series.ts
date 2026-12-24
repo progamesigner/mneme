@@ -1,8 +1,10 @@
 import {
   type ActorId,
+  closedWindows,
   type Damage,
   END_GRACE_MS,
   type WindowInput,
+  type WindowResult,
 } from "./index";
 
 export type ActorSeries = Readonly<{
@@ -47,37 +49,18 @@ export function damageSeries(
   return Object.freeze({ bucketMs, actors: Object.freeze(actors) });
 }
 
-// The series state shared by seriesWindows and summarizeLog: holds the rows of windows not yet closed.
-export function seriesTracker(bucketMs = 1000) {
-  const pending = new Map<number, Damage[]>();
-  return {
-    // The window's series when input is a window with damage rows and a positive span.
-    observe(input: WindowInput): WindowSeries | undefined {
-      if (input.type === "member") return undefined;
-      if (input.type === "damage") {
-        let list = pending.get(input.windowId);
-        if (list === undefined) {
-          list = [];
-          pending.set(input.windowId, list);
-        }
-        list.push(input);
-        return undefined;
-      }
-      const rows = pending.get(input.windowId);
-      pending.delete(input.windowId);
-      const { windowId, startMs, endMs } = input;
-      if (
-        rows === undefined ||
-        endMs === undefined ||
-        !Number.isSafeInteger(startMs) ||
-        !Number.isSafeInteger(endMs) ||
-        startMs >= endMs
-      )
-        return undefined;
-      const series = damageSeries(rows, startMs, endMs, END_GRACE_MS, bucketMs);
-      return Object.freeze({ windowId, ...series });
-    },
-  };
+// The series of a window that closed with these damage rows; undefined without rows or a positive span.
+export function windowSeries(
+  { windowId, startMs, endMs }: Omit<WindowResult, "skills">,
+  rows: readonly Damage[] | undefined,
+  bucketMs = 1000,
+): WindowSeries | undefined {
+  if (rows === undefined || endMs === undefined) return undefined;
+  if (!Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs))
+    return undefined;
+  if (startMs >= endMs) return undefined;
+  const series = damageSeries(rows, startMs, endMs, END_GRACE_MS, bucketMs);
+  return Object.freeze({ windowId, ...series });
 }
 
 // Per window with a summary: damage per actor per bucket over the same rows and range summarizeWindows counts.
@@ -85,9 +68,8 @@ export function* seriesWindows(
   items: Iterable<WindowInput>,
   bucketMs = 1000,
 ): Generator<WindowSeries, void, undefined> {
-  const tracker = seriesTracker(bucketMs);
-  for (const item of items) {
-    const series = tracker.observe(item);
+  for (const { window, rows } of closedWindows(items)) {
+    const series = windowSeries(window, rows, bucketMs);
     if (series) yield series;
   }
 }

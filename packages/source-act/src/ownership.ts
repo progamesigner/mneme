@@ -1,4 +1,4 @@
-import { isPlayerId, normalizeId } from "./actors";
+import { creditOf, hex8, isPlayerId, normalizeId, parseId } from "./actors";
 import type { AttributedItem } from "./attribution";
 import type { Mark } from "./encounters";
 
@@ -21,23 +21,21 @@ export function* playerDamage(
 ): Generator<PlayerDamage, void, undefined> {
   for (const item of items) {
     if (item.type !== "action-effect") continue;
-    const { event } = item;
-    const viaOwner = !isPlayerId(event.sourceId);
-    const player = viaOwner ? event.ownerId : event.sourceId;
-    if (player === undefined || !isPlayerId(player)) continue;
-    if (isPlayerId(event.targetId)) continue;
-    for (const effect of event.effects) {
-      if (effect.kind !== "damage" || effect.damage === undefined) continue;
-      yield Object.freeze({
-        player: normalizeId(player),
-        viaOwner,
-        targetId: normalizeId(event.targetId),
-        outcome: effect.outcome,
-        amount: effect.damage,
-        lineNumber: event.lineNumber,
-        timestamp: event.timestamp,
-        window: item.window,
-      });
-    }
+    const { sourceId, ownerId, targetId, effects, lineNumber, timestamp } =
+      item.event;
+    const player = creditOf(parseId(sourceId), parseId(ownerId ?? "0"));
+    if (player === 0 || isPlayerId(targetId)) continue;
+    for (const effect of effects)
+      if (effect.kind === "damage" && effect.damage !== undefined)
+        yield Object.freeze({
+          player: hex8(player),
+          viaOwner: !isPlayerId(sourceId),
+          targetId: normalizeId(targetId),
+          outcome: effect.outcome,
+          amount: effect.damage,
+          lineNumber,
+          timestamp,
+          window: item.window,
+        });
   }
 }

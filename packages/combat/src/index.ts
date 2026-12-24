@@ -88,53 +88,63 @@ export type WindowResult = Readonly<{
   >;
 }>;
 
-// Damage rows arrive before their window, which comes at its end. Only the open window's rows are held.
+type ClosedWindow = Extract<WindowInput, { type: "window" }>;
+
+// The result of a window that closed with these damage rows (undefined when none came) and party members.
+export function windowResult(
+  { windowId, startMs, endMs }: Omit<ClosedWindow, "type">,
+  rows: readonly Damage[] | undefined,
+  members: readonly ActorId[],
+): WindowResult {
+  const summary =
+    endMs === undefined
+      ? err("invalid-window" as const)
+      : summarize(rows ?? [], startMs, endMs, true, END_GRACE_MS, members);
+  // An empty window with a bad span is still invalid, not "no data".
+  const skills: WindowResult["skills"] = summary.isErr
+    ? { status: "invalid", reason: summary.error }
+    : rows === undefined
+      ? { status: "no-skill-data" }
+      : { status: "summary", summary: summary.value };
+  return Object.freeze({
+    windowId,
+    startMs,
+    endMs,
+    skills: Object.freeze(skills),
+  });
+}
+
+function push<T>(lists: Map<number, T[]>, key: number, item: T) {
+  const list = lists.get(key);
+  if (list) list.push(item);
+  else lists.set(key, [item]);
+}
+
+// Each window with the rows and members that came for it. They arrive before their window, which comes at its end; only
+// the open window's are held.
+export function* closedWindows(items: Iterable<WindowInput>) {
+  const rows = new Map<number, Damage[]>();
+  const members = new Map<number, ActorId[]>();
+  for (const item of items) {
+    const { windowId } = item;
+    if (item.type === "damage") push(rows, windowId, item);
+    else if (item.type === "member") push(members, windowId, item.actor);
+    else {
+      yield {
+        window: item,
+        rows: rows.get(windowId),
+        members: members.get(windowId) ?? [],
+      };
+      rows.delete(windowId);
+      members.delete(windowId);
+    }
+  }
+}
+
 export function* summarizeWindows(
   items: Iterable<WindowInput>,
 ): Generator<WindowResult, void, undefined> {
-  const pending = new Map<number, Damage[]>();
-  const members = new Map<number, ActorId[]>();
-  for (const item of items) {
-    if (item.type === "member") {
-      const list = members.get(item.windowId) ?? [];
-      list.push(item.actor);
-      members.set(item.windowId, list);
-      continue;
-    }
-    if (item.type === "damage") {
-      const list = pending.get(item.windowId) ?? [];
-      list.push(item);
-      pending.set(item.windowId, list);
-      continue;
-    }
-    const rows = pending.get(item.windowId);
-    pending.delete(item.windowId);
-    const party = members.get(item.windowId);
-    members.delete(item.windowId);
-    const { windowId, startMs, endMs } = item;
-    let skills: WindowResult["skills"];
-    if (rows === undefined) skills = { status: "no-skill-data" };
-    else {
-      const result =
-        endMs === undefined
-          ? err("invalid-window" as const)
-          : summarize(rows, startMs, endMs, true, END_GRACE_MS, party);
-      skills = result.isOk
-        ? { status: "summary", summary: result.value }
-        : { status: "invalid", reason: result.error };
-    }
-    // An empty window with a bad span is still invalid, not "no data".
-    if (
-      skills.status === "no-skill-data" &&
-      (endMs === undefined || !(startMs < endMs))
-    )
-      skills = { status: "invalid", reason: "invalid-window" };
-    yield Object.freeze({
-      windowId,
-      startMs,
-      endMs,
-      skills: Object.freeze(skills),
-    });
-  }
+  for (const { window, rows, members } of closedWindows(items))
+    yield windowResult(window, rows, members);
 }
 export * from "./series";

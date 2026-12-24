@@ -1,7 +1,9 @@
-import { isPlayerId } from "./actors";
-import type { Encounter, Mark } from "./encounters";
-import type { ActionEffect, Death, Periodic } from "./events";
+import { hex8, isPlayer, parseId } from "./actors";
+import type { Encounter } from "./encounters";
+import type { Death } from "./events";
+import type { Hit, Tick } from "./readings";
 import { timestampMs } from "./time";
+import { entry } from "./windowed";
 
 // One line that hit or healed the player: a 21/22 action, or a 24 DoT/HoT tick.
 export type RecapEntry = Readonly<{
@@ -45,110 +47,96 @@ export const DEATH_GRACE_MS = 5000;
 export const RECAP_MS = 15000;
 export const RECAP_LIMIT = 30;
 
-// LogGuide "Object ID": player ids start with byte 10.
-
-// The death state machine used by summarizeLog; window is the start of the window open at the
-// line, as scanEncounters reports it.
 export function deathTracker() {
+  // The last closed window.
   let last: { windowId: number; endMs: number } | undefined;
-  // Player id (uppercase) -> recent entries, oldest first.
-  const recent = new Map<string, RecapEntry[]>();
-  const remember = (target: string, entry: RecapEntry) => {
-    const player = target.toUpperCase();
-    let list = recent.get(player);
-    if (list === undefined) {
-      list = [];
-      recent.set(player, list);
-    }
-    list.push(Object.freeze(entry));
+  // Per player, recent entries, oldest first.
+  const recent = new Map<number, RecapEntry[]>();
+  const remember = (
+    line: Hit | Tick,
+    what: Pick<RecapEntry, "kind" | "id" | "name" | "damage" | "heal">,
+  ) => {
+    const { lineNumber, timeMs, hp, maxHp } = line;
+    const { kind, id, name, damage, heal } = what;
+    const [sourceId, sourceName] = [line.sourceId(), line.sourceName()];
+    const list = entry(recent, line.target, () => []);
+    list.push({
+      lineNumber,
+      timeMs,
+      kind,
+      id,
+      name,
+      sourceId,
+      sourceName,
+      damage,
+      heal,
+      hp,
+      maxHp,
+    });
     // Stamps can step back a little, so trim only what is far behind and keep at most twice the limit.
     while (
       list.length > RECAP_LIMIT * 2 ||
-      ((list[0] as RecapEntry).timeMs < entry.timeMs - RECAP_MS * 2 &&
+      ((list[0] as RecapEntry).timeMs < timeMs - RECAP_MS * 2 &&
         list.length > 1)
     )
       list.shift();
   };
   return {
-    // An entry read some other way (summarizeLog reads it from bytes); target is the player id as logged.
-    remember,
-    hit(event: ActionEffect) {
-      if (!isPlayerId(event.targetId)) return;
-      let damage = 0;
-      let heal = 0;
-      for (const e of event.effects) {
-        if (e.kind === "damage") damage += e.damage ?? 0;
-        else if (e.kind === "heal") heal += e.amount;
-      }
-      if (damage === 0 && heal === 0) return;
-      const timeMs = timestampMs(event.timestamp);
-      if (timeMs === undefined) return;
-      remember(event.targetId, {
-        lineNumber: event.lineNumber,
-        timeMs,
+    hit(hit: Hit) {
+      const { damage, heal, actionId } = hit;
+      if (!isPlayer(hit.target) || (damage === 0 && heal === 0)) return;
+      remember(hit, {
         kind: "action",
-        id: event.actionId,
-        name: event.actionName,
-        sourceId: event.sourceId,
-        sourceName: event.sourceName,
+        id: actionId,
+        name: hit.actionName(),
         damage,
         heal,
-        hp: event.targetHp,
-        maxHp: event.targetMaxHp,
       });
     },
-    tick(event: Periodic) {
-      if (!isPlayerId(event.targetId)) return;
-      const timeMs = timestampMs(event.timestamp);
-      if (timeMs === undefined) return;
-      const dot = event.which === "DoT";
-      remember(event.targetId, {
-        lineNumber: event.lineNumber,
-        timeMs,
+    tick(tick: Tick) {
+      const { dot, amount, effectId } = tick;
+      const [damage, heal] = dot ? [amount, 0] : [0, amount];
+      remember(tick, {
         kind: dot ? "dot" : "hot",
-        id: event.effectId,
+        id: effectId,
         name: "",
-        sourceId: event.sourceId,
-        sourceName: event.sourceName,
-        damage: dot ? event.amount : 0,
-        heal: dot ? 0 : event.amount,
-        hp: event.targetHp,
-        maxHp: event.targetMaxHp,
+        damage,
+        heal,
       });
     },
-    observe(event: Death, window: Mark | undefined): PlayerDeath | undefined {
-      if (!isPlayerId(event.targetId)) return undefined;
-      // The envelope accepts the same timestamps as timestampMs, so this does not happen on decoded lines.
-      const timeMs = timestampMs(event.timestamp);
-      if (timeMs === undefined) return undefined;
-      let windowId = window?.lineNumber;
+    // window is the start line of the window open at the death's line.
+    death(
+      event: Death,
+      timeMs: number,
+      window: number | undefined,
+    ): PlayerDeath | undefined {
+      const player = parseId(event.targetId);
+      if (!isPlayer(player)) return undefined;
+      const { lineNumber, sourceId, sourceName } = event;
       const afterEnd =
         window === undefined &&
         last !== undefined &&
         timeMs - last.endMs <= DEATH_GRACE_MS;
-      if (afterEnd) windowId = last?.windowId;
-      const player = event.targetId.toUpperCase();
       const recap = (recent.get(player) ?? [])
         .filter((e) => e.timeMs >= timeMs - RECAP_MS)
         .slice(-RECAP_LIMIT);
       recent.delete(player);
-      return Object.freeze({
+      const windowId = afterEnd ? last?.windowId : window;
+      return {
         windowId,
-        player,
+        player: hex8(player),
         timeMs,
-        lineNumber: event.lineNumber,
-        sourceId: event.sourceId,
-        sourceName: event.sourceName,
+        lineNumber,
+        sourceId,
+        sourceName,
         afterEnd,
-        recap: Object.freeze(recap),
-      });
+        recap,
+      };
     },
-    close(encounter: Encounter) {
-      const endMs = encounter.end && timestampMs(encounter.end.timestamp);
+    close({ start, end }: Encounter) {
+      const endMs = end && timestampMs(end.timestamp);
       last =
-        endMs === undefined
-          ? undefined
-          : { windowId: encounter.start.lineNumber, endMs };
+        endMs === undefined ? undefined : { windowId: start.lineNumber, endMs };
     },
   };
 }

@@ -1,7 +1,8 @@
 import { hex8, isPlayer } from "./actors";
-import type { Encounter, Mark } from "./encounters";
-import { closedRange } from "./windowed";
+import { expiryOf } from "./readings";
+import { type ClosedRange, entry, type Tracker } from "./windowed";
 
+type Span = readonly [number, number];
 export type UptimeRow = Readonly<{
   // Player id as 8 uppercase hex digits.
   target: string;
@@ -12,7 +13,7 @@ export type UptimeRow = Readonly<{
   // uptimeMs / (endMs - startMs).
   share: number;
   // When the player had it, as merged [fromMs, toMs) spans in time order (touching spans merge).
-  spans: readonly (readonly [number, number])[];
+  spans: readonly Span[];
 }>;
 // One player's uptime of any effect in a group (union across the group's effect ids).
 export type GroupUptimeRow = Readonly<{
@@ -21,231 +22,129 @@ export type GroupUptimeRow = Readonly<{
   uptimeMs: number;
   share: number;
 }>;
-export type UptimeWindow = Readonly<{
-  windowId: number;
-  startMs: number;
-  endMs: number;
-  // Sorted by player id, then effect id.
-  rows: readonly UptimeRow[];
-  // Sorted by player id, then group; only groups the player had.
-  groups: readonly GroupUptimeRow[];
-  // Per group any player had, sorted by group: when at least one player had one of its effects, as merged
-  // [fromMs, toMs) spans in time order (touching spans merge).
-  bands: readonly GroupBand[];
-}>;
-export type GroupBand = Readonly<{
-  group: string;
-  spans: readonly (readonly [number, number])[];
-}>;
+export type GroupBand = Readonly<{ group: string; spans: readonly Span[] }>;
+export type UptimeWindow = ClosedRange &
+  Readonly<{
+    // Sorted by player id, then effect id.
+    rows: readonly UptimeRow[];
+    // Sorted by player id, then group; only groups the player had.
+    groups: readonly GroupUptimeRow[];
+    // Per group any player had, sorted by group: when at least one player had one of its effects, as merged spans.
+    bands: readonly GroupBand[];
+  }>;
 
-// LogGuide "Object ID": player ids start with byte 10.
-
-type Segment = { target: number; effectId: number; start: number; end: number };
-
-// Total length of the union of [from, to) intervals; sorts list.
-function unionMs(list: [number, number][]) {
-  list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let total = 0;
-  let [from, to] = list[0] as [number, number];
-  for (const [s, e] of list.slice(1)) {
-    if (s > to) {
-      total += to - from;
-      [from, to] = [s, e];
-    } else to = Math.max(to, e);
+// The union of [from, to) spans as sorted, merged spans.
+function union(spans: readonly Span[]): Span[] {
+  const merged: [number, number][] = [];
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = merged.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
   }
-  return total + to - from;
+  return merged;
 }
+const byKey = <T>([a]: readonly [string, T], [b]: readonly [string, T]) =>
+  a < b ? -1 : 1;
 
-// The union of [from, to) intervals as sorted, merged spans; sorts list.
-function unionSpans(list: [number, number][]) {
-  list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const spans: [number, number][] = [];
-  for (const [s, e] of list) {
-    const last = spans[spans.length - 1];
-    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
-    else spans.push([s, e]);
-  }
-  return spans;
-}
+// One effect on one player: what runs now, per source, and what ended in the open window.
+type Tracked = {
+  name: string;
+  running: Map<number, { start: number; end: number }>;
+  ended: Span[];
+};
 
-// The uptime state machine used by summarizeLog. Ids are numbers (hex of 1-8 digits).
-// window is the start of the window open at the line, as scanEncounters reports it.
 // groups maps effect ids to a group name; each group also gets one merged row per player.
-export function uptimeTracker(groups: ReadonlyMap<number, string> = new Map()) {
-  // source -> (effect, player) -> segment; numbers make cheaper keys than strings.
-  const open = new Map<number, Map<number | string, Segment>>();
-  // (effect, player) -> name on the latest 26.
-  const names = new Map<number | string, string>();
-  const closed = new Map<number, Segment[]>();
-  // Player ids differ only in their low 24 bits; ids past 2^29 do not fit a safe integer, so they use a string.
-  const pair = (effectId: number, target: number) =>
-    effectId < 0x20000000
-      ? effectId * 0x1000000 + (target % 0x1000000)
-      : `${effectId}|${target}`;
-  const bySource = (source: number) => {
-    let map = open.get(source);
-    if (map === undefined) {
-      map = new Map();
-      open.set(source, map);
-    }
-    return map;
-  };
-
-  const end = (
-    map: Map<number | string, Segment>,
-    key: number | string,
-    at: number,
-    window: Mark | undefined,
-  ) => {
-    const segment = map.get(key);
-    if (segment === undefined) return;
-    map.delete(key);
-    if (window === undefined || at <= segment.start) return;
-    const list = closed.get(window.lineNumber) ?? [];
-    list.push({ ...segment, end: at });
-    closed.set(window.lineNumber, list);
-  };
-
+export function uptimeTracker(
+  groups: ReadonlyMap<number, string>,
+): Tracker<UptimeWindow> {
+  const players = new Map<number, Map<number, Tracked>>();
   return {
-    // A 26 line; duration in seconds, undefined when the line has none.
-    add(
-      time: number,
-      source: number,
-      target: number,
-      effectId: number,
-      duration: number | undefined,
-      name: string,
-      window: Mark | undefined,
-    ) {
+    status(line, open) {
+      const { add, timeMs, source, target, effectId } = line;
       if (!isPlayer(target)) return;
-      const key = pair(effectId, target);
-      names.set(key, name);
-      const expiry =
-        duration === undefined
-          ? Number.POSITIVE_INFINITY
-          : time + Math.round(duration * 1000);
-      const map = bySource(source);
-      const segment = map.get(key);
-      if (segment && time > segment.end) end(map, key, segment.end, window);
-      const current = map.get(key);
-      if (current) current.end = expiry;
-      else map.set(key, { target, effectId, start: time, end: expiry });
+      const effects = entry(players, target, () => new Map());
+      const tracked: Tracked = entry(effects, effectId, () => ({
+        name: "",
+        running: new Map(),
+        ended: [],
+      }));
+      const { running, ended } = tracked;
+      const now = running.get(source);
+      // A 30 line ends the status at once, a 26 after its time ran out at that time; else a 26 extends it.
+      const over = now && (!add || timeMs > now.end);
+      if (over) {
+        if (open) ended.push([now.start, Math.min(timeMs, now.end)]);
+        running.delete(source);
+      }
+      if (!add) return;
+      tracked.name = line.name();
+      if (now && !over) now.end = expiryOf(line);
+      else running.set(source, { start: timeMs, end: expiryOf(line) });
     },
-    // A 30 line.
-    remove(
-      time: number,
-      source: number,
-      target: number,
-      effectId: number,
-      window: Mark | undefined,
-    ) {
-      if (!isPlayer(target)) return;
-      const map = open.get(source);
-      const key = pair(effectId, target);
-      const segment = map?.get(key);
-      if (map && segment) end(map, key, Math.min(time, segment.end), window);
-    },
-    // The window's uptime when it closes; undefined for windows that are skipped.
-    close(encounter: Encounter): UptimeWindow | undefined {
-      const { start } = encounter;
-      const segments = closed.get(start.lineNumber) ?? [];
-      closed.delete(start.lineNumber);
-      const range = closedRange(encounter);
-      if (range === undefined) return undefined;
-      const { startMs, endMs } = range;
-      type Part = {
-        target: number;
-        effectId: number;
-        list: [number, number][];
+    close(range) {
+      const { startMs = 0, endMs = 0 } = range ?? {};
+      const rows: UptimeRow[] = [];
+      const shareOf = (target: string, spans: readonly Span[]) => {
+        const uptimeMs = spans.reduce((sum, [from, to]) => sum + to - from, 0);
+        return { target, uptimeMs, share: uptimeMs / (endMs - startMs) };
       };
-      const parts = new Map<number | string, Part>();
-      const clip = (s: Segment) => {
-        const from = Math.max(s.start, startMs);
-        const to = Math.min(s.end, endMs);
-        if (to <= from) return;
-        const key = pair(s.effectId, s.target);
-        const part = parts.get(key);
-        if (part) part.list.push([from, to]);
-        else
-          parts.set(key, {
-            target: s.target,
-            effectId: s.effectId,
-            list: [[from, to]],
+      const grouped: GroupUptimeRow[] = [];
+      const bands = new Map<string, Span[]>();
+      for (const [player, effects] of [...players].sort(
+        (a, b) => a[0] - b[0],
+      )) {
+        const target = hex8(player);
+        const own = new Map<string, Span[]>();
+        for (const [effectId, tracked] of [...effects].sort(
+          (a, b) => a[0] - b[0],
+        )) {
+          const { name, running, ended } = tracked;
+          const spans = union(
+            [
+              ...ended,
+              ...[...running.values()].map((s) => [s.start, s.end] as const),
+            ]
+              .map(
+                ([from, to]) =>
+                  [Math.max(from, startMs), Math.min(to, endMs)] as const,
+              )
+              .filter(([from, to]) => to > from),
+          );
+          tracked.ended = [];
+          // What ran out before this window cannot reach a later one.
+          for (const [source, s] of running)
+            if (s.end <= startMs) running.delete(source);
+          if (running.size === 0) effects.delete(effectId);
+          if (spans.length === 0) continue;
+          const { uptimeMs, share } = shareOf(target, spans);
+          rows.push({
+            target,
+            effectId,
+            effectName: name,
+            uptimeMs,
+            share,
+            spans,
           });
-      };
-      for (const s of segments) clip(s);
-      for (const map of open.values()) for (const s of map.values()) clip(s);
-      const grouped = new Map<
-        string,
-        { target: number; group: string; list: [number, number][] }
-      >();
-      for (const { target, effectId, list } of parts.values()) {
-        const group = groups.get(effectId);
-        if (group === undefined) continue;
-        const key = `${target}|${group}`;
-        const entry = grouped.get(key);
-        if (entry) entry.list.push(...list);
-        else grouped.set(key, { target, group, list: [...list] });
+          const group = groups.get(effectId);
+          if (group !== undefined) entry(own, group, () => []).push(...spans);
+        }
+        if (effects.size === 0) players.delete(player);
+        for (const [group, spans] of [...own].sort(byKey)) {
+          const { uptimeMs, share } = shareOf(target, union(spans));
+          grouped.push({ target, group, uptimeMs, share });
+          entry(bands, group, () => []).push(...spans);
+        }
       }
-      const rows: (UptimeRow & { id: number })[] = [];
-      for (const [key, { target, effectId, list }] of parts) {
-        const spans = unionSpans([...list]);
-        const total = spans.reduce((sum, [from, to]) => sum + to - from, 0);
-        rows.push({
-          id: target,
-          target: hex8(target),
-          effectId,
-          effectName: names.get(key) ?? "",
-          uptimeMs: total,
-          share: total / (endMs - startMs),
-          spans: Object.freeze(spans.map((span) => Object.freeze(span))),
-        });
-      }
-      rows.sort((a, b) => a.id - b.id || a.effectId - b.effectId);
-      const merged = [...grouped.values()].map(({ target, group, list }) => {
-        const total = unionMs(list);
-        return {
-          target,
-          group,
-          uptimeMs: total,
-          share: total / (endMs - startMs),
-        };
-      });
-      merged.sort(
-        (a, b) =>
-          a.target - b.target ||
-          (a.group < b.group ? -1 : a.group > b.group ? 1 : 0),
+      return (
+        range && {
+          ...range,
+          rows,
+          groups: grouped,
+          bands: [...bands]
+            .sort(byKey)
+            .map(([group, spans]) => ({ group, spans: union(spans) })),
+        }
       );
-      const bandLists = new Map<string, [number, number][]>();
-      for (const { group, list } of grouped.values()) {
-        const all = bandLists.get(group);
-        if (all) all.push(...list);
-        else bandLists.set(group, [...list]);
-      }
-      const bands = [...bandLists]
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([group, list]) =>
-          Object.freeze({
-            group,
-            spans: Object.freeze(
-              unionSpans(list).map((span) => Object.freeze(span)),
-            ),
-          }),
-        );
-      return Object.freeze({
-        windowId: start.lineNumber,
-        startMs,
-        endMs,
-        rows: Object.freeze(
-          rows.map(({ id: _, ...row }) => Object.freeze(row)),
-        ),
-        groups: Object.freeze(
-          merged.map(({ target, ...row }) =>
-            Object.freeze({ target: hex8(target), ...row }),
-          ),
-        ),
-        bands: Object.freeze(bands),
-      });
     },
   };
 }

@@ -1,234 +1,181 @@
-import { iso } from "zod";
-import type { ActItem, Diagnostic } from "./envelope";
+import { stampMs } from "./time";
 
-const timestampSchema = iso.datetime({ offset: true });
-const knownKinds = new Set([
-  "00",
-  "01",
-  "03",
-  "04",
-  "11",
-  "20",
-  "21",
-  "22",
-  "23",
-  "24",
-  "25",
-  "26",
-  "30",
-  "33",
-  "34",
-  "260",
-  "261",
-]);
+const LF = 10;
+const CR = 13;
+export const PIPE = 124;
+const BOM = [0xef, 0xbb, 0xbf];
 
-// Time part of zod's iso.datetime({ offset: true }); the date part is the first 10 characters.
-const timeAfterDate =
-  /(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/y;
+export type ActRecord = Readonly<{
+  lineNumber: number;
+  byteOffset: number;
+  kind: string;
+  timestamp: string;
+  fields: readonly string[];
+}>;
 
-// Parses single lines into out; decodeActStream and summarizeLog share it so both keep one date cache.
-// Set lineNumber and byteOffset to the line's position before each call.
-export function lineParser(
-  kinds: ReadonlySet<string> | undefined,
-  out: ActItem[],
-) {
-  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-  let validDate = "";
-  const self = {
-    lineNumber: 1,
-    byteOffset: 0,
-    // Parses text[from, to) (CR already excluded) as the line at lineNumber/byteOffset.
-    parse(text: string, from: number, to: number) {
-      const { lineNumber } = self;
-      const start =
-        lineNumber === 1 && text.charCodeAt(from) === 0xfeff ? from + 1 : from;
-      let p1 = text.indexOf("|", start);
-      if (p1 >= to) p1 = -1;
-      const kind = text.slice(start, p1 < 0 ? to : p1);
-      if (kinds !== undefined && !kinds.has(kind)) return;
-      let p2 = p1 < 0 ? -1 : text.indexOf("|", p1 + 1);
-      if (p2 >= to) p2 = -1;
-      if (p2 < 0 || !kind || !(knownKinds.has(kind) || /^\d{2,}$/.test(kind))) {
-        out.push(diagnostic("invalid-record"));
-        return;
-      }
-      const timestamp = text.slice(p1 + 1, p2);
-      if (!validTimestamp(timestamp)) {
-        out.push(diagnostic("invalid-timestamp"));
-        return;
-      }
-      out.push(
-        Object.freeze({
-          type: "record",
-          record: Object.freeze({
-            lineNumber,
-            byteOffset: self.byteOffset,
-            kind,
-            timestamp,
-            fields: Object.freeze(text.slice(p2 + 1, to).split("|")),
-          }),
-        }),
-      );
-      if (!knownKinds.has(kind)) out.push(diagnostic("unknown-record-type"));
-    },
-    // Decodes one line's bytes (without LF) and parses it; a final CR is dropped when terminated.
-    parseBytes(bytes: Uint8Array, terminated: boolean) {
-      const end =
-        terminated && bytes[bytes.length - 1] === 13
-          ? bytes.length - 1
-          : bytes.length;
-      let text: string | undefined;
-      try {
-        text = decoder.decode(bytes.subarray(0, end));
-      } catch {
-        out.push(diagnostic("invalid-utf8"));
-      }
-      if (text !== undefined) self.parse(text, 0, text.length);
-    },
-    // Decodes a block of whole lines; undefined when it is not valid UTF-8.
-    decodeBlock(bytes: Uint8Array): string | undefined {
-      try {
-        return decoder.decode(bytes);
-      } catch {
-        return undefined;
-      }
-    },
-  };
-  const diagnostic = (code: Diagnostic["code"]): ActItem =>
-    Object.freeze({
-      type: "diagnostic",
-      diagnostic: Object.freeze({
-        lineNumber: self.lineNumber,
-        byteOffset: self.byteOffset,
-        code,
-      }),
-    });
-  const validTimestamp = (timestamp: string): boolean => {
-    if (validDate !== "" && timestamp.startsWith(validDate)) {
-      timeAfterDate.lastIndex = 11;
-      return timeAfterDate.test(timestamp);
-    }
-    if (!timestampSchema.safeParse(timestamp).success) return false;
-    validDate = timestamp.slice(0, 11);
-    return true;
-  };
-  return self;
-}
+export type Diagnostic = Readonly<{
+  lineNumber: number;
+  byteOffset: number;
+  code:
+    | "invalid-utf8"
+    | "invalid-record"
+    | "invalid-timestamp"
+    | "invalid-fields"
+    | "unknown-record-type";
+}>;
 
-// Whether bytes[from, to) (to is the LF or the end) starts with one of kinds and "|", CR or the end.
-// Line 1 may start with a BOM.
-export function kindTest(kinds: ReadonlySet<string>) {
-  const kindBytes = [...kinds].map((kind) => new TextEncoder().encode(kind));
-  const firsts = new Set(kindBytes.map((kind) => kind[0]));
-  return (bytes: Uint8Array, from: number, to: number, lineNumber: number) => {
-    if (lineNumber > 1 && !firsts.has(bytes[from])) return false;
-    let start = from;
-    if (
-      lineNumber === 1 &&
-      bytes[start] === 0xef &&
-      bytes[start + 1] === 0xbb &&
-      bytes[start + 2] === 0xbf
-    )
-      start += 3;
-    candidates: for (const kind of kindBytes) {
-      const end = start + kind.length;
-      if (end > to) continue;
-      for (let j = 0; j < kind.length; j++)
-        if (bytes[start + j] !== kind[j]) continue candidates;
-      if (end === to || bytes[end] === 124 || bytes[end] === 13) return true;
-    }
-    return false;
-  };
-}
+export type ActItem =
+  | Readonly<{ type: "record"; record: ActRecord }>
+  | Readonly<{ type: "diagnostic"; diagnostic: Diagnostic }>;
 
-export type LineVisitor = (
-  bytes: Uint8Array,
-  from: number,
-  // The LF position, or the end of bytes for a last line without LF.
-  to: number,
-  terminated: boolean,
-  lineNumber: number,
-  byteOffset: number,
-) => void;
+// One line in bytes[from, to), without its LF and the CR before it. bytes may be the caller's reused buffer.
+export type Line = Readonly<{
+  bytes: Uint8Array;
+  from: number;
+  to: number;
+  lineNumber: number;
+  byteOffset: number;
+}>;
 
-// Calls visit for each line whose kind is in kinds; every line still counts for numbers and offsets.
-// Yields after each chunk so the caller can flush. bytes may be the caller's reused buffer.
+// A kind of two or three digits as an index: "26" and "026" differ.
+const kindIndex = (b: Uint8Array, from: number, length: number) => {
+  let value = length * 1000;
+  for (let i = 0, unit = 100; i < length; i++, unit /= 10) {
+    const digit = (b[from + i] as number) - 48;
+    if (!(digit >= 0 && digit <= 9)) return 0;
+    value += digit * unit;
+  }
+  return value;
+};
+
+// Calls visit for each line whose bytes before the first "|" spell one of kinds (every line without kinds); the others
+// still count for numbers and offsets. Yields after each chunk so the caller can flush. Line 1 may start with a BOM.
 export function* eachLine(
   chunks: Iterable<Uint8Array>,
-  kinds: ReadonlySet<string>,
-  visit: LineVisitor,
+  kinds: ReadonlySet<string> | undefined,
+  visit: (line: Line) => void,
 ): Generator<void, void, undefined> {
-  const test = kindTest(kinds);
-  let carry: Uint8Array[] = [];
-  let carryLength = 0;
-  let lineNumber = 1;
-  let byteOffset = 0;
-  const joinCarry = (tail: Uint8Array) => {
-    const bytes = new Uint8Array(carryLength + tail.length);
-    let position = 0;
-    for (const part of carry) {
-      bytes.set(part, position);
-      position += part.length;
-    }
-    bytes.set(tail, position);
-    carry = [];
-    carryLength = 0;
-    return bytes;
+  const wanted = new Uint8Array(4000);
+  for (const kind of kinds ?? [])
+    wanted[kindIndex(new TextEncoder().encode(kind), 0, kind.length)] = 1;
+  // One object for every line: visitors read it at once and keep nothing of it.
+  const line: { -readonly [K in keyof Line]: Line[K] } = {
+    bytes: new Uint8Array(0),
+    from: 0,
+    to: 0,
+    lineNumber: 0,
+    byteOffset: 0,
   };
+  let nextOffset = 0;
+  const read = (
+    bytes: Uint8Array,
+    from: number,
+    to: number,
+    terminated: boolean,
+  ) => {
+    line.lineNumber++;
+    line.byteOffset = nextOffset;
+    nextOffset += to - from + 1;
+    let start = from;
+    if (line.lineNumber === 1 && BOM.every((v, i) => bytes[from + i] === v))
+      start += 3;
+    const end = terminated && to > from && bytes[to - 1] === CR ? to - 1 : to;
+    if (kinds) {
+      const b2 = start + 2 < to ? bytes[start + 2] : PIPE;
+      const length = b2 === PIPE || b2 === CR ? 2 : 3;
+      if (start + length > to || !wanted[kindIndex(bytes, start, length)])
+        return;
+      const after = start + length < to ? bytes[start + length] : PIPE;
+      if (after !== PIPE && after !== CR) return;
+    }
+    line.bytes = bytes;
+    line.from = start;
+    line.to = Math.max(start, end);
+    visit(line);
+  };
+  let carry: Uint8Array = new Uint8Array(0);
   for (const chunk of chunks) {
     let start = 0;
-    let lf = chunk.indexOf(10);
-    if (lf >= 0 && carryLength > 0) {
-      const bytes = joinCarry(chunk.subarray(0, lf));
-      if (test(bytes, 0, bytes.length, lineNumber))
-        visit(bytes, 0, bytes.length, true, lineNumber, byteOffset);
-      byteOffset += bytes.length + 1;
-      lineNumber++;
+    let lf = chunk.indexOf(LF);
+    if (carry.length > 0) {
+      const joined = new Uint8Array(
+        carry.length + (lf < 0 ? chunk.length : lf),
+      );
+      joined.set(carry);
+      joined.set(lf < 0 ? chunk : chunk.subarray(0, lf), carry.length);
+      carry = joined;
+      if (lf < 0) {
+        yield;
+        continue;
+      }
+      read(joined, 0, joined.length, true);
+      carry = new Uint8Array(0);
       start = lf + 1;
-      lf = chunk.indexOf(10, start);
+      lf = chunk.indexOf(LF, start);
     }
-    while (lf >= 0) {
-      if (test(chunk, start, lf, lineNumber))
-        visit(chunk, start, lf, true, lineNumber, byteOffset);
-      byteOffset += lf - start + 1;
-      lineNumber++;
+    for (; lf >= 0; lf = chunk.indexOf(LF, start)) {
+      read(chunk, start, lf, true);
       start = lf + 1;
-      lf = chunk.indexOf(10, start);
     }
     yield;
-    if (start < chunk.length) {
-      carry.push(chunk.slice(start));
-      carryLength += chunk.length - start;
-    }
+    carry = chunk.slice(start);
   }
-  if (carryLength > 0) {
-    const bytes = joinCarry(new Uint8Array(0));
-    if (test(bytes, 0, bytes.length, lineNumber))
-      visit(bytes, 0, bytes.length, false, lineNumber, byteOffset);
+  if (carry.length > 0) {
+    read(carry, 0, carry.length, false);
     yield;
   }
+}
+
+const knownKinds = new Set(
+  "00 01 03 04 11 20 21 22 23 24 25 26 30 33 34 260 261".split(" "),
+);
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+// One line as text: its record, or what is wrong with it.
+export function decodeLine(line: Line, out: ActItem[]) {
+  const { lineNumber, byteOffset } = line;
+  const diagnose = (code: Diagnostic["code"]) => {
+    out.push({
+      type: "diagnostic",
+      diagnostic: { lineNumber, byteOffset, code },
+    });
+  };
+  let text: string;
+  try {
+    text = decoder.decode(line.bytes.subarray(line.from, line.to));
+  } catch {
+    return diagnose("invalid-utf8");
+  }
+  const [kind = "", timestamp, ...fields] = text.split("|");
+  if (timestamp === undefined || fields.length === 0 || !/^\d{2,}$/.test(kind))
+    return diagnose("invalid-record");
+  const from = line.from + kind.length + 1;
+  if (Number.isNaN(stampMs(line.bytes, from, from + timestamp.length)))
+    return diagnose("invalid-timestamp");
+  out.push({
+    type: "record",
+    record: { lineNumber, byteOffset, kind, timestamp, fields },
+  });
+  if (!knownKinds.has(kind)) diagnose("unknown-record-type");
 }
 
 // End of the multi-byte UTF-8 sequence at bytes[i] within to, or -1 when a fatal TextDecoder rejects
 // it: overlong forms, surrogates, values past U+10FFFF and cut sequences.
-export function utf8Sequence(bytes: Uint8Array, i: number, to: number): number {
+function utf8Sequence(bytes: Uint8Array, i: number, to: number): number {
   const c = bytes[i] as number;
-  let n: number;
-  let lo = 0x80;
-  let hi = 0xbf;
-  if (c >= 0xc2 && c <= 0xdf) n = 1;
-  else if (c >= 0xe0 && c <= 0xef) {
-    n = 2;
-    if (c === 0xe0) lo = 0xa0;
-    else if (c === 0xed) hi = 0x9f;
-  } else if (c >= 0xf0 && c <= 0xf4) {
-    n = 3;
-    if (c === 0xf0) lo = 0x90;
-    else if (c === 0xf4) hi = 0x8f;
-  } else return -1;
-  if (i + n >= to) return -1;
-  const c1 = bytes[i + 1] as number;
-  if (c1 < lo || c1 > hi) return -1;
+  const n =
+    c >= 0xc2 && c <= 0xdf
+      ? 1
+      : c >= 0xe0 && c <= 0xef
+        ? 2
+        : c >= 0xf0 && c <= 0xf4
+          ? 3
+          : 0;
+  if (n === 0 || i + n >= to) return -1;
+  const second = bytes[i + 1] as number;
+  const low = c === 0xe0 ? 0xa0 : c === 0xf0 ? 0x90 : 0x80;
+  const high = c === 0xed ? 0x9f : c === 0xf4 ? 0x8f : 0xbf;
+  if (second < low || second > high) return -1;
   for (let k = 2; k <= n; k++)
     if (((bytes[i + k] as number) & 0xc0) !== 0x80) return -1;
   return i + n + 1;
@@ -241,12 +188,7 @@ export function validUtf8(
   to: number,
 ): boolean {
   let i = from;
-  while (i < to) {
-    if ((bytes[i] as number) < 0x80) i++;
-    else {
-      i = utf8Sequence(bytes, i, to);
-      if (i < 0) return false;
-    }
-  }
-  return true;
+  while (i >= 0 && i < to)
+    i = (bytes[i] as number) < 0x80 ? i + 1 : utf8Sequence(bytes, i, to);
+  return i >= 0;
 }

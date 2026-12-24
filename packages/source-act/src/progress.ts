@@ -1,8 +1,5 @@
-import { creditOf, hex8, prefix } from "./actors";
-import type { Encounter } from "./encounters";
-import type { ActionEffect } from "./events";
-import { timestampMs } from "./time";
-import { closedRange, inWindow } from "./windowed";
+import { hex8, isNpc } from "./actors";
+import { type ClosedRange, entry, inWindow, type Tracker } from "./windowed";
 
 export type BossProgress = Readonly<{
   windowId: number;
@@ -22,120 +19,69 @@ export type BossProgress = Readonly<{
   enemies: readonly string[];
 }>;
 
-// LogGuide "Object ID": players start with byte 10, NPCs and enemies with 40.
-
 type Seen = {
-  id: number;
-  name: string;
+  readonly id: number;
+  readonly name: string;
   hp: number;
   maxHp: number;
   lineNumber: number;
-  // Flat [timeMs, hp] pairs in line order.
-  samples: number[];
+  // Per line.
+  readonly samples: { timeMs: number; hp: number }[];
 };
 
-// For summarizeLog. Per open window, the last HP of every enemy (40 prefix) that a
-// player (10 prefix) or a pet with a player owner hit on a 21/22 line with known HP and nonzero max HP.
-export function progressTracker() {
-  let window = 0;
-  // Insertion order is first-seen order, which breaks ties.
+// Per window, the last HP of every enemy that a player or a player's pet hit on a 21/22 line with known HP and nonzero
+// max HP.
+export function progressTracker(): Tracker<BossProgress> {
+  // In first-seen order, which breaks ties.
   let seen = new Map<number, Seen>();
   return {
-    // name is read only for a target's first line in the window.
-    hit(
-      windowId: number | undefined,
-      caster: number,
-      target: number,
-      hp: number | undefined,
-      maxHp: number | undefined,
-      lineNumber: number,
-      timeMs: number | undefined,
-      name: () => string,
-    ) {
-      if (windowId === undefined || prefix(caster) !== 0x10) return;
-      if (prefix(target) !== 0x40) return;
-      if (hp === undefined || maxHp === undefined || maxHp === 0) return;
-      if (windowId !== window) {
-        window = windowId;
-        seen = new Map();
-      }
-      let known = seen.get(target);
-      if (known === undefined) {
-        known = {
-          id: target,
-          name: name(),
-          hp,
-          maxHp,
-          lineNumber,
-          samples: [],
-        };
-        seen.set(target, known);
-      } else {
-        known.hp = hp;
-        known.maxHp = maxHp;
-        known.lineNumber = lineNumber;
-      }
-      if (timeMs !== undefined) known.samples.push(timeMs, hp);
+    hit({ caster, target, hp, maxHp, lineNumber, timeMs, targetName }, open) {
+      if (!open || caster === 0 || !isNpc(target)) return;
+      if (hp === undefined || !maxHp) return;
+      const known = entry(seen, target, () => ({
+        id: target,
+        name: targetName(),
+        hp,
+        maxHp,
+        lineNumber,
+        samples: [],
+      }));
+      known.hp = hp;
+      known.maxHp = maxHp;
+      known.lineNumber = lineNumber;
+      known.samples.push({ timeMs, hp });
     },
-    action(event: ActionEffect, windowId: number | undefined) {
-      const source = Number.parseInt(event.sourceId, 16);
-      const owner =
-        event.ownerId === undefined ? 0 : Number.parseInt(event.ownerId, 16);
-      const caster = creditOf(source, owner);
-      this.hit(
-        windowId,
-        caster,
-        Number.parseInt(event.targetId, 16),
-        event.targetHp,
-        event.targetMaxHp,
-        event.lineNumber,
-        timestampMs(event.timestamp),
-        () => event.targetName,
-      );
-    },
-    close(encounter: Encounter): BossProgress | undefined {
-      const windowId = encounter.start.lineNumber;
-      if (windowId !== window) return undefined;
-      let best: Seen | undefined;
-      for (const s of seen.values())
-        if (!best || s.maxHp > best.maxHp) best = s;
-      const enemies = Object.freeze([...seen.keys()].map(hex8).sort());
-      window = 0;
+    close(range, windowId) {
+      const all = [...seen.values()];
       seen = new Map();
-      if (best === undefined) return undefined;
-      return Object.freeze({
-        curve: curveOf(best, encounter),
+      if (all.length === 0) return undefined;
+      const best = all.reduce((a, b) => (b.maxHp > a.maxHp ? b : a));
+      const { id, name, hp, maxHp, lineNumber } = best;
+      return {
+        curve: range && curveOf(best, range),
         windowId,
-        targetId: hex8(best.id),
-        name: best.name,
-        hp: best.hp,
-        maxHp: best.maxHp,
-        lineNumber: best.lineNumber,
-        enemies,
-      });
+        targetId: hex8(id),
+        name,
+        hp,
+        maxHp,
+        lineNumber,
+        enemies: all.map((s) => hex8(s.id)).sort(),
+      };
     },
   };
 }
 
 // The last sample in each second wins because samples are in line order.
-function curveOf(seen: Seen, encounter: Encounter) {
-  const range = closedRange(encounter);
-  if (range === undefined) return undefined;
+function curveOf({ samples, maxHp }: Seen, range: ClosedRange) {
   const { startMs, endMs } = range;
-  const count = Math.max(1, Math.ceil((endMs - startMs) / 1000));
+  const count = Math.ceil((endMs - startMs) / 1000);
   const last = new Array<number | undefined>(count).fill(undefined);
-  const { samples } = seen;
-  for (let i = 0; i < samples.length; i += 2) {
-    const t = samples[i] as number;
-    if (!inWindow(t, range)) continue;
-    last[Math.min(count - 1, Math.floor((t - startMs) / 1000))] =
-      samples[i + 1];
-  }
-  let hp = seen.maxHp;
-  return Object.freeze(
-    last.map((v) => {
-      if (v !== undefined) hp = v;
-      return hp;
-    }),
-  );
+  for (const { timeMs, hp } of samples)
+    if (inWindow(timeMs, range))
+      last[Math.min(count - 1, Math.floor((timeMs - startMs) / 1000))] = hp;
+  let hp = maxHp;
+  return last.map((v) => {
+    hp = v ?? hp;
+    return hp;
+  });
 }

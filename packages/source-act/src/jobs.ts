@@ -1,5 +1,5 @@
 import { type Row, summarizeWindows, type WindowResult } from "@review/combat";
-import { normalizeId } from "./actors";
+import { hex8, isPlayerId, normalizeId } from "./actors";
 import type { AttributedItem } from "./attribution";
 import {
   type CombatInputItem,
@@ -7,33 +7,25 @@ import {
   partyTracker,
 } from "./combat-input";
 import type { AddCombatant } from "./events";
+import { deepFreeze } from "./freeze";
 import { jobAbbreviation } from "./job-abbreviations";
 
-export type JobTable = {
-  readonly size: number;
-  // Records a player's job; ids that are not players (10 prefix) or have job 0 are ignored.
-  observe(event: AddCombatant): void;
-  get(id: string): number | undefined;
-  // The level from the same 03 line as the job; undefined when that line had none.
-  level(id: string): number | undefined;
-};
-
-// Latest job per player id. It holds at most one entry per player id seen in a 03 line.
-export function createJobTable(): JobTable {
-  const jobs = new Map<string, number>();
-  const levels = new Map<string, number | undefined>();
+// Latest job per player id, with the level from the same 03 line. It holds at most one entry per player id seen in a
+// 03 line.
+export function createJobTable() {
+  const jobs = new Map<string, AddCombatant>();
   return {
     get size() {
       return jobs.size;
     },
-    observe(event) {
-      const id = normalizeId(event.id);
-      if (!id.startsWith("10") || event.jobId === 0) return;
-      jobs.set(id, event.jobId);
-      levels.set(id, event.level);
+    // Ids that are not players or have job 0 are ignored.
+    observe(event: AddCombatant) {
+      if (isPlayerId(event.id) && event.jobId !== 0)
+        jobs.set(normalizeId(event.id), event);
     },
-    get: (id) => jobs.get(normalizeId(id)),
-    level: (id) => levels.get(normalizeId(id)),
+    get: (id: string) => jobs.get(normalizeId(id))?.jobId,
+    // undefined when the line had none.
+    level: (id: string) => jobs.get(normalizeId(id))?.level,
   };
 }
 
@@ -79,79 +71,65 @@ export const summaryKinds: ReadonlySet<string> = new Set([
   "260",
 ]);
 
-// summarizeWindows plus a job on every row. A window's result is yielded the moment its closing item is
-// read, so the table holds the 03 lines up to the window's end line; later ones do not apply.
-// A player without a usable 03 line gets "unknown", never 0.
+// A window's result with the jobs known when it closes, so later 03 lines do not apply; a code without an abbreviation is
+// diagnosed first. A player without a usable 03 line gets "unknown", never 0.
+export function withJobs(
+  result: WindowResult,
+  table: ReturnType<typeof createJobTable>,
+): JobSummaryItem[] {
+  const { skills, windowId } = result;
+  if (skills.status !== "summary")
+    return [deepFreeze({ type: "result", result: { ...result, skills } })];
+  const unmapped = new Set<number>();
+  const rows = skills.summary.rows.map((row): JobRow => {
+    const id = hex8(row.actor);
+    const job = table.get(id) ?? "unknown";
+    const abbreviation = job === "unknown" ? job : jobAbbreviation(job);
+    if (abbreviation === undefined) unmapped.add(job as number);
+    return {
+      ...row,
+      job,
+      abbreviation: abbreviation ?? "unknown",
+      level: table.level(id),
+    };
+  });
+  const summary = { ...skills.summary, rows };
+  const labeled = {
+    type: "result",
+    result: { ...result, skills: { status: "summary", summary } },
+  } as const;
+  const diagnostics = [...unmapped].map(
+    (jobId) =>
+      ({
+        type: "diagnostic",
+        code: "unknown-job-code",
+        windowId,
+        jobId,
+      }) as const,
+  );
+  return [...diagnostics, labeled].map(deepFreeze);
+}
+
+// summarizeWindows plus a job on every row; a window's result comes when its closing item is read.
 export function* summarizeWithJobs(
   items: Iterable<AttributedItem>,
 ): Generator<JobSummaryItem, void, undefined> {
-  yield* summarizeJobInputs(jobInputs(items));
-}
-
-// Stat-layer input plus the 03 lines, in input order.
-export type JobInput =
-  CombatInputItem | Readonly<{ type: "combatant"; event: AddCombatant }>;
-
-function* jobInputs(items: Iterable<AttributedItem>): Generator<JobInput> {
-  const party = partyTracker();
-  for (const item of items) {
-    if (item.type === "combatant") yield item;
-    else yield* combatInput([item], party);
-  }
-}
-
-// The part of summarizeWithJobs after combatInput; summarizeLog feeds it directly.
-export function* summarizeJobInputs(
-  inputs: Iterable<JobInput>,
-): Generator<JobSummaryItem, void, undefined> {
   const table = createJobTable();
+  const party = partyTracker();
   const diagnostics: JobSummaryItem[] = [];
   function* feed() {
-    for (const item of inputs) {
+    for (const item of items) {
       if (item.type === "combatant") table.observe(item.event);
-      else if (item.type === "diagnostic") diagnostics.push(item);
-      else yield item;
+      else
+        for (const input of combatInput([item], party))
+          if (input.type === "diagnostic") diagnostics.push(input);
+          else yield input;
     }
   }
-  const label = (result: WindowResult): JobWindowResult => {
-    const { skills } = result;
-    if (skills.status !== "summary") return result as JobWindowResult;
-    const unmapped = new Set<number>();
-    const rows = skills.summary.rows.map((row) => {
-      const job = table.get(row.actor.toString(16)) ?? ("unknown" as const);
-      const abbreviation = job === "unknown" ? undefined : jobAbbreviation(job);
-      if (job !== "unknown" && abbreviation === undefined) unmapped.add(job);
-      return Object.freeze({
-        ...row,
-        job,
-        abbreviation: abbreviation ?? ("unknown" as const),
-        level: table.level(row.actor.toString(16)),
-      });
-    });
-    for (const jobId of unmapped)
-      diagnostics.push(
-        Object.freeze({
-          type: "diagnostic" as const,
-          code: "unknown-job-code" as const,
-          windowId: result.windowId,
-          jobId,
-        }),
-      );
-    return Object.freeze({
-      ...result,
-      skills: Object.freeze({
-        status: "summary" as const,
-        summary: Object.freeze({
-          ...skills.summary,
-          rows: Object.freeze(rows),
-        }),
-      }),
-    });
-  };
   for (const result of summarizeWindows(feed())) {
-    const labeled = label(result);
+    const labeled = withJobs(result, table);
     yield* diagnostics.splice(0);
-    yield Object.freeze({ type: "result" as const, result: labeled });
+    yield* labeled;
   }
   yield* diagnostics.splice(0);
 }

@@ -12,21 +12,21 @@ export type ActorOwner = Readonly<{
   lineNumber: number;
 }>;
 
-// For summarizeLog: a 03 line on a non-player id gives a row when the player owning it, or whether its name is
-// custom, differs from the last row for that id. Ids are reused, so an id with no row yet has no owner.
+// A 03 line on a non-player id gives a row when the player owning it, or whether its name is custom, differs from the
+// last row for that id. Ids are reused, so an id with no row yet has no owner.
 export function ownerTracker() {
-  const known = new Map<string, string>();
+  const known = new Map<string, ActorOwner>();
   return (event: AddCombatant): ActorOwner | undefined => {
     const id = normalizeId(event.id);
     if (isPlayerId(id)) return undefined;
-    const owner =
-      event.ownerId !== undefined && isPlayerId(event.ownerId)
-        ? normalizeId(event.ownerId)
-        : undefined;
-    const custom = owner !== undefined && !event.npcNameId;
-    const key = owner === undefined ? "" : `${owner}${custom ? "+" : "-"}`;
-    if ((known.get(id) ?? "") === key) return undefined;
-    known.set(id, key);
-    return Object.freeze({ id, owner, custom, lineNumber: event.lineNumber });
+    const owned = event.ownerId !== undefined && isPlayerId(event.ownerId);
+    const owner = owned ? normalizeId(event.ownerId ?? "") : undefined;
+    const custom = owned && !event.npcNameId;
+    const last = known.get(id);
+    if (last?.owner === owner && (last?.custom ?? false) === custom)
+      return undefined;
+    const row = { id, owner, custom, lineNumber: event.lineNumber };
+    known.set(id, row);
+    return row;
   };
 }
