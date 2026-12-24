@@ -14,6 +14,9 @@ export type UptimeRow = Readonly<{
   share: number;
   // When the player had it, as merged [fromMs, toMs) spans in time order (touching spans merge).
   spans: readonly Span[];
+  // The same for what the player gave itself: each from its start until it ran out or the effect left the player, so
+  // the same buff from another player that replaces it does not cut it short.
+  own: readonly Span[];
 }>;
 // One player's uptime of any effect in a group (union across the group's effect ids).
 export type GroupUptimeRow = Readonly<{
@@ -51,6 +54,8 @@ type Tracked = {
   name: string;
   running: Map<number, { start: number; end: number }>;
   ended: Span[];
+  // The player's own ones that ended in the open window, with the time they would have run out.
+  ownEnded: Span[];
 };
 
 // groups maps effect ids to a group name; each group also gets one merged row per player.
@@ -67,13 +72,17 @@ export function uptimeTracker(
         name: "",
         running: new Map(),
         ended: [],
+        ownEnded: [],
       }));
-      const { running, ended } = tracked;
+      const { running, ended, ownEnded } = tracked;
       const now = running.get(source);
       // A 30 line ends the status at once, a 26 after its time ran out at that time; else a 26 extends it.
       const over = now && (!add || timeMs > now.end);
       if (over) {
-        if (open) ended.push([now.start, Math.min(timeMs, now.end)]);
+        if (open) {
+          ended.push([now.start, Math.min(timeMs, now.end)]);
+          if (source === target) ownEnded.push([now.start, now.end]);
+        }
         running.delete(source);
       }
       if (!add) return;
@@ -94,7 +103,7 @@ export function uptimeTracker(
         (a, b) => a[0] - b[0],
       )) {
         const target = hex8(player);
-        const own = new Map<string, Span[]>();
+        const byGroup = new Map<string, Span[]>();
         for (const [effectId, tracked] of [...effects].sort(
           (a, b) => a[0] - b[0],
         )) {
@@ -110,7 +119,21 @@ export function uptimeTracker(
               )
               .filter(([from, to]) => to > from),
           );
+          const mine = running.get(player);
+          const own = union(
+            [
+              ...tracked.ownEnded,
+              ...(mine ? [[mine.start, mine.end] as const] : []),
+            ].flatMap(([start, end]) => {
+              const from = Math.max(start, startMs);
+              const held = spans.find(([a, b]) => a <= from && from < b);
+              return held && from < end
+                ? [[from, Math.min(end, held[1])] as const]
+                : [];
+            }),
+          );
           tracked.ended = [];
+          tracked.ownEnded = [];
           // What ran out before this window cannot reach a later one.
           for (const [source, s] of running)
             if (s.end <= startMs) running.delete(source);
@@ -124,12 +147,14 @@ export function uptimeTracker(
             uptimeMs,
             share,
             spans,
+            own,
           });
           const group = groups.get(effectId);
-          if (group !== undefined) entry(own, group, () => []).push(...spans);
+          if (group !== undefined)
+            entry(byGroup, group, () => []).push(...spans);
         }
         if (effects.size === 0) players.delete(player);
-        for (const [group, spans] of [...own].sort(byKey)) {
+        for (const [group, spans] of [...byGroup].sort(byKey)) {
           const { uptimeMs, share } = shareOf(target, union(spans));
           grouped.push({ target, group, uptimeMs, share });
           entry(bands, group, () => []).push(...spans);

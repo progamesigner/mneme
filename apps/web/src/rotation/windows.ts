@@ -1,4 +1,4 @@
-import { type Cast, ownCasts, petCasts, spansOf } from "../own";
+import { type Cast, ownCasts, ownSpansOf, petCasts, spansOf } from "../own";
 import type { EffectUptime, SkillRow } from "../report";
 import { during, mergeSpans, overlap, type Span } from "../spans";
 
@@ -28,7 +28,7 @@ export type AdjustInput = Readonly<{
 
 // A buff window check after xivanalysis BuffWindow and its evaluators (ExpectedGcdCount, ExpectedActions,
 // ExpectedActionGroups, AllowedGcdsOnly, LimitedActions, RequiredGcdCount). A window is one span of any listed
-// status on the player (with all, of all of them at once), or the durationMs after each own cast of fromCasts.
+// status the player gave themselves (with all, of all of them at once), or the durationMs after each own cast of fromCasts.
 export type WindowRule = Readonly<{
   // Message key under rotation.window; also the rule's id.
   key: string;
@@ -107,7 +107,7 @@ const END_SLACK_MS = 1000;
 const short = (c: Count | undefined) =>
   c ? Math.max(0, c.expected - c.actual) : 0;
 
-// Touching or overlapping spans of the listed statuses become one window; with all, only where every one is up.
+// Touching or overlapping spans of the listed statuses, as far as the player gave them, become one window; with all, only where every one is up.
 const windowsOf = (
   effects: readonly EffectUptime[],
   statuses: readonly number[],
@@ -117,13 +117,13 @@ const windowsOf = (
     ? statuses.reduce<readonly Span[]>(
         (common, status) =>
           common.flatMap(([a, b]) =>
-            spansOf(effects, status)
+            ownSpansOf(effects, status)
               .map(([c, d]): Span => [Math.max(a, c), Math.min(b, d)])
               .filter(([c, d]) => c < d),
           ),
         [[-Infinity, Infinity]],
       )
-    : mergeSpans(...statuses.map((id) => spansOf(effects, id)));
+    : mergeSpans(...statuses.map((id) => ownSpansOf(effects, id)));
 
 export const checkWindows = (
   row: Readonly<{

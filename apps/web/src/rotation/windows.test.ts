@@ -180,3 +180,19 @@ test("pet casts and casts outside the window do not count", () => {
     { actual: 0, expected: 1 },
   ]);
 });
+
+test("a party buff from another player of the same job opens no window", () => {
+  const circle = {
+    ...effect(2599, [
+      [10000, 31000],
+      [130000, 150000],
+    ]),
+    own: [[10000, 30000]] as const,
+  };
+  const [res] = checkWindows(
+    { effects: [circle], skills: skills([[24405, 9500]], []) },
+    [ruleOf("RPR", "arcaneCircle")],
+    ctx(300000),
+  );
+  expect(res?.windows.map((w) => [w.fromMs, w.toMs])).toEqual([[10000, 30000]]);
+});

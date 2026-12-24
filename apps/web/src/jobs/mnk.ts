@@ -3,6 +3,7 @@ import {
   activeIn,
   jobRules,
   NONE,
+  ownStatusSpans,
   rulesOf,
   type Span,
   statusSpans,
@@ -169,7 +170,7 @@ function brotherhoods(i: JobInput) {
     }
     return "out";
   };
-  return statusSpans(i, BROTHERHOOD)
+  return ownStatusSpans(i, BROTHERHOOD)
     .filter(([a, b]) => b < i.durationMs && !touches(i.dead, a, b))
     .map((span) => ({ span, place: place(span) }));
 }

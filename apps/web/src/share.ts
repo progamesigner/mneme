@@ -72,6 +72,7 @@ const SPAN_KEYS: ReadonlySet<string> = new Set([
   "times",
   "starts",
   "spans",
+  "own",
   "downtime",
 ]);
 // Bounds on everything else a share holds, for the same reason: the pages' work grows with the lists and some loops
@@ -97,6 +98,7 @@ const MAX_ITEMS: Readonly<Record<string, number>> = {
   enemyCasts: 20_000,
   statusEvents: 50_000,
   spans: 10_000,
+  own: 10_000,
   cancels: 5_000,
   raidwides: 5_000,
   enemyDeaths: 5_000,

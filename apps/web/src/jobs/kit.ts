@@ -1,4 +1,4 @@
-import { type Cast, ownCasts, petCasts, spansOf } from "../own";
+import { type Cast, ownCasts, ownSpansOf, petCasts, spansOf } from "../own";
 import {
   during,
   holds,
@@ -42,6 +42,9 @@ export const castIn = (i: JobInput, ids: Ids, from: number, to: number) =>
 
 export const statusSpans = (i: Pick<JobInput, "row">, status: number) =>
   spansOf(i.row.effects, status);
+// Only as far as the player gave it themselves (a party buff can come from another player of the job).
+export const ownStatusSpans = (i: Pick<JobInput, "row">, status: number) =>
+  ownSpansOf(i.row.effects, status);
 export const anyStatus = (i: Pick<JobInput, "row">, statuses: Ids) =>
   mergeSpans(...statuses.map((id) => statusSpans(i, id)));
 export const has = (i: Pick<JobInput, "row">, status: number, t: number) =>

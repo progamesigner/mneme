@@ -259,6 +259,7 @@ test("party buffs become columns in cactbot order; every status is listed per pl
       share: 1,
       party: true,
       spans: [[0, 4000]],
+      own: [],
     },
     {
       effectId: 0x511,
@@ -266,6 +267,7 @@ test("party buffs become columns in cactbot order; every status is listed per pl
       share: 0.25,
       party: true,
       spans: [[1000, 2000]],
+      own: [],
     },
   ]);
 });

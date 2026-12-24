@@ -2,7 +2,7 @@ import { actionInfo, deepFreeze, partyBuffs } from "@review/source-act";
 import { BURST_NAMES, BURST_ROWS } from "./burst-data";
 import { learned, MIN_LEVEL } from "./level";
 import { lastOf } from "./memo";
-import { ownCasts, spansOf } from "./own";
+import { ownCasts, ownPart, spansOf } from "./own";
 import { type Patch, since } from "./patch";
 import type { ReportRow } from "./report";
 import { mergeSpans, overlap, type Span } from "./spans";
@@ -209,7 +209,7 @@ const statusWindows = lastOf(
         ? mergeSpans(
             casts.map((at) => [at, Math.min(at + lasts, durationMs)] as const),
           )
-        : (logged?.spans ?? []);
+        : ownPart(logged);
       const pressed = castsOf(PRESSED_BY.get(id) ?? [actionId]);
       // Presses: the casts when logged; else each status span's start (a merged span hides later presses).
       const presses = pressed.length ? pressed : own.map(([from]) => from);

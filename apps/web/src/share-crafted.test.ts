@@ -81,6 +81,7 @@ const timeKeys = new Set([
   "times",
   "starts",
   "spans",
+  "own",
 ]);
 const times = (n: number) => (v: Json, key: string) =>
   typeof v === "number" && timeKeys.has(key) ? n : v;
@@ -264,6 +265,7 @@ const ITEMS: [string, number][] = [
   ["enemyCasts", 20_000],
   ["statusEvents", 50_000],
   ["spans", 10_000],
+  ["own", 10_000],
   ["cancels", 5_000],
   ["raidwides", 5_000],
   ["enemyDeaths", 5_000],
@@ -301,6 +303,7 @@ const full = (): Payload => {
     { fromMs: 0, toMs: 1_000, open: ["Striking Dummy"] },
   ];
   p.report.windows[0].raidwides[0].targets[0].mitigation = [0xa3a];
+  p.report.windows[0].rows[0].effects[0].own = [[0, 1_000]];
   return p;
 };
 // The first array with items under key, at any depth, or undefined.

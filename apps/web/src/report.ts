@@ -32,6 +32,8 @@ export type EffectUptime = Readonly<{
   party: boolean;
   // When the player had it, as [from, to) ms from the window start.
   spans: readonly (readonly [number, number])[];
+  // For a party buff: when the player had one they gave themselves (UptimeRow.own), if that is not all of spans.
+  own?: readonly (readonly [number, number])[];
 }>;
 
 export type ReportRow = Readonly<{
@@ -357,15 +359,21 @@ function byActor<T>(
 
 const effectsOf = (rows: readonly UptimeRow[], startMs: number) =>
   rows
-    .map((row) => ({
-      effectId: row.effectId,
-      name: row.effectName,
-      share: row.share,
-      party: partyBuffs.has(row.effectId),
-      spans: row.spans.map(
-        ([from, to]) => [from - startMs, to - startMs] as const,
-      ),
-    }))
+    .map((row): EffectUptime => {
+      const offsets = (spans: UptimeRow["spans"]) =>
+        spans.map(([from, to]) => [from - startMs, to - startMs] as const);
+      const party = partyBuffs.has(row.effectId);
+      const spans = offsets(row.spans);
+      const own = offsets(row.own);
+      return {
+        effectId: row.effectId,
+        name: row.effectName,
+        share: row.share,
+        party,
+        spans,
+        ...(party && String(own) !== String(spans) && { own }),
+      };
+    })
     .sort((a, b) => b.share - a.share || a.effectId - b.effectId);
 
 // The party buffs some member had, in cactbot order: each id, and each group under its first id's name. Two statuses

@@ -47,6 +47,7 @@ test("a buff gained before the window counts from the window start; share uses t
         uptimeMs: 10000,
         share: 0.25,
         spans: [[BASE + 10000, BASE + 20000]],
+        own: [],
       },
     ],
     groups: [],
@@ -178,4 +179,43 @@ test("non-player targets, segments closed before the window and unterminated win
       gain(12, "10000001", "10000002", "B"),
     ),
   ).toEqual([[]]);
+});
+
+test("own spans: what the player gave itself, also when the same buff from another player replaces it", () => {
+  const [A, B] = ["10000001", "10000002"];
+  const [w] = uptime(
+    combat(0, true),
+    // A's buff is replaced by B's a second later; B's own one lasts to its end.
+    gain(10, A, A, "31", "20.00"),
+    gain(10, A, B, "31", "20.00"),
+    lose(11, A, A, "31"),
+    gain(11, B, A, "31", "20.00"),
+    lose(11, A, B, "31"),
+    gain(11, B, B, "31", "20.00"),
+    // B's next one reaches A, who gave none.
+    gain(50, B, A, "31", "20.00"),
+    gain(50, B, B, "31", "20.00"),
+    // A's own one ends early and the other's comes after a gap.
+    gain(80, A, A, "31", "20.00"),
+    lose(85, A, A, "31"),
+    gain(90, B, A, "31", "20.00"),
+    combat(120, false),
+  );
+  const at = (spans: readonly (readonly [number, number])[] | undefined) =>
+    spans?.map((s) => s.map((t) => (t - BASE) / 1000));
+  const [a, b] = w?.rows ?? [];
+  expect(at(a?.spans)).toEqual([
+    [10, 31],
+    [50, 70],
+    [80, 85],
+    [90, 110],
+  ]);
+  expect(at(a?.own)).toEqual([
+    [10, 30],
+    [80, 85],
+  ]);
+  expect(at(b?.own)).toEqual([
+    [11, 31],
+    [50, 70],
+  ]);
 });

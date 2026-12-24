@@ -205,3 +205,26 @@ test("burst rows line up each party buff window with every burst status and the 
   ]);
   expect(burstRows(row("DRG", [], 69), 300000, [])).toBeUndefined();
 });
+
+test("the same burst from another player of the job is not the player's own use", () => {
+  const check = burstCheck(
+    row("RPR", [
+      e(1878, "Div", [
+        [10000, 30000],
+        [130000, 150000],
+      ]),
+      {
+        ...e(2599, "AC", [
+          [10000, 30000],
+          [130000, 150000],
+        ]),
+        own: [[10000, 30000]],
+      },
+    ]),
+    300000,
+    [],
+  );
+  const circle = check?.statuses.find((s) => s.effectId === 2599);
+  expect(circle).toMatchObject({ uses: 1, windows: 2 });
+  expect(circle?.missed.map((m) => m.fromMs)).toEqual([130000]);
+});

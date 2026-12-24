@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { Translation, useI18n } from "vue-i18n";
 import { useFormat } from "../format";
 import { actionIcon } from "../icons";
+import { ownPart } from "../own";
 import { usePartTips } from "../person/part-tips";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
@@ -231,7 +232,7 @@ const burst = computed<Group>(() => {
           : casts(s.uses),
         tone: hit < s.windows ? ("hold" as const) : undefined,
         bars: [
-          ...barsOf(own?.spans ?? [], "burst", (a, b) => `${name} ${a}–${b}`),
+          ...barsOf(ownPart(own), "burst", (a, b) => `${name} ${a}–${b}`),
           ...barsOf(
             s.missed.map((m) => [m.fromMs, m.toMs]),
             "missed",

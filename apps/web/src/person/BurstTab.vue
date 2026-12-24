@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { BurstCell } from "../burst";
 import { useFormat } from "../format";
 import { MIN_LEVEL } from "../level";
+import { ownPart } from "../own";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { eventSpan } from "../pull/event-span";
@@ -59,13 +60,16 @@ const axis = AXIS.map((s, i) => ({
   text: s > 0 ? `+${s}` : s < 0 ? `−${-s}` : "0",
   end: i === AXIS.length - 1,
 }));
+const spansOwn = (id: number) => {
+  const effect = props.analysis.row.effects.find((e) => e.effectId === id);
+  return effect && ownPart(effect);
+};
 const statuses = computed(() =>
   (table.value?.statuses ?? []).map((s, i) => ({
     name: statusName(s),
     tone: TONES[i % TONES.length] as string,
-    // The status's own spans; a status never on the player (cast on the enemy) shows its casts instead.
-    spans: props.analysis.row.effects.find((e) => e.effectId === s.effectId)
-      ?.spans,
+    // When the player had it from themselves; a status never on them (cast on the enemy) shows its casts instead.
+    spans: spansOwn(s.effectId),
     casts:
       props.analysis.row.skills.find((k) => k.actionId === s.actionId)?.times ??
       [],

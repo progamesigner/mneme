@@ -56,3 +56,11 @@ export const spansOf = (
   effects: readonly EffectUptime[],
   status: number,
 ): readonly Span[] => byStatus(effects).get(status) ?? NONE;
+
+// The part of a status's spans the player gave themselves; a report from before it was kept has all of them.
+export const ownPart = (e: EffectUptime | undefined): readonly Span[] =>
+  e?.own ?? e?.spans ?? NONE;
+export const ownSpansOf = (
+  effects: readonly EffectUptime[],
+  status: number,
+): readonly Span[] => ownPart(effects.find((e) => e.effectId === status));
