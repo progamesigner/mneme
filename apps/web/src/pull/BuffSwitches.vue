@@ -10,7 +10,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <span class="buff-switches">
+  <span class="buff-switches wraps">
     <ToggleSwitch
       :model-value="active && show"
       :disabled="!active"
@@ -29,9 +29,6 @@ const { t } = useI18n();
 
 <style scoped>
 .buff-switches {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 16px;
 }
 .buff-switches :deep(input:disabled + span) {

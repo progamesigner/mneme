@@ -16,7 +16,7 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--gold);
 }
 svg {
@@ -27,7 +27,7 @@ svg {
   stroke-linejoin: round;
 }
 .mark {
-  font: 700 18px / 1 var(--logo);
+  font: 700 var(--fs-section) / 1 var(--logo);
   letter-spacing: 0.18em;
 }
 @media (width < 720px) {
@@ -35,7 +35,7 @@ svg {
     gap: 8px;
   }
   .mark {
-    font-size: 16px;
+    font-size: var(--fs-section);
   }
 }
 </style>

@@ -161,7 +161,7 @@ watch(
     ref="list"
     class="attempts"
     :class="[
-      size ?? 'card',
+      size === 'band' ? 'band' : 'tall',
       {
         scrolls: fit.scrolls,
         crowded: fit.crowded,
@@ -180,7 +180,7 @@ watch(
     >
       <button
         type="button"
-        class="attempt"
+        class="attempt muted nowrap shrinks"
         :aria-label="b.aria"
         :aria-current="i === current ? 'true' : undefined"
         @click="emit('pick', i)"
@@ -200,23 +200,20 @@ watch(
 <style scoped>
 .attempts {
   --tall: 100px;
-  --words: 12px;
+  --words: var(--fs-label);
   --line-h: 20px;
-  --gap: 6px;
+  --gap: 8px;
   display: flex;
   flex: 1;
   min-width: 0;
   gap: var(--gap);
-  margin: 0;
-  padding: 0;
-  list-style: none;
   /* The bars stand on one line across the whole strip, the numbers under it. */
   background:
     linear-gradient(var(--line), var(--line)) 0 calc(100% - var(--line-h)) /
     100% var(--bw) no-repeat;
 }
 .tight {
-  gap: 3px;
+  gap: 4px;
 }
 /* Only a strip too long for its box clips and scrolls; the padding keeps the end words whole. Its scrollbar is
    hidden (keys, touch and the arrows still scroll it); a side with more bars fades out instead. */
@@ -260,13 +257,7 @@ li {
   justify-content: flex-end;
   align-items: center;
   width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
   font-size: var(--words);
-  white-space: nowrap;
 }
 .top,
 .bottom {
@@ -284,7 +275,7 @@ li {
 }
 .bar {
   align-self: stretch;
-  border-radius: 4px 4px 0 0;
+  border-radius: 2px 2px 0 0;
   background: color-mix(in srgb, var(--accent) 40%, var(--panel));
 }
 .clear .bar {
@@ -298,31 +289,28 @@ li {
 }
 .on .bar {
   background: var(--accent);
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .attempt:hover .bar {
   filter: brightness(0.92);
 }
-.band .top {
-  margin-bottom: 3px;
-}
 /* The fights page: the HP words in bold, the closest wipe darker, a clear in green. */
-.card .top {
+.tall .top {
   font-weight: 600;
 }
-.card .closest .top {
+.tall .closest .top {
   color: var(--text);
 }
-.card .clear .top {
+.tall .clear .top {
   color: var(--good);
 }
 /* The band across a pull: smaller words, the shown attempt named in bold. */
 .band {
-  height: 84px;
+  height: 88px;
   --tall: 44px;
-  --words: 11px;
-  --line-h: 17px;
+  --words: var(--fs-label);
+  --line-h: 20px;
   align-self: stretch;
   align-items: stretch;
   background: none;
@@ -336,11 +324,10 @@ li {
 }
 @media (width < 720px) {
   .band {
-    height: 70px;
+    height: 80px;
     --tall: 40px;
-    --words: 10px;
-    --line-h: 15px;
-    --gap: 3px;
+    --line-h: 20px;
+    --gap: 4px;
   }
 }
 </style>

@@ -56,14 +56,14 @@ const home = (event: MouseEvent) => {
 </script>
 
 <template>
-  <header class="bar" :class="{ narrow }">
+  <header class="bar wraps" :class="{ narrow }">
     <a
       v-if="narrow && up !== undefined"
-      class="up"
+      class="up section shrinks"
       :href="crumbs[up]?.href"
       @click="goUp"
-      ><span class="arrow" aria-hidden="true">‹</span
-      ><span class="up-text">{{ crumbs[up]?.label }}</span></a
+      ><span class="section" aria-hidden="true">‹</span
+      ><span class="ellipsis">{{ crumbs[up]?.label }}</span></a
     >
     <a v-else class="home" href="/" :aria-label="t('nav.home')" @click="home"
       ><BrandMark /></a
@@ -75,7 +75,7 @@ const home = (event: MouseEvent) => {
       :label="t('nav.label')"
       @go="emit('go', $event)"
     />
-    <div class="end">
+    <div class="end push">
       <ToggleSwitch
         v-if="names && !narrow"
         v-model="showNames"
@@ -84,11 +84,11 @@ const home = (event: MouseEvent) => {
       <slot name="end" :narrow="narrow" />
       <button
         type="button"
-        class="gear"
+        class="btn square"
         :aria-label="t('settings.open')"
         @click="emit('settings')"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
           <path
             d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"
@@ -104,11 +104,7 @@ const home = (event: MouseEvent) => {
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 16px;
-  box-sizing: border-box;
   padding: 12px 24px;
   background: var(--panel);
   border-bottom: var(--bw) solid var(--line);
@@ -133,7 +129,7 @@ const home = (event: MouseEvent) => {
 .narrow {
   flex-wrap: nowrap;
   gap: 4px;
-  padding: 6px 8px 6px 16px;
+  padding: 8px 8px 8px 16px;
 }
 .narrow:has(.up) {
   padding-inline-start: 8px;
@@ -143,21 +139,10 @@ const home = (event: MouseEvent) => {
   flex: 1 1 auto;
   align-items: center;
   gap: 4px;
-  min-width: 0;
   min-height: var(--hit);
   padding: 0 8px;
   color: var(--accent);
-  font-size: 15px;
   text-decoration: none;
-}
-.arrow {
-  font-size: 18px;
-}
-.up-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .end {
   display: flex;
@@ -165,29 +150,8 @@ const home = (event: MouseEvent) => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-inline-start: auto;
 }
 .narrow .end {
   gap: 4px;
-}
-.gear {
-  display: inline-grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  border: var(--bw) solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-}
-.gear:hover {
-  background: var(--raise);
-}
-.gear svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
 }
 </style>

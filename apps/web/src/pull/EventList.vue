@@ -143,7 +143,7 @@ const empty = computed(() =>
           @pick="review(player ?? 'team', span(e))"
         />
         <EventMark class="mark" :kind="mark(e)" />
-        <span class="what">
+        <span class="what shrinks">
           <b>{{ title(e) }}</b>
           <small v-if="e.kind === 'raidwide'"
             >{{ t("raidwide.hitCount", { n: e.raid.hit }) }}{{ t("partSep") }}{{
@@ -160,7 +160,7 @@ const empty = computed(() =>
           >
           <small v-else-if="detail(e)">{{ detail(e) }}</small>
         </span>
-        <span class="end">
+        <span class="end wraps">
           <span v-if="afterEnd(e)" class="tag">{{ t("deaths.afterEnd") }}</span>
           <span v-if="e.kind === 'raidwide' && isWipe(e.raid)" class="tag">{{
             t("raidwide.wipe")
@@ -204,7 +204,7 @@ li {
   min-height: 52px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--hair);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 li:last-child {
   border-bottom: 0;
@@ -219,7 +219,6 @@ li:last-child {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 .what b {
@@ -227,18 +226,15 @@ li:last-child {
 }
 .what small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .what small .low {
   color: var(--bad);
   font-weight: 600;
 }
 .end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: flex-end;
-  gap: 0 14px;
+  gap: 0 12px;
 }
 .end .tag {
   white-space: normal;
@@ -250,13 +246,13 @@ li:last-child {
 @media (width < 560px) {
   li {
     grid-template-columns: 4.5em 14px minmax(0, 1fr);
-    column-gap: 10px;
+    column-gap: 12px;
     padding-inline: 12px;
   }
   .end {
     grid-column: 3;
     justify-content: flex-start;
-    gap: 0 10px;
+    gap: 0 12px;
   }
   .end:empty {
     display: none;

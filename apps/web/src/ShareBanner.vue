@@ -28,14 +28,14 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <aside class="banner" :aria-label="t('viewer.bannerTitle')">
-    <svg class="eye" viewBox="0 0 24 24" aria-hidden="true">
+  <aside class="banner wraps" :aria-label="t('viewer.bannerTitle')">
+    <svg class="glyph eye" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
       <circle cx="12" cy="12" r="3" />
     </svg>
     <strong>{{ t("viewer.bannerTitle") }}</strong>
     <InfoTip :label="t('viewer.bannerTip')">
-      <span class="about">
+      <span class="about down">
         <span>{{ t("viewer.readOnly") }}</span>
         <span
           >{{ t("viewer.analysis") }} v{{ share.payload.analysisVersion
@@ -55,46 +55,25 @@ const facts = computed(() => {
         <span>{{ t("viewer.encrypted") }}</span>
       </span>
     </InfoTip>
-    <span class="facts">{{ facts }}</span>
+    <span class="facts muted">{{ facts }}</span>
     <span class="grow"></span>
     <a class="btn primary" href="/">{{ t("viewer.tryOwn") }}</a>
   </aside>
 </template>
 
 <style scoped>
+.eye {
+  color: var(--accent);
+}
 /* As the board: an eye and who shared it on the left, a filled button to try your own log on the right. */
 .banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 8px 12px;
-  padding: 10px clamp(12px, 3vw, 24px);
+  padding: 12px clamp(12px, 3vw, 24px);
   border-bottom: var(--bw) solid var(--line);
   background: var(--soft);
-  font-size: 13px;
-}
-.facts {
-  color: var(--muted);
-}
-.about {
-  display: grid;
-  gap: 6px;
-}
-.grow {
-  flex: 1;
-}
-.eye {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
+  font-size: var(--fs-body);
 }
 strong {
   color: var(--accent);
-}
-a.btn {
-  text-decoration: none;
 }
 </style>

@@ -512,15 +512,15 @@ const bands = computed(() =>
       </template>
       <template #tools>
         <slot name="tools" />
-        <span class="key"
+        <span class="key muted"
           ><i aria-hidden="true"></i>{{ t("timeline.partyBuffs") }}</span
         >
-        <span class="key"
+        <span class="key muted"
           ><i class="held" aria-hidden="true"></i>{{
             t("timeline.legendHeld")
           }}</span
         >
-        <span class="key"
+        <span class="key muted"
           ><i class="problem" aria-hidden="true"></i>{{
             t("timeline.legendProblem")
           }}</span
@@ -548,7 +548,7 @@ const bands = computed(() =>
       </template>
       <template #lanes="{ left, width }">
         <template v-for="g in groups" :key="g.key">
-          <span class="group">
+          <span class="group across strong">
             {{ g.name }}
             <InfoTip
               v-if="g.tip"
@@ -559,9 +559,9 @@ const bands = computed(() =>
             >
           </span>
           <template v-for="r in g.rows" :key="r.key">
-            <span class="label row" :title="r.title ?? r.name">
+            <span class="label row across" :title="r.title ?? r.name">
               <GameIcon v-if="r.icon" :src="r.icon" :name="r.name" :size="14" />
-              <span class="name">{{ r.name }}</span>
+              <span class="name shrinks">{{ r.name }}</span>
               <NotLogged v-if="r.notLogged" :reason="r.notLogged" />
               <span v-else-if="r.value" class="value" :class="r.tone">
                 <Translation v-if="r.phrase" :keypath="r.phrase">
@@ -655,19 +655,18 @@ const bands = computed(() =>
   }
   .person-timeline :deep(.frame) {
     border: var(--bw) solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--r);
     background: var(--panel);
   }
   .person-timeline :deep(.plot) {
-    padding: 14px 12px;
+    padding: 12px;
   }
 }
 .key {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
+  gap: 8px;
+  font-size: var(--fs-body);
 }
 .key i {
   width: 14px;
@@ -699,25 +698,18 @@ const bands = computed(() =>
   );
 }
 .group {
+  font-size: var(--fs-label);
   grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
   gap: 2px;
   margin: 8px 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--hair);
-  font-size: 12px;
-  font-weight: 600;
 }
 .row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .name {
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -727,7 +719,7 @@ const bands = computed(() =>
   position: absolute;
   right: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -781,7 +773,7 @@ b.run {
 b.idle {
   top: 1px;
   height: 18px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--bad);
 }
 b.weave {

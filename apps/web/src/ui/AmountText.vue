@@ -12,15 +12,9 @@ const short = computed(() =>
 </script>
 
 <template>
-  <span v-if="short" class="amount" :title="full"
+  <span v-if="short" class="amount nowrap" :title="full"
     ><span aria-hidden="true">{{ short }}</span
     ><span class="visually-hidden">{{ full }}</span></span
   >
-  <span v-else class="amount">{{ full }}</span>
+  <span v-else class="amount nowrap">{{ full }}</span>
 </template>
-
-<style scoped>
-.amount {
-  white-space: nowrap;
-}
-</style>

@@ -12,14 +12,14 @@ defineSlots<{ default?: () => unknown }>();
 </script>
 
 <template>
-  <span class="meter">
-    <span class="track" :style="{ width }" aria-hidden="true">
+  <span class="meter shrinks">
+    <span class="track grow" :style="{ width }" aria-hidden="true">
       <span
         :class="tone"
         :style="{ width: `${Math.min(1, Math.max(0, value)) * 100}%` }"
       ></span>
     </span>
-    <span class="text"><slot /></span>
+    <span class="text nowrap"><slot /></span>
   </span>
 </template>
 
@@ -28,20 +28,18 @@ defineSlots<{ default?: () => unknown }>();
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 .track {
-  flex: 1;
   min-width: 48px;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--hair);
   overflow: hidden;
 }
 .track > span {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--muted);
 }
 .track > .accent {
@@ -59,7 +57,6 @@ defineSlots<{ default?: () => unknown }>();
 .text {
   min-width: 3.2em;
   text-align: end;
-  white-space: nowrap;
 }
 .text:empty {
   display: none;

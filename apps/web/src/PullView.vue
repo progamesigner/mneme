@@ -35,7 +35,6 @@ import { windowPhases } from "./timeline";
 import PullTimeline from "./timeline/PullTimeline.vue";
 import type { FightTrend } from "./trends";
 import AttemptStrip from "./ui/AttemptStrip.vue";
-import ContentCard from "./ui/ContentCard.vue";
 import FilterChips from "./ui/FilterChips.vue";
 import InfoTip from "./ui/InfoTip.vue";
 import ProgressRing from "./ui/ProgressRing.vue";
@@ -274,7 +273,7 @@ const canSplit = computed(
 </script>
 
 <template>
-  <div class="pull">
+  <div class="pull down gap-24 shrinks">
     <SwitchList
       v-if="analysis === undefined && pulls.length > 1"
       band
@@ -312,7 +311,7 @@ const canSplit = computed(
       </template>
     </PersonView>
     <template v-else>
-      <header class="head">
+      <header class="head wraps">
         <ProgressRing
           v-if="current.outcome === 'clear'"
           :value="1"
@@ -336,8 +335,8 @@ const canSplit = computed(
             ><small>{{ t("pull.bossHpShort") }}</small></span
           >
         </ProgressRing>
-        <div class="text">
-          <div class="title">
+        <div class="text down shrinks">
+          <div class="title wraps">
             <h1>{{ title }}</h1>
             <span v-if="current.outcome === 'clear'" class="tag good">{{
               t("groups.clear")
@@ -350,7 +349,7 @@ const canSplit = computed(
             >
             <VerifyMark v-if="support" :support="support" place="title" />
           </div>
-          <p class="meta">
+          <p class="meta muted">
             <span class="day">{{ meta.day }}{{ t("dotSep") }}</span>{{
               meta.times
             }}<span v-if="meta.standing" class="standing"
@@ -360,7 +359,7 @@ const canSplit = computed(
             >
           </p>
         </div>
-        <div class="cards">
+        <div class="cards shrinks">
           <SummaryCard
             :label="t('pull.teamDpsLabel')"
             :value="number(mine.dps)"
@@ -419,7 +418,7 @@ const canSplit = computed(
           </button>
         </template>
       </PullTimeline>
-      <ContentCard flush tag="section" :aria-label="t('pull.details')">
+      <section class="card flush" :aria-label="t('pull.details')">
         <TabStrip
           v-model="tab"
           :tabs="tabs"
@@ -473,7 +472,7 @@ const canSplit = computed(
           </template>
           <EventList v-else :filters="filters" :range="range" />
         </div>
-      </ContentCard>
+      </section>
     </template>
     <DeathSheet
       :index="openDeath"
@@ -485,16 +484,10 @@ const canSplit = computed(
 
 <style scoped>
 .pull {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  min-width: 0;
 }
 /* The attempts run across the top in their own band. */
 .head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 16px 24px;
 }
 .head :deep(.ring) {
@@ -506,41 +499,33 @@ const canSplit = computed(
   line-height: 1.15;
 }
 .ring-text b {
-  font-size: 18px;
+  font-size: var(--fs-section);
 }
 .ring-text small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 500;
 }
 .text {
-  display: grid;
-  gap: 6px;
   flex: 1 1 240px;
-  min-width: 0;
 }
 .title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
+  gap: 8px 12px;
 }
 h1 {
-  font-size: 28px;
+  font-size: var(--fs-title);
   font-weight: 700;
   line-height: 1.2;
 }
 .meta {
   margin: 0;
-  color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 /* The cards keep the board's width and sit together at the right. */
 .cards {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
+  gap: 12px;
 }
 .cards > * {
   width: 180px;

@@ -36,9 +36,9 @@ const all = ref(false);
 </script>
 
 <template>
-  <article class="check" :class="{ on: pressed !== undefined }">
-    <p class="head">
-      <span class="kind" :class="tone">{{ kind }}</span>
+  <article class="card small" :class="{ on: pressed !== undefined }">
+    <p class="head wraps label">
+      <span class="kind toned strong" :class="tone">{{ kind }}</span>
       <span v-if="unverified" class="tag"
         >{{ t("check.unverified")
         }}<InfoTip :label="t('rotation.unverified')">{{
@@ -46,17 +46,17 @@ const all = ref(false);
         }}</InfoTip></span
       >
     </p>
-    <p v-if="value" class="value" :class="tone">
+    <p v-if="value" class="value toned" :class="tone">
       <EstimateMark v-if="estimated">{{ value }}</EstimateMark>
       <b v-else>{{ value }}</b>
-      <span v-if="target" class="target">{{ target }}</span>
+      <span v-if="target" class="target muted">{{ target }}</span>
     </p>
-    <h3 class="title">{{ title }}</h3>
+    <h3 class="title strong">{{ title }}</h3>
     <p v-if="missing" class="muted">{{ t("jobResult.missing") }}</p>
     <p v-else-if="next" class="next">
       <b>{{ t("check.next") }}</b>{{ next }}
     </p>
-    <p v-if="occurrences.length" class="times">
+    <p v-if="occurrences.length" class="times wraps">
       <TimeButton
         v-for="(o, i) in all ? occurrences : occurrences.slice(0, SHOWN)"
         :key="i"
@@ -78,83 +78,26 @@ const all = ref(false);
 </template>
 
 <style scoped>
-/* As the board: the kind, then the number large in its tone with the target beside it, then the title. */
-.check {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  padding: 14px 16px;
-  background: var(--panel);
-  border: 2px solid var(--hair);
-  border-radius: 12px;
-}
-.check.on {
-  border-color: var(--accent);
-}
 .head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 8px;
-  margin: 0;
-  font-size: 12px;
-}
-.kind {
-  font-weight: 600;
-}
-.hold {
-  color: var(--hold);
-}
-.buff {
-  color: var(--buff);
-}
-.tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 0 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
 }
 .value {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  margin: 0;
-  font-size: 22px;
+  gap: 8px;
+  font-size: var(--fs-value);
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .target {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 400;
 }
 .title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--fs-body);
   line-height: 1.45;
-}
-.next,
-.muted {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
 }
 .next b {
   color: var(--muted);
   font-weight: 400;
-}
-.muted {
-  color: var(--muted);
-}
-.times {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin: 2px 0 0;
 }
 </style>

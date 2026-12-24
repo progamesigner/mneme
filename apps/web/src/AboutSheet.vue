@@ -2,7 +2,6 @@
 import { useI18n } from "vue-i18n";
 import { REGIONS } from "./entry";
 import { SUPPORTED, VERIFIED } from "./support";
-import ContentCard from "./ui/ContentCard.vue";
 import { lastShown } from "./ui/last-shown";
 import ScrollRegion from "./ui/ScrollRegion.vue";
 import SideSheet from "./ui/SideSheet.vue";
@@ -23,69 +22,72 @@ const TITLES = {
   privacy: "home.privacy",
   sources: "footer.sources",
 } as const;
+// What "How it is worked out" explains, in reading order.
+const METHODS = [
+  "fights",
+  "dps",
+  "metrics",
+  "healing",
+  "deaths",
+  "statuses",
+  "data",
+] as const;
 </script>
 
 <template>
   <SideSheet
     :open="topic !== undefined"
     labelledby="about-title"
+    :title="shown ? t(TITLES[shown]) : ''"
+    :close-label="t('settings.close')"
     @close="emit('close')"
   >
-    <template #head>
-      <div class="head">
-        <h2 id="about-title">{{ shown ? t(TITLES[shown]) : "" }}</h2>
-        <button
-          type="button"
-          class="close"
-          :aria-label="t('settings.close')"
-          @click="emit('close')"
-        >
-          ✕
-        </button>
-      </div>
-    </template>
     <template v-if="shown === 'privacy'">
       <p class="text">{{ t("home.privacyText") }}</p>
       <p class="text">{{ t("saved.note") }}</p>
     </template>
     <template v-else-if="shown === 'sources'">
-      <div class="sources">
-        <a href="https://xivapi.com/" rel="noreferrer" class="source">
-          <span class="source-head">
+      <div class="card flush ruled">
+        <a
+          href="https://xivapi.com/"
+          rel="noreferrer"
+          class="source down gap-4"
+        >
+          <span class="source-head across">
             <strong>XIVAPI</strong>
-            <span class="ext" aria-hidden="true">↗</span>
+            <span class="ext section push" aria-hidden="true">↗</span>
           </span>
-          <span class="source-desc">{{ t("sources.xivapi") }}</span>
+          <span class="source-desc muted">{{ t("sources.xivapi") }}</span>
         </a>
         <a
           href="https://github.com/OverlayPlugin/cactbot"
           rel="noreferrer"
-          class="source"
+          class="source down gap-4"
         >
-          <span class="source-head">
+          <span class="source-head across">
             <strong>cactbot</strong>
             <span class="tag">Apache-2.0</span>
-            <span class="ext" aria-hidden="true">↗</span>
+            <span class="ext section push" aria-hidden="true">↗</span>
           </span>
-          <span class="source-desc">{{ t("sources.cactbot") }}</span>
+          <span class="source-desc muted">{{ t("sources.cactbot") }}</span>
         </a>
         <a
           href="https://github.com/xivanalysis/xivanalysis"
           rel="noreferrer"
-          class="source"
+          class="source down gap-4"
         >
-          <span class="source-head">
+          <span class="source-head across">
             <strong>xivanalysis</strong>
             <span class="tag">MIT</span>
-            <span class="ext" aria-hidden="true">↗</span>
+            <span class="ext section push" aria-hidden="true">↗</span>
           </span>
-          <span class="source-desc">{{ t("sources.xivanalysis") }}</span>
+          <span class="source-desc muted">{{ t("sources.xivanalysis") }}</span>
         </a>
       </div>
       <p class="text copyright">{{ t("sources.copyright") }}</p>
     </template>
     <template v-else-if="shown === 'support'">
-      <ContentCard flush tag="div">
+      <div class="card flush">
         <ScrollRegion :label="t('home.support')">
           <table class="data">
             <thead>
@@ -142,23 +144,11 @@ const TITLES = {
             </tbody>
           </table>
         </ScrollRegion>
-      </ContentCard>
+      </div>
       <p class="text">{{ t("home.supportNote") }}</p>
     </template>
-    <div v-else-if="shown === 'method'" class="methods">
-      <section
-        v-for="k in [
-          'fights',
-          'dps',
-          'metrics',
-          'healing',
-          'deaths',
-          'statuses',
-          'data',
-        ]"
-        :key="k"
-        class="method"
-      >
+    <div v-else-if="shown === 'method'" class="card flush ruled">
+      <section v-for="k in METHODS" :key="k" class="method down">
         <h3>{{ t(`method.${k}.title`) }}</h3>
         <p>{{ t(`method.${k}.text`) }}</p>
       </section>
@@ -167,59 +157,21 @@ const TITLES = {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-h2 {
-  font-size: 18px;
-}
-.close {
-  display: grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  padding: 0;
-  border: var(--bw) solid var(--line);
-  border-radius: 10px;
-}
 .text {
-  margin: 0;
   color: var(--muted);
   line-height: 1.7;
 }
-.sources,
-.methods {
-  display: grid;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  overflow: hidden;
-}
 .source {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   color: inherit;
   text-decoration: none;
 }
-.source + .source {
-  border-top: 1px solid var(--hair);
-}
-.source-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .source-head strong {
-  font-size: 15px;
+  font-size: var(--fs-section);
   font-weight: 600;
 }
 .ext {
-  margin-inline-start: auto;
   color: var(--muted);
-  font-size: 15px;
 }
 .source:hover {
   background: var(--raise);
@@ -229,29 +181,22 @@ h2 {
   color: var(--accent);
 }
 .source-desc {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.6;
 }
 .copyright {
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .method {
-  display: grid;
-  gap: 6px;
   padding: 16px;
 }
-.method + .method {
-  border-top: 1px solid var(--hair);
-}
 .method h3 {
-  font-size: 15px;
+  font-size: var(--fs-section);
   font-weight: 600;
 }
 .method p {
-  margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.7;
 }
 </style>

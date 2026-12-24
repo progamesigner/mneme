@@ -6,7 +6,7 @@ defineProps<{ label: string; tone?: "good" | "warn" | undefined }>();
 </script>
 
 <template>
-  <span class="mark-tip" :class="tone">
+  <span class="mark-tip muted" :class="tone">
     <InfoTip :label="label">
       <template #trigger><slot name="icon" /></template>
       <slot />
@@ -22,7 +22,6 @@ defineProps<{ label: string; tone?: "good" | "warn" | undefined }>();
   display: inline-flex;
   align-items: center;
   flex: none;
-  color: var(--muted);
 }
 /* As tall as the text beside it; the button keeps its full hit area around it. */
 .mark-tip,

@@ -52,8 +52,8 @@ const personalLabel = computed(
             <GameIcon :src="mitigationIcon(c.id)" :name="c.name" />
           </ProgressRing>
         </span>
-        <span class="name">{{ c.name }}</span>
-        <span v-if="c.count < raid.hit" class="miss"
+        <span class="name nowrap">{{ c.name }}</span>
+        <span v-if="c.count < raid.hit" class="miss nowrap"
           >{{ c.count }}/{{ raid.hit }}</span
         >
         <span v-else class="visually-hidden">{{ c.count }}/{{ raid.hit }}</span>
@@ -71,7 +71,7 @@ const personalLabel = computed(
     <InfoTip :label="personalLabel">
       <template #trigger>
         <span class="rule" aria-hidden="true"></span>
-        <span class="word" aria-hidden="true">{{
+        <span class="word muted label nowrap" aria-hidden="true">{{
           t("raidwide.personal")
         }}</span>
         <GameIcon
@@ -102,10 +102,10 @@ const personalLabel = computed(
 .mit :deep(.custom) {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: var(--hit);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .ring-wrap {
   display: inline-flex;
@@ -114,13 +114,9 @@ const personalLabel = computed(
 .ring-wrap :deep(progress) {
   --track: var(--line);
 }
-.name {
-  white-space: nowrap;
-}
 .miss {
   color: var(--hold);
   font-weight: 700;
-  white-space: nowrap;
 }
 .personal :deep(.custom) {
   gap: 4px;
@@ -128,7 +124,7 @@ const personalLabel = computed(
 .rule {
   width: 1px;
   height: 16px;
-  margin-inline-end: 6px;
+  margin-inline-end: 8px;
   background: var(--line);
 }
 @media (width < 560px) {
@@ -138,9 +134,6 @@ const personalLabel = computed(
 }
 .word {
   margin-inline-end: 2px;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
 }
 .mit .custom:hover .name,
 .mit .custom:hover .word {
@@ -155,7 +148,7 @@ const personalLabel = computed(
 .line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .line + .line {
   margin-top: 4px;

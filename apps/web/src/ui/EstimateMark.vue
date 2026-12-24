@@ -8,9 +8,11 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <span class="estimate">
+  <span class="estimate nowrap">
     <span class="value"><slot /></span>
-    <span class="mark" aria-hidden="true">{{ t("ui.estimateMark") }}</span>
+    <span class="mark label" aria-hidden="true">{{
+      t("ui.estimateMark")
+    }}</span>
     <span class="visually-hidden">{{ t("ui.estimated") }}</span>
   </span>
 </template>
@@ -20,16 +22,14 @@ const { t } = useI18n();
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  white-space: nowrap;
 }
 .value {
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1.5px dashed var(--warn);
-  border-radius: 6px;
+  border-radius: var(--r-in);
 }
 .mark {
   color: var(--warn);
-  font-size: var(--fs-label);
   font-weight: 700;
 }
 </style>

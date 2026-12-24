@@ -14,9 +14,15 @@ const slots = defineSlots<{ default?: () => unknown }>();
 </script>
 
 <template>
-  <section class="status" :class="tone">
+  <section
+    class="card status"
+    :class="[
+      tone,
+      tone === 'info' ? 'accent' : tone === 'quiet' ? 'muted' : tone,
+    ]"
+  >
     <h2>
-      <span class="mark" aria-hidden="true">{{
+      <span class="mark section" aria-hidden="true">{{
         tone === "info" ? "i" : tone === "quiet" ? "" : "!"
       }}</span>{{ title }}
     </h2>
@@ -27,31 +33,11 @@ const slots = defineSlots<{ default?: () => unknown }>();
 
 <style scoped>
 /* As the board: a round mark in the tone beside the title, the text, then the buttons. */
-.status {
-  display: grid;
-  gap: 10px;
-  padding: 18px 20px;
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
-.info {
-  --tone: var(--accent);
-}
-.hold {
-  --tone: var(--hold);
-}
-.bad {
-  --tone: var(--bad);
-}
-.quiet {
-  --tone: var(--muted);
-}
 h2 {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 16px;
+  font-size: var(--fs-section);
 }
 .mark {
   display: grid;
@@ -63,7 +49,6 @@ h2 {
   border-radius: 50%;
   background: color-mix(in srgb, var(--tone) 14%, var(--panel));
   color: var(--tone);
-  font-size: 15px;
   font-weight: 700;
 }
 .quiet .mark {
@@ -74,9 +59,8 @@ h2 {
   background: none;
 }
 p {
-  margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .actions {
   display: flex;

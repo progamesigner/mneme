@@ -24,7 +24,7 @@ defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
 </script>
 
 <template>
-  <article class="key" :class="{ on: pressed }">
+  <article class="card small key" :class="{ on: pressed }">
     <button
       v-if="fromMs !== undefined"
       type="button"
@@ -32,8 +32,8 @@ defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
       :aria-pressed="pressed"
       @click="emit('pick')"
     >
-      <span class="head">
-        <span class="kicker" :class="tone"
+      <span class="head across">
+        <span class="kicker toned across strong label" :class="tone"
           ><EventMark v-if="mark" :kind="mark" /><span class="kicker-text">{{
             kicker
           }}</span></span
@@ -41,14 +41,14 @@ defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
         <TimeButton :from-ms="fromMs" :to-ms="toMs" :pressed="pressed" still />
       </span>
       <span class="title">{{ title }}</span>
-      <span v-if="detail" class="detail">{{ detail }}</span>
+      <span v-if="detail" class="detail muted">{{ detail }}</span>
     </button>
     <template v-else>
-      <p class="kicker" :class="tone">
+      <p class="kicker toned across strong label" :class="tone">
         <EventMark v-if="mark" :kind="mark" />{{ kicker }}<slot name="tip" />
       </p>
       <h3 class="title">{{ title }}</h3>
-      <p v-if="detail" class="detail">{{ detail }}</p>
+      <p v-if="detail" class="detail muted">{{ detail }}</p>
     </template>
     <slot />
     <p v-if="action" class="act">
@@ -68,68 +68,35 @@ defineSlots<{ tip?: () => unknown; default?: () => unknown }>();
 .key {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 14px 16px;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-}
-.key.on {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .main {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: -6px -8px 0;
-  padding: 6px 8px;
-  border-radius: 8px;
+  gap: 8px;
+  margin: -4px -4px 0;
+  padding: 4px;
+  border-radius: var(--r-in);
 }
 .main:hover {
   background: var(--raise);
 }
 .head {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-}
-p {
-  margin: 0;
-}
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-label);
-  font-weight: 600;
-}
-.bad {
-  color: var(--bad);
-}
-.hold {
-  color: var(--hold);
-}
-.accent {
-  color: var(--accent);
 }
 .title {
-  font: 600 var(--fs-card) / 1.45 var(--font);
+  font: 600 var(--fs-body) / 1.45 var(--font);
 }
 .detail {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .act {
   margin-top: auto;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 /* The full touch height, without its empty half showing as space under the words. */
 .act .link {
   min-height: var(--hit);
-  margin-block: -10px -12px;
+  margin-block: -12px;
 }
 /* A phone, as its board: the mark, the title and the time on one row, the detail under the title. */
 @media (width < 720px) {
@@ -137,7 +104,7 @@ p {
     display: grid;
     grid-template-columns: 12px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 4px 10px;
+    gap: 4px 12px;
   }
   .head {
     display: contents;
@@ -163,7 +130,7 @@ p {
     white-space: nowrap;
   }
   .main ~ .act {
-    padding-inline-start: 22px;
+    padding-inline-start: 24px;
   }
 }
 </style>

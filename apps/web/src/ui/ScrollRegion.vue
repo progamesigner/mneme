@@ -6,7 +6,9 @@ defineProps<{ label: string; cards?: boolean }>();
 <template>
   <div class="region" :class="{ cards }">
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: Safari does not focus scrollers -->
-    <section class="scroll" tabindex="0" :aria-label="label"><slot /></section>
+    <section class="scroll shrinks" tabindex="0" :aria-label="label">
+      <slot />
+    </section>
   </div>
 </template>
 
@@ -21,7 +23,6 @@ defineProps<{ label: string; cards?: boolean }>();
 .scroll {
   position: relative;
   overflow-x: auto;
-  min-width: 0;
 }
 .cards :deep(tbody th[scope="row"]) {
   position: sticky;
@@ -65,14 +66,14 @@ defineProps<{ label: string; cards?: boolean }>();
     display: block;
     margin-block-end: 4px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
   }
   .cards :deep(table.data tbody tr > :last-child) {
     border-block-end: 0;
   }
   .cards :deep(.ib) {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .cards :deep(button) {
     max-inline-size: 100%;

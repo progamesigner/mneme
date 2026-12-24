@@ -107,11 +107,11 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div class="burst">
-    <section class="part" aria-labelledby="burst-timing">
+  <div class="burst down gap-24">
+    <section class="part down gap-12 shrinks" aria-labelledby="burst-timing">
       <div class="title-line">
-        <h3 id="burst-timing" class="sub">{{ t("burst.timing") }}</h3>
-        <p v-if="table?.rows.length" class="summary">
+        <h3 id="burst-timing" class="sub across">{{ t("burst.timing") }}</h3>
+        <p v-if="table?.rows.length" class="summary strong">
           {{ summary.join(t("burst.metSep")) }}
         </p>
       </div>
@@ -130,7 +130,7 @@ const rows = computed(() =>
       </p>
       <template v-else>
         <div class="chart">
-          <div class="head" aria-hidden="true">
+          <div class="head label" aria-hidden="true">
             <span class="scale">
               <span
                 v-for="x in axis"
@@ -170,14 +170,14 @@ const rows = computed(() =>
                   ></i>
                 </template>
               </span>
-              <ul class="results">
+              <ul class="results shrinks">
                 <li
                   v-for="(l, i) in x.lanes"
                   :key="i"
                   :style="{ height: `${LANE_PX}px` }"
                 >
                   <i class="dot" :style="{ background: l.tone }"></i>
-                  <span class="name" :title="l.name">{{ l.name }}</span>
+                  <span class="name shrinks" :title="l.name">{{ l.name }}</span>
                   <b :class="l.result.tone">{{ l.result.text }}</b>
                 </li>
               </ul>
@@ -224,7 +224,7 @@ const rows = computed(() =>
         </p>
       </template>
     </section>
-    <section class="part" aria-labelledby="burst-fullness">
+    <section class="part down gap-12 shrinks" aria-labelledby="burst-fullness">
       <SectionHead
         id="burst-fullness"
         :tip-label="tips.ruleLabel(t('burst.fullness'))"
@@ -239,21 +239,9 @@ const rows = computed(() =>
 </template>
 
 <style scoped>
-.burst {
-  display: grid;
-  gap: 28px;
-}
-.part {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
 .sub {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   margin: 0;
-  font: 600 15px var(--font);
+  font: 600 var(--fs-section) var(--font);
 }
 /* The totals follow the title on its line, and drop below it when the line is too short. */
 .title-line {
@@ -264,7 +252,6 @@ const rows = computed(() =>
 }
 .summary {
   margin: 0;
-  font-weight: 600;
 }
 /* Time, scale, results: rows share the parent's columns, so every plot lines up with the axis. */
 .chart {
@@ -281,7 +268,6 @@ const rows = computed(() =>
 }
 .head {
   color: var(--muted);
-  font-size: 12px;
 }
 .scale {
   position: relative;
@@ -303,7 +289,7 @@ const rows = computed(() =>
 }
 .window {
   align-items: start;
-  padding: 10px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--hair);
 }
 .time {
@@ -312,7 +298,7 @@ const rows = computed(() =>
 .plot {
   position: relative;
   display: block;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--raise);
 }
 .band {
@@ -330,16 +316,15 @@ const rows = computed(() =>
 /* One line per status beside its lane: the name truncates, the result never wraps. */
 .results {
   display: grid;
-  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .results li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   white-space: nowrap;
 }
@@ -350,7 +335,6 @@ const rows = computed(() =>
   border-radius: 50%;
 }
 .name {
-  min-width: 0;
   overflow: hidden;
   color: var(--muted);
   text-overflow: ellipsis;
@@ -381,7 +365,7 @@ const rows = computed(() =>
 @media (width < 720px) {
   .chart {
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 10px;
+    column-gap: 12px;
   }
   .scale {
     grid-column: 1 / -1;

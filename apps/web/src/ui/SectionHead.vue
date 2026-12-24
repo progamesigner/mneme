@@ -16,7 +16,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="section-head">
+  <div class="section-head across">
     <component :is="level" :id="id" class="title"><slot /></component>
     <InfoTip v-if="tipLabel && parts?.length" end :label="tipLabel">
       <span v-for="(p, i) in parts" :key="i" class="part">
@@ -29,10 +29,7 @@ withDefaults(
 
 <style scoped>
 .section-head {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
   min-height: var(--hit);
 }
 /* The (i) ends exactly at the table's right edge; its hit area still reaches past it. */
@@ -45,7 +42,7 @@ withDefaults(
   align-items: baseline;
   gap: 4px 12px;
   margin: 0;
-  font: 600 14px var(--font);
+  font: 600 var(--fs-body) var(--font);
 }
 .title :slotted(small) {
   color: var(--muted);

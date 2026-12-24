@@ -25,7 +25,7 @@ const initial = computed(() => [...(props.name ?? "").trim()][0] ?? "");
 </script>
 <template>
   <span
-    class="icon"
+    class="icon centered"
     :class="{ letter: !shown && initial }"
     :style="{ '--size': `${size}px` }"
     aria-hidden="true"
@@ -47,8 +47,6 @@ const initial = computed(() => [...(props.name ?? "").trim()][0] ?? "");
 </template>
 <style scoped>
 .icon {
-  display: inline-grid;
-  place-items: center;
   flex: none;
   width: var(--size);
   height: var(--size);

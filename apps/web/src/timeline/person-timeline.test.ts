@@ -51,15 +51,15 @@ test("the row that shows the other rows is the card's last row, under the scale,
     expect(fold).toContain('aria-expanded="false"');
     const controls = /aria-controls="([^"]+)"/.exec(fold)?.[1] ?? "";
     expect(html).toContain(`id="${controls}"`);
-    const frame = html.indexOf('class="frame"');
-    const axis = html.indexOf('class="cell axis"');
+    const frame = html.search(/class="[^"]*\bframe\b[^"]*"/);
+    const axis = html.search(/class="cell axis(?: [^"]*)?"/);
     const at = html.indexOf(fold);
     expect(frame).toBeGreaterThan(-1);
     expect(axis).toBeGreaterThan(frame);
     expect(at).toBeGreaterThan(axis);
     // Still inside the card: the frame closes after the fold row, and nothing but the card ends the section.
     expect(html.slice(at).indexOf("</section>")).toBeGreaterThan(-1);
-    expect(html.slice(at)).not.toContain('class="btn outline small"');
+    expect(html.slice(at)).not.toMatch(/class="btn outline small(?: [^"]*)?"/);
   }
   expect(checked).toBeGreaterThan(0);
 });

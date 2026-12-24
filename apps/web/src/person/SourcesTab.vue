@@ -51,7 +51,7 @@ const effects = computed(() =>
 </script>
 
 <template>
-  <div class="sources">
+  <div class="sources down gap-12">
     <p v-if="sources.top.length === 0" class="note">
       {{ t("person.noSkills") }}
     </p>
@@ -151,9 +151,9 @@ const effects = computed(() =>
     <details class="more">
       <summary>{{ t("person.statusTitle") }}</summary>
       <p v-if="effects.length === 0" class="note">{{ t("person.noStatus") }}</p>
-      <ul v-else class="statuses">
+      <ul v-else class="statuses down">
         <li v-for="e in effects" :key="e.effectId">
-          <span class="status-name">
+          <span class="status-name shrinks">
             {{ effectName(e) }}
             <span v-if="e.party" class="tag accent">{{
               t("person.partyBuff")
@@ -174,16 +174,12 @@ const effects = computed(() =>
 </template>
 
 <style scoped>
-.sources {
-  display: grid;
-  gap: 12px;
-}
 .stack {
   display: flex;
   gap: 2px;
   height: 12px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--r-in);
 }
 .stack span {
   flex: 0 0 0;
@@ -227,12 +223,8 @@ const effects = computed(() =>
   margin-bottom: 8px;
 }
 .statuses {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 6px 24px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px 24px;
 }
 .statuses li {
   display: flex;
@@ -241,12 +233,11 @@ const effects = computed(() =>
   gap: 12px;
   min-height: 28px;
   border-bottom: 1px solid var(--hair);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .status-name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 8px;
 }
 </style>

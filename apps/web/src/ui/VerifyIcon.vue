@@ -6,7 +6,7 @@ defineProps<{ level: SupportLevel }>();
 </script>
 
 <template>
-  <svg viewBox="0 0 20 20" aria-hidden="true">
+  <svg class="glyph" viewBox="0 0 20 20" aria-hidden="true">
     <path v-if="level === 'unverified'" d="M10 3 18 17H2ZM10 8v4M10 14.5v.1" />
     <template v-else>
       <circle
@@ -19,16 +19,3 @@ defineProps<{ level: SupportLevel }>();
     </template>
   </svg>
 </template>
-
-<style scoped>
-svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-</style>

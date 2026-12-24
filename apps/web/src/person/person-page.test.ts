@@ -80,7 +80,7 @@ test.each(JOBS)(
 // An estimate is shown only through EstimateMark, so every 估 on the page is that mark's.
 test.each(JOBS)("%s: every 估 on the page is an estimate mark", async (job) => {
   const { html } = await page(job, "zh-TW");
-  const marks = html.match(/class="mark"[^>]*>估</g)?.length ?? 0;
+  const marks = html.match(/class="mark(?: [^"]*)?"[^>]*>估</g)?.length ?? 0;
   // 估計, 估算 and 評估 are words in sentences, not the mark.
   const bare =
     html.replace(/<[^>]*>/g, "").match(/(?<!評)估(?![計算])/g)?.length ?? 0;

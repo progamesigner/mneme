@@ -39,7 +39,7 @@ const move = async (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="strip" :class="{ counts }">
+  <div class="strip wraps" :class="{ counts }">
     <div class="tabs" role="tablist" :aria-label="label">
       <button
         v-for="t in tabs"
@@ -54,19 +54,18 @@ const move = async (event: KeyboardEvent) => {
         @keydown="move"
       >
         {{ t.label }}
-        <span v-if="counts" class="count">{{ t.badge ?? 0 }}</span>
-        <span v-else-if="t.badge" class="badge">{{ t.badge }}</span>
+        <span v-if="counts" class="count muted">{{ t.badge ?? 0 }}</span>
+        <span v-else-if="t.badge" class="badge strong label">{{
+          t.badge
+        }}</span>
       </button>
     </div>
-    <div class="tools"><slot name="tools" /></div>
+    <div class="tools push"><slot name="tools" /></div>
   </div>
 </template>
 
 <style scoped>
 .strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 16px;
   padding: 8px 12px 0;
   border-bottom: 1px solid var(--line);
@@ -83,13 +82,13 @@ const move = async (event: KeyboardEvent) => {
 [role="tab"] {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: var(--hit);
-  padding: 0 14px;
+  padding: 0 12px;
   border-bottom: 3px solid transparent;
   flex: none;
   color: var(--muted);
-  font-size: var(--fs-tab);
+  font-size: var(--fs-section);
   white-space: nowrap;
 }
 @media (width < 400px) {
@@ -106,12 +105,10 @@ const move = async (event: KeyboardEvent) => {
   font-weight: 600;
 }
 .badge {
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--hold) 14%, var(--panel));
   color: var(--hold);
-  font-size: var(--fs-label);
-  font-weight: 600;
 }
 .counts {
   gap: 4px 24px;
@@ -122,11 +119,10 @@ const move = async (event: KeyboardEvent) => {
 }
 .counts [role="tab"] {
   min-height: 48px;
-  padding: 10px 2px;
-  font-size: 15px;
+  padding: 12px 2px;
+  font-size: var(--fs-section);
 }
 .count {
-  color: var(--muted);
   font-weight: 500;
 }
 .tools {
@@ -134,7 +130,6 @@ const move = async (event: KeyboardEvent) => {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 16px;
-  margin-inline-start: auto;
   padding-bottom: 4px;
 }
 /* A note about what the panel shows starts right after the tabs; the other tools stay at the end. */

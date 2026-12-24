@@ -23,7 +23,7 @@ const text = computed(() => {
 <template>
   <span
     v-if="text"
-    class="tool-lead scope"
+    class="tool-lead scope muted"
     :class="{ ranged: metric === 'dps' }"
     >{{
       text
@@ -33,11 +33,10 @@ const text = computed(() => {
 
 <style scoped>
 .scope {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .scope.ranged {
-  padding: 2px 10px;
+  padding: 2px 12px;
   border-radius: 999px;
   background: var(--soft);
   color: var(--accent);

@@ -56,13 +56,17 @@ test("the timing summary adds up to the header's burst count, and each window ha
       const table = analysis.burstRows;
       if (!table?.rows.length) continue;
       checked++;
-      const summary = /<p class="summary"[^>]*>([^<]*)<\/p>/.exec(html)?.[1];
+      const summary = /<p class="summary(?: [^"]*)?"[^>]*>([^<]*)<\/p>/.exec(
+        html,
+      )?.[1];
       const pairs = [...(summary ?? "").matchAll(/met (\d+) \/ (\d+)/g)];
       const { hit, total } = burstAligned(analysis.burst);
       expect(pairs.reduce((a, m) => a + Number(m[1]), 0)).toBe(hit);
       expect(pairs.reduce((a, m) => a + Number(m[2]), 0)).toBe(total);
       const results = [
-        ...html.matchAll(/<ul class="results"[^>]*>([\s\S]*?)<\/ul>/g),
+        ...html.matchAll(
+          /<ul class="results(?: [^"]*)?"[^>]*>([\s\S]*?)<\/ul>/g,
+        ),
       ];
       expect(results).toHaveLength(table.rows.length);
       for (const [, body] of results)

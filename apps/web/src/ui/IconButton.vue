@@ -4,15 +4,18 @@ defineProps<{ label: string; tone?: "delete" | undefined }>();
 </script>
 
 <template>
-  <button type="button" class="icon-button" :class="tone" :aria-label="label">
+  <button
+    type="button"
+    class="icon-button centered"
+    :class="tone"
+    :aria-label="label"
+  >
     <slot />
   </button>
 </template>
 
 <style scoped>
 .icon-button {
-  display: inline-grid;
-  place-items: center;
   flex: none;
   width: var(--hit);
   height: var(--hit);

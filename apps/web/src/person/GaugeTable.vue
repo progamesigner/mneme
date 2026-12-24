@@ -83,7 +83,7 @@ const view = computed(() => {
 </script>
 
 <template>
-  <section class="gauges" aria-labelledby="gauge-title">
+  <section class="gauges down" aria-labelledby="gauge-title">
     <SectionHead
       id="gauge-title"
       :tip-label="view ? t('person.gaugeTip') : undefined"
@@ -131,10 +131,6 @@ const view = computed(() => {
 </template>
 
 <style scoped>
-.gauges {
-  display: grid;
-  gap: 8px;
-}
 .gauges :deep(.over) {
   color: var(--hold);
   font-weight: 700;

@@ -23,8 +23,8 @@ onMounted(() => {
 
 <template>
   <Teleport to="#band" :disabled="!band || !mounted">
-    <div class="switch-list" :class="{ band }" v-bind="$attrs">
-      <div class="inner">
+    <div class="shrinks" :class="{ band }" v-bind="$attrs">
+      <div class="inner shrinks">
         <button
           type="button"
           class="btn icon step"
@@ -34,7 +34,7 @@ onMounted(() => {
         >
           <span aria-hidden="true">‹</span>
         </button>
-        <div class="items"><slot /></div>
+        <div class="items shrinks"><slot /></div>
         <button
           type="button"
           class="btn icon step"
@@ -50,26 +50,21 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.switch-list {
-  min-width: 0;
-}
 .inner {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 /* .btn.icon is 36 wide; the arrows keep the full 44px target. */
 .btn.step {
   flex: none;
   width: var(--hit);
   min-height: var(--hit);
-  font-size: 20px;
+  font-size: var(--fs-value);
 }
 /* As wide as its items, so › follows a short list; a long one shrinks and scrolls inside. */
 .items {
   flex: 0 1 auto;
-  min-width: 0;
 }
 .band {
   background: var(--panel);
@@ -80,7 +75,7 @@ onMounted(() => {
   box-sizing: border-box;
   max-width: 1248px;
   margin: 0 auto;
-  padding: 10px 24px;
+  padding: 12px 24px;
   gap: 12px;
 }
 .band .items {

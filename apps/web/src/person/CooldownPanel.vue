@@ -78,8 +78,8 @@ const defensives = computed(() =>
 
 <template>
   <div class="cooldowns">
-    <div class="pair">
-      <section class="part" aria-labelledby="cooldown-held">
+    <div class="pair down">
+      <section class="part down shrinks" aria-labelledby="cooldown-held">
         <SectionHead
           id="cooldown-held"
           :tip-label="t('person.cooldownTip')"
@@ -161,7 +161,7 @@ const defensives = computed(() =>
           </template>
         </DataTable>
       </section>
-      <section class="part" aria-labelledby="defensive-title">
+      <section class="part down shrinks" aria-labelledby="defensive-title">
         <SectionHead
           id="defensive-title"
           :tip-label="t('person.defensiveTip')"
@@ -231,7 +231,6 @@ const defensives = computed(() =>
   container-type: inline-size;
 }
 .pair {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 16px 24px;
@@ -240,11 +239,6 @@ const defensives = computed(() =>
   .pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.part {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
 }
 .skill {
   display: inline-flex;
@@ -270,10 +264,10 @@ const defensives = computed(() =>
 }
 .name small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 small .tag {
-  margin-inline-start: 6px;
+  margin-inline-start: 8px;
 }
 .cooldowns :deep(.held) {
   white-space: nowrap;

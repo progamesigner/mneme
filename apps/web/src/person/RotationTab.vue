@@ -119,11 +119,11 @@ const weaveRows = computed(() =>
 </script>
 
 <template>
-  <div class="rotation">
+  <div class="rotation down gap-16">
     <p v-if="!idle" class="note">{{ t("idle.none") }}</p>
     <template v-else>
-      <div class="tiles">
-        <div class="tile">
+      <div class="tiles down">
+        <div class="card small tile">
           <StatValue
             :label="t('idle.title')"
             :value="seconds(idle.idleMs)"
@@ -147,7 +147,7 @@ const weaveRows = computed(() =>
             ></i>
           </div>
         </div>
-        <div class="tile">
+        <div class="card small tile">
           <StatValue
             :label="t('weave.title')"
             :value="
@@ -171,7 +171,7 @@ const weaveRows = computed(() =>
             ></i>
           </div>
         </div>
-        <div class="tile">
+        <div class="card small tile">
           <StatValue
             :label="t('person.gcdLength')"
             :value="
@@ -209,7 +209,7 @@ const weaveRows = computed(() =>
           </div>
         </div>
       </div>
-      <div class="pair">
+      <div class="pair down">
         <DataTable
           v-if="gapRows.length"
           label-first
@@ -244,30 +244,19 @@ const weaveRows = computed(() =>
 </template>
 
 <style scoped>
-.rotation {
-  display: grid;
-  gap: 16px;
-}
 .tiles {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: 8px;
 }
 /* Three tiles of one height, each chart on the tile's floor so their baselines line up. */
 .tile {
-  display: grid;
   grid-template-rows: 1fr auto;
   align-items: start;
-  gap: 8px;
-  padding: 10px 12px;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
 }
 /* The whole pull, left to right; each mark sits at its time. */
 .strip {
   position: relative;
   height: 16px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--raise);
 }
 .strip i {
@@ -298,7 +287,6 @@ const weaveRows = computed(() =>
 }
 /* The two tables sit side by side when the card is wide enough. */
 .pair {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   align-items: start;
   gap: 12px 24px;

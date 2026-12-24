@@ -1071,7 +1071,7 @@ useListeners(() => [
       </button>
     </p>
   </div>
-  <div v-if="updateReady" class="update" role="status">
+  <div v-if="updateReady" class="update wraps" role="status">
     {{ t("update.ready") }}
     <button type="button" class="btn small primary" @click="updateSW(true)">
       {{ t("update.reload") }}
@@ -1215,7 +1215,7 @@ useListeners(() => [
     @clear="saved.clear"
   />
   <AboutSheet :topic="about" @close="closeAbout" />
-  <footer class="foot">
+  <footer class="foot muted">
     <p class="links">
       <a
         v-for="k in ABOUT"
@@ -1255,7 +1255,7 @@ main {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 24px 24px 32px;
   /* Focus lands on main after Back when the control used before is gone; it is a start point, not a control. */
   &:focus {
     outline: none;
@@ -1267,15 +1267,15 @@ main.fights {
 }
 main.home {
   max-width: 1000px;
-  padding-top: 40px;
-  padding-bottom: 40px;
+  padding-top: 32px;
+  padding-bottom: 32px;
 }
 @media (width < 720px) {
   main {
     padding: 16px 16px 32px;
   }
   main.home {
-    padding-top: 20px;
+    padding-top: 16px;
   }
 }
 /* Reading goes on while the fights already read can be opened. */
@@ -1300,7 +1300,7 @@ main.home {
   justify-content: center;
   gap: 8px 12px;
   margin: 0;
-  padding: 6px 12px;
+  padding: 8px 12px;
   color: var(--muted);
   font-size: var(--fs-body);
 }
@@ -1316,7 +1316,7 @@ main.home {
   padding: 8px clamp(12px, 3vw, 24px);
   background: var(--soft);
   border-bottom: 2px solid var(--warn);
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-align: center;
 }
 @media (width >= 720px) and (height >= 500px) {
@@ -1325,11 +1325,7 @@ main.home {
   }
 }
 .update {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
   padding: 8px 12px;
   background: var(--soft);
   border-bottom: 1px solid var(--accent);
@@ -1338,11 +1334,10 @@ main.home {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 20px 24px 28px;
+  gap: 12px;
+  padding: 16px 24px 24px;
   border-top: 1px solid var(--hair);
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-align: center;
 }
 .foot p {
@@ -1356,8 +1351,8 @@ main.home {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 20px;
-  font-size: 14px;
+  gap: 8px 16px;
+  font-size: var(--fs-body);
 }
 .project {
   line-height: 1.7;
@@ -1367,7 +1362,7 @@ main.home {
   .foot {
     align-items: stretch;
     gap: 12px;
-    padding: 20px 16px 28px;
+    padding: 16px 16px 24px;
     text-align: start;
   }
   .links {

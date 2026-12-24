@@ -198,18 +198,22 @@ test("party mitigation is a ring with its icon and name, the count only when som
   );
   const body = first?.body ?? "";
   const party = [
-    ...body.matchAll(/<span class="mit party"[\s\S]*?<\/button>/g),
+    ...body.matchAll(/<span class="mit party(?: [^"]*)?"[\s\S]*?<\/button>/g),
   ].map((m) => m[0]);
   expect(party).toHaveLength(3);
   for (const p of party) {
-    expect(p).toContain('class="ring"');
-    expect(p).toMatch(/class="icon"[^>]*aria-hidden="true"[\s\S]*<img/);
-    expect(p).toMatch(/<span class="ring-wrap"[^>]*aria-hidden="true"/);
+    expect(p).toMatch(/class="ring(?: [^"]*)?"/);
+    expect(p).toMatch(
+      /class="icon(?: [^"]*)?"[^>]*aria-hidden="true"[\s\S]*<img/,
+    );
+    expect(p).toMatch(
+      /<span class="ring-wrap(?: [^"]*)?"[^>]*aria-hidden="true"/,
+    );
   }
   expect(party[0]).toContain('aria-label="Kerachole 8/8"');
-  expect(party[0]).toMatch(/class="visually-hidden"[^>]*>8\/8</);
+  expect(party[0]).toMatch(/class="visually-hidden(?: [^"]*)?"[^>]*>8\/8</);
   expect(party[1]).toContain('aria-label="Eukrasian Prognosis 7/8"');
-  expect(party[1]).toMatch(/class="miss"[^>]*>7\/8</);
+  expect(party[1]).toMatch(/class="miss(?: [^"]*)?"[^>]*>7\/8</);
   expect(party[2]).toContain('aria-label="Feint 8/8"');
   expect(tip(body, "Kerachole 8/8")).toBe(
     `Kerachole 8/8 ${en.raidwide.allHad}`,
@@ -224,9 +228,9 @@ test("personal mitigation is one group at the end that lists who had each", asyn
     (r) => r.kind === "raidwide",
   );
   const body = first?.body ?? "";
-  expect(body.match(/class="mit personal"/g)).toHaveLength(1);
+  expect(body.match(/class="mit personal(?: [^"]*)?"/g)).toHaveLength(1);
   expect(body.lastIndexOf('class="mit party"')).toBeLessThan(
-    body.indexOf('class="mit personal"'),
+    body.search(/class="mit personal(?: [^"]*)?"/),
   );
   const label = `${en.raidwide.personal}${en.dotSep}Sacred Soil 3/8${en.listSep}Rampart 1/8`;
   expect(body).toContain(`aria-label="${label}"`);
@@ -235,8 +239,10 @@ test("personal mitigation is one group at the end that lists who had each", asyn
   );
   // Unmitigated keeps its tag, then the personal group; an icon the data lacks shows the name's first letter.
   expect(bare?.text).toContain(en.raidwide.bare);
-  expect(bare?.body).toContain('class="mit personal"');
-  expect(bare?.body).toMatch(/class="icon letter"[^>]*>(<!--[^>]*-->)?D/);
+  expect(bare?.body).toMatch(/class="mit personal(?: [^"]*)?"/);
+  expect(bare?.body).toMatch(
+    /class="icon [^"]*\bletter\b[^"]*"[^>]*>(<!--[^>]*-->)?D/,
+  );
   // A report without targets gives names and counts, no guesses at who.
   const oldLabel = `${en.raidwide.personal}${en.dotSep}Rampart 1/8`;
   expect(tip(old?.body ?? "", oldLabel)).toBe(
@@ -275,9 +281,9 @@ test("lowest HP under 30% is marked bad and bold, never on a wipe attack", async
   const [low, edge, wipe] = (await rows({}, shown)).filter(
     (r) => r.kind === "raidwide",
   );
-  expect(low?.body).toMatch(/class="low"[^>]*>[^<]*29%/);
-  expect(edge?.body).not.toContain('class="low"');
-  expect(wipe?.body).not.toContain('class="low"');
+  expect(low?.body).toMatch(/class="low(?: [^"]*)?"[^>]*>[^<]*29%/);
+  expect(edge?.body).not.toMatch(/class="low(?: [^"]*)?"/);
+  expect(wipe?.body).not.toMatch(/class="low(?: [^"]*)?"/);
 });
 
 test("with only raidwides chosen and none in the pull, the list says so; a stretch keeps its own note", async () => {

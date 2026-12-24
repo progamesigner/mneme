@@ -368,9 +368,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="home">
+  <div class="home down gap-24">
     <h1 class="visually-hidden">Mneme</h1>
-    <section class="drop" :aria-label="t('home.drop')">
+    <section class="card drop wraps gap-24" :aria-label="t('home.drop')">
       <svg class="file-icon" aria-hidden="true" viewBox="0 0 24 24">
         <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
         <path d="M14 3v5h5M12 18v-6M9 14l3-3 3 3" />
@@ -385,8 +385,8 @@ onBeforeUnmount(() => {
           </InfoTip>
         </div>
         <p class="drag">{{ t("home.drag") }}</p>
-        <p class="lock">
-          <svg aria-hidden="true" viewBox="0 0 24 24">
+        <p class="lock across muted">
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24">
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
@@ -397,16 +397,16 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="drop-actions">
-        <label class="btn primary choose">
+        <label class="btn primary choose strong">
           {{ t("files.choose") }}
           <input type="file" accept=".log,.txt" multiple @change="pick">
         </label>
-        <button type="button" class="sample" @click="emit('sample')">
+        <button type="button" class="link sample" @click="emit('sample')">
           {{ t("files.sample") }}
         </button>
       </div>
     </section>
-    <div v-if="noticeText" class="notice" role="status">
+    <div v-if="noticeText" class="card notice" role="status">
       <p>
         {{ noticeText }}
         <a
@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
             noticeRows.length === 1 &&
             noticeRows[0]?.openable
           "
-          class="view"
+          class="link view"
           :href="noticeRows[0]?.href ?? '#'"
           @click="openNoticed"
           >{{
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
       </IconButton>
     </div>
 
-    <section class="lists" :aria-label="t('home.lists')">
+    <section class="down gap-12" :aria-label="t('home.lists')">
       <TabStrip
         v-model="tab"
         :tabs="tabs"
@@ -487,7 +487,7 @@ onBeforeUnmount(() => {
         id="home-panel-logs"
         role="tabpanel"
         aria-labelledby="home-tab-logs"
-        class="panel"
+        class="down gap-12"
       >
         <p v-if="savedStatus === 'unavailable'" class="note">
           {{ t("saved.unavailable") }}
@@ -503,19 +503,24 @@ onBeforeUnmount(() => {
         </p>
         <div
           v-if="rows.length === 0 && savedStatus !== 'loading'"
-          class="empty"
+          class="card empty"
         >
           <h2>{{ t("home.empty") }}</h2>
           <p>{{ t("home.emptyBody") }}</p>
         </div>
-        <ul v-else ref="rowList" class="rows" :class="{ picking, editing }">
+        <ul
+          v-else
+          ref="rowList"
+          class="card flush ruled rows"
+          :class="{ picking, editing }"
+        >
           <li
             v-for="r in rows"
             :key="r.key"
             class="row"
             :class="{ flash: flashed.has(r.key) }"
           >
-            <div class="zone">
+            <div class="zone shrinks">
               <input
                 v-if="picking && r.openable"
                 :id="`pick-${r.key}`"
@@ -532,7 +537,7 @@ onBeforeUnmount(() => {
                   <b>{{ monthDay(r.when).day }}</b>
                 </template>
               </span>
-              <div class="main">
+              <div class="main shrinks">
                 <label
                   v-if="picking && r.openable"
                   class="open"
@@ -562,7 +567,7 @@ onBeforeUnmount(() => {
                   {{ r.title }}
                 </button>
                 <span v-else class="open" :title="r.title">{{ r.title }}</span>
-                <span v-if="r.progress !== undefined" class="reading">
+                <span v-if="r.progress !== undefined" class="reading muted">
                   <span class="track" aria-hidden="true"
                     ><span
                       :style="{ width: `${r.progress * 100}%` }"
@@ -574,7 +579,7 @@ onBeforeUnmount(() => {
                   <span
                     v-for="c in r.chips"
                     :key="c.text"
-                    class="chip"
+                    class="chip muted"
                     :class="c.tone"
                     >{{
                       c.text
@@ -582,7 +587,7 @@ onBeforeUnmount(() => {
                   >
                   <span
                     v-if="r.note"
-                    class="row-note"
+                    class="row-note muted"
                     :class="r.note.tone"
                     :role="r.note.tone === 'bad' ? 'alert' : undefined"
                     >{{
@@ -627,7 +632,7 @@ onBeforeUnmount(() => {
                   <span v-if="pullsText(r)">{{ pullsText(r) }}</span>
                 </span>
               </div>
-              <span v-if="r.header" class="game">
+              <span v-if="r.header" class="game muted nowrap">
                 <VerifyMark
                   v-if="gameValue(r)"
                   :support="support(r)"
@@ -664,7 +669,7 @@ onBeforeUnmount(() => {
                   />
                 </span>
               </span>
-              <span v-else class="game"></span>
+              <span v-else class="game muted nowrap"></span>
               <span v-if="r.openable && !picking" class="go" aria-hidden="true"
                 >›</span
               >
@@ -706,13 +711,13 @@ onBeforeUnmount(() => {
         id="home-panel-shares"
         role="tabpanel"
         aria-labelledby="home-tab-shares"
-        class="panel"
+        class="down gap-12"
       >
         <slot name="shares" />
       </div>
     </section>
 
-    <div v-if="deleted" ref="toast" class="toast" role="status">
+    <div v-if="deleted" ref="toast" class="card notice toast" role="status">
       <p>
         <strong>{{ t("home.deleted", { title: deleted.title }) }}</strong>
         {{ t(deleted.undo ? "home.deletedUndo" : "home.deletedNote") }}
@@ -735,27 +740,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.home {
-  display: grid;
-  gap: 36px;
-}
-.home > * {
-  min-width: 0;
-}
 /* The one dashed box that is not an estimate: where a file can be dropped. Teal, so it reads as a place to drop. */
 .drop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px;
-  padding: 28px 32px;
-  border: 3px dashed color-mix(in srgb, var(--accent) 60%, var(--panel));
-  border-radius: 16px;
-  background: var(--panel);
-}
-.drop p {
-  margin: 0;
-  max-width: 60ch;
+  border: 2px dashed color-mix(in srgb, var(--accent) 60%, var(--panel));
+  padding: 24px;
 }
 .file-icon {
   flex: none;
@@ -771,33 +759,20 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1 1 260px;
   flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
+  gap: 8px;
+  font-size: var(--fs-body);
 }
 .drop-title {
-  font-size: 22px;
+  font-size: var(--fs-value);
   font-weight: 700;
 }
 code {
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px 8px;
+  border-radius: 2px;
   background: var(--raise);
 }
 .lock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.lock svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  font-size: var(--fs-body);
 }
 .drop-actions {
   display: flex;
@@ -809,24 +784,15 @@ code {
   min-width: max-content;
   min-height: 48px;
   padding-inline: 24px;
-  font-size: 16px;
+  font-size: var(--fs-section);
 }
 .choose {
   position: relative;
-  padding-inline: 24px;
-  font-weight: 600;
 }
 .sample {
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-align: center;
+  min-height: var(--hit);
+  font-weight: 400;
   text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 label.btn:focus-within {
   outline: 2px solid var(--accent);
@@ -842,20 +808,14 @@ input[type="file"] {
 @media (width < 720px) {
   .drop {
     flex-direction: column;
-    gap: 14px;
-    padding: 32px 20px;
+    gap: 12px;
+    padding: 32px 16px;
     text-align: center;
   }
   .drop-text {
     flex: none;
     align-items: center;
-    gap: 14px;
-  }
-  .drop-title {
-    font-size: 21px;
-  }
-  .lock {
-    font-size: 14px;
+    gap: 12px;
   }
   .drag,
   .many {
@@ -865,63 +825,20 @@ input[type="file"] {
     align-self: stretch;
   }
   .drop-actions .btn {
-    box-sizing: border-box;
-    justify-content: center;
     width: 100%;
-    min-height: 52px;
-    font-size: 17px;
   }
 }
-.lists,
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.note {
-  margin: 0;
-}
 .tool {
-  padding-inline: 14px;
-  font-size: 14px;
-}
-.empty h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
-}
-.empty {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 140px;
-  padding: 28px 24px;
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  text-align: center;
-}
-.empty p {
-  margin: 0;
-  color: var(--muted);
+  padding-inline: 12px;
+  font-size: var(--fs-body);
 }
 .rows {
   container-type: inline-size;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
 }
 /* Two zones that never overlap: the left opens the report, the right holds its one action. */
 .row {
   display: flex;
   align-items: stretch;
-  border-bottom: 1px solid var(--hair);
-}
-.row:last-child {
-  border-bottom: 0;
 }
 .zone {
   position: relative;
@@ -930,9 +847,8 @@ input[type="file"] {
   grid-template-columns: 52px minmax(0, 1fr) minmax(120px, auto) 12px;
   grid-template-areas: "date main game go";
   align-items: center;
-  column-gap: 14px;
+  column-gap: 12px;
   box-sizing: border-box;
-  min-width: 0;
   min-height: 76px;
   padding: 12px 16px;
 }
@@ -959,23 +875,12 @@ input[type="file"] {
 }
 .date {
   grid-area: date;
-  display: grid;
-  text-align: center;
-}
-.date small {
-  color: var(--muted);
-  font-size: 12px;
-}
-.date b {
-  font-size: 22px;
-  line-height: 1.1;
 }
 .main {
   grid-area: main;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  gap: 8px;
 }
 .open {
   align-self: flex-start;
@@ -985,7 +890,7 @@ input[type="file"] {
   border: 0;
   background: none;
   color: inherit;
-  font-size: 16px;
+  font-size: var(--fs-section);
   font-weight: 600;
   text-align: start;
   text-decoration: none;
@@ -1014,15 +919,14 @@ label.open {
 .reading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 13px;
+  gap: 12px;
+  font-size: var(--fs-body);
 }
 .track {
   width: 160px;
   max-width: 40%;
-  height: 6px;
-  border-radius: 3px;
+  height: 8px;
+  border-radius: 2px;
   background: var(--hair);
   overflow: hidden;
 }
@@ -1035,15 +939,14 @@ label.open {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .chip {
-  padding: 1px 10px;
+  padding: 1px 12px;
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--raise);
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .chip.good {
   background: color-mix(in srgb, var(--good) 14%, var(--panel));
@@ -1063,8 +966,7 @@ label.open {
   background: var(--panel);
 }
 .row-note {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .row-note.bad {
   color: var(--bad);
@@ -1078,9 +980,7 @@ label.open {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  white-space: nowrap;
+  font-size: var(--fs-body);
 }
 /* The version, or the list to choose it, with the older-analysis mark centered beside it. */
 .game-line {
@@ -1093,10 +993,10 @@ select.ask {
   min-height: var(--hit);
   padding: 0 12px;
   border: 1.5px solid var(--bad);
-  border-radius: 10px;
+  border-radius: var(--r-in);
   background: var(--panel);
   color: var(--bad);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   appearance: none;
   cursor: pointer;
@@ -1106,17 +1006,17 @@ select.ask.small {
   padding: 0 8px;
   border-width: 1px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 400;
 }
 select.picked {
   min-height: 28px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-in);
   background: transparent;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 select.picked:hover,
@@ -1128,13 +1028,13 @@ select.picked:focus-visible {
 select.picked.small {
   min-height: 0;
   padding: 0 4px;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .go {
   grid-area: go;
   justify-self: end;
   color: var(--muted);
-  font-size: 22px;
+  font-size: var(--fs-value);
 }
 .zone:hover .go {
   color: var(--accent);
@@ -1156,9 +1056,7 @@ select.picked.small {
   .zone {
     grid-template-columns: 44px minmax(0, 1fr) 12px;
     grid-template-areas: "date main go";
-    column-gap: 14px;
-    min-height: 72px;
-    padding: 14px 16px;
+    padding: 12px;
   }
   .picking .zone {
     grid-template-columns: 24px 44px minmax(0, 1fr);
@@ -1166,12 +1064,6 @@ select.picked.small {
   }
   .act {
     padding-inline: 4px;
-  }
-  .date b {
-    font-size: 21px;
-  }
-  .open {
-    font-size: 15px;
   }
   .chips,
   .game {
@@ -1181,13 +1073,26 @@ select.picked.small {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .rows:not(.editing) .act:is(.delete, .dismiss) {
     display: none;
   }
+}
+/* What happened to a chosen file, and the undo offer after a delete, which floats over the page. */
+.notice {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-inline-start: 4px solid var(--accent);
+}
+.notice p {
+  flex: 1;
+}
+.notice .view {
+  min-height: var(--hit);
 }
 .toast {
   position: fixed;
@@ -1196,47 +1101,10 @@ select.picked.small {
   z-index: 20;
   max-width: 560px;
   margin-inline: auto;
-}
-/* The note after choosing files looks like the undo offer, in the page above the list. */
-.toast,
-.notice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 12px 12px 16px;
-  border: var(--bw) solid var(--line);
-  border-inline-start: 4px solid var(--accent);
-  border-radius: var(--r);
-  background: var(--panel);
-  box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 0.18));
-}
-.toast p,
-.notice p {
-  flex: 1;
-  margin: 0;
-  font-size: 13px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
 .toast strong {
   display: block;
-  font-size: var(--fs-body);
-}
-.toast .btn,
-.notice .view {
-  min-height: var(--hit);
-}
-.notice {
-  box-shadow: none;
-}
-.notice p {
-  font-size: var(--fs-body);
-}
-.notice .view {
-  display: inline-flex;
-  align-items: center;
-  margin-inline-start: 4px;
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
 }
 .row.flash {
   animation: flash 2s ease-out;

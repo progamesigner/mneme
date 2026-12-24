@@ -145,12 +145,12 @@ const onCancel = (event: Event) => {
 <template>
   <dialog
     ref="dialog"
-    class="share"
+    class="modal share"
     aria-labelledby="share-title"
     @cancel="onCancel"
   >
-    <header class="head">
-      <svg class="cloud" viewBox="0 0 24 24" aria-hidden="true">
+    <header class="head across gap-12">
+      <svg class="glyph cloud" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5" />
         <path d="M12 12v8" />
         <path d="m9 15 3-3 3 3" />
@@ -171,7 +171,7 @@ const onCancel = (event: Event) => {
       class="form"
       @submit.prevent="submit"
     >
-      <p v-for="b in blocked" :key="b.file" class="hint">
+      <p v-for="b in blocked" :key="b.file" class="note">
         {{
           b.reason === "reading"
             ? t("share.blockedReading", { file: b.file })
@@ -179,9 +179,9 @@ const onCancel = (event: Event) => {
         }}
       </p>
       <template v-if="choices.length > 0">
-        <fieldset :disabled="state === 'preparing'" class="scopes">
+        <fieldset :disabled="state === 'preparing'" class="scopes down">
           <legend>{{ t("share.scope") }}</legend>
-          <label v-for="c in choices" :key="c.id" class="scope">
+          <label v-for="c in choices" :key="c.id" class="card small scope">
             <input
               v-model="choice"
               class="visually-hidden"
@@ -199,9 +199,9 @@ const onCancel = (event: Event) => {
             </span>
           </label>
         </fieldset>
-        <div class="names">
-          <div class="names-head">
-            <div class="names-title">
+        <div class="names down">
+          <div class="across gap-12">
+            <div class="across grow shrinks">
               <b id="share-names">{{ t("share.names") }}</b>
               <InfoTip :label="t('share.names')">
                 {{ t("share.namesHint") }}
@@ -225,7 +225,7 @@ const onCancel = (event: Event) => {
               {{ shownName(m) }}
             </li>
           </ul>
-          <p v-if="names" class="hint">{{ t("share.namesOn") }}</p>
+          <p v-if="names" class="note">{{ t("share.namesOn") }}</p>
         </div>
         <div class="days">
           <span class="legend" aria-hidden="true">{{
@@ -237,8 +237,8 @@ const onCancel = (event: Event) => {
             :label="t('share.retention')"
           />
         </div>
-        <div class="where">
-          <svg class="lock" viewBox="0 0 24 24" aria-hidden="true">
+        <div class="where down">
+          <svg class="glyph lock" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
@@ -247,7 +247,7 @@ const onCancel = (event: Event) => {
               sizeText
             }}
           </p>
-          <p class="hint">{{ t("share.where") }}</p>
+          <p class="note">{{ t("share.where") }}</p>
         </div>
         <p v-if="problem" class="problem" role="alert">
           {{ t(`shareError.${problem}`) }}
@@ -289,7 +289,7 @@ const onCancel = (event: Event) => {
       </div>
     </form>
     <div v-else-if="made && state !== 'deleted'" class="done">
-      <p class="made">
+      <p class="made strong">
         {{
           t(
             "share.made",
@@ -298,8 +298,8 @@ const onCancel = (event: Event) => {
           )
         }}
       </p>
-      <div class="link-row">
-        <label class="link">
+      <div class="link-row shrinks">
+        <label class="link shrinks">
           <span class="visually-hidden">{{ t("share.link") }}</span>
           <input
             ref="linkField"
@@ -313,7 +313,7 @@ const onCancel = (event: Event) => {
         <LinkActions :link="made.link" regular />
       </div>
       <p class="warning">{{ t("share.warning") }}</p>
-      <p v-if="!made.kept" class="hint">{{ t("share.notKept") }}</p>
+      <p v-if="!made.kept" class="note">{{ t("share.notKept") }}</p>
       <p v-if="problem" class="problem" role="alert">
         {{ t(`shareError.${problem}`) }}
       </p>
@@ -353,89 +353,52 @@ const onCancel = (event: Event) => {
 </template>
 
 <style scoped>
-p {
-  margin: 0;
-}
 /* As the board: a white panel; the title and the buttons are set off by rules across it. */
 .share {
-  box-sizing: border-box;
   width: min(520px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
   padding: 0;
-  border: var(--bw) solid var(--line);
-  border-radius: 16px;
-  background: var(--panel);
-  color: var(--text);
-}
-.share:modal {
-  overscroll-behavior: contain;
-}
-.share::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: var(--overlay);
 }
 .head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
+  padding: 16px;
   border-bottom: var(--bw) solid var(--hair);
 }
 .cloud,
 .lock {
-  flex: none;
   width: 22px;
   height: 22px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  color: var(--accent);
 }
 h1 {
   flex: 1;
-  margin: 0;
-  font-size: 19px;
+  font-size: var(--fs-value);
   font-weight: 700;
 }
 .form,
 .done {
   display: grid;
-  gap: 20px;
-  padding: 20px 20px 0;
-}
-fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+  gap: 16px;
+  padding: 16px 16px 0;
 }
 legend,
 .legend {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   padding: 0;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 /* Each scope is a card; the chosen one takes the accent. */
 .scopes {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 8px;
 }
 .scope {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: var(--r);
-  background: var(--panel);
   cursor: pointer;
 }
 .scope:has(input:checked) {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--panel));
 }
 .scope:has(input:focus-visible) {
@@ -447,29 +410,10 @@ legend,
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.names {
-  display: grid;
-  gap: 8px;
-}
-.names-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.names-title {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  gap: 8px;
-  min-width: 0;
-}
 .preview {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px;
 }
 @supports (flex-wrap: balance) {
   .preview {
@@ -479,13 +423,13 @@ legend,
 .preview li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
-  padding: 3px 10px 3px 5px;
+  padding: 4px 12px 4px 4px;
   border: var(--bw) solid var(--line);
   border-radius: 999px;
   background: var(--panel);
-  font-size: 13px;
+  font-size: var(--fs-body);
   overflow-wrap: anywhere;
 }
 .days {
@@ -493,26 +437,22 @@ legend,
   justify-items: start;
 }
 .where {
-  display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 12px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   border: var(--bw) solid color-mix(in srgb, var(--accent) 25%, var(--panel));
-  border-radius: 10px;
+  border-radius: var(--r-in);
   background: var(--soft);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .where .lock {
   grid-row: 1 / 3;
   width: 20px;
-  margin-top: 2px;
+  margin-top: 0;
 }
 .where p {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.hint {
-  margin: 0;
 }
 /* An empty live region stays in the page for screen readers but takes no room. */
 .status:not(.active) {
@@ -521,9 +461,9 @@ legend,
 .status.active {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-in);
   background: var(--soft);
   color: var(--accent);
 }
@@ -545,45 +485,35 @@ legend,
     transform: rotate(1turn);
   }
 }
-.hint {
-  color: var(--muted);
-  font-size: 13px;
-}
-.made {
-  font-weight: 600;
-}
 .warning {
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-inline-start: 3px solid var(--hold);
   background: var(--soft);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .problem {
   color: var(--bad);
 }
 .link input {
   width: 100%;
-  box-sizing: border-box;
   min-height: 36px;
-  font: 13px var(--mono, monospace);
+  font: var(--fs-body) var(--mono, monospace);
 }
 .link-row {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  min-width: 0;
 }
 .link {
   flex: 1 1 auto;
-  min-width: 0;
 }
 .buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
-  margin: 0 -20px;
-  padding: 16px 20px;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 16px;
   border-top: var(--bw) solid var(--hair);
 }
 </style>

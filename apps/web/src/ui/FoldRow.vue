@@ -22,28 +22,25 @@ watch(
   <button
     ref="button"
     type="button"
-    class="fold-row"
+    class="fold-row across"
     :aria-expanded="open"
     :aria-controls="controls"
     @click="emit('toggle')"
   >
     <slot />
-    <span class="arrow" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
+    <span class="arrow push" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
   </button>
 </template>
 
 <style scoped>
 .fold-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   width: 100%;
   min-height: var(--hit);
   padding: 0 16px;
   border: 0;
   background: none;
   color: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body);
   text-align: start;
 }
 .fold-row:hover {
@@ -52,8 +49,5 @@ watch(
 .fold-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-.arrow {
-  margin-inline-start: auto;
 }
 </style>

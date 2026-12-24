@@ -28,7 +28,7 @@ const pick = (event: Event) => {
         <svg v-if="look === 'icon'" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M16 10a6 6 0 1 1-2-4.5M16 3.5V7h-3.5" />
         </svg>
-        <span v-else class="tag warn">{{ t("stale.mark", { v }) }}</span>
+        <span v-else class="tag warn nowrap">{{ t("stale.mark", { v }) }}</span>
       </template>
       <strong class="title">{{ t("stale.tipTitle", { v }) }}</strong>
       <span class="para">{{ t("stale.tipBody") }}</span>
@@ -69,7 +69,6 @@ const pick = (event: Event) => {
 .tag {
   border-color: color-mix(in srgb, currentColor 50%, var(--panel));
   font-weight: 400;
-  white-space: nowrap;
 }
 .title {
   display: block;
@@ -77,7 +76,7 @@ const pick = (event: Event) => {
 }
 .para {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .choose {
   position: relative;

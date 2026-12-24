@@ -52,7 +52,7 @@ const flip = (key: string) => {
   padding: 0;
   border: 0;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .chip {
   position: relative;
@@ -65,7 +65,7 @@ const flip = (key: string) => {
   border-radius: 999px;
   background: var(--panel);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .chip::after {
   content: "";
@@ -92,8 +92,8 @@ const flip = (key: string) => {
     gap: 4px;
   }
   .chip {
-    padding: 0 7px;
-    font-size: 12px;
+    padding: 0 8px;
+    font-size: var(--fs-label);
   }
 }
 .chip[aria-pressed="true"] {

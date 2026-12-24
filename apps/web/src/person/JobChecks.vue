@@ -161,7 +161,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
 </script>
 
 <template>
-  <section class="checks" aria-labelledby="job-checks">
+  <section class="checks down gap-12" aria-labelledby="job-checks">
     <SectionTitle id="job-checks" :title="t('check.title')">
       <template #tip>
         <InfoTip :label="t('jobResult.tip')">{{
@@ -169,7 +169,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
         }}</InfoTip>
       </template>
       <template v-if="cards.length || passed.length" #note>
-        <span class="count">
+        <span class="count muted label shrinks">
           <b v-if="cards.length">{{
             t("check.todoCount", { n: cards.length }, cards.length)
           }}</b><template v-if="cards.length && met">{{ t("dotSep") }}</template
@@ -200,7 +200,11 @@ const level = computed(() => props.analysis.row.level ?? 100);
       }}
     </p>
     <p v-if="cards.length === 0" class="note">{{ t("jobResult.none") }}</p>
-    <div v-else class="cards" :style="{ '--n': Math.min(3, cards.length) }">
+    <div
+      v-else
+      class="cards down gap-12"
+      :style="{ '--n': Math.min(3, cards.length) }"
+    >
       <JobCheckCard
         v-for="x in cards"
         :key="x.id"
@@ -218,7 +222,7 @@ const level = computed(() => props.analysis.row.level ?? 100);
         @pick="(i) => pick(x.id, i, x.c.occurrences[i] as Occurrence)"
       />
     </div>
-    <div v-if="passed.length" class="fold-box">
+    <div v-if="passed.length" class="card flush">
       <FoldRow
         class="fold"
         :open="open"
@@ -226,10 +230,10 @@ const level = computed(() => props.analysis.row.level ?? 100);
         @toggle="open = !open"
       >
         <span class="ok" aria-hidden="true">✓</span>
-        <span
+        <span class="nowrap"
           >{{ met ? t("check.passed", { n: met }, met) : ""
           }}<template v-if="met && observed">{{ t("partSep") }}</template></span
-        ><span class="more"
+        ><span class="more ellipsis muted"
           ><template v-if="observed">{{
             t("check.observed", { n: observed }, observed)
           }}</template><span class="names">{{ passedNames }}</span></span
@@ -238,11 +242,11 @@ const level = computed(() => props.analysis.row.level ?? 100);
       <ul v-show="open" id="job-checks-passed" class="passed">
         <li v-for="p in passed" :key="p.key">
           <span class="name">{{ p.name }}</span>
-          <span class="value"
+          <span class="value muted"
             ><EstimateMark v-if="p.estimated">{{ p.value }}</EstimateMark
             ><template v-else>{{ p.value }}</template></span
           >
-          <span class="badge" :class="{ observed: p.observed }">{{
+          <span class="badge label" :class="{ observed: p.observed }">{{
             p.observed ? t("check.badgeObserved") : t("jobResult.met")
           }}</span>
         </li>
@@ -253,14 +257,9 @@ const level = computed(() => props.analysis.row.level ?? 100);
 
 <style scoped>
 .checks {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
 }
 .count {
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--fs-label);
   text-wrap: balance;
 }
 .count b {
@@ -269,31 +268,15 @@ const level = computed(() => props.analysis.row.level ?? 100);
 }
 /* Up to three equal columns filling the row, as the board. */
 .cards {
-  display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  gap: 12px;
 }
 @media (width < 720px) {
   .cards {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* The checks met: one full-width row naming the first few, opening into the list. */
-.fold-box {
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  overflow: hidden;
-}
 .fold {
   color: var(--good);
-}
-.more {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .names {
   margin-inline-start: 1em;
@@ -304,10 +287,6 @@ const level = computed(() => props.analysis.row.level ?? 100);
 }
 .passed {
   display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .passed li {
   display: flex;
@@ -317,28 +296,19 @@ const level = computed(() => props.analysis.row.level ?? 100);
   min-height: var(--hit);
   padding: 8px 16px;
   border-top: 1px solid var(--hair);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .name {
   flex: 1 1 160px;
-}
-.value {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .badge {
   padding: 0 8px;
   border: 1px solid color-mix(in srgb, var(--good) 50%, var(--panel));
   border-radius: 999px;
   color: var(--good);
-  font-size: var(--fs-label);
 }
 .badge.observed {
   border-color: var(--line);
-  color: var(--muted);
-}
-.note {
-  margin: 0;
   color: var(--muted);
 }
 </style>

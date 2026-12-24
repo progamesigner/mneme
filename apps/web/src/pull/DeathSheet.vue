@@ -96,7 +96,7 @@ const toTimeline = () => {
     @close="emit('close')"
   >
     <template v-if="death && shown !== undefined" #head>
-      <header class="head">
+      <header class="head across gap-4">
         <h2 id="death-title">{{ t("deaths.recap") }}</h2>
         <InfoTip :label="t('deaths.recapTip')">{{
           t("deaths.recapNote")
@@ -111,7 +111,7 @@ const toTimeline = () => {
         >
           ‹
         </button>
-        <span class="count">{{
+        <span class="count muted nowrap">{{
           t("deaths.position", { i: shown + 1, n: window.deaths.length })
         }}</span>
         <button
@@ -134,10 +134,10 @@ const toTimeline = () => {
       </header>
     </template>
     <template v-if="death && shown !== undefined">
-      <div class="who">
+      <div class="who across gap-12">
         <JobIcon :abbreviation="abbreviationOf(death.player)" :size="48" />
         <div>
-          <p class="name">
+          <p class="name section">
             {{
               t("deaths.who", {
                 player: label(death.player),
@@ -146,7 +146,7 @@ const toTimeline = () => {
               })
             }}
           </p>
-          <p class="sub">
+          <p class="sub muted">
             {{ reviveOf(shown) ?? t("deaths.noRevive")
             }}<template v-if="death.afterEnd"
               >・{{ t("deaths.afterEnd") }}</template
@@ -159,7 +159,9 @@ const toTimeline = () => {
       </p>
       <template v-else>
         <figure v-if="steps.length" class="chart">
-          <span class="full" aria-hidden="true">{{ t("deaths.fullHp") }}</span>
+          <span class="full muted" aria-hidden="true">{{
+            t("deaths.fullHp")
+          }}</span>
           <svg role="img" viewBox="0 0 1000 100" preserveAspectRatio="none">
             <title>
               {{ t("deaths.chart", { hp: percent(steps.at(-2)?.[1] ?? 0) }) }}
@@ -186,16 +188,16 @@ const toTimeline = () => {
           </figcaption>
         </figure>
       </template>
-      <div v-if="blow" class="blow">
+      <div v-if="blow" class="blow down">
         <p class="blow-head">
           <strong>{{ recapName(blow) }}</strong>
           <b class="hit">−{{ number(blow.damage) }}</b>
         </p>
-        <p class="blow-sub">
+        <p class="blow-sub wraps muted">
           <span class="visually-hidden">{{ t("deaths.lastBlow") }}</span>{{
             blowLine
-          }}<span v-if="wipe" class="tag wipe">{{ t("raidwide.wipe") }}</span
-          ><span v-else-if="!covered" class="tag">{{
+          }}<span v-if="wipe" class="tag">{{ t("raidwide.wipe") }}</span
+          ><span v-else-if="!covered" class="tag bad">{{
             t("deaths.noMitigation")
           }}</span>
         </p>
@@ -271,7 +273,7 @@ const toTimeline = () => {
           </table>
         </ScrollRegion>
       </template>
-      <div v-if="statuses.length || (!blow && !covered)" class="on-them">
+      <div v-if="statuses.length || (!blow && !covered)" class="on-them wraps">
         <span class="label" id="death-statuses">{{
           t("deaths.statuses")
         }}</span>
@@ -288,8 +290,8 @@ const toTimeline = () => {
           </li>
         </ul>
       </div>
-      <div class="next">
-        <span class="kicker">{{ t("deaths.tryNext") }}</span>
+      <div class="next down">
+        <span class="kicker strong">{{ t("deaths.tryNext") }}</span>
         <p>{{ t(wipe ? "deaths.nextWipe" : "deaths.next") }}</p>
       </div>
       <p class="actions">
@@ -323,45 +325,23 @@ const toTimeline = () => {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 h2 {
-  font-size: 18px;
+  font-size: var(--fs-section);
   font-weight: 700;
 }
 .count {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.grow {
-  flex: 1;
-}
-p {
-  margin: 0;
-}
-.who {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  font-size: var(--fs-body);
 }
 .name {
-  font-size: 18px;
   font-weight: 700;
 }
 .sub {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 /* The killing blow: its name with the damage at the far end, what was known about it underneath. */
 .blow {
-  display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-in);
   background: var(--badsoft);
 }
 .blow-head {
@@ -371,45 +351,26 @@ p {
 }
 .blow-head strong {
   flex: 1;
-  font-size: 17px;
+  font-size: var(--fs-section);
 }
 .hit {
   color: var(--bad);
-  font-size: 19px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-value);
 }
 .blow-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.blow-sub .tag {
-  padding: 0 8px;
-  border: 1px solid var(--bad);
-  border-radius: 999px;
-  color: var(--bad);
-}
-.blow-sub .tag.wipe {
-  border-color: var(--line);
-  color: var(--text);
+  font-size: var(--fs-body);
 }
 .kicker {
   color: var(--bad);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-label);
 }
 .on-them {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  gap: 8px 12px;
 }
 .on-them .label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .review {
   width: 100%;
@@ -428,17 +389,14 @@ p {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px;
 }
 .chips li {
-  padding: 2px 10px;
+  padding: 2px 12px;
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--raise);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .chips .guard {
   background: color-mix(in srgb, var(--guard) 18%, transparent);
@@ -452,7 +410,7 @@ p {
 }
 .chart {
   position: relative;
-  margin: 0 0 22px;
+  margin: 0 0 24px;
   height: 120px;
   border-bottom: 1px solid var(--line);
   /* Full HP is the dashed line at the top. */
@@ -464,8 +422,7 @@ p {
   position: absolute;
   inset-inline-end: 0;
   top: 2px;
-  color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-label);
 }
 .chart svg {
   width: 100%;
@@ -496,7 +453,7 @@ figcaption {
   justify-content: space-between;
   padding-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 /* Four narrow columns, as on a phone the lines still read as a list. */
 .recap {
@@ -546,7 +503,7 @@ figcaption {
 .recap small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .damage {
   color: var(--bad);
@@ -557,10 +514,9 @@ figcaption {
   font-weight: 600;
 }
 .next {
-  display: grid;
   gap: 2px;
-  padding: 12px 14px;
-  border-radius: 8px;
+  padding: 12px;
+  border-radius: var(--r-in);
   background: var(--raise);
 }
 .next .kicker {

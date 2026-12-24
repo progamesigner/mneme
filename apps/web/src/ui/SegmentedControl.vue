@@ -34,7 +34,7 @@ const name = useId();
   margin: 0;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-in);
   background: var(--raise);
 }
 .segment {
@@ -42,8 +42,8 @@ const name = useId();
   display: inline-flex;
   align-items: center;
   min-height: 38px;
-  padding: 0 14px;
-  border-radius: 8px;
+  padding: 0 12px;
+  border-radius: var(--r-in);
   color: var(--muted);
   font-size: var(--fs-body);
   cursor: pointer;

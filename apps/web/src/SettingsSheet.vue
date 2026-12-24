@@ -39,7 +39,7 @@ const SCHEMES: readonly Scheme[] = [
   "parch",
 ];
 const confirm = ref<InstanceType<typeof ConfirmDialog>>();
-const close = useTemplateRef<HTMLButtonElement>("close");
+const sheet = useTemplateRef<InstanceType<typeof SideSheet>>("sheet");
 // Clear all turns off once nothing is left, which drops its focus; the close button takes it.
 watch(
   () => props.data?.reports,
@@ -49,7 +49,7 @@ watch(
       props.open &&
       (at === document.body || (at as HTMLButtonElement)?.disabled)
     )
-      close.value?.focus();
+      sheet.value?.focusClose();
   },
   { flush: "post" },
 );
@@ -70,26 +70,19 @@ watch(
 </script>
 
 <template>
-  <SideSheet :open="open" labelledby="settings-title" @close="emit('close')">
-    <template #head>
-      <div class="head">
-        <h2 id="settings-title">{{ t("settings.open") }}</h2>
-        <button
-          ref="close"
-          type="button"
-          class="close"
-          :aria-label="t('settings.close')"
-          @click="emit('close')"
-        >
-          ✕
-        </button>
-      </div>
-    </template>
+  <SideSheet
+    ref="sheet"
+    :open="open"
+    labelledby="settings-title"
+    :title="t('settings.open')"
+    :close-label="t('settings.close')"
+    @close="emit('close')"
+  >
     <div v-if="players" class="field names">
       <ToggleSwitch v-model="names" :label="t('settings.names')" />
     </div>
     <label class="field">
-      <span class="label">{{ t("settings.language") }}</span>
+      <span class="label muted strong">{{ t("settings.language") }}</span>
       <select v-model="language">
         <option value="auto">
           {{ t("settings.auto", { name: LANGUAGE_NAMES[browserLocale] }) }}
@@ -100,10 +93,10 @@ watch(
       </select>
     </label>
     <fieldset class="field looks">
-      <legend class="label">{{ t("settings.scheme") }}</legend>
-      <label v-for="s in SCHEMES" :key="s" class="look" :data-look="s">
+      <legend class="label muted strong">{{ t("settings.scheme") }}</legend>
+      <label v-for="s in SCHEMES" :key="s" class="look down" :data-look="s">
         <input v-model="scheme" type="radio" name="scheme" :value="s">
-        <span class="swatch" aria-hidden="true"><i></i><i></i></span>
+        <span class="mini down gap-4" aria-hidden="true"><i></i><i></i></span>
         {{
           s === "system"
             ? t("settings.system", {
@@ -114,7 +107,9 @@ watch(
       </label>
     </fieldset>
     <section v-if="data" class="field data" aria-labelledby="data-title">
-      <h3 id="data-title" class="label">{{ t("settings.data") }}</h3>
+      <h3 id="data-title" class="label muted strong">
+        {{ t("settings.data") }}
+      </h3>
       <p>
         {{ t("settings.reports", { n: data.reports }, data.reports) }}・{{
           t("settings.tokens", { n: data.shares }, data.shares)
@@ -131,7 +126,7 @@ watch(
       </p>
       <button
         type="button"
-        class="btn danger"
+        class="btn tall danger"
         :disabled="data.reports === 0"
         @click="confirm?.ask()"
       >
@@ -154,35 +149,13 @@ watch(
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-h2 {
-  font-size: 18px;
-}
-.close {
-  display: grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  padding: 0;
-  border: var(--bw) solid var(--line);
-  border-radius: 10px;
-}
 .field {
   display: grid;
   gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 .label {
   padding: 0;
-  color: var(--muted);
   font-size: var(--fs-body);
-  font-weight: 600;
 }
 select {
   min-height: var(--hit);
@@ -195,12 +168,10 @@ select {
 }
 .look {
   position: relative;
-  display: grid;
-  gap: 6px;
-  padding: 6px;
+  padding: 8px;
   border: 2px solid var(--hair);
-  border-radius: 10px;
-  font-size: 13px;
+  border-radius: var(--r-in);
+  font-size: var(--fs-body);
   text-align: center;
   cursor: pointer;
 }
@@ -216,21 +187,19 @@ select {
   opacity: 0;
 }
 /* Each look's own colors, fixed, so the choices show what they give whatever look is on. */
-.swatch {
-  display: grid;
+.mini {
   align-content: center;
-  gap: 5px;
   height: 48px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--r-in);
   background: var(--sw-bg);
 }
-.swatch i {
+.mini i {
   height: 6px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--sw-accent);
 }
-.swatch i + i {
+.mini i + i {
   width: 80%;
   background: var(--sw-panel);
 }
@@ -263,19 +232,11 @@ select {
   padding-top: 16px;
   border-top: 1px solid var(--hair);
 }
-.data p {
-  margin: 0;
-}
 .danger {
   justify-self: start;
-  min-height: var(--hit);
-  border: 1.5px solid var(--bad);
-  color: var(--bad);
-  font-weight: 600;
 }
 .version {
-  margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 /* The top bar shows the names switch from this width (TopBar's narrow query). */
 @media (width >= 720px) {

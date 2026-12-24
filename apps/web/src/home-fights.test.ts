@@ -97,7 +97,9 @@ test("a report saved before summaries shows its file name and fight count; a mis
   );
   expect(row).toContain("Network_30307_20261207.log");
   expect(row).toContain("3 fights");
-  expect(html).toMatch(/<select class="ask"[^>]*aria-label="[^"]*version/i);
+  expect(html).toMatch(
+    /<select class="ask(?: [^"]*)?"[^>]*aria-label="[^"]*version/i,
+  );
   expect(row).not.toContain("Verified");
 });
 
@@ -159,7 +161,7 @@ test("picking logs to see together is offered only when there are two to pick", 
 // Red is for deaths and errors; a choice still to make is something to look at, so it is hold.
 test("a missing game version is asked for by one red outlined button, as the board draws it", async () => {
   const { html } = await home([meta({ version: "", ref: "abcdefghij" })]);
-  expect(html).toContain('<select class="ask"');
+  expect(html).toMatch(/<select class="ask(?: [^"]*)?"/);
   const source = readFileSync(
     new URL("./HomeView.vue", import.meta.url),
     "utf8",
@@ -174,10 +176,10 @@ test("a row is two zones: the title and › open it, the trash beside them only 
   const { html, text } = await home([
     meta({ ref: "abcdefghij", summary: summarize(report) }),
   ]);
-  const zone = html.indexOf('class="zone"');
+  const zone = html.search(/class="zone(?: [^"]*)?"/);
   const act = html.search(/class="[^"]*\bact\b/);
   const link = html.indexOf('href="/r/abcdefghij"');
-  const go = html.indexOf('class="go"');
+  const go = html.search(/class="go(?: [^"]*)?"/);
   const trash = html.indexOf('aria-label="Delete ');
   expect(zone).toBeGreaterThan(-1);
   expect([zone, link, go, act, trash]).toEqual(
@@ -219,7 +221,7 @@ test("a row marks only a log that is not verified, with an icon that says why", 
   ]);
   expect(html).toContain(`aria-label="${en.ui.unverifiedWhy}"`);
   const zone = html.slice(
-    html.indexOf('class="zone"'),
+    html.search(/class="zone(?: [^"]*)?"/),
     html.search(/class="[^"]*\bact\b/),
   );
   expect(zone.match(/<(a|button|select|input)\b/g)).toEqual([
@@ -241,7 +243,7 @@ test("a chosen game version stays editable as a select, and offers all regions w
       summary: summarize(report),
     }),
   ]);
-  expect(html).toContain('<select class="picked"');
+  expect(html).toMatch(/<select class="picked(?: [^"]*)?"/);
   expect(html).toContain('value="TraditionalChinese|7.3"');
   expect(html).toContain('value="Global|7.3"');
 });
@@ -260,7 +262,7 @@ test("a saved report being read again is one row, and stays openable after the r
   ];
   for (const [change, opens, note] of states) {
     const { html, text } = await home([old], [{ ...base, ...change }]);
-    expect(html.match(/<li class="row"/g)).toHaveLength(1);
+    expect(html.match(/<li class="row(?: [^"]*)?"/g)).toHaveLength(1);
     expect(html.includes('href="/r/abcdefghij"')).toBe(opens);
     expect(text).toContain(note);
   }
@@ -280,7 +282,7 @@ test("a log already listed is named as its row shows it, with a way to open it; 
     kind: "duplicate",
     keys: [one.id],
   });
-  expect(single.html).toMatch(/class="notice"[^>]*role="status"/);
+  expect(single.html).toMatch(/class="[^"]*\bnotice\b[^"]*"[^>]*role="status"/);
   expect(single.text).toContain(en.home.duplicateOne.replace("{title}", zones));
   expect(single.text).toContain(en.home.viewReport);
   expect(single.text).not.toMatch(/size|modified/i);
@@ -311,10 +313,10 @@ test("a report from an older analysis is marked by a button that explains how to
   expect(text).toContain(en.stale.tipHow);
   expect(text).toContain(en.stale.pick);
   expect(html).toMatch(/<input type="file"/g);
-  const game = html.indexOf('class="game"');
+  const game = html.search(/class="game(?: [^"]*)?"/);
   const tip = html.indexOf(`aria-label="${en.stale.tipLabel}"`, game);
   expect(tip).toBeGreaterThan(game);
-  expect(tip).toBeLessThan(html.indexOf('class="go"'));
+  expect(tip).toBeLessThan(html.search(/class="go(?: [^"]*)?"/));
   expect(text).not.toContain("read the log again to update");
 });
 
@@ -336,8 +338,8 @@ test("a fight from an older analysis carries its mark beside the name, after the
     () => 2,
   );
   const title = html.slice(
-    html.indexOf('class="title-line"'),
-    html.indexOf('class="meta"'),
+    html.search(/class="title-line(?: [^"]*)?"/),
+    html.search(/class="meta(?: [^"]*)?"/),
   );
   const unverified = title.indexOf(en.ui.unverifiedWhy);
   const mark = title.indexOf(en.stale.mark.replace("{v}", "2"));
@@ -358,9 +360,9 @@ test("an older report has its update mark in the desktop game column and the pho
       }),
     ]);
     const label = `aria-label="${en.stale.tipLabel}"`;
-    const sub = html.indexOf('class="sub"');
-    const game = html.indexOf('class="game"');
-    const go = html.indexOf('class="go"');
+    const sub = html.search(/class="sub(?: [^"]*)?"/);
+    const game = html.search(/class="game(?: [^"]*)?"/);
+    const go = html.search(/class="go(?: [^"]*)?"/);
     const inSub = html.slice(sub, game).includes(label);
     const inGame = html.slice(game, go).includes(label);
     expect([version, inSub, inGame]).toEqual([version, true, true]);
@@ -398,13 +400,13 @@ test("a guessed version is chosen in the picker and marked as a guess; the playe
     header: { ...header, region: "Global" },
   });
   const auto = await home([saved]);
-  expect(auto.html).toContain('<select class="picked"');
-  expect(auto.html).not.toContain('<select class="ask"');
+  expect(auto.html).toMatch(/<select class="picked(?: [^"]*)?"/);
+  expect(auto.html).not.toMatch(/<select class="ask(?: [^"]*)?"/);
   // Beside the picker of a desktop row and of a phone row.
   expect(auto.html.split(`aria-label="${en.ui.guessedWhy}"`)).toHaveLength(3);
   const own = await home([{ ...saved, region: "Global", version: "7.5" }]);
   expect(own.html).not.toContain(en.ui.guessedWhy);
-  expect(own.html).toContain('<select class="picked"');
+  expect(own.html).toMatch(/<select class="picked(?: [^"]*)?"/);
   // A guess in a shape this page does not know is no guess.
   const odd = { region: "Moon", version: "9.9" };
   expect((await home([{ ...saved, guess: odd }])).html).toContain(

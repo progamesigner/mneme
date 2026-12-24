@@ -74,7 +74,7 @@ test("the cooldown table and the timeline agree on uses and time held", async ()
 
 // A time chip: minutes:seconds on it, tenths in its spoken name and title.
 const chip = (exact: string, shown: string) =>
-  `<button type="button" class="time-chip hit"[^>]*aria-label="${en.ui.timeAt.replace("{range}", exact)}" title="${exact}"[^>]*>[\\s\\S]*?</svg>\\s*${shown}\\s*</button>`;
+  `<button type="button" class="time-chip hit(?: [^"]*)?"[^>]*aria-label="${en.ui.timeAt.replace("{range}", exact)}" title="${exact}"[^>]*>[\\s\\S]*?</svg>\\s*${shown}\\s*</button>`;
 
 test("each defensive use time is its own time chip, side by side with no separator", async () => {
   const row = window.rows.find(
@@ -91,7 +91,7 @@ test("each defensive use time is its own time chip, side by side with no separat
   const html = await render(() => h(CooldownPanel, { analysis }), true);
   expect(html).toMatch(
     new RegExp(
-      `<span class="time-list"[^>]*>\\s*${chip("0:00.0", "0:00")}\\s*${chip("0:30.4", "0:30")}\\s*${chip("4:10.0", "4:10")}\\s*</span>`,
+      `<span class="time-list(?: [^"]*)?"[^>]*>\\s*${chip("0:00.0", "0:00")}\\s*${chip("0:30.4", "0:30")}\\s*${chip("4:10.0", "4:10")}\\s*</span>`,
     ),
   );
 });
@@ -128,7 +128,7 @@ test("the rotation and burst tabs show every time point as a time chip, none as 
     if (!analysis) continue;
     for (const Tab of [RotationTab, BurstTab]) {
       const html = await render(() => h(Tab, { analysis }), true);
-      expect(html).not.toMatch(/<button[^>]*class="time"/);
+      expect(html).not.toMatch(/<button[^>]*class="time(?: [^"]*)?"/);
       pages++;
     }
   }

@@ -98,7 +98,7 @@ test("MySharesTools keeps the info tip and Delete all button at the end, disabli
     app.use(createI18n({ legacy: false, locale: "en", messages }));
     const html = await renderToString(app);
     expect(html).not.toContain("tool-lead");
-    expect(html).toContain('class="btn tool"');
+    expect(html).toMatch(/class="btn tool(?: [^"]*)?"/);
     expect(html.includes('class="btn tool" disabled')).toBe(list.length === 0);
   }
 });

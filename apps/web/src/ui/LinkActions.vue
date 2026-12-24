@@ -55,6 +55,6 @@ defineExpose({ run });
 }
 .result:not(:empty) {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 </style>

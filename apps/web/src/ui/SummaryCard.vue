@@ -72,31 +72,31 @@ const rank = computed(() => {
 </script>
 
 <template>
-  <article class="summary">
-    <h3 class="label">
+  <article class="card small summary">
+    <h3 class="label muted">
       <span :class="{ long: shortLabel }">{{ label }}</span
       ><span v-if="shortLabel" class="short" aria-hidden="true">{{
         shortLabel
       }}</span>
     </h3>
-    <p class="value" :class="tone">
+    <p class="value nowrap" :class="tone">
       {{ value }}<small v-if="unit" class="unit">{{ unit }}</small>
     </p>
     <span
       v-if="series.length > 1"
-      class="bars"
+      class="bars shrinks"
       :class="{ dense: series.length > 12 }"
       aria-hidden="true"
     >
       <span
         v-for="(v, i) in series"
         :key="i"
-        class="bar"
+        class="bar shrinks"
         :class="{ on: i === current }"
         :style="{ height: `${height(v)}%` }"
       ></span>
     </span>
-    <p v-if="rank" class="rank">
+    <p v-if="rank" class="rank muted">
       <span class="long">{{ rank.long }}</span
       ><span class="short" aria-hidden="true">{{ rank.short }}</span>
     </p>
@@ -112,28 +112,18 @@ const rank = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 2px 14px;
-  box-sizing: border-box;
+  gap: 2px 12px;
   min-width: 150px;
-  padding: 10px 14px;
-  border: var(--bw) solid var(--hair);
-  border-radius: 8px;
-  background: var(--panel);
 }
 .label,
 .rank {
   flex-basis: 100%;
 }
 .label {
-  color: var(--muted);
-  font: 400 12px / 1.4 var(--font);
-}
-p {
-  margin: 0;
+  font: 400 var(--fs-label) / 1.4 var(--font);
 }
 .value {
-  font: 700 20px / 1.3 var(--display);
-  white-space: nowrap;
+  font: 700 var(--fs-value) / 1.3 var(--display);
 }
 /* Every pull keeps a bar, against the card's end edge; many pulls close up and narrow to fit. */
 .bars {
@@ -142,7 +132,6 @@ p {
   align-items: flex-end;
   justify-content: flex-end;
   gap: 2px;
-  min-width: 0;
   height: 20px;
   padding-bottom: 4px;
 }
@@ -151,29 +140,12 @@ p {
 }
 .bar {
   flex: 0 1 5px;
-  min-width: 0;
-  border-radius: 1px;
+  border-radius: 2px;
   background: color-mix(in srgb, var(--accent) 20%, var(--hair));
 }
 .rank {
-  color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   overflow-wrap: anywhere;
-}
-.accent {
-  --tone: var(--accent);
-}
-.good {
-  --tone: var(--good);
-}
-.bad {
-  --tone: var(--bad);
-}
-.hold {
-  --tone: var(--hold);
-}
-.text {
-  --tone: var(--text);
 }
 .value {
   color: var(--tone, var(--text));
@@ -205,7 +177,7 @@ p {
     display: inline;
   }
   .value {
-    font-size: 17px;
+    font-size: var(--fs-section);
   }
 }
 </style>

@@ -63,28 +63,33 @@ const askOne = (s: MyShare) => {
 </script>
 
 <template>
-  <section ref="section" class="shares" aria-labelledby="shares-title">
+  <section ref="section" class="down gap-12" aria-labelledby="shares-title">
     <h2 id="shares-title" class="visually-hidden" tabindex="-1">
       {{ t("myShares.heading") }}
     </h2>
     <p v-if="status === 'unavailable'" class="note">
       {{ t("myShares.unavailable") }}
     </p>
-    <div v-else-if="status === 'ready' && shares.length === 0" class="empty">
+    <div
+      v-else-if="status === 'ready' && shares.length === 0"
+      class="card empty"
+    >
       <h2>{{ t("myShares.emptyTitle") }}</h2>
       <p>{{ t("myShares.empty") }}</p>
     </div>
-    <ul v-if="shares.length > 0" class="rows">
-      <li v-for="s in shares" :key="s.id" :class="{ gone: expired(s) }">
+    <ul v-if="shares.length > 0" class="card flush ruled rows">
+      <li v-for="s in shares" :key="s.id" :class="{ muted: expired(s) }">
         <span class="date" :title="date(s.createdAt)" aria-hidden="true">
           <small>{{ monthDay(s.createdAt).month }}</small>
           <b>{{ monthDay(s.createdAt).day }}</b>
         </span>
-        <div class="what">
+        <div class="what down shrinks">
           <span class="visually-hidden">{{
             t("myShares.made", { date: date(s.createdAt) })
           }}</span>
-          <strong class="title" :title="s.label">{{ s.label }}</strong>
+          <strong class="title ellipsis strong section" :title="s.label">{{
+            s.label
+          }}</strong>
           <ShareMeter
             class="left"
             :value="expired(s) ? 0 : daysLeft(s) / s.retention"
@@ -102,20 +107,21 @@ const askOne = (s: MyShare) => {
         </div>
         <span class="meta">
           <span
-            class="meta-icon"
+            class="meta-icon centered muted"
             :title="
               s.scope === 'window' ? t('myShares.pull') : t('myShares.file')
             "
           >
             <svg
               v-if="s.scope === 'file'"
+              class="glyph"
               viewBox="0 0 24 24"
               aria-hidden="true"
             >
               <rect x="8" y="2" width="12" height="16" rx="2" />
               <path d="M4 6v14a2 2 0 0 0 2 2h10" />
             </svg>
-            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"
               />
@@ -126,15 +132,20 @@ const askOne = (s: MyShare) => {
             }}</span>
           </span>
           <span
-            class="meta-icon"
+            class="meta-icon centered muted"
             :class="{ named: s.names }"
             :title="s.names ? t('myShares.names') : t('myShares.numbers')"
           >
-            <svg v-if="s.names" viewBox="0 0 24 24" aria-hidden="true">
+            <svg
+              v-if="s.names"
+              class="glyph"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
               <circle cx="12" cy="8" r="4" />
               <path d="M4 20a8 8 0 0 1 16 0" />
             </svg>
-            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />
             </svg>
             <span class="visually-hidden">{{
@@ -156,7 +167,7 @@ const askOne = (s: MyShare) => {
             "
             @click="askOne(s)"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
             </svg>
           </IconButton>
@@ -174,70 +185,22 @@ const askOne = (s: MyShare) => {
 </template>
 
 <style scoped>
-.shares {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-.note {
-  margin: 0;
-}
-.empty {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 140px;
-  padding: 28px 24px;
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  text-align: center;
-}
-.empty h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
-}
-.empty p {
-  margin: 0;
-  color: var(--muted);
-}
 .rows {
   container-type: inline-size;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
 }
 li {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) auto auto;
   align-items: center;
-  column-gap: 14px;
+  column-gap: 12px;
   min-height: 76px;
-  padding: 12px 12px 12px 16px;
-  border-bottom: 1px solid var(--hair);
-}
-li:last-child {
-  border-bottom: 0;
-}
-li.gone {
-  color: var(--muted);
+  padding: 12px 16px;
 }
 @container (max-width: 560px) {
   li {
     grid-template-columns: 44px minmax(0, 1fr) auto;
-    row-gap: 6px;
-    min-height: 72px;
-  }
-  .date b {
-    font-size: 21px;
-  }
-  .title {
-    font-size: 15px;
+    row-gap: 8px;
   }
   .meta {
     grid-column: 2;
@@ -245,67 +208,31 @@ li.gone {
     justify-self: start;
   }
 }
-.date {
-  display: grid;
-  text-align: center;
-}
-.date small {
-  color: var(--muted);
-  font-size: 12px;
-}
-.date b {
-  font-size: 22px;
-  line-height: 1.1;
-}
-.what {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.title {
-  font-size: 16px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .what small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .left {
   max-width: 220px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
   white-space: nowrap;
 }
 .meta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .meta-icon {
-  display: inline-grid;
-  place-items: center;
   width: 28px;
   height: 28px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-in);
   background: var(--raise);
-  color: var(--muted);
 }
 .meta-icon.named {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--panel));
   color: var(--accent);
-}
-.meta-icon svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .problem {
   color: var(--bad);
@@ -314,7 +241,7 @@ li.gone {
 .actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding-inline-start: 8px;
   border-inline-start: 1px solid var(--hair);
 }

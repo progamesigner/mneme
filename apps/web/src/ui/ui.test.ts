@@ -98,7 +98,7 @@ test("the verify mark shows only the exception, and is itself the button that sa
   for (const place of ["list", "title"]) {
     const s = await html(VerifyMark, { ...no, place });
     expect(s.match(/<button/g)).toHaveLength(1);
-    expect(s).toContain('class="mark-tip warn"');
+    expect(s).toMatch(/class="mark-tip [^"]*\bwarn\b[^"]*"/);
     expect(s).toMatch(
       /<button[^>]*aria-label="Not verified, see why"[^>]*>(<!--.*?-->)*<svg/,
     );
@@ -131,10 +131,10 @@ test("an icon button is one named button holding its icon, toned for delete", as
     "×",
   );
   expect(s).toMatch(
-    /^<button type="button" class="(icon-button delete|delete icon-button)" aria-label="Delete Pull 1">×<\/button>$/,
+    /^<button type="button" class="(?=[^"]*\bdelete\b)[^"]*\bicon-button\b[^"]*" aria-label="Delete Pull 1">×<\/button>$/,
   );
   const plain = await html(IconButton, { label: "Close", disabled: true });
-  expect(plain).toContain('class="icon-button"');
+  expect(plain).toMatch(/class="icon-button(?: [^"]*)?"/);
   expect(plain).toContain("disabled");
 });
 
@@ -200,7 +200,7 @@ test("tabs carry a badge only when it has something to say", async () => {
   });
   expect(s).toContain('role="tablist"');
   expect(s).toMatch(/aria-selected="true"[^>]*tabindex="0"/);
-  expect(s.match(/class="badge"/g)).toHaveLength(1);
+  expect(s.match(/class="badge(?: [^"]*)?"/g)).toHaveLength(1);
   expect(text(s)).toContain("Checks 3/4");
 });
 
@@ -315,7 +315,7 @@ test("a summary card ranks from the nearer end, says ties, and says when every p
       ...(lead ? { lead } : {}),
     });
     const long =
-      /<span class="long">([^<]*)<\/span><span class="short"[^>]*>([^<]*)<\/span><\/p>/.exec(
+      /<span class="long(?: [^"]*)?">([^<]*)<\/span><span class="short(?: [^"]*)?"[^>]*>([^<]*)<\/span><\/p>/.exec(
         s,
       );
     return [long?.[1], long?.[2]];
@@ -429,7 +429,7 @@ test("a status card has a heading, its words and its actions", async () => {
   );
   // The tone's mark sits in the heading but is hidden, so the heading reads as the title alone.
   expect(s).toMatch(
-    /<h2><span class="mark" aria-hidden="true">!<\/span>This report is not here<\/h2>/,
+    /<h2><span class="mark(?: [^"]*)?" aria-hidden="true">!<\/span>This report is not here<\/h2>/,
   );
   expect(text(s)).toContain("It was saved in another browser. action");
   expect(s).toContain("status hold");
@@ -445,10 +445,10 @@ test("a path bar links every level but the page itself", async () => {
       { label: "Player", href: "/r/a/3/p" },
     ],
   });
-  expect(s).toContain('<nav class="path" aria-label="Where you are">');
+  expect(s).toMatch(/<nav class="path(?: [^"]*)?" aria-label="Where you are">/);
   expect(s.match(/<a /g)).toHaveLength(3);
-  expect(s).toContain('aria-current="page" class="here">Player');
-  expect(s.match(/class="middle"/g)).toHaveLength(1);
+  expect(s).toMatch(/aria-current="page" class="here(?: [^"]*)?">Player/);
+  expect(s.match(/class="middle(?: [^"]*)?"/g)).toHaveLength(1);
 });
 
 test("a confirm dialog puts cancel first and names what it asks", async () => {
@@ -473,7 +473,9 @@ test("a key card with a span is one button that says whether its span is selecte
     pressed: true,
     action: "Death recap",
   });
-  expect(s).toMatch(/<button type="button" class="main" aria-pressed="true"/);
+  expect(s).toMatch(
+    /<button type="button" class="main(?: [^"]*)?" aria-pressed="true"/,
+  );
   expect(s).toContain("event-mark death");
   expect(text(s)).toContain("1:00–1:05");
   // The time inside is a label, not a second button inside the first.
@@ -518,7 +520,7 @@ test("an amount of a million or more is short on the page and whole in its title
   const big = await html(AmountText, { value: 9_984_852, sign: "−" });
   expect(big).toContain('title="−9,984,852"');
   expect(big).toMatch(/aria-hidden="true">−9\.98M</);
-  expect(big).toMatch(/class="visually-hidden">−9,984,852</);
+  expect(big).toMatch(/class="visually-hidden(?: [^"]*)?">−9,984,852</);
   const small = await html(AmountText, { value: 998_000, sign: "−" });
   expect(text(small)).toBe("−998,000");
   expect(small).not.toContain("title=");

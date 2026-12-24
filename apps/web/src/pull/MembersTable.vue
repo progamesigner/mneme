@@ -134,10 +134,10 @@ const rowClick = (player: number, event: MouseEvent) => {
           <th scope="col" class="lead">{{ t("members.member") }}</th>
           <th scope="col" class="bar-col">
             <span class="visually-hidden">{{ heads[0] }}</span>
-            <ul v-if="legend.length" class="legend" aria-hidden="true">
+            <ul v-if="legend.length" class="legend label" aria-hidden="true">
               <li v-for="l in legend" :key="l.key">
                 <span
-                  class="swatch"
+                  class="swatch filled"
                   :class="[l.tone, { pale: l.pale, striped: l.striped }]"
                   aria-hidden="true"
                 ></span><EstimateMark v-if="l.estimate">{{
@@ -184,12 +184,12 @@ const rowClick = (player: number, event: MouseEvent) => {
             >
               <JobIcon :abbreviation="abbreviationOf(s.player)" :size="34" />
               <span class="who" :title="jobOf(s.player)">
-                <span class="name">{{ label(s.player) }}</span>
+                <span class="name strong nowrap">{{ label(s.player) }}</span>
                 <span class="visually-hidden">{{ jobOf(s.player) }}</span>
               </span>
               <span
                 v-if="deathsOf(s.player)"
-                class="deaths"
+                class="deaths label"
                 :title="t('members.deathCount', { n: deathsOf(s.player) })"
               >
                 <EventMark
@@ -350,46 +350,16 @@ const rowClick = (player: number, event: MouseEvent) => {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 4px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: 12px;
 }
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-}
-.swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--tone);
-  &.accent {
-    --tone: var(--accent);
-  }
-  &.hold {
-    --tone: var(--hold);
-  }
-  &.good {
-    --tone: var(--good);
-  }
-  &.buff {
-    --tone: var(--buff);
-  }
-  /* The same shade and stripes as StackBar's parts. */
-  &.pale {
-    background: color-mix(in srgb, var(--tone) 40%, var(--panel));
-  }
-  &.striped {
-    background: repeating-linear-gradient(
-      135deg,
-      var(--tone) 0 3px,
-      color-mix(in srgb, var(--tone) 35%, transparent) 3px 6px
-    );
-  }
+  gap: 8px;
 }
 .rdps,
 td.value small.rdps {
@@ -401,10 +371,10 @@ table {
   font-variant-numeric: tabular-nums;
 }
 thead th {
-  padding: 10px 8px;
+  padding: 12px 8px;
   border-bottom: var(--bw) solid var(--hair);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 500;
   text-align: start;
   white-space: nowrap;
@@ -425,7 +395,7 @@ tbody tr:hover {
 }
 tbody th,
 tbody td {
-  padding: 6px 8px;
+  padding: 8px;
   vertical-align: middle;
 }
 tbody th {
@@ -438,7 +408,7 @@ tbody th {
 .member {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: var(--hit);
   padding: 0;
   border: 0;
@@ -451,10 +421,6 @@ tbody th {
   display: grid;
   line-height: 1.25;
 }
-.name {
-  font-weight: 600;
-  white-space: nowrap;
-}
 .member:hover .name {
   color: var(--accent);
   text-decoration: underline;
@@ -465,7 +431,6 @@ tbody th {
   align-items: center;
   gap: 3px;
   color: var(--bad);
-  font-size: 11px;
 }
 /* As the board: the bar takes most of the row; the name keeps only what it needs. */
 .bar-col {
@@ -478,12 +443,12 @@ td.bar-col :deep(.stack) {
 .value b,
 td.num b {
   display: block;
-  font-size: 15px;
+  font-size: var(--fs-section);
 }
 td.num small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   white-space: nowrap;
 }
 small.raid {
@@ -492,7 +457,7 @@ small.raid {
 .gcd {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .muted {
   color: var(--muted);
@@ -501,7 +466,7 @@ small.raid {
   width: 24px;
   padding-inline-end: 16px;
   color: var(--muted);
-  font-size: 18px;
+  font-size: var(--fs-section);
   text-align: end;
 }
 .buff {
@@ -534,7 +499,7 @@ small.raid {
     display: block;
     width: auto;
     min-width: 0;
-    padding: 10px 0;
+    padding: 12px 0;
     border: 0;
     white-space: normal;
   }
@@ -546,7 +511,7 @@ small.raid {
     grid-template-columns: minmax(0, 1fr) auto 24px;
     align-items: center;
     column-gap: 8px;
-    padding: 6px 12px 8px 0;
+    padding: 8px 12px 8px 0;
   }
   tbody th {
     grid-column: 1;
@@ -574,21 +539,21 @@ small.raid {
   td.num:not(.value) {
     grid-column: 1 / 3;
     /* Clear of the bar above: the rings are taller than the line of text. */
-    margin-block-start: 6px;
+    margin-block-start: 8px;
     padding-inline-start: 54px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-align: start;
   }
   td.num:not(.value)::before {
     content: attr(data-label) " ";
-    margin-inline-end: 6px;
+    margin-inline-end: 8px;
   }
   td.num:not(.value) b,
   td.num:not(.value) small {
     display: inline;
-    font-size: 12px;
-    margin-inline-end: 6px;
+    font-size: var(--fs-label);
+    margin-inline-end: 8px;
   }
   td.buff {
     display: none;
@@ -599,7 +564,7 @@ small.raid {
     margin-block-start: 4px;
     padding-inline-start: 54px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   td.buff-line span {
     white-space: nowrap;

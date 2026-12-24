@@ -307,30 +307,30 @@ watch(
 </script>
 
 <template>
-  <section class="timeline" aria-labelledby="timeline">
-    <header class="head">
+  <section class="timeline down gap-12" aria-labelledby="timeline">
+    <header class="head wraps">
       <span class="diamond" aria-hidden="true"></span>
       <h2 id="timeline" tabindex="-1">{{ t("timelineTitle") }}</h2>
       <InfoTip :label="tip"><slot name="tip" /></InfoTip>
       <span class="rule" aria-hidden="true"></span>
       <slot name="tools" />
-      <span v-if="range" class="chip">
+      <span v-if="range" class="chip strong">
         <span>{{ t("timeline.only", { range: rangeText }) }}</span>
         <button
           type="button"
-          class="clear"
+          class="clear centered"
           :aria-label="t('timeline.clearRange')"
           @click="clear"
         >
           <span aria-hidden="true">✕</span>
         </button>
       </span>
-      <span v-else class="hint"
+      <span v-else class="hint muted"
         ><span aria-hidden="true">↔</span> {{ t("timeline.dragHint") }}</span
       >
     </header>
     <slot name="above" />
-    <div class="frame">
+    <div class="card flush frame">
       <div class="plot">
         <!-- The lanes act as one slider over time: arrow keys move the shared cursor. -->
         <div
@@ -353,7 +353,7 @@ watch(
         >
           <slot />
           <span class="label"></span>
-          <div class="cell axis" aria-hidden="true">
+          <div class="cell axis muted" aria-hidden="true">
             <span
               v-for="ms in ticks"
               :key="ms"
@@ -389,7 +389,7 @@ watch(
             <template v-if="cursor !== undefined">
               <div
                 v-if="hovering && slots.hover"
-                class="hover"
+                class="hover down gap-4"
                 :class="side"
                 :style="{ left: left(cursor) }"
               >
@@ -431,25 +431,13 @@ watch(
 /* As the boards: the title, its tools and the chips above the card; the card holds only the lanes. */
 .timeline {
   container-type: inline-size;
-  display: grid;
-  gap: 12px;
 }
 .head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
+  gap: 8px 12px;
   min-height: var(--hit);
 }
-.diamond {
-  width: 8px;
-  height: 8px;
-  background: var(--gold);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
 h2 {
-  margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-section);
   font-weight: 600;
   letter-spacing: 0.04em;
   scroll-margin-top: 88px;
@@ -467,28 +455,21 @@ h2:focus {
   align-items: center;
   gap: 4px;
   min-height: 36px;
-  padding-inline: 14px 2px;
+  padding-inline: 12px 0;
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-body);
 }
 /* The ✕ looks small; its hit area is the full 44 px. */
 .clear {
   position: relative;
-  display: inline-grid;
-  place-items: center;
   width: 28px;
   height: 28px;
   margin: 4px;
-  padding: 0;
-  border: 0;
   border-radius: 50%;
   background: color-mix(in srgb, var(--on-accent) 22%, transparent);
   color: inherit;
-  font-size: 13px;
 }
 .clear::before {
   content: "";
@@ -496,34 +477,31 @@ h2:focus {
   inset: -8px;
 }
 .hint {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .frame {
   --label: 108px;
   /* A column after the lanes for each row's number; a timeline that has one sets it. */
   --value: 0px;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
+  overflow: visible;
 }
 /* The lanes, scale and range grips; a row that opens more of the card sits under it, outside its padding. */
 .plot {
   position: relative;
-  padding: 16px 20px;
+  padding: 16px;
 }
 .frame > :slotted(*) {
-  padding-inline: 20px;
+  padding-inline: 16px;
   border-top: 1px solid var(--hair);
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--r) var(--r);
 }
 /* A phone: one card around the title and the lanes. */
 @media (width < 720px) {
   .timeline {
-    padding: 14px 16px;
+    padding: 12px;
     background: var(--panel);
     border: var(--bw) solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--r);
   }
   .frame {
     border: 0;
@@ -541,7 +519,7 @@ h2:focus {
   display: grid;
   grid-template-columns: var(--label) minmax(0, 1fr);
   align-items: center;
-  row-gap: 6px;
+  row-gap: 8px;
   padding-inline-end: var(--value);
   touch-action: pan-y;
   user-select: none;
@@ -549,14 +527,14 @@ h2:focus {
 .lanes:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: 2px;
 }
 .lanes :slotted(.label),
 .label {
   overflow: hidden;
   padding-inline-end: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -567,9 +545,7 @@ h2:focus {
 }
 .axis {
   height: 16px;
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-label);
 }
 .tick {
   position: absolute;
@@ -633,17 +609,14 @@ h2:focus {
   position: absolute;
   top: 8px;
   z-index: 3;
-  display: grid;
-  gap: 4px;
-  box-sizing: border-box;
   width: 220px;
-  margin-inline: 10px;
-  padding: 10px 12px;
+  margin-inline: 12px;
+  padding: 12px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-in);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .hover.before {
   translate: calc(-100% - 20px) 0;
@@ -670,7 +643,7 @@ h2:focus {
   width: 12px;
   height: 32px;
   border: 2px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r-in);
   background: var(--panel);
   box-shadow:
     inset 3px 0 0 -1px var(--panel),
@@ -694,7 +667,7 @@ h2:focus {
     row-gap: 2px;
   }
   .lanes :slotted(.label) {
-    padding-block-start: 6px;
+    padding-block-start: 8px;
     white-space: normal;
     overflow-wrap: anywhere;
   }

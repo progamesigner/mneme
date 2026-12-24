@@ -39,7 +39,7 @@ const fill = computed(() => {
 
 <template>
   <span
-    class="ring"
+    class="ring centered"
     :style="{ '--size': `${px}px`, '--thickness': `${stroke}px` }"
   >
     <progress
@@ -59,9 +59,7 @@ const fill = computed(() => {
 <style scoped>
 .ring {
   position: relative;
-  display: inline-grid;
   flex: none;
-  place-items: center;
   width: var(--size);
   height: var(--size);
 }

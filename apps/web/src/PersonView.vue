@@ -18,7 +18,6 @@ import {
   memberScale,
 } from "./team";
 import PersonTimeline from "./timeline/PersonTimeline.vue";
-import ContentCard from "./ui/ContentCard.vue";
 import EstimateMark from "./ui/EstimateMark.vue";
 import InfoTip from "./ui/InfoTip.vue";
 import JobIcon from "./ui/JobIcon.vue";
@@ -119,7 +118,7 @@ const tabs = computed(() => [
 </script>
 
 <template>
-  <div class="person">
+  <div class="person down gap-24 shrinks">
     <SwitchList
       band
       :prev-label="t('person.prev')"
@@ -131,7 +130,7 @@ const tabs = computed(() => [
     >
       <ul
         ref="list"
-        class="members"
+        class="members grow shrinks"
         :aria-label="
           orderBy
             ? t('person.membersBy', { scale: t(`person.scale.${orderBy}`) })
@@ -141,7 +140,7 @@ const tabs = computed(() => [
         <li v-for="m in members" :key="m.player">
           <button
             type="button"
-            class="member"
+            class="member strong nowrap"
             :aria-current="m.player === row.player ? 'page' : undefined"
             @click="openPerson(m.player)"
           >
@@ -152,24 +151,26 @@ const tabs = computed(() => [
       </ul>
     </SwitchList>
 
-    <div class="top">
+    <div class="top down gap-24">
       <header class="head">
         <JobIcon
           class="title-icon"
           :abbreviation="row.abbreviation"
           :size="64"
         />
-        <div class="who">
+        <div class="who down gap-4 shrinks">
           <!-- A long title breaks after the separator; the job name stays whole. -->
           <h1 id="person" tabindex="-1">
             <Translation keypath="person.title">
               <template #player>{{ label(row.player) }}</template>
               <template #job
-                ><wbr><span class="job">{{ jobOf(row.player) }}</span></template
+                ><wbr><span class="job nowrap">{{
+                  jobOf(row.player)
+                }}</span></template
               >
             </Translation>
           </h1>
-          <p class="sub">
+          <p class="sub muted">
             <span v-if="analysis.pvp"
               >{{ t("person.pvp") }}{{ t("members.dpsSep") }}</span
             >{{ level
@@ -188,7 +189,8 @@ const tabs = computed(() => [
       <section class="stats" :aria-label="t('person.numbers')">
         <StatValue
           v-if="uptime !== undefined"
-          tile
+          large
+          class="card small"
           :label="t('members.gcd')"
           :value="percent(uptime)"
           :sub="t('person.idleSub', { s: seconds(analysis.idle?.idleMs ?? 0) })"
@@ -206,7 +208,8 @@ const tabs = computed(() => [
         </StatValue>
         <StatValue
           v-if="burst.total > 0"
-          tile
+          large
+          class="card small"
           :label="t('burst.title')"
           :value="t('person.burstOf', { hit: burst.hit, total: burst.total })"
           :sub="
@@ -231,7 +234,8 @@ const tabs = computed(() => [
           </template>
         </StatValue>
         <StatValue
-          tile
+          large
+          class="card small"
           :opens="deaths > 0"
           :label="t('members.deaths')"
           :value="String(deaths)"
@@ -240,7 +244,8 @@ const tabs = computed(() => [
           @open="showDeath(firstDeath)"
         />
         <StatValue
-          tile
+          large
+          class="card small"
           :label="t('members.taken')"
           :value="taken ? compact(taken) : '—'"
           :sub="
@@ -252,7 +257,8 @@ const tabs = computed(() => [
           "
         />
         <StatValue
-          tile
+          large
+          class="card small"
           :label="t('members.healing')"
           :value="row.healing ? compact(row.healing) : '—'"
           :sub="
@@ -265,18 +271,20 @@ const tabs = computed(() => [
         />
       </section>
 
-      <section class="split" :aria-label="t('person.dpsParts')">
+      <section class="card split" :aria-label="t('person.dpsParts')">
         <p class="split-head">
-          <span class="label">DPS</span>
+          <span class="label muted strong">DPS</span>
           <b class="big">{{ number(row.dps) }}</b>
-          <span class="share">{{
+          <span class="share muted">{{
             t("members.shareOf", { p: (row.share * 100).toFixed(1) })
           }}</span>
-          <span class="rdps">rDPS <b>{{ number(rdps) }}</b></span>
-          <span class="end"
-            ><InfoTip :label="t('person.dpsTipLabel')">{{
-              t("person.dpsTip")
-            }}</InfoTip></span
+          <span class="across grow"
+            ><span class="rdps">rDPS <b>{{ number(rdps) }}</b></span>
+            <span class="push"
+              ><InfoTip :label="t('person.dpsTipLabel')">{{
+                t("person.dpsTip")
+              }}</InfoTip></span
+            ></span
           >
         </p>
         <StackBar
@@ -288,19 +296,21 @@ const tabs = computed(() => [
           :max="(dps[0] ?? 0) + (dps[1] ?? 0) + (dps[2] ?? 0)"
           :label="t('person.dpsParts')"
         />
-        <ul class="legend">
+        <ul class="legend muted">
           <li>
-            <i class="own" aria-hidden="true"></i>{{ t("person.legendOwn") }}
+            <i class="swatch filled accent" aria-hidden="true"></i>{{
+              t("person.legendOwn")
+            }}
             <b>{{ number(dps[0] ?? 0) }}</b>
           </li>
           <li>
-            <i class="gained" aria-hidden="true"></i>{{
+            <i class="swatch filled accent pale" aria-hidden="true"></i>{{
               t("members.legendGained")
             }}
             <b>+{{ number(dps[1] ?? 0) }}</b>
           </li>
           <li>
-            <i class="given" aria-hidden="true"></i>{{
+            <i class="swatch filled buff" aria-hidden="true"></i>{{
               t("members.legendGiven")
             }}
             <b>+{{ number(dps[2] ?? 0) }}</b>
@@ -320,7 +330,7 @@ const tabs = computed(() => [
       <template #tools><slot name="tools" /></template>
     </PersonTimeline>
 
-    <ContentCard flush tag="section" :aria-label="t('person.details')">
+    <section class="card flush" :aria-label="t('person.details')">
       <TabStrip
         v-model="tab"
         :tabs="tabs"
@@ -339,25 +349,20 @@ const tabs = computed(() => [
         <RotationTab v-else-if="tab === 'rotation'" :analysis="analysis" />
         <SourcesTab v-else :analysis="analysis" />
       </div>
-    </ContentCard>
+    </section>
   </div>
 </template>
 
 <style scoped>
 .person {
   container-type: inline-size;
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  min-width: 0;
 }
 /* The name, the numbers, then the DPS parts; wide enough for the longest name and job, DPS sits beside the name. */
 .top {
-  --gap: 10px;
-  display: grid;
+  --gap: 12px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "head" "stats" "split";
-  gap: 24px;
 }
 .head {
   grid-area: head;
@@ -386,13 +391,9 @@ const tabs = computed(() => [
 .members {
   position: relative;
   display: flex;
-  flex: 1;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
+  gap: 8px;
   padding: 2px;
   overflow-x: auto;
-  list-style: none;
   scrollbar-width: none;
 }
 .members::-webkit-scrollbar {
@@ -408,25 +409,23 @@ const tabs = computed(() => [
 .member {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   box-sizing: border-box;
   min-height: var(--hit);
-  padding: 0 10px 0 3px;
+  padding: 0 12px 0 4px;
   border: 2px solid var(--hair);
-  border-radius: 10px;
+  border-radius: var(--r-in);
   background: var(--panel);
   color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+  font-size: var(--fs-body);
 }
 .member[aria-current] {
-  border-color: var(--text);
+  border-color: var(--accent);
 }
 .head {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 }
 /* A phone has the name alone, as its board. */
 @media (width < 720px) {
@@ -434,38 +433,22 @@ const tabs = computed(() => [
     display: none;
   }
 }
-.who {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
 h1 {
-  font-size: 28px;
+  font-size: var(--fs-title);
   font-weight: 700;
   line-height: 1.2;
   scroll-margin-top: 88px;
-}
-.job {
-  white-space: nowrap;
 }
 h1:focus {
   outline: none;
 }
 .sub {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: var(--gap);
-}
-.stats > * {
-  padding: 10px 12px;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: var(--panel);
 }
 /* A phone: the two ringed numbers share the first line, the other three the second. */
 @media (width < 640px) {
@@ -475,7 +458,7 @@ h1:focus {
   }
   .stats > * {
     grid-column: span 2;
-    padding: 8px 10px;
+    padding: 8px;
   }
   .stats > :has(.ring) {
     grid-column: span 3;
@@ -486,14 +469,6 @@ h1:focus {
     height: 34px;
   }
 }
-.split {
-  display: grid;
-  gap: 10px;
-  padding: 16px 20px;
-  border: var(--bw) solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
 .split :deep(.stack) {
   height: 14px;
 }
@@ -502,64 +477,36 @@ h1:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 6px;
-  margin: 0;
-}
-.split-head .end {
-  margin-inline-start: auto;
-  align-self: center;
+  gap: 4px 8px;
 }
 .label {
-  color: var(--muted);
   font-size: var(--fs-label);
-  font-weight: 600;
 }
 .big {
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-value);
 }
 .share {
-  color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .rdps {
-  margin-inline-start: 22px;
   color: var(--buff);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .rdps b {
-  font-size: 20px;
+  font-size: var(--fs-section);
 }
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 13px;
+  gap: 4px 16px;
+  font-size: var(--fs-body);
 }
 .legend b {
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 .legend i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-inline-end: 6px;
-  border-radius: 2px;
+  margin-inline-end: 8px;
   vertical-align: -1px;
-}
-.own {
-  background: var(--accent);
-}
-.gained {
-  background: color-mix(in srgb, var(--accent) 40%, var(--panel));
-}
-.given {
-  background: var(--buff);
 }
 .panel {
   padding: 12px 16px 16px;

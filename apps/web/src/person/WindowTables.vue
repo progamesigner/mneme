@@ -64,7 +64,7 @@ const absent = computed(() => {
 </script>
 
 <template>
-  <div class="windows">
+  <div class="windows down gap-16">
     <p
       v-if="checks === 'pvp' || (analysis.pvp && checks === undefined)"
       class="note"
@@ -102,7 +102,11 @@ const absent = computed(() => {
             }}</span
           >
         </p>
-        <section v-else class="rule" :aria-labelledby="`rule-${r.rule.key}`">
+        <section
+          v-else
+          class="rule down shrinks"
+          :aria-labelledby="`rule-${r.rule.key}`"
+        >
           <h4 :id="`rule-${r.rule.key}`">
             {{
               t("rotation.someShort", {
@@ -210,10 +214,6 @@ const absent = computed(() => {
 </template>
 
 <style scoped>
-.windows {
-  display: grid;
-  gap: 16px;
-}
 .allgood {
   display: none;
 }
@@ -227,11 +227,11 @@ const absent = computed(() => {
   }
   .windows .data tbody tr.row > * {
     border: 0;
-    padding: 2px 10px;
+    padding: 2px 12px;
   }
   .windows .data tbody tr.row > th {
     grid-column: 1 / -1;
-    padding-block: 6px;
+    padding-block: 8px;
   }
   .windows .data tbody tr.row > td.muted:not(.gcd) {
     display: none;
@@ -242,18 +242,13 @@ const absent = computed(() => {
     color: var(--good);
   }
 }
-.rule {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
 h4 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
   margin: 0;
-  font: 600 14px var(--font);
+  font: 600 var(--fs-body) var(--font);
 }
 h4 small {
   color: var(--muted);

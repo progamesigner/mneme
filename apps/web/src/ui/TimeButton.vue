@@ -30,7 +30,11 @@ const exact = computed(() =>
 </script>
 
 <template>
-  <span v-if="still" class="time-chip" :class="{ on: pressed }">
+  <span
+    v-if="still"
+    class="time-chip strong label nowrap shrinks"
+    :class="{ on: pressed }"
+  >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="7" />
       <path d="M12 1v5M12 18v5M1 12h5M18 12h5" />
@@ -40,7 +44,7 @@ const exact = computed(() =>
   <button
     v-else
     type="button"
-    class="time-chip hit"
+    class="time-chip hit strong label nowrap shrinks"
     :class="{ on: pressed }"
     :aria-pressed="pressed"
     :aria-label="t('ui.timeAt', { range: exact ?? text })"
@@ -60,17 +64,12 @@ const exact = computed(() =>
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-height: 0;
-  min-width: 0;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--soft);
   color: var(--accent);
-  font-size: var(--fs-label);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .time-chip.on {
   background: var(--accent);

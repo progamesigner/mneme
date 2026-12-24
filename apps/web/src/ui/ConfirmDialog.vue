@@ -19,14 +19,19 @@ defineExpose({
 </script>
 
 <template>
-  <dialog ref="dialog" class="confirm" :aria-label="body" @close="onClose">
-    <form method="dialog">
+  <dialog
+    ref="dialog"
+    class="modal confirm"
+    :aria-label="body"
+    @close="onClose"
+  >
+    <form method="dialog" class="down gap-16">
       <p>{{ body }}</p>
       <div class="buttons">
-        <button type="submit" value="cancel" class="btn" autofocus>
+        <button type="submit" value="cancel" class="btn tall" autofocus>
           {{ cancel }}
         </button>
-        <button type="submit" value="confirm" class="btn danger">
+        <button type="submit" value="confirm" class="btn tall danger filled-in">
           {{ confirm }}
         </button>
       </div>
@@ -37,41 +42,12 @@ defineExpose({
 <style scoped>
 .confirm {
   max-width: min(420px, calc(100vw - 32px));
-  padding: 20px;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: var(--bg);
-  color: var(--text);
-}
-.confirm:modal {
-  overscroll-behavior: contain;
-}
-.confirm::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: var(--overlay);
-}
-p {
-  margin: 0 0 16px;
+  padding: 16px;
 }
 .buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-}
-.btn {
-  min-height: var(--hit);
-}
-.danger {
-  border-color: var(--bad);
-  background: var(--bad);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-.danger:hover:not(:disabled) {
-  border-color: var(--bad);
-  background: var(--bad);
-  filter: brightness(1.08);
 }
 </style>

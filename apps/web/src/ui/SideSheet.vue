@@ -5,6 +5,9 @@ import { onMounted, ref, watch } from "vue";
 const props = defineProps<{
   open: boolean;
   labelledby: string;
+  // A title makes the head: the title, then a close button in the words of closeLabel.
+  title?: string;
+  closeLabel?: string;
   // "bottom" slides up from the bottom edge, within thumb reach on phones; "auto" does so only on a phone.
   edge?: "end" | "bottom" | "auto";
 }>();
@@ -15,6 +18,8 @@ const slots = defineSlots<{
   foot?: () => unknown;
 }>();
 const dialog = ref<HTMLDialogElement>();
+const closer = ref<HTMLButtonElement>();
+defineExpose({ focusClose: () => closer.value?.focus() });
 
 let supportsDisplayTransition: boolean | undefined;
 function canTransitionDisplay(): boolean {
@@ -98,15 +103,29 @@ const outside = (event: MouseEvent) => {
     @close="emit('close')"
     @click="outside"
   >
-    <div v-if="slots.head" class="top"><slot name="head" /></div>
-    <div class="body"><slot /></div>
+    <div v-if="slots.head || title !== undefined" class="top">
+      <slot name="head">
+        <div class="across">
+          <h2 :id="labelledby" class="section grow">{{ title }}</h2>
+          <button
+            ref="closer"
+            type="button"
+            class="btn icon square"
+            :aria-label="closeLabel"
+            @click="emit('close')"
+          >
+            ✕
+          </button>
+        </div>
+      </slot>
+    </div>
+    <div class="body down gap-16"><slot /></div>
     <div v-if="slots.foot" class="foot"><slot name="foot" /></div>
   </dialog>
 </template>
 
 <style scoped>
 .sheet {
-  box-sizing: border-box;
   /* 100% of the viewport leaves out a classic scrollbar; 100vw would push the sheet under it. */
   width: min(520px, 100%);
   max-width: 100%;
@@ -131,7 +150,7 @@ const outside = (event: MouseEvent) => {
   margin: auto 0 0;
   border-inline-start: 0;
   border-block-start: var(--bw) solid var(--line);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--r) var(--r) 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* The same as bottom, on a phone; the width matches where the top bar stops sticking. */
@@ -144,7 +163,7 @@ const outside = (event: MouseEvent) => {
     margin: auto 0 0;
     border-inline-start: 0;
     border-block-start: var(--bw) solid var(--line);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--r) var(--r) 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
@@ -191,8 +210,6 @@ const outside = (event: MouseEvent) => {
   }
 }
 .body {
-  display: grid;
-  gap: 16px;
   padding: clamp(16px, 4vw, 24px);
 }
 /* The header and footer span the sheet with a rule between them and the body; the footer stays in view. */

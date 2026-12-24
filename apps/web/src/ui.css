@@ -1,11 +1,27 @@
-/* The design system's atoms: base text, buttons and links, tags, tables, form fields and the switch.
-   Larger pieces (cards, stats, meters, tabs) are components in ui/. Sizes: 4/8/12/16/24/32 px. */
+/* The design system's atoms: base text, cards, lists, buttons and links, tags, tables, form fields, the switch
+   and, last, the layout and text classes. Larger pieces (stats, meters, tabs) are components in ui/.
+   Space is 4, 8, 12, 16, 24 or 32 px; text and corners use the tokens in theme.css. scale.test.ts checks both. */
 /* Motion: quick for feedback on the control itself, base for things that move or appear.
    Motion only runs inside prefers-reduced-motion: no-preference; the reduced view states the same thing still. */
 :root {
   --motion-quick: 120ms;
   --motion-base: 200ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+/* Text blocks and lists start bare; the layout around them sets the space. */
+:where(p, h1, h2, h3, h4, ul, ol, dl, dd, figure, fieldset) {
+  margin: 0;
+}
+:where(ul, ol, fieldset) {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
 }
 /* A short page still puts its footer at the bottom of the window. */
 #app {
@@ -17,7 +33,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px / 1.5 var(--font);
+  font: var(--fs-body) / 1.5 var(--font);
   font-variant-numeric: tabular-nums;
 }
 :focus-visible {
@@ -31,9 +47,149 @@ small {
 h1,
 h2,
 h3 {
-  margin: 0;
   font-family: var(--display);
   line-height: 1.25;
+}
+
+/* The one frame around content. Small holds a number or a finding; flush lets a list or table run edge to edge. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.card:where(.small) {
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+}
+.card:where(.flush) {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+.card.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (width < 720px) {
+  .card:where(:not(.small, .flush)) {
+    padding: 12px;
+  }
+}
+/* A hairline between the rows of a flush card. */
+.ruled > * + * {
+  border-top: 1px solid var(--hair);
+}
+/* A list with nothing in it yet: what is missing and what to do. */
+.card:where(.empty) {
+  align-content: center;
+  gap: 4px;
+  min-height: 140px;
+  color: var(--muted);
+  text-align: center;
+}
+.empty h2 {
+  color: var(--text);
+  font-size: var(--fs-section);
+}
+/* The day a log or share is from, at the start of its row. */
+.date {
+  display: grid;
+  text-align: center;
+}
+.date small {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.date b {
+  font-size: var(--fs-value);
+  line-height: 1.1;
+}
+/* What a color says: a tone sets --tone, which .toned text takes and bars, marks and swatches fill with. */
+.muted {
+  --tone: var(--muted);
+  color: var(--muted);
+}
+.accent {
+  --tone: var(--accent);
+}
+.good {
+  --tone: var(--good);
+}
+.hold {
+  --tone: var(--hold);
+}
+.bad {
+  --tone: var(--bad);
+}
+.buff {
+  --tone: var(--buff);
+}
+.toned {
+  color: var(--tone);
+}
+/* The fill of a bar, mark or legend swatch in its tone; pale and striped are parts of the same tone. */
+.filled {
+  background: var(--tone);
+}
+.filled.pale {
+  background: color-mix(in srgb, var(--tone) 40%, var(--panel));
+}
+.filled.striped {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--tone) 0 3px,
+    color-mix(in srgb, var(--tone) 35%, transparent) 3px 6px
+  );
+}
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+/* The gold mark that opens a section. */
+.diamond {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--gold);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* A line icon in the color of its text. */
+.glyph {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A dialog in the middle of the page. */
+dialog.modal {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--text);
+  &:modal {
+    overscroll-behavior: contain;
+  }
+  /* overflow: hidden on the backdrop too, so a scroll there cannot move the page behind it. */
+  &::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: var(--overlay);
+  }
 }
 
 /* Buttons start bare; a class picks one of four weights so every action reads the same everywhere. */
@@ -56,11 +212,11 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-in);
   background: var(--panel);
   color: var(--text);
   font-weight: 500;
@@ -90,16 +246,38 @@ button:disabled {
 .btn.outline:hover:not(:disabled) {
   background: var(--soft);
 }
+/* Danger deletes something: an outline to ask first, filled in to go ahead. */
+.btn.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.btn.danger.filled-in {
+  background: var(--bad);
+  color: var(--on-accent);
+  &:hover {
+    filter: brightness(1.08);
+  }
+}
+/* Square and tall are full touch size, for a mark alone and for the words of a main action. */
+.btn.square {
+  width: var(--hit);
+  min-height: var(--hit);
+  padding: 0;
+}
+.btn.tall {
+  min-height: var(--hit);
+  font-weight: 600;
+}
 .btn.small {
   min-height: 30px;
-  padding: 0 10px;
-  font-size: 13px;
+  padding: 0 12px;
+  font-size: var(--fs-body);
 }
 /* A square button holding one symbol (prev, next, close). */
 .btn.icon {
   width: 36px;
   padding: 0;
-  font-size: 16px;
+  font-size: var(--fs-section);
 }
 /* Text actions: accent, semibold; "→" marks a jump to another view. */
 .link {
@@ -130,17 +308,17 @@ button:disabled {
 .time-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .time-list .time-chip.hit::after {
-  inset: -3px;
+  inset: -4px;
 }
 @media (pointer: coarse) {
   .time-list {
-    row-gap: 22px;
+    row-gap: 24px;
   }
   .time-list .time-chip.hit::after {
-    inset: -11px -3px;
+    inset: -12px -4px;
   }
 }
 button.time:hover {
@@ -153,11 +331,11 @@ button.time:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 10px;
+  padding: 2px 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -185,20 +363,16 @@ button.time:hover {
   color: var(--accent);
 }
 
-.muted {
-  color: var(--muted);
-}
-
 /* Data tables: a raised head, hairline rows, numbers on the end side. */
 table.data {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 table.data th,
 table.data td {
-  padding: 10px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--hair);
   text-align: start;
   font-weight: 400;
@@ -208,7 +382,7 @@ table.data td {
 table.data thead th {
   background: var(--raise);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 500;
 }
 table.data .num {
@@ -221,7 +395,7 @@ table.data small,
 .sub {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 table.data tbody tr:last-child > * {
   border-bottom: 0;
@@ -248,11 +422,11 @@ input[type="number"] {
   min-height: 32px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-in);
   background: var(--raise);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 /* A checkbox drawn as a switch everywhere; role="switch" carries the semantics where the native one is missing. */
@@ -264,7 +438,7 @@ input[type="checkbox"][switch] {
   height: 20px;
   margin: 0;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-in);
   background: var(--hair);
   cursor: pointer;
   transition: background-color 0s;
@@ -308,7 +482,7 @@ input[type="checkbox"][switch] {
   gap: 8px;
   min-height: 32px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
@@ -331,7 +505,7 @@ input[type="checkbox"][switch] {
 .note {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 /* Touch targets: 24 px everywhere, 44 px on touch screens (WCAG 2.5.8, 2.5.5). */
@@ -371,4 +545,64 @@ input[type="checkbox"][switch] {
 :where(label:has(> input[type="checkbox"], > input[type="radio"])) {
   display: inline-flex;
   align-items: center;
+}
+
+/* Layout and text classes. A component's own rule beats them, so each only states the common case. */
+.across {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wraps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.down {
+  display: grid;
+  gap: 8px;
+}
+.centered {
+  display: inline-grid;
+  place-items: center;
+}
+.gap-4 {
+  gap: 4px;
+}
+.gap-12 {
+  gap: 12px;
+}
+.gap-16 {
+  gap: 16px;
+}
+.gap-24 {
+  gap: 24px;
+}
+.grow {
+  flex: 1;
+}
+.push {
+  margin-inline-start: auto;
+}
+.shrinks {
+  min-width: 0;
+}
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.strong {
+  font-weight: 600;
+}
+.label {
+  font-size: var(--fs-label);
+}
+.section {
+  font-size: var(--fs-section);
 }

@@ -23,14 +23,14 @@ const middle = (i: number) => i > 0 && i < props.crumbs.length - 2;
 </script>
 
 <template>
-  <nav class="path" :aria-label="label">
+  <nav class="path shrinks" :aria-label="label">
     <ol :class="{ deep: crumbs.length > 1 }">
       <li v-for="(c, i) in crumbs" :key="i" :class="{ middle: middle(i) }">
         <span v-if="i === crumbs.length - 1" aria-current="page" class="here">{{
           c.label
         }}</span>
         <a v-else :href="c.href" @click="click($event, i)">{{ c.label }}</a>
-        <span v-if="c.badge" class="badge">{{ c.badge }}</span>
+        <span v-if="c.badge" class="badge muted">{{ c.badge }}</span>
       </li>
     </ol>
   </nav>
@@ -39,7 +39,6 @@ const middle = (i: number) => i > 0 && i < props.crumbs.length - 2;
 <style scoped>
 .path {
   container-type: inline-size;
-  min-width: 0;
 }
 ol {
   display: flex;
@@ -47,7 +46,7 @@ ol {
   gap: 8px;
   margin: 0;
   padding: 0;
-  font-size: 15px;
+  font-size: var(--fs-section);
   list-style: none;
   white-space: nowrap;
 }
@@ -89,8 +88,7 @@ a:hover {
   border: var(--bw) solid var(--line);
   border-radius: 999px;
   background: var(--raise);
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 @container (max-width: 420px) {
   li.middle {

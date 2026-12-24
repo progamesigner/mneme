@@ -42,7 +42,7 @@ const clear = async () => {
   >
     {{ t("myShares.deleteAll") }}
   </button>
-  <span v-if="problem" class="tool-problem" role="alert">
+  <span v-if="problem" class="tool-problem label" role="alert">
     {{
       t(
         "myShares.failedAll",
@@ -64,6 +64,5 @@ const clear = async () => {
 .tool-problem {
   max-width: 260px;
   color: var(--bad);
-  font-size: 12px;
 }
 </style>

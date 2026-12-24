@@ -101,17 +101,18 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
 </script>
 
 <template>
-  <section class="fights" aria-labelledby="fights-title">
+  <section class="fights down gap-16" aria-labelledby="fights-title">
     <h1 id="fights-title" class="visually-hidden">{{ title }}</h1>
     <article
       v-for="f in cards"
       :key="f.pulls[0]?.window.key ?? ''"
-      class="fight"
+      class="card fight"
       :aria-labelledby="`fight-${f.pulls[0]?.window.key}`"
     >
       <div class="head">
-        <div class="name">
-          <div class="title-line">
+        <div class="name down shrinks">
+          <div class="title-line wraps shrinks">
+            <span class="diamond" aria-hidden="true"></span>
             <h2 :id="`fight-${f.pulls[0]?.window.key}`">{{ fightName(f) }}</h2>
             <VerifyMark
               v-if="support(f.pulls[0]?.window.file ?? -1)"
@@ -120,12 +121,12 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
             />
             <StaleMark v-for="file in files(f)" :key="file" :file="file" />
           </div>
-          <p class="meta">{{ meta(f) }}</p>
+          <p class="meta muted">{{ meta(f) }}</p>
         </div>
         <button
           v-if="lead(f)"
           type="button"
-          class="btn primary go"
+          class="btn primary go strong"
           @click="emit('select', lead(f)?.pull.window.key ?? '')"
         >
           {{ lead(f)?.text }} ›
@@ -138,8 +139,11 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
           :label="t('fights.attemptsOf', { fight: fightName(f) })"
           @pick="emit('select', f.pulls[$event]?.window.key ?? '')"
         />
-        <div v-if="where(f).some((p) => p.tone !== 'good')" class="where">
-          <p class="where-head">{{ t("session.where") }}</p>
+        <div
+          v-if="where(f).some((p) => p.tone !== 'good')"
+          class="where down gap-12"
+        >
+          <p class="where-head muted">{{ t("session.where") }}</p>
           <StackBar
             :segments="where(f)"
             :max="where(f).reduce((s, p) => s + p.value, 0)"
@@ -147,7 +151,10 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
           />
           <p class="legend" aria-hidden="true">
             <span v-for="part in where(f)" :key="part.text"
-              ><i :class="[part.tone, { pale: part.pale }]"></i>{{ part.text }}
+              ><i
+                class="swatch filled"
+                :class="[part.tone, { pale: part.pale }]"
+              ></i>{{ part.text }}
               {{ part.value }}</span
             >
           </p>
@@ -155,11 +162,15 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
       </div>
     </article>
 
-    <ul v-if="others.length" class="others" :aria-label="t('session.others')">
+    <ul
+      v-if="others.length"
+      class="others down gap-12"
+      :aria-label="t('session.others')"
+    >
       <li v-for="f in others" :key="f.pulls[0]?.window.key">
         <button
           type="button"
-          class="other"
+          class="card small other"
           @click="emit('select', f.pulls[0]?.window.key ?? '')"
         >
           <span class="other-head">
@@ -182,18 +193,7 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
 <style scoped>
 /* minmax(0, 1fr): a long attempt strip scrolls inside its card instead of widening the page. */
 .fights {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-.fight {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  padding: 24px;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: 14px;
 }
 .head {
   display: flex;
@@ -202,68 +202,34 @@ const files = (f: Fight) => [...new Set(f.pulls.map((p) => p.window.file))];
   justify-content: space-between;
   gap: 12px 16px;
 }
-.name {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-/* The marks sit beside the name and wrap below it when it is long; the name itself never shortens. */
-.title-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-width: 0;
-}
 h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  font-weight: 700;
-}
-h2::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--gold);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  font-size: var(--fs-value);
 }
 .meta {
-  margin: 0;
-  color: var(--muted);
   font-size: var(--fs-body);
 }
 .go {
   min-height: var(--hit);
-  font-weight: 600;
 }
 .body {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 20px 32px;
+  gap: 16px 32px;
 }
 .attempts {
   flex: 999 1 520px;
   min-width: 0;
 }
 .where {
-  display: grid;
   flex: 1 1 260px;
-  gap: 10px;
-}
-.where p {
-  margin: 0;
 }
 .where-head {
-  color: var(--muted);
   font-size: var(--fs-body);
 }
 .where :deep(.stack) {
   height: 14px;
-  border-radius: 7px;
+  border-radius: var(--r-in);
 }
 .where :deep(.part + .part) {
   border-inline-start-width: 2px;
@@ -271,51 +237,20 @@ h2::before {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 4px 12px;
   font-size: var(--fs-body);
 }
 .legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-inline-end: 6px;
-  border-radius: 2px;
-}
-.legend .muted {
-  background: var(--muted);
-}
-.legend .hold {
-  background: var(--hold);
-}
-.legend .good {
-  background: var(--good);
-}
-.legend .hold.pale {
-  background: color-mix(in srgb, var(--hold) 40%, var(--panel));
-}
-.legend .muted.pale {
-  background: color-mix(in srgb, var(--muted) 40%, var(--panel));
+  margin-inline-end: 8px;
 }
 .others {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .other {
-  display: grid;
-  gap: 4px;
-  box-sizing: border-box;
   width: 100%;
   height: 100%;
   min-height: var(--hit);
-  padding: 14px 16px;
-  background: var(--panel);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .other:hover {
   border-color: var(--accent);
@@ -326,12 +261,9 @@ h2::before {
   gap: 8px;
 }
 .other-head strong {
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .other-head small {
   color: var(--muted);
-}
-.note {
-  margin: 0;
 }
 </style>

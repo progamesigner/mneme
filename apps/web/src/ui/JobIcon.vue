@@ -20,7 +20,7 @@ const src = computed(() => jobIcon(props.abbreviation));
 
 <template>
   <span
-    class="job"
+    class="job centered"
     :class="roleOf(abbreviation)"
     :style="{ '--size': `${size}px` }"
     aria-hidden="true"
@@ -46,13 +46,11 @@ const src = computed(() => jobIcon(props.abbreviation));
 <style scoped>
 .job {
   --role: var(--dps);
-  display: inline-grid;
   flex: none;
-  place-items: center;
   width: var(--size);
   height: var(--size);
   overflow: hidden;
-  border-radius: calc(var(--size) / 4.5);
+  border-radius: calc(var(--size) / 5);
   background: color-mix(in srgb, var(--role) 18%, var(--raise));
   color: var(--role);
   font: 700 calc(var(--size) / 3.2) / 1 var(--font);

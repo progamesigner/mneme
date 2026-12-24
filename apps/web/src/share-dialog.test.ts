@@ -95,7 +95,7 @@ test("the names explanation stays available without repeating the default privac
   expect(html).toMatch(
     /<button[^>]+aria-label="Show character names on the shared page"/,
   );
-  expect(html).toContain('popover class="tip"');
+  expect(html).toMatch(/popover class="tip(?: [^"]*)?"/);
   expect(html.split("The link holds no character names")).toHaveLength(2);
   expect(html).toContain(en.share.where);
 });

@@ -86,10 +86,10 @@ const act = (f: Finding) => {
 </script>
 
 <template>
-  <section class="findings" aria-labelledby="findings-title">
+  <section class="findings down gap-12" aria-labelledby="findings-title">
     <SectionTitle id="findings-title" :title="t('finding.title')" />
     <p v-if="findings.length === 0" class="note">{{ t("finding.none") }}</p>
-    <div v-else class="grid">
+    <div v-else class="grid down gap-12">
       <KeyCard
         v-for="(f, i) in findings"
         :key="i"
@@ -105,13 +105,7 @@ const act = (f: Finding) => {
 </template>
 
 <style scoped>
-.findings {
-  display: grid;
-  gap: 12px;
-}
 .grid {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 12px;
 }
 </style>

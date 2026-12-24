@@ -515,11 +515,11 @@ const sections = computed(() => {
 </script>
 
 <template>
-  <div class="details">
+  <div class="details down gap-12">
     <section
       v-for="s in sections"
       :key="s.key"
-      class="rule"
+      class="rule down shrinks"
       :aria-labelledby="`rule-${s.key}`"
     >
       <SectionHead
@@ -548,15 +548,6 @@ const sections = computed(() => {
 </template>
 
 <style scoped>
-.details {
-  display: grid;
-  gap: 12px;
-}
-.rule {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
 .tag {
   margin-inline-start: 8px;
 }

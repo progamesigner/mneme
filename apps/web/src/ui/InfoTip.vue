@@ -57,7 +57,7 @@ onBeforeUnmount(() => stop?.());
   border: 1px solid var(--line);
   border-radius: 50%;
   color: var(--muted);
-  font: 700 12px / 1 var(--font);
+  font: 700 var(--fs-label) / 1 var(--font);
   vertical-align: middle;
   position: relative;
 }
@@ -92,14 +92,14 @@ onBeforeUnmount(() => stop?.());
 .tip {
   box-sizing: border-box;
   width: min(326px, calc(100vw - 32px));
-  margin: 6px 8px;
-  padding: 10px 12px;
+  margin: 8px;
+  padding: 12px;
   background: var(--raise);
   color: var(--text);
   border: var(--bw) solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-in);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
-  font: 400 13px / 1.55 var(--font);
+  font: 400 var(--fs-body) / 1.55 var(--font);
   text-align: start;
   white-space: normal;
   position-area: block-end span-inline-end;

@@ -37,7 +37,7 @@ const parts = computed(() =>
     <span
       v-for="(s, i) in parts"
       :key="i"
-      class="part"
+      class="part filled"
       :class="[s.tone, { striped: s.striped, pale: s.pale }]"
       :style="{ width: s.width }"
     ></span>
@@ -51,50 +51,21 @@ const parts = computed(() =>
   min-width: 48px;
   height: 8px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--hair);
 }
 .part {
   flex: none;
   height: 100%;
-  background: var(--tone);
 }
 .part + .part {
   border-inline-start: 1px solid var(--panel);
 }
-.accent {
-  --tone: var(--accent);
-}
-.good {
-  --tone: var(--good);
-}
-.bad {
-  --tone: var(--bad);
-}
-.hold {
-  --tone: var(--hold);
-}
 .gold {
   --tone: var(--gold);
 }
-.buff {
-  --tone: var(--buff);
-}
 .self {
   --tone: var(--self);
-}
-.muted {
-  --tone: var(--muted);
-}
-.pale {
-  background: color-mix(in srgb, var(--tone) 40%, var(--panel));
-}
-.striped {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--tone) 0 3px,
-    color-mix(in srgb, var(--tone) 35%, transparent) 3px 6px
-  );
 }
 @media (forced-colors: active) {
   .stack {

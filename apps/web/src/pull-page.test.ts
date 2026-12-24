@@ -68,7 +68,7 @@ test("an old share's damage taken shows the raidwide figures as not logged, with
   expect(window.raidwides.every((r) => r.targets === undefined)).toBe(true);
   const { html, text } = await table(window, "taken");
   // Each member: the raidwide share of their damage, the biggest raidwide and the mitigated count.
-  expect(html.match(/class="not-logged"/g)).toHaveLength(
+  expect(html.match(/class="not-logged(?: [^"]*)?"/g)).toHaveLength(
     window.rows.length * 3,
   );
   expect(html.split(OLD).length - 1).toBe(window.rows.length * 3);
@@ -110,7 +110,9 @@ test("on a phone, party buff coverage is a line under each member's bar, from th
   for (const splitIds of [false, true]) {
     const { html } = await table(window, "dps", { showBuffs: true, splitIds });
     const lines = [
-      ...html.matchAll(/<td class="buff-line"[^>]*>([\s\S]*?)<\/td>/g),
+      ...html.matchAll(
+        /<td class="buff-line(?: [^"]*)?"[^>]*>([\s\S]*?)<\/td>/g,
+      ),
     ].map(([, body]) =>
       (body ?? "")
         .replace(/<[^>]*>/g, "")
@@ -142,7 +144,9 @@ test("each buff coverage cell has a neutral ring beside its number, and a dash w
   for (const splitIds of [false, true]) {
     const { html } = await table(window, "dps", { showBuffs: true, splitIds });
     const cells = [
-      ...html.matchAll(/<td class="num buff"[^>]*>([\s\S]*?)<\/td>/g),
+      ...html.matchAll(
+        /<td class="num buff(?: [^"]*)?"[^>]*>([\s\S]*?)<\/td>/g,
+      ),
     ].map(([, body]) => body ?? "");
     expect(cells.length).toBeGreaterThan(0);
     let rings = 0;

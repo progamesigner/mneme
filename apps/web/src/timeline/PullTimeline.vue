@@ -320,8 +320,8 @@ const plotTitle = computed(() =>
       ><slot name="bands" :left="left" :width="width" /></template
     >
     <template v-if="person === undefined && window.rows.length > 1" #above>
-      <div class="who">
-        <span class="who-label" aria-hidden="true">{{
+      <div class="who wraps">
+        <span class="who-label muted" aria-hidden="true">{{
           t("timeline.onlyWho")
         }}</span>
         <FilterChips
@@ -331,7 +331,7 @@ const plotTitle = computed(() =>
         />
       </div>
     </template>
-    <span v-if="person !== undefined" class="group">{{
+    <span v-if="person !== undefined" class="group across strong">{{
       t("timeline.group.fight")
     }}</span>
     <span class="label">{{
@@ -418,7 +418,7 @@ const plotTitle = computed(() =>
           v-for="d in shownDeaths"
           :key="d.index"
           type="button"
-          class="death"
+          class="death shrinks"
           :style="{ left: left(d.offsetMs) }"
           :aria-label="
             t('timeline.deathMarker', {
@@ -471,12 +471,12 @@ const plotTitle = computed(() =>
             <dd>{{ info.hp }}</dd>
           </template>
         </dl>
-        <p v-if="info.deaths.length" class="dead">
+        <p v-if="info.deaths.length" class="dead strong">
           {{ t("timeline.tipDeaths", { list: list(info.deaths) }) }}
         </p>
         <p v-for="c in info.casting" :key="c" class="cast">{{ c }}</p>
         <p v-if="info.buffs.length" class="buffs">{{ list(info.buffs) }}</p>
-        <p v-if="info.last" class="last">{{ info.last }}</p>
+        <p v-if="info.last" class="last muted">{{ info.last }}</p>
       </template>
     </template>
   </TimelineFrame>
@@ -494,25 +494,18 @@ const plotTitle = computed(() =>
   }
 }
 .who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 4px 12px;
 }
 .who-label {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .group {
   grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
   gap: 2px;
   margin: 8px 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--hair);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-label);
 }
 .cell {
   position: relative;
@@ -554,12 +547,12 @@ const plotTitle = computed(() =>
   top: 0;
   bottom: 0;
   box-sizing: border-box;
-  padding-inline-start: 6px;
+  padding-inline-start: 8px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--raise);
-  font-size: 12px;
+  font-size: var(--fs-label);
   line-height: 18px;
 }
 .phases i {
@@ -573,7 +566,7 @@ const plotTitle = computed(() =>
 }
 .casts b {
   height: 8px;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--muted);
 }
 .raidwide {
@@ -614,7 +607,6 @@ const plotTitle = computed(() =>
   position: absolute;
   top: 0;
   width: 20px;
-  min-width: 0;
   height: 20px;
   min-height: 0;
   padding: 0;
@@ -644,7 +636,7 @@ const plotTitle = computed(() =>
 .bars b {
   top: 5px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 .buff {
   background: var(--buff);
@@ -653,8 +645,7 @@ const plotTitle = computed(() =>
   margin: 0;
 }
 .at {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-body);
 }
 .hover dl {
   display: grid;
@@ -673,7 +664,6 @@ const plotTitle = computed(() =>
 }
 .dead {
   color: var(--bad);
-  font-weight: 600;
 }
 .cast::before {
   content: "◆ ";
@@ -681,9 +671,6 @@ const plotTitle = computed(() =>
 }
 .buffs {
   color: var(--gold);
-}
-.last {
-  color: var(--muted);
 }
 /* A member's rank change since the last settled range; with motion its tint fades in once. */
 @container (width < 520px) {
