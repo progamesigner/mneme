@@ -15,26 +15,12 @@ import { useI18n } from "vue-i18n";
 import AboutSheet, { type AboutTopic } from "./AboutSheet.vue";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { gameOf } from "./detect";
-import {
-  addFiles,
-  type Entry,
-  fileKey,
-  type Kept,
-  openSavedIn,
-  settled,
-} from "./entry";
+import { addFiles, type Entry, fileKey, openSavedIn, settled } from "./entry";
 import FightsView from "./FightsView.vue";
 import { SHOW_NAMES, TIME_OF_DAY, useFormat } from "./format";
 import HomeView from "./HomeView.vue";
-import {
-  LOCALE_KEY,
-  type LocaleChoice,
-  pickLocale,
-  readLocale,
-  setLocale,
-  storeLocale,
-} from "./i18n";
 import { keepAnchorOnResize } from "./keep-anchor";
+import { useListeners } from "./listeners";
 import MyShares from "./MyShares.vue";
 import MySharesTools from "./MySharesTools.vue";
 import { fightMemberNumbers } from "./members";
@@ -42,12 +28,14 @@ import { openShares, useMyShares } from "./my-shares";
 import { createNav, type Place, restoredFocus, samePlace } from "./nav";
 import PullView from "./PullView.vue";
 import { reportAt, rulesFor } from "./patch";
+import { usePreferences } from "./preferences";
 import type { WorkerMessage, WorkerRequest } from "./read-batch";
 import {
   type ActorReport,
   type FileWindow,
   groupFiles,
   numberReport,
+  type Report,
 } from "./report";
 import type { SliceScope } from "./report-slice";
 import { isRef, parseRoute, type Route, routePath, SAMPLE_REF } from "./route";
@@ -68,7 +56,6 @@ import {
   type SavedMeta,
 } from "./saved";
 import { entryOf, summarize, useSaved } from "./saved-state";
-import { NAMES_KEY, readNames, storeNames } from "./settings";
 import { deleteShare } from "./share-api";
 import {
   afterPaint,
@@ -87,13 +74,6 @@ import { PICK_LOGS, STALE, staleNotice } from "./stale";
 import { supportOf } from "./support";
 import TopBar from "./TopBar.vue";
 import {
-  applyScheme,
-  localStore,
-  readScheme,
-  SCHEME_KEY,
-  type Scheme,
-} from "./theme";
-import {
   type FightTrend,
   fightName as fightNameIn,
   listFights,
@@ -108,9 +88,13 @@ const { t } = useI18n();
 // Read before the history setup rewrites the address without it.
 const startHash = location.hash;
 const { list, startDay, startDays } = useFormat();
+const database = typeof indexedDB === "undefined" ? undefined : indexedDB;
 type Fight = FightTrend<FileWindow>;
 const entries = shallowRef<readonly Entry[]>([]);
 const keyOf = (e: Entry) => fileKey(e.file);
+const entryAt = (key: string) => entries.value.find((e) => keyOf(e) === key);
+const pending = (e: Entry | undefined) =>
+  e?.state === "waiting" || e?.state === "reading";
 // The note after choosing files: logs already listed, or logs read again with the latest analysis once done.
 const notice = shallowRef<{
   kind: "duplicate" | "updated";
@@ -131,9 +115,8 @@ const selected = ref<string>();
 const person = ref<number>();
 // The death whose recap sheet is open on the pull page.
 const death = ref<number>();
-// Character names instead of player numbers; on unless turned off, and the choice is kept.
-const showNames = ref(readNames(localStore));
-watch(showNames, (show) => storeNames(show, localStore));
+const { showNames, language, browserLocale, scheme, systemDark } =
+  usePreferences();
 provide(SHOW_NAMES, () => showNames.value);
 // A player by character name, or by number 1..n within the fight (tanks, healers, damage) when names are off.
 const nameOf = (player: number) => {
@@ -170,6 +153,24 @@ provide(
   TIME_OF_DAY,
   () => !(viewer.value.status === "ready" && !viewer.value.share.payload.names),
 );
+// Opens a pull or a member by the numbers an address gives them, if the fights shown have it.
+function openNumbered(at: SharePlace | LogRoute) {
+  const f = at.fight ? fights.value[at.fight - 1] : undefined;
+  const pull = f?.pulls.find((p) => p.number === at.pull);
+  if (!f || !pull) return false;
+  selected.value = pull.window.key;
+  view.value = "pull";
+  if (at.member !== undefined)
+    person.value = [...membersOf(f)].find(([, n]) => n === at.member)?.[0];
+  return true;
+}
+// The page is where its address says: write it, and record what changes from here.
+async function arrived() {
+  await nextTick();
+  resolving.value = false;
+  addressed = place.value;
+  nav.sync();
+}
 async function openLink() {
   if (!link) return;
   resolving.value = true;
@@ -195,21 +196,9 @@ async function openLink() {
 async function showShared(at: SharePlace | undefined) {
   // One step in the history: the place opened replaces the one Back came to.
   resolving.value = true;
-  person.value = undefined;
-  death.value = undefined;
-  const f = at && fights.value[at.fight - 1];
-  const pull = at && f?.pulls.find((p) => p.number === at.pull);
-  if (f && pull) {
-    selected.value = pull.window.key;
-    view.value = "pull";
-    const member = at.member;
-    if (member !== undefined)
-      person.value = [...membersOf(f)].find(([, n]) => n === member)?.[0];
-  } else viewShared();
-  await nextTick();
-  resolving.value = false;
-  addressed = place.value;
-  nav.sync();
+  closePerson();
+  if (!at || !openNumbered(at)) viewShared();
+  await arrived();
 }
 // A shared pull opens on its pull page, a shared file on its fights.
 const viewShared = () => {
@@ -227,11 +216,7 @@ const here = computed(() => `${location.origin}${urlOf(place.value) ?? ""}`);
 // The shares made in this browser; a page opened from a share link neither makes nor lists them.
 const myShares = viewing
   ? undefined
-  : useMyShares(
-      () =>
-        openShares(typeof indexedDB === "undefined" ? undefined : indexedDB),
-      { deleteShare },
-    );
+  : useMyShares(() => openShares(database), { deleteShare });
 const shareDialog = ref<InstanceType<typeof ShareDialog>>();
 const settingsOpen = ref(false);
 // A new version is downloaded and waits; the bar offers to switch to it.
@@ -242,9 +227,7 @@ const updateSW = registerSW({
   },
 });
 
-const busy = computed(() =>
-  entries.value.some((e) => e.state === "waiting" || e.state === "reading"),
-);
+const busy = computed(() => entries.value.some(pending));
 // Bytes read over all chosen files, for the reading bar.
 const progress = computed(() => {
   const total = entries.value.reduce((sum, e) => sum + e.file.size, 0);
@@ -261,10 +244,7 @@ const scoped = computed(() =>
   entries.value.flatMap((e, i) => (inScope.value.has(keyOf(e)) ? [i] : [])),
 );
 const scopeBusy = computed(() =>
-  scoped.value.some((i) => {
-    const s = entries.value[i]?.state;
-    return s === "waiting" || s === "reading";
-  }),
+  scoped.value.some((i) => pending(entries.value[i])),
 );
 const rulesOf = (e: Entry) => {
   const { region, version } = gameOf(e);
@@ -300,6 +280,9 @@ const fight = computed(() =>
   fights.value.find((f) =>
     f.pulls.some((p) => p.window.key === selected.value),
   ),
+);
+const pull = computed(() =>
+  fight.value?.pulls.find((p) => p.window.key === selected.value),
 );
 const label = computed(() => labelIn(fight.value));
 const fightName = (f: Fight) =>
@@ -347,8 +330,7 @@ const shareBlocked = computed(() => {
   for (const i of shownFiles.value) {
     const e = entries.value[i];
     if (!e) continue;
-    if (e.state === "waiting" || e.state === "reading")
-      out.push({ file: e.file.name, reason: "reading" });
+    if (pending(e)) out.push({ file: e.file.name, reason: "reading" });
     else if (e.state === "error" || e.partial)
       out.push({ file: e.file.name, reason: "incomplete" });
   }
@@ -363,7 +345,7 @@ const shareChoices = computed(() => {
     finished(w.file) &&
     fight.value
   ) {
-    const n = fight.value.pulls.find((p) => p.window.key === w.key)?.number;
+    const n = pull.value?.number;
     out.push({
       id: "pull",
       kind: "window",
@@ -376,20 +358,16 @@ const shareChoices = computed(() => {
     });
   }
   for (const i of shownFiles.value) {
-    const e = entries.value[i];
-    if (!e || !finished(i)?.windows.some((x) => x.status === "summary"))
-      continue;
     const report = finished(i);
-    const days = report
-      ? [...new Set(report.windows.map((w) => startDay(w.startMs)))]
-      : [];
-    const count = report ? listFights(groupFiles([report])).length : 0;
+    if (!report?.windows.some((x) => x.status === "summary")) continue;
+    const days = [...new Set(report.windows.map((w) => startDay(w.startMs)))];
+    const count = listFights(groupFiles([report])).length;
     const sub = t(
       "share.fileSub",
       { days: days.join(t("partSep")), n: count },
       count,
     );
-    const zones = report ? summarize(report).zones : [];
+    const { zones } = summarize(report);
     out.push({
       id: `file-${i}`,
       kind: "file",
@@ -403,45 +381,44 @@ const shareChoices = computed(() => {
 });
 // The share as it would be sent, encrypted once for its size and kept to send as it is.
 const prepared = preparedShares();
-function prepare(choice: Choice, names: boolean) {
-  const entry = entries.value[choice.file];
-  const report = entry?.report;
-  if (!report) return Promise.reject(Error("no report"));
-  const gameVersion = rulesOf(entry);
-  return prepared.get(`${choice.id}|${names}|${gameVersion}`, report, () =>
-    afterPaint().then(() =>
-      prepareShare({
-        report,
-        scope: choice.scope,
-        names,
-        analysisVersion: entry.stale ?? ANALYSIS_VERSION,
-        gameVersion,
-        ...(choice.pullNumber === undefined
-          ? {}
-          : { pullNumber: choice.pullNumber }),
-      }),
-    ),
-  );
+const choiceOf = (id: string) => {
+  const choice = shareChoices.value.find((c) => c.id === id);
+  const entry = choice && entries.value[choice.file];
+  return choice && entry?.report ? { choice, entry } : undefined;
+};
+const shareOptions = (
+  { choice, entry }: NonNullable<ReturnType<typeof choiceOf>>,
+  names: boolean,
+) => ({
+  report: entry.report as Report,
+  scope: choice.scope,
+  names,
+  analysisVersion: entry.stale ?? ANALYSIS_VERSION,
+  gameVersion: rulesOf(entry),
+  ...(choice.pullNumber === undefined ? {} : { pullNumber: choice.pullNumber }),
+});
+function prepare(id: string, options: ReturnType<typeof shareOptions>) {
+  const key = `${id}|${options.names}|${options.gameVersion}`;
+  return prepared
+    .get(key, options.report, () =>
+      afterPaint().then(() => prepareShare(options)),
+    )
+    .catch(() => undefined);
 }
 const measureShare = async (id: string, names: boolean) => {
-  const choice = shareChoices.value.find((c) => c.id === id);
-  if (!choice) return undefined;
-  try {
-    return (await prepare(choice, names)).blob.length;
-  } catch {
-    return undefined;
-  }
+  const at = choiceOf(id);
+  return at && (await prepare(id, shareOptions(at, names)))?.blob.length;
 };
 const previewShare = (id: string, names: boolean) => {
-  const choice = shareChoices.value.find((c) => c.id === id);
-  const report = choice && entries.value[choice.file]?.report;
-  if (!choice || !report) return [];
+  const at = choiceOf(id);
+  if (!at) return [];
+  const { report, scope } = shareOptions(at, names);
   const w = current.value;
   return sharePreview(
     report,
-    choice.scope,
+    scope,
     names,
-    w && w.file === choice.file ? w.windowId : undefined,
+    w?.file === at.choice.file ? w.windowId : undefined,
   );
 };
 async function makeShare(
@@ -449,23 +426,15 @@ async function makeShare(
   names: boolean,
   retention: RetentionDays,
 ): Promise<ShareResult> {
-  const choice = shareChoices.value.find((c) => c.id === id);
-  const entry = choice && entries.value[choice.file];
-  if (!choice || !entry?.report || !myShares)
-    return { ok: false, problem: "failed" };
-  const ready = await prepare(choice, names).catch(() => undefined);
+  const at = choiceOf(id);
+  if (!at || !myShares) return { ok: false, problem: "failed" };
+  const options = shareOptions(at, names);
+  const ready = await prepare(id, options);
   const made = await createShare(
     {
-      report: entry.report,
-      scope: choice.scope,
-      names,
+      ...options,
       retention,
-      analysisVersion: entry.stale ?? ANALYSIS_VERSION,
-      gameVersion: rulesOf(entry),
-      ...(choice.pullNumber === undefined
-        ? {}
-        : { pullNumber: choice.pullNumber }),
-      label: choice.label,
+      label: at.choice.label,
       origin: location.origin,
     },
     { paint: afterPaint, prepared: ready },
@@ -476,6 +445,10 @@ async function makeShare(
 }
 const removeShare = (id: string) =>
   myShares ? myShares.remove(id) : Promise.resolve("storage" as const);
+const closePerson = () => {
+  person.value = undefined;
+  death.value = undefined;
+};
 const select = (key: string) => {
   selected.value = key;
   view.value = "pull";
@@ -484,44 +457,41 @@ const select = (key: string) => {
 const showFights = (keys?: readonly string[]) => {
   if (keys) scope.value = keys;
   view.value = "fights";
-  person.value = undefined;
-  death.value = undefined;
+  closePerson();
   scrollTo({ top: 0 });
 };
 const goHome = () => {
   view.value = "home";
-  person.value = undefined;
-  death.value = undefined;
+  closePerson();
   routeProblem.value = undefined;
   scrollTo({ top: 0 });
 };
 
+// Found by file, not position, where Stop may change the list meanwhile.
+const patchKey = (key: string, change: Partial<Entry>) =>
+  patch(
+    entries.value.findIndex((e) => keyOf(e) === key),
+    change,
+  );
 const patch = (index: number, change: Partial<Entry>) => {
+  if (index < 0) return;
   entries.value = entries.value.map((e, i) =>
     i === index ? Object.freeze({ ...e, ...change }) : e,
   );
 };
 // Finished reports kept in this browser. A failed save only changes the file's note; reading goes on.
 const saved = useSaved((closed, blocked) =>
-  openSaved(
-    typeof indexedDB === "undefined" ? undefined : indexedDB,
-    closed,
-    blocked,
-  ),
+  openSaved(database, closed, blocked),
 );
+const metaOf = (id: string) => saved.list.value.find((m) => m.id === id);
 // Why the last saved report could not be opened, shown on the home page.
 const savedProblem = ref<"failed">();
-// Found by file, not position: Stop may change the list while a save runs.
-const markKept = (key: string, kept: Kept | undefined) => {
-  const index = entries.value.findIndex((e) => keyOf(e) === key);
-  if (index >= 0) patch(index, { kept });
-};
 async function keep(index: number, actors: ActorReport | undefined) {
   const entry = entries.value[index];
   if (!entry?.report || !actors || !(entry.file instanceof Blob)) return;
   const key = keyOf(entry);
   patch(index, { kept: "saving" });
-  markKept(key, await saved.keep(entry, actors, headOf(entry.file)));
+  patchKey(key, { kept: await saved.keep(entry, actors, headOf(entry.file)) });
 }
 // Region and version changes follow the file into its saved report.
 const change = (index: number, change: Partial<Entry>) => {
@@ -538,12 +508,11 @@ const changeSaved = (
   id: string,
   change: { region?: string; version?: string },
 ) => {
-  const meta = saved.list.value.find((m) => m.id === id);
+  const meta = metaOf(id);
   if (!meta) return;
   const next = { region: meta.region, version: meta.version, ...change };
   void saved.update(id, next);
-  const index = entries.value.findIndex((e) => keyOf(e) === id);
-  if (index >= 0) patch(index, next);
+  patchKey(id, next);
 };
 // A report deleted here or in another tab is no longer marked as saved on the file list, and a problem
 // opening one no longer applies.
@@ -570,8 +539,10 @@ const until = (ready: () => boolean) =>
 // Adds a saved report after the open files, numbered as if its log were read next; while files are being read it
 // waits, because their player numbers are not final yet.
 async function openKept(meta: SavedMeta): Promise<boolean> {
-  const open = () =>
-    entries.value.some((e) => keyOf(e) === meta.id && settled(e));
+  const open = () => {
+    const at = entryAt(meta.id);
+    return at !== undefined && settled(at);
+  };
   if (open()) return true;
   await until(() => !busy.value);
   const body = await saved.load(meta.id);
@@ -593,8 +564,8 @@ async function openKept(meta: SavedMeta): Promise<boolean> {
 // version opens with a warning; one from a newer version, or in a shape this page does not know, does not.
 async function load(keys: readonly string[]): Promise<boolean> {
   for (const key of keys) {
-    const meta = saved.list.value.find((m) => m.id === key);
-    const at = entries.value.find((e) => keyOf(e) === key);
+    const meta = metaOf(key);
+    const at = entryAt(key);
     // A new read of a saved report's log that failed or stopped gives way to the saved report.
     if (at && (settled(at) || !meta)) continue;
     const fresh = meta && freshness(meta);
@@ -619,10 +590,14 @@ function stop() {
   worker?.terminate();
   worker = undefined;
 }
-// The worker died, failed to send, or went silent: the file being read fails, the rest goes on in a new one.
-function lost() {
+// A kept partial report numbers players by its own map; later files go on from it.
+const keepPartial = () => {
   if (entries.value.some((e) => e.state === "reading" && e.report))
     players = partialPlayers;
+};
+// The worker died, failed to send, or went silent: the file being read fails, the rest goes on in a new one.
+function lost() {
+  keepPartial();
   entries.value = markLost(entries.value, "lost");
   stop();
   pump();
@@ -652,16 +627,6 @@ function pump() {
     dog?.kick();
     const index = batch[data.file] as number;
     if (data.type === "progress") return patch(index, { read: data.bytes });
-    if (data.type === "partial") {
-      partialPlayers = data.players;
-      patch(index, {
-        header: data.header,
-        guess: data.guess,
-        report: data.report,
-        partial: true,
-      });
-      return;
-    }
     if (data.type === "error") {
       players = data.players;
       patch(index, {
@@ -670,14 +635,17 @@ function pump() {
         failureKind: data.memory ? "memory" : undefined,
       });
     } else {
+      const { header, guess, report } = data;
+      const partial = data.type === "partial";
+      patch(index, { header, guess, report, partial });
+      if (partial) {
+        partialPlayers = data.players;
+        return;
+      }
       players = data.players;
       patch(index, {
         state: "done",
         read: entries.value[index]?.file.size ?? 0,
-        header: data.header,
-        guess: data.guess,
-        report: data.report,
-        partial: false,
       });
       // The sample is made-up data and is not saved.
       if (!entries.value[index]?.sample) void keep(index, data.actors);
@@ -708,17 +676,13 @@ function open(list: FileList | null | undefined) {
   pump();
 }
 // A log read again for an older report says so once it is read to the end; one that failed or stopped drops out.
-watch(entries, (list) => {
+watch(entries, () => {
   if (updating.length === 0) return;
-  const state = (key: string) => list.find((e) => keyOf(e) === key);
   const done = updating.filter((k) => {
-    const e = state(k);
+    const e = entryAt(k);
     return e?.state === "done" && !e.partial;
   });
-  updating = updating.filter((k) => {
-    const e = state(k);
-    return e?.state === "waiting" || e?.state === "reading";
-  });
+  updating = updating.filter((k) => pending(entryAt(k)));
   if (done.length === 0) return;
   updated = [...updated, ...done];
   notice.value = { kind: "updated", keys: updated };
@@ -744,9 +708,7 @@ async function openSample() {
 // Stops reading; files already read stay, and so do the windows already shown of the file being read.
 function cancel() {
   stop();
-  // A kept partial report numbers players by its own map; later files go on from it.
-  if (entries.value.some((e) => e.state === "reading" && e.report))
-    players = partialPlayers;
+  keepPartial();
   entries.value = entries.value.flatMap((e) =>
     e.state === "done" || e.state === "error"
       ? [e]
@@ -766,7 +728,7 @@ const deleted = shallowRef<{
   restore: { meta: SavedMeta; body: SavedBody } | undefined;
 }>();
 async function deleteSaved(id: string, title: string) {
-  const meta = saved.list.value.find((m) => m.id === id);
+  const meta = metaOf(id);
   const body = await saved.load(id);
   if (!(await saved.remove(id))) return;
   // A failed or stopped new read of its log goes with it.
@@ -788,38 +750,6 @@ const drop = (event: DragEvent) => {
   open(event.dataTransfer?.files);
 };
 const allow = (event: DragEvent) => event.preventDefault();
-// A chosen language or the browser's; switching keeps every selection. Only a choice is stored.
-const language = ref<LocaleChoice>(readLocale(localStore));
-const browserLocale = ref(pickLocale(navigator.languages));
-const onLanguages = () => {
-  browserLocale.value = pickLocale(navigator.languages);
-};
-watch([language, browserLocale], ([choice, browser]) => {
-  storeLocale(choice, localStore);
-  void setLocale(choice === "auto" ? browser : choice);
-});
-// Light, dark or the OS setting; only the page's colors change, so selections stay.
-const scheme = ref<Scheme>(readScheme(localStore));
-const darkQuery = matchMedia("(prefers-color-scheme: dark)");
-const systemDark = ref(darkQuery.matches);
-const onSystem = () => {
-  systemDark.value = darkQuery.matches;
-};
-const onStorage = (event: StorageEvent) => {
-  if (event.key === SCHEME_KEY || event.key === null)
-    scheme.value = readScheme(localStore);
-  if (event.key === LOCALE_KEY || event.key === null)
-    language.value = readLocale(localStore);
-  if (event.key === NAMES_KEY || event.key === null)
-    showNames.value = readNames(localStore);
-};
-watch(scheme, (value) => {
-  const meta = document.querySelector<HTMLMetaElement>(
-    'meta[name="color-scheme"]',
-  );
-  if (meta) applyScheme(value, meta, document.documentElement, localStore);
-});
-
 // The address of the page shown (route.ts). Opening one waits for its reports; meanwhile the page records nothing
 // and keeps the address it was opened with.
 const start = viewing ? undefined : parseRoute(location.pathname);
@@ -827,8 +757,8 @@ const resolving = ref(start?.kind === "log");
 // Why an address does not open here: no saved report has its ref, or a newer Mneme saved it.
 const routeProblem = ref<"missing" | "newer">();
 const refOf = (key: string) => {
-  if (entries.value.find((e) => keyOf(e) === key)?.sample) return SAMPLE_REF;
-  const ref = saved.list.value.find((m) => m.id === key)?.ref;
+  if (entryAt(key)?.sample) return SAMPLE_REF;
+  const ref = metaOf(key)?.ref;
   return ref && isRef(ref) ? ref : undefined;
 };
 // The scope's refs, or undefined while one of its files has none (unsaved): those pages stay at "/".
@@ -837,54 +767,50 @@ const refs = computed(() => {
   return all.length && all.every((r) => r !== undefined) ? all : undefined;
 });
 // shared: the numbers of a share's page, which has no refs.
-const routeOf = (
-  level: "fights" | "pull" | "person",
-  shared = false,
-): Route | undefined => {
+type Level = "fights" | "pull" | "person";
+type LogRoute = Extract<Route, { kind: "log" }>;
+const routeOf = (level: Level, shared = false): LogRoute | undefined => {
   const listed = shared ? [] : refs.value;
   if (!listed) return undefined;
-  const at: Route = { kind: "log", refs: listed };
+  const at: LogRoute = { kind: "log", refs: listed };
   const f = fight.value;
-  const pull = f?.pulls.find((p) => p.window.key === selected.value);
-  if (level === "fights" || !f || !pull) return at;
+  if (level === "fights" || !f || !pull.value) return at;
   return {
     ...at,
     fight: fights.value.indexOf(f) + 1,
-    pull: pull.number,
+    pull: pull.value.number,
     member:
       level === "person" && person.value !== undefined
         ? membersOf(f).get(person.value)
         : undefined,
   };
 };
-const hrefOf = (level: "fights" | "pull" | "person") => {
+const hrefOf = (level: Level) => {
   const route = routeOf(level);
   return route ? routePath(route) : "/";
 };
 // An address that found nothing stays in the address bar, so a reload tries it again.
 // A share's places keep its id and key: /s/<id>/<fight>/<pull>/p<member>#<key>.
-const shareUrlOf = (p: Place) => {
+const shareUrlOf = (level: Level) => {
   if (!link || viewer.value.status !== "ready") return undefined;
-  const route =
-    p.view === "pull"
-      ? routeOf(p.person === undefined ? "pull" : "person", true)
-      : undefined;
-  return `${sharePlacePath(link.id, route?.kind === "log" && route.fight !== undefined && route.pull !== undefined ? { fight: route.fight, pull: route.pull, ...(route.member === undefined ? {} : { member: route.member }) } : undefined)}#${link.key}`;
-};
-const urlOf = (p: Place) =>
-  viewing
-    ? shareUrlOf(p)
-    : resolving.value || routeProblem.value
+  const route = level === "fights" ? undefined : routeOf(level, true);
+  const at =
+    route?.fight === undefined || route.pull === undefined
       ? undefined
-      : p.view === "home"
-        ? "/"
-        : hrefOf(
-            p.view === "fights"
-              ? "fights"
-              : p.person === undefined
-                ? "pull"
-                : "person",
-          );
+      : {
+          fight: route.fight,
+          pull: route.pull,
+          ...(route.member === undefined ? {} : { member: route.member }),
+        };
+  return `${sharePlacePath(link.id, at)}#${link.key}`;
+};
+const urlOf = (p: Place) => {
+  const level =
+    p.view !== "pull" ? "fights" : p.person === undefined ? "pull" : "person";
+  if (viewing) return shareUrlOf(level);
+  if (resolving.value || routeProblem.value) return undefined;
+  return p.view === "home" ? "/" : hrefOf(level);
+};
 const place = computed<Place>(() => {
   const keys = scope.value.join("\n");
   return view.value === "pull"
@@ -918,8 +844,7 @@ watch(
 async function openRoute(route: Route | undefined) {
   resolving.value = true;
   routeProblem.value = undefined;
-  person.value = undefined;
-  death.value = undefined;
+  closePerson();
   try {
     if (route?.kind !== "log") {
       view.value = "home";
@@ -948,18 +873,9 @@ async function openRoute(route: Route | undefined) {
     scope.value = keys;
     if (route.fight === undefined) return;
     await until(() => !scopeBusy.value);
-    const f = fights.value[route.fight - 1];
-    const pull = f?.pulls.find((p) => p.number === route.pull);
-    if (!f || !pull) return;
-    selected.value = pull.window.key;
-    view.value = "pull";
-    if (route.member !== undefined)
-      person.value = [...membersOf(f)].find(([, n]) => n === route.member)?.[0];
+    openNumbered(route);
   } finally {
-    await nextTick();
-    resolving.value = false;
-    addressed = place.value;
-    nav.sync();
+    await arrived();
   }
 }
 // The path bar: the logs shown, the fight and pull, the member.
@@ -1017,11 +933,10 @@ const crumbs = computed(() => {
     },
   ];
   const f = fight.value;
-  const pull = f?.pulls.find((p) => p.window.key === selected.value);
-  if (view.value !== "pull" || !f || !pull) return out;
+  if (view.value !== "pull" || !f || !pull.value) return out;
   out.push({ label: fightName(f), href: hrefOf("fights") });
   out.push({
-    label: t("session.pull", { n: pull.number }),
+    label: t("session.pull", { n: pull.value.number }),
     href: hrefOf("pull"),
   });
   if (person.value !== undefined)
@@ -1030,16 +945,11 @@ const crumbs = computed(() => {
 });
 const go = (index: number) => {
   if (index <= 1) showFights();
-  else {
-    person.value = undefined;
-    death.value = undefined;
-  }
+  else closePerson();
 };
 const restorable = (p: Place) =>
   p.view === "home" ||
-  ((p.scope ?? "")
-    .split("\n")
-    .every((k) => entries.value.some((e) => keyOf(e) === k)) &&
+  ((p.scope ?? "").split("\n").every(entryAt) &&
     (p.view !== "pull" ||
       groupFiles(
         entries.value.map((e) =>
@@ -1089,14 +999,6 @@ onMounted(() => {
     });
     barObserver.observe(bar);
   }
-  addEventListener("popstate", onPop);
-  if (!viewing) {
-    addEventListener("dragover", allow);
-    addEventListener("drop", drop);
-  }
-  addEventListener("storage", onStorage);
-  addEventListener("languagechange", onLanguages);
-  darkQuery.addEventListener("change", onSystem);
 });
 onBeforeUnmount(() => {
   stop();
@@ -1104,13 +1006,16 @@ onBeforeUnmount(() => {
   saved.dispose();
   myShares?.dispose();
   releaseAnchor();
-  removeEventListener("popstate", onPop);
-  removeEventListener("dragover", allow);
-  removeEventListener("drop", drop);
-  removeEventListener("storage", onStorage);
-  removeEventListener("languagechange", onLanguages);
-  darkQuery.removeEventListener("change", onSystem);
 });
+useListeners(() => [
+  [window, "popstate", onPop],
+  ...(viewing
+    ? []
+    : ([
+        [window, "dragover", allow],
+        [window, "drop", drop],
+      ] as const)),
+]);
 </script>
 
 <template>

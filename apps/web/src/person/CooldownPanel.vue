@@ -7,10 +7,10 @@ import { actionIcon } from "../icons";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { eventSpan } from "../pull/event-span";
+import DataTable from "../ui/DataTable.vue";
 import EstimateMark from "../ui/EstimateMark.vue";
 import GameIcon from "../ui/GameIcon.vue";
 import InfoTip from "../ui/InfoTip.vue";
-import ScrollRegion from "../ui/ScrollRegion.vue";
 import SectionHead from "../ui/SectionHead.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
 import TimeButton from "../ui/TimeButton.vue";
@@ -57,8 +57,22 @@ const cooldowns = computed(() =>
         estimate: u.early > 0 || !u.levelCap,
         early: u.early,
         levelCap: u.levelCap,
+        cells: { held: { tone: "held" } },
       };
     }),
+);
+const defensives = computed(() =>
+  props.analysis.defensives.map((d) => ({
+    ...d,
+    key: d.actionId,
+    cells: {
+      uses: {
+        text: `${d.uses} / ${d.possible ?? "—"}`,
+        tone: d.uses === 0 ? "muted" : undefined,
+      },
+      times: { tone: "muted" },
+    },
+  })),
 );
 </script>
 
@@ -77,85 +91,75 @@ const cooldowns = computed(() =>
         <p v-if="cooldowns.length === 0" class="note">
           {{ t("cooldown.none") }}
         </p>
-        <ScrollRegion cards v-else :label="t('cooldown.title')">
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">{{ t("person.skill") }}</th>
-                <th scope="col" class="num">{{ t("person.usedOf") }}</th>
-                <th scope="col">{{ t("person.held") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="c in cooldowns" :key="c.key">
-                <th scope="row">
-                  <span class="skill">
-                    <GameIcon
-                      :src="actionIcon(c.actionId)"
-                      :name="c.name"
-                      :size="22"
-                    />
-                    <span class="name">
-                      <span class="label">{{ c.name }}</span>
-                      <small
-                        >{{ c.notes
-                        }}<span v-if="c.support" class="tag">{{
-                          t("cooldown.supportTag")
-                        }}</span></small
-                      >
-                    </span>
-                  </span>
-                </th>
-                <td :data-label="t('person.usedOf')" class="num">
-                  <EstimateMark v-if="c.estimate"
-                    >{{ c.uses }} / {{ c.possible }}</EstimateMark
-                  >
-                  <template v-else>{{ c.uses }} / {{ c.possible }}</template>
-                  <InfoTip
-                    v-if="c.estimate"
-                    :label="t('person.uncertainOf', { name: c.name })"
-                  >
-                    <template v-if="c.early">{{
-                      t("cooldown.early", { n: c.early }, c.early)
-                    }}</template>
-                    <template v-if="!c.levelCap">{{
-                      t("cooldown.base")
-                    }}</template>
-                  </InfoTip>
-                </td>
-                <td :data-label="t('person.held')" class="held">
-                  <ShareMeter
-                    :value="c.share"
-                    :tone="tone(c.share)"
-                    width="64px"
-                  >
-                    <button
-                      type="button"
-                      class="link"
-                      :aria-label="
-                        t('person.longestAt', {
-                          at: elapsed(c.longest[0]),
-                          s: seconds(c.longest[1] - c.longest[0]),
-                        })
-                      "
-                      @click="
-                        review(analysis.row.player, {
-                          fromMs: c.longest[0] - 5000,
-                          toMs: c.longest[1] + 5000,
-                        })
-                      "
-                    >
-                      <EstimateMark v-if="c.estimate">{{
-                        seconds(c.heldMs)
-                      }}</EstimateMark>
-                      <template v-else>{{ seconds(c.heldMs) }}</template>
-                    </button>
-                  </ShareMeter>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollRegion>
+        <DataTable
+          v-else
+          :label="t('cooldown.title')"
+          :columns="[
+            { key: 'skill', label: t('person.skill') },
+            { key: 'uses', label: t('person.usedOf'), num: true },
+            { key: 'held', label: t('person.held') },
+          ]"
+          :rows="cooldowns"
+        >
+          <template #skill="{ row: c }">
+            <span class="skill">
+              <GameIcon
+                :src="actionIcon(c.actionId)"
+                :name="c.name"
+                :size="22"
+              />
+              <span class="name">
+                <span class="label">{{ c.name }}</span>
+                <small
+                  >{{ c.notes
+                  }}<span v-if="c.support" class="tag">{{
+                    t("cooldown.supportTag")
+                  }}</span></small
+                >
+              </span>
+            </span>
+          </template>
+          <template #uses="{ row: c }">
+            <EstimateMark v-if="c.estimate"
+              >{{ c.uses }} / {{ c.possible }}</EstimateMark
+            >
+            <template v-else>{{ c.uses }} / {{ c.possible }}</template>
+            <InfoTip
+              v-if="c.estimate"
+              :label="t('person.uncertainOf', { name: c.name })"
+            >
+              <template v-if="c.early">{{
+                t("cooldown.early", { n: c.early }, c.early)
+              }}</template>
+              <template v-if="!c.levelCap">{{ t("cooldown.base") }}</template>
+            </InfoTip>
+          </template>
+          <template #held="{ row: c }">
+            <ShareMeter :value="c.share" :tone="tone(c.share)" width="64px">
+              <button
+                type="button"
+                class="link"
+                :aria-label="
+                  t('person.longestAt', {
+                    at: elapsed(c.longest[0]),
+                    s: seconds(c.longest[1] - c.longest[0]),
+                  })
+                "
+                @click="
+                  review(analysis.row.player, {
+                    fromMs: c.longest[0] - 5000,
+                    toMs: c.longest[1] + 5000,
+                  })
+                "
+              >
+                <EstimateMark v-if="c.estimate">{{
+                  seconds(c.heldMs)
+                }}</EstimateMark>
+                <template v-else>{{ seconds(c.heldMs) }}</template>
+              </button>
+            </ShareMeter>
+          </template>
+        </DataTable>
       </section>
       <section class="part" aria-labelledby="defensive-title">
         <SectionHead
@@ -171,62 +175,51 @@ const cooldowns = computed(() =>
             analysis.pvp ? t("person.defensivePvp") : t("person.noDefensive")
           }}
         </p>
-        <ScrollRegion cards v-else :label="t('person.defensiveTitle')">
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">{{ t("person.skill") }}</th>
-                <th scope="col" class="num">{{ t("person.usedOf") }}</th>
-                <th scope="col">{{ t("person.useTimes") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="d in analysis.defensives" :key="d.actionId">
-                <th scope="row">
-                  <span class="skill">
-                    <GameIcon
-                      :src="actionIcon(d.actionId)"
-                      :name="skillName(d.actionId, d.name)"
-                      :size="22"
-                    />
-                    <span class="name"
-                      ><span class="label">{{
-                        skillName(d.actionId, d.name)
-                      }}</span></span
-                    >
-                  </span>
-                </th>
-                <td
-                  :data-label="t('person.usedOf')"
-                  class="num"
-                  :class="{ muted: d.uses === 0 }"
-                >
-                  {{ d.uses }} / {{ d.possible ?? "—" }}
-                </td>
-                <td :data-label="t('person.useTimes')" class="muted">
-                  <span v-if="d.times.length" class="time-list">
-                    <TimeButton
-                      v-for="(at, i) in d.times"
-                      :key="i"
-                      :from-ms="at"
-                      precise
-                      @pick="
-                        review(
-                          analysis.row.player,
-                          eventSpan(
-                            { kind: 'use', offsetMs: at },
-                            window.durationMs ?? Number.POSITIVE_INFINITY,
-                          ),
-                        )
-                      "
-                    />
-                  </span>
-                  <template v-else>—</template>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollRegion>
+        <DataTable
+          v-else
+          :label="t('person.defensiveTitle')"
+          :columns="[
+            { key: 'skill', label: t('person.skill') },
+            { key: 'uses', label: t('person.usedOf'), num: true },
+            { key: 'times', label: t('person.useTimes') },
+          ]"
+          :rows="defensives"
+        >
+          <template #skill="{ row: d }">
+            <span class="skill">
+              <GameIcon
+                :src="actionIcon(d.actionId)"
+                :name="skillName(d.actionId, d.name)"
+                :size="22"
+              />
+              <span class="name"
+                ><span class="label">{{
+                  skillName(d.actionId, d.name)
+                }}</span></span
+              >
+            </span>
+          </template>
+          <template #times="{ row: d }">
+            <span v-if="d.times.length" class="time-list">
+              <TimeButton
+                v-for="(at, i) in d.times"
+                :key="i"
+                :from-ms="at"
+                precise
+                @pick="
+                  review(
+                    analysis.row.player,
+                    eventSpan(
+                      { kind: 'use', offsetMs: at },
+                      window.durationMs ?? Number.POSITIVE_INFINITY,
+                    ),
+                  )
+                "
+              />
+            </span>
+            <template v-else>—</template>
+          </template>
+        </DataTable>
       </section>
     </div>
   </div>
@@ -282,7 +275,7 @@ const cooldowns = computed(() =>
 small .tag {
   margin-inline-start: 6px;
 }
-.held {
+.cooldowns :deep(.held) {
   white-space: nowrap;
 }
 </style>

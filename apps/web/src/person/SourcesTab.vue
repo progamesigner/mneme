@@ -6,8 +6,8 @@ import { actionIcon } from "../icons";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { damageSources } from "../team";
+import DataTable from "../ui/DataTable.vue";
 import GameIcon from "../ui/GameIcon.vue";
-import ScrollRegion from "../ui/ScrollRegion.vue";
 import ShareMeter from "../ui/ShareMeter.vue";
 
 // Where the member's damage came from: a stacked bar of the top skills, every damaging skill with its average
@@ -27,10 +27,23 @@ const effectName = (e: { effectId: number; name: string }) =>
   window.value.partyBuffs.find((c) => c.effectId === e.effectId)?.name ||
   e.name ||
   t("noName");
-const dealt = computed(() =>
-  row.value.skills
-    .filter((k) => k.damage > 0)
-    .sort((a, b) => b.damage - a.damage),
+const columns = computed(() => ({
+  skill: { key: "skill", label: t("person.skill") },
+  casts: { key: "casts", label: t("person.casts"), num: true },
+  share: { key: "share", label: t("person.share") },
+}));
+const skills = computed(() =>
+  row.value.skills.map((k) => ({
+    ...k,
+    key: `${k.pet}:${k.actionId}`,
+    cells: {
+      casts: k.casts,
+      average: k.casts ? number(k.damage / k.casts) : "—",
+      recast: { text: recastText(k), tone: "muted" },
+      damage: k.damage ? number(k.damage) : "—",
+      heal: k.heal ? number(k.heal) : "—",
+    },
+  })),
 );
 const effects = computed(() =>
   [...row.value.effects].sort((a, b) => b.share - a.share),
@@ -60,107 +73,80 @@ const effects = computed(() =>
           :style="{ flexGrow: share(sources.rest.damage) }"
         ></span>
       </div>
-      <ScrollRegion cards :label="t('person.sources')">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">{{ t("person.skill") }}</th>
-              <th scope="col" class="num">{{ t("person.casts") }}</th>
-              <th scope="col" class="num">{{ t("person.average") }}</th>
-              <th scope="col">{{ t("person.share") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="k in dealt" :key="`${k.pet}:${k.actionId}`">
-              <th scope="row">
-                <span class="skill">
-                  <GameIcon
-                    :src="k.pet ? undefined : actionIcon(k.actionId)"
-                    :name="name(k)"
-                    :size="22"
-                  />
-                  {{ name(k) }}
-                </span>
-              </th>
-              <td :data-label="t('person.casts')" class="num">{{ k.casts }}</td>
-              <td :data-label="t('person.average')" class="num">
-                {{ k.casts ? number(k.damage / k.casts) : "—" }}
-              </td>
-              <td :data-label="t('person.share')">
-                <ShareMeter
-                  :value="share(k.damage)"
-                  tone="accent"
-                  width="80px"
-                  >{{
-                    percent(share(k.damage))
-                  }}</ShareMeter
-                >
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </ScrollRegion>
+      <DataTable
+        :label="t('person.sources')"
+        :columns="[
+          columns.skill,
+          columns.casts,
+          { key: 'average', label: t('person.average'), num: true },
+          columns.share,
+        ]"
+        :rows="
+          skills.filter((k) => k.damage > 0).sort((a, b) => b.damage - a.damage)
+        "
+      >
+        <template #skill="{ row: k }">
+          <span class="skill">
+            <GameIcon
+              :src="k.pet ? undefined : actionIcon(k.actionId)"
+              :name="name(k)"
+              :size="22"
+            />
+            {{ name(k) }}
+          </span>
+        </template>
+        <template #share="{ row: k }">
+          <ShareMeter :value="share(k.damage)" tone="accent" width="80px">{{
+            percent(share(k.damage))
+          }}</ShareMeter>
+        </template>
+      </DataTable>
     </template>
     <details v-if="row.skills.length" class="more">
       <summary>
         {{ t("person.allSkills", { n: row.skills.length }, row.skills.length) }}
       </summary>
-      <ScrollRegion cards :label="t('person.skillsTitle')">
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">{{ t("person.skill") }}</th>
-              <th scope="col">{{ t("person.type") }}</th>
-              <th scope="col">{{ t("person.baseRecast") }}</th>
-              <th scope="col" class="num">{{ t("person.casts") }}</th>
-              <th scope="col" class="num">{{ t("person.damage") }}</th>
-              <th scope="col">{{ t("person.share") }}</th>
-              <th scope="col" class="num">{{ t("person.heal") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="k in row.skills" :key="`${k.pet}:${k.actionId}`">
-              <th scope="row">
-                <span class="skill">
-                  <GameIcon
-                    :src="k.pet ? undefined : actionIcon(k.actionId)"
-                    :name="name(k)"
-                    :size="22"
-                  />
-                  {{ name(k) }}
-                </span>
-              </th>
-              <td :data-label="t('person.type')">
-                <span class="tag" :class="{ accent: k.kind === 'gcd' }">{{
-                  kindText(k.kind)
-                }}</span>
-              </td>
-              <td :data-label="t('person.baseRecast')" class="muted">
-                {{ recastText(k) }}
-              </td>
-              <td :data-label="t('person.casts')" class="num">{{ k.casts }}</td>
-              <td :data-label="t('person.damage')" class="num">
-                {{ k.damage ? number(k.damage) : "—" }}
-              </td>
-              <td :data-label="t('person.share')">
-                <ShareMeter
-                  v-if="k.damage"
-                  :value="share(k.damage)"
-                  tone="accent"
-                  width="56px"
-                  >{{
-                    percent(share(k.damage))
-                  }}</ShareMeter
-                >
-                <span v-else class="muted">—</span>
-              </td>
-              <td :data-label="t('person.heal')" class="num">
-                {{ k.heal ? number(k.heal) : "—" }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </ScrollRegion>
+      <DataTable
+        :label="t('person.skillsTitle')"
+        :columns="[
+          columns.skill,
+          { key: 'type', label: t('person.type') },
+          { key: 'recast', label: t('person.baseRecast') },
+          columns.casts,
+          { key: 'damage', label: t('person.damage'), num: true },
+          columns.share,
+          { key: 'heal', label: t('person.heal'), num: true },
+        ]"
+        :rows="skills"
+      >
+        <template #skill="{ row: k }">
+          <span class="skill">
+            <GameIcon
+              :src="k.pet ? undefined : actionIcon(k.actionId)"
+              :name="name(k)"
+              :size="22"
+            />
+            {{ name(k) }}
+          </span>
+        </template>
+        <template #type="{ row: k }">
+          <span class="tag" :class="{ accent: k.kind === 'gcd' }">{{
+            kindText(k.kind)
+          }}</span>
+        </template>
+        <template #share="{ row: k }">
+          <ShareMeter
+            v-if="k.damage"
+            :value="share(k.damage)"
+            tone="accent"
+            width="56px"
+            >{{
+              percent(share(k.damage))
+            }}</ShareMeter
+          >
+          <span v-else class="muted">—</span>
+        </template>
+      </DataTable>
     </details>
     <details class="more">
       <summary>{{ t("person.statusTitle") }}</summary>

@@ -5,9 +5,8 @@ import { useFormat } from "../format";
 import { MIN_LEVEL } from "../level";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
-import EstimateMark from "../ui/EstimateMark.vue";
+import DataTable from "../ui/DataTable.vue";
 import NotLogged from "../ui/NotLogged.vue";
-import ScrollRegion from "../ui/ScrollRegion.vue";
 import SectionHead from "../ui/SectionHead.vue";
 import TimeButton from "../ui/TimeButton.vue";
 import { usePartTips } from "./part-tips";
@@ -28,6 +27,13 @@ const tip = computed(() => {
     tracks.some((k) => !k.timer && k.shortfall > 0),
   );
 });
+const columns = computed(() => [
+  { key: "name", label: t("person.gauge") },
+  { key: "generated", label: t("person.generated"), num: true },
+  { key: "spent", label: t("person.spent"), num: true },
+  { key: "wasted", label: t("person.wasted"), num: true },
+  { key: "times", label: t("person.wasteTimes") },
+]);
 const view = computed(() => {
   const g = props.analysis.gauges;
   if (!g) return undefined;
@@ -50,10 +56,15 @@ const view = computed(() => {
       return {
         key: track.key,
         name: t(`gauge.${track.key}`),
-        generated: s(track.generated),
-        spent: track.timer ? "—" : s(track.spent),
-        wasted: s(track.wasted),
-        over: track.wasted > 0,
+        cells: {
+          generated: { text: s(track.generated), estimate: true },
+          spent: track.timer ? "—" : { text: s(track.spent), estimate: true },
+          wasted: {
+            text: s(track.wasted),
+            estimate: true,
+            tone: track.wasted > 0 ? "over" : undefined,
+          },
+        },
         times: track.wastes.slice(0, MAX_TIMES).map(([at]) => at),
         more: Math.max(0, track.wastes.length - MAX_TIMES),
         note: track.timer
@@ -83,63 +94,35 @@ const view = computed(() => {
     >
     <p v-if="!view" class="note">{{ t("person.noGauge") }}</p>
     <template v-else>
-      <ScrollRegion
-        cards
+      <DataTable
         v-if="view.rows.length"
         :label="t('person.gaugeTitle')"
+        :columns="columns"
+        :rows="view.rows"
       >
-        <table class="data">
-          <thead>
-            <tr>
-              <th scope="col">{{ t("person.gauge") }}</th>
-              <th scope="col" class="num">{{ t("person.generated") }}</th>
-              <th scope="col" class="num">{{ t("person.spent") }}</th>
-              <th scope="col" class="num">{{ t("person.wasted") }}</th>
-              <th scope="col">{{ t("person.wasteTimes") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="g in view.rows" :key="g.key">
-              <th scope="row">
-                {{ g.name }}
-                <small v-if="g.note">{{ g.note }}</small>
-              </th>
-              <td :data-label="t('person.generated')" class="num">
-                <EstimateMark>{{ g.generated }}</EstimateMark>
-              </td>
-              <td :data-label="t('person.spent')" class="num">
-                <EstimateMark v-if="g.spent !== '—'">{{ g.spent }}</EstimateMark
-                ><template v-else>—</template>
-              </td>
-              <td
-                :data-label="t('person.wasted')"
-                class="num"
-                :class="{ over: g.over }"
-              >
-                <EstimateMark>{{ g.wasted }}</EstimateMark>
-              </td>
-              <td :data-label="t('person.wasteTimes')">
-                <span v-if="g.times.length" class="time-list">
-                  <TimeButton
-                    v-for="at in g.times"
-                    :key="at"
-                    :from-ms="at"
-                    precise
-                    @pick="
-                      review(analysis.row.player, {
-                        fromMs: at - 5000,
-                        toMs: at + 5000,
-                      })
-                    "
-                  />
-                  <span v-if="g.more" class="muted">+{{ g.more }}</span>
-                </span>
-                <span v-else class="muted">—</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </ScrollRegion>
+        <template #name="{ row }">
+          {{ row.name }}
+          <small v-if="row.note">{{ row.note }}</small>
+        </template>
+        <template #times="{ row }">
+          <span v-if="row.times.length" class="time-list">
+            <TimeButton
+              v-for="at in row.times"
+              :key="at"
+              :from-ms="at"
+              precise
+              @pick="
+                review(analysis.row.player, {
+                  fromMs: at - 5000,
+                  toMs: at + 5000,
+                })
+              "
+            />
+            <span v-if="row.more" class="muted">+{{ row.more }}</span>
+          </span>
+          <span v-else class="muted">—</span>
+        </template>
+      </DataTable>
       <p v-if="view.missing" class="note">
         <NotLogged :reason="view.missing" />
       </p>
@@ -152,7 +135,7 @@ const view = computed(() => {
   display: grid;
   gap: 8px;
 }
-.over {
+.gauges :deep(.over) {
   color: var(--hold);
   font-weight: 700;
 }

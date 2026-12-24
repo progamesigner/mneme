@@ -1,15 +1,7 @@
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  toRaw,
-  useId,
-  watch,
-} from "vue";
+import { computed, ref, shallowRef, toRaw, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useListeners } from "../listeners";
 import {
   clock,
   isTap,
@@ -242,14 +234,10 @@ const closeCard = (event: Event) => {
   )
     hovering.value = false;
 };
-onMounted(() => {
-  document.addEventListener("pointerdown", closeCard);
-  document.addEventListener("keydown", closeCard);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener("pointerdown", closeCard);
-  document.removeEventListener("keydown", closeCard);
-});
+useListeners(() => [
+  [document, "pointerdown", closeCard],
+  [document, "keydown", closeCard],
+]);
 const key = (event: KeyboardEvent) => {
   const next = timelineKey(
     event.key,

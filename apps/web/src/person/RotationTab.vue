@@ -6,10 +6,9 @@ import { GCD_LOCK_MS } from "../gcd";
 import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { cursorInfo } from "../timeline";
+import DataTable from "../ui/DataTable.vue";
 import EstimateMark from "../ui/EstimateMark.vue";
-import ScrollRegion from "../ui/ScrollRegion.vue";
 import StatValue from "../ui/StatValue.vue";
-import TimeButton from "../ui/TimeButton.vue";
 import CooldownPanel from "./CooldownPanel.vue";
 import GaugeTable from "./GaugeTable.vue";
 import JobDetails from "./JobDetails.vue";
@@ -21,7 +20,6 @@ const { t } = useI18n();
 const { seconds, skillName, list } = useFormat();
 const { window, review } = usePull();
 const MAX_ROWS = 5;
-const player = computed(() => props.analysis.row.player);
 const idle = computed(() => {
   const i = props.analysis.idle;
   if (!i) return undefined;
@@ -81,8 +79,43 @@ const histogram = computed(() => {
     on: i === mark,
   }));
 });
-const jump = (fromMs: number, toMs: number) =>
-  review(player.value, { fromMs: fromMs - 5000, toMs: toMs + 5000 });
+const jump = (at: number, toMs: number) => ({
+  times: [
+    {
+      at,
+      go: () =>
+        review(props.analysis.row.player, {
+          fromMs: at - 5000,
+          toMs: toMs + 5000,
+        }),
+    },
+  ],
+});
+const gapRows = computed(() =>
+  (idle.value?.gaps ?? []).map((g) => ({
+    key: g.offsetMs,
+    cells: {
+      at: jump(g.offsetMs, g.offsetMs + g.idleMs),
+      length: seconds(g.idleMs),
+      during: {
+        text:
+          during(g.offsetMs, g.idleMs) ||
+          (g.long ? t("person.maybeMechanic") : "—"),
+        tone: "muted wrap",
+      },
+    },
+  })),
+);
+const weaveRows = computed(() =>
+  weaves.value.bad.map((b) => ({
+    key: b.fromMs,
+    cells: {
+      at: jump(b.fromMs, b.fromMs + b.delayMs),
+      weaves: `${b.weaves} / ${b.allowed}`,
+      delay: seconds(b.delayMs),
+    },
+  })),
+);
 </script>
 
 <template>
@@ -177,69 +210,28 @@ const jump = (fromMs: number, toMs: number) =>
         </div>
       </div>
       <div class="pair">
-        <ScrollRegion
-          cards
-          v-if="idle.gaps.length"
+        <DataTable
+          v-if="gapRows.length"
+          label-first
           :label="t('person.longestGaps')"
-        >
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">{{ t("person.longestGaps") }}</th>
-                <th scope="col" class="num">{{ t("person.length") }}</th>
-                <th scope="col">{{ t("person.during") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="g in idle.gaps" :key="g.offsetMs">
-                <th scope="row" :data-label="t('person.longestGaps')">
-                  <TimeButton
-                    :from-ms="g.offsetMs"
-                    precise
-                    @pick="jump(g.offsetMs, g.offsetMs + g.idleMs)"
-                  />
-                </th>
-                <td :data-label="t('person.length')" class="num">
-                  {{ seconds(g.idleMs) }}
-                </td>
-                <td :data-label="t('person.during')" class="muted wrap">
-                  {{
-                    during(g.offsetMs, g.idleMs) ||
-                    (g.long ? t("person.maybeMechanic") : "—")
-                  }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollRegion>
-        <ScrollRegion cards v-if="weaves.bad.length" :label="t('weave.title')">
-          <table class="data">
-            <thead>
-              <tr>
-                <th scope="col">{{ t("person.weaveAt") }}</th>
-                <th scope="col" class="num">{{ t("person.weaves") }}</th>
-                <th scope="col" class="num">{{ t("person.delay") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="b in weaves.bad" :key="b.fromMs">
-                <th scope="row" :data-label="t('person.weaveAt')">
-                  <TimeButton
-                    :from-ms="b.fromMs"
-                    precise
-                    @pick="jump(b.fromMs, b.fromMs + b.delayMs)"
-                  />
-                </th>
-                <td :data-label="t('person.weaves')" class="num">
-                  {{ b.weaves }} / {{ b.allowed }}
-                </td>
-                <td :data-label="t('person.delay')" class="num">
-                  {{ seconds(b.delayMs) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollRegion>
+          :columns="[
+            { key: 'at', label: t('person.longestGaps') },
+            { key: 'length', label: t('person.length'), num: true },
+            { key: 'during', label: t('person.during') },
+          ]"
+          :rows="gapRows"
+        />
+        <DataTable
+          v-if="weaveRows.length"
+          label-first
+          :label="t('weave.title')"
+          :columns="[
+            { key: 'at', label: t('person.weaveAt') },
+            { key: 'weaves', label: t('person.weaves'), num: true },
+            { key: 'delay', label: t('person.delay'), num: true },
+          ]"
+          :rows="weaveRows"
+        />
       </div>
       <p v-if="weaves.long" class="note">
         {{ t("weave.long", { n: weaves.long }, weaves.long) }}
@@ -311,7 +303,7 @@ const jump = (fromMs: number, toMs: number) =>
   align-items: start;
   gap: 12px 24px;
 }
-.wrap {
+.pair :deep(.wrap) {
   white-space: normal;
 }
 </style>

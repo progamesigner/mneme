@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Translation, useI18n } from "vue-i18n";
-import { mergeSpans } from "../cooldowns";
 import { useFormat } from "../format";
 import { actionIcon } from "../icons";
 import { usePartTips } from "../person/part-tips";
@@ -9,6 +8,7 @@ import type { PersonalAnalysis } from "../personal";
 import { usePull } from "../pull/context";
 import { isWipe } from "../raidwides";
 import type { WindowReport } from "../report";
+import { mergeSpans, outside } from "../spans";
 import { mitigationNames, personalStatuses } from "../statuses";
 import { hitMitigated } from "../team";
 import { clock, type View, viewOf } from "../timeline";
@@ -114,13 +114,29 @@ const castsOf = (ids: readonly number[]) =>
     .filter((k) => !k.pet && ids.includes(k.actionId))
     .flatMap((k) => k.times)
     .sort((a, b) => a - b);
-const held = (spans: readonly (readonly [number, number])[]): Bar[] =>
-  spans.map(([a, b]) => ({
-    from: a,
-    to: b,
-    kind: "held",
-    title: t("timeline.heldTitle", { from: clock(a), to: clock(b) }),
+const barsOf = (
+  spans: readonly (readonly [number, number])[],
+  kind: string,
+  title: (from: string, to: string) => string,
+): Bar[] =>
+  spans.map(([from, to]) => ({
+    from,
+    to,
+    kind,
+    title: title(clock(from), clock(to)),
   }));
+const casts = (n: number) => t("person.castCount", { n }, n);
+type Skill = (typeof row.value.skills)[number];
+// A skill's own row, drawn on request: its casts and how many.
+const skillRow = (k: Skill, prefix: string): Row => ({
+  key: `${prefix}-${k.pet}:${k.actionId}`,
+  name: skillLabel(k.actionId, k.name, k.pet),
+  icon: k.pet ? undefined : actionIcon(k.actionId),
+  value: casts(k.casts),
+  ticks: k.times,
+  tickKind: k.kind,
+  extra: true,
+});
 
 // The stretch from the first GCD to the last (plus one GCD) as solid bars, cut where the enemy is away; idle
 // gaps are drawn over them in red.
@@ -134,19 +150,12 @@ const runs = (times: readonly number[]) => {
     first = Math.min(first, at);
     last = Math.max(last, at);
   }
-  let spans: (readonly [number, number])[] = [
-    [first, Math.min(span.value, last + gcdMs)],
-  ];
-  for (const [a, b] of props.window.downtime)
-    spans = spans.flatMap(([f, e]) =>
-      b <= f || a >= e
-        ? [[f, e] as const]
-        : [
-            ...(a > f ? [[f, a] as const] : []),
-            ...(b < e ? [[b, e] as const] : []),
-          ],
-    );
-  return spans.map(([from, to]) => ({ from, to, kind: "run", title: "" }));
+  const spans = outside(
+    first,
+    Math.min(span.value, last + gcdMs),
+    props.window.downtime,
+  );
+  return barsOf(spans, "run", () => "");
 };
 const gcd = computed<Group>(() => {
   const gcds = row.value.skills
@@ -195,15 +204,7 @@ const gcd = computed<Group>(() => {
           })),
         ],
       },
-      ...gcds.map((k) => ({
-        key: `gcd-${k.pet}:${k.actionId}`,
-        name: skillLabel(k.actionId, k.name, k.pet),
-        icon: k.pet ? undefined : actionIcon(k.actionId),
-        value: t("person.castCount", { n: k.casts }, k.casts),
-        ticks: k.times,
-        tickKind: "gcd",
-        extra: true,
-      })),
+      ...gcds.map((k) => skillRow(k, "gcd")),
     ],
   };
 });
@@ -227,24 +228,15 @@ const burst = computed<Group>(() => {
         icon: s.actionId ? actionIcon(s.actionId) : undefined,
         value: s.windows
           ? t("person.burstOf", { hit, total: s.windows })
-          : t("person.castCount", { n: s.uses }, s.uses),
+          : casts(s.uses),
         tone: hit < s.windows ? ("hold" as const) : undefined,
         bars: [
-          ...(own?.spans ?? []).map(([a, b]) => ({
-            from: a,
-            to: b,
-            kind: "burst",
-            title: `${name} ${clock(a)}–${clock(b)}`,
-          })),
-          ...s.missed.map((m) => ({
-            from: m.fromMs,
-            to: m.toMs,
-            kind: "missed",
-            title: t("timeline.burstMissed", {
-              from: clock(m.fromMs),
-              to: clock(m.toMs),
-            }),
-          })),
+          ...barsOf(own?.spans ?? [], "burst", (a, b) => `${name} ${a}–${b}`),
+          ...barsOf(
+            s.missed.map((m) => [m.fromMs, m.toMs]),
+            "missed",
+            (from, to) => t("timeline.burstMissed", { from, to }),
+          ),
         ],
         ticks: s.actionId && !own ? castsOf([s.actionId]) : [],
         tickKind: "ogcd",
@@ -292,17 +284,11 @@ const cooldowns = computed<Group>(() => {
         estimate: u.early > 0 || !u.levelCap,
         ticks: castsOf(u.actionIds),
         tickKind: "ogcd",
-        bars: held(u.held),
+        bars: barsOf(u.held, "held", (from, to) =>
+          t("timeline.heldTitle", { from, to }),
+        ),
       })),
-      ...others.map((k) => ({
-        key: `ogcd-${k.pet}:${k.actionId}`,
-        name: skillLabel(k.actionId, k.name, k.pet),
-        icon: k.pet ? undefined : actionIcon(k.actionId),
-        value: t("person.castCount", { n: k.casts }, k.casts),
-        ticks: k.times,
-        tickKind: k.kind,
-        extra: true,
-      })),
+      ...others.map((k) => skillRow(k, "ogcd")),
     ],
   };
 });
@@ -336,7 +322,7 @@ const mitigation = computed<Group>(() => {
         icon: actionIcon(d.actionId),
         value:
           d.possible === undefined
-            ? t("person.castCount", { n: d.uses }, d.uses)
+            ? casts(d.uses)
             : t("timeline.usedOf", { uses: d.uses, possible: d.possible }),
         ticks: d.times,
         tickKind: "guard",
@@ -413,12 +399,11 @@ const statuses = computed<Group>(() => {
             name: e.name,
             share: Math.round(e.share * 100),
           }),
-          bars: e.spans.map(([a, b]) => ({
-            from: a,
-            to: b,
-            kind: e.mitigation ? "guard" : "self",
-            title: `${e.name} ${clock(a)}–${clock(b)}`,
-          })),
+          bars: barsOf(
+            e.spans,
+            e.mitigation ? "guard" : "self",
+            (a, b) => `${e.name} ${a}–${b}`,
+          ),
           extra: rank(e) === 2,
         };
       }),
@@ -470,16 +455,13 @@ const gauges = computed<Group>(() => {
                 d: `M0 ${y(first?.[1] ?? 0)}${rest.map(([at, v]) => ` H${x(at)} V${y(v)}`).join("")} H1000`,
                 wastes: track.wastes.map(([at]) => at),
               },
-          bars: track.down.map(([a, b]) => ({
-            from: a,
-            to: b,
-            kind: "down",
-            title: t("timeline.gaugeDown", {
-              from: clock(a),
-              to: clock(b),
+          bars: barsOf(track.down, "down", (from, to) =>
+            t("timeline.gaugeDown", {
+              from,
+              to,
               name: t(`gauge.${track.key}`),
             }),
-          })),
+          ),
         };
       }),
       ...(missing
@@ -496,40 +478,22 @@ const gauges = computed<Group>(() => {
 });
 
 const all = ref(false);
+const every = computed(() =>
+  [gcd, burst, cooldowns, mitigation, dots, statuses, gauges].flatMap(
+    (g) => g.value ?? [],
+  ),
+);
 const groups = computed(() =>
-  [
-    gcd.value,
-    burst.value,
-    cooldowns.value,
-    mitigation.value,
-    dots.value,
-    statuses.value,
-    gauges.value,
-  ]
-    .filter((g): g is Group => g !== undefined)
+  every.value
     .map((g) => ({ ...g, rows: g.rows.filter((r) => all.value || !r.extra) }))
     .filter((g) => g.rows.length > 0),
 );
 const extra = computed(
-  () =>
-    [
-      gcd.value,
-      burst.value,
-      cooldowns.value,
-      mitigation.value,
-      dots.value,
-      statuses.value,
-      gauges.value,
-    ]
-      .flatMap((g) => g?.rows ?? [])
-      .filter((r) => r.extra).length,
+  () => every.value.flatMap((g) => g.rows).filter((r) => r.extra).length,
 );
 // The member's party buff stretches, drawn across every lane.
 const bands = computed(() =>
-  mergeSpans(
-    row.value.effects.filter((e) => e.party).flatMap((e) => e.spans),
-    [],
-  ),
+  mergeSpans(...row.value.effects.filter((e) => e.party).map((e) => e.spans)),
 );
 </script>
 
