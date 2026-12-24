@@ -11,7 +11,7 @@ A match proves Mneme follows its rules. It does not prove the numbers equal what
 
 ## Sample logs
 
-Seven logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 774 MB and 6.28 million lines in total. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The last two, f (12-20) and g (12-22), have their own section, [Logs f and g](#logs-f-and-g).
+Nine logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 853 MB and 6.78 million lines in total. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The other four have their own sections: f (12-20) and g (12-22) in [Logs f and g](#logs-f-and-g), h (12-23) and i (12-24) in [Logs h and i](#logs-h-and-i).
 
 - a: mostly synced content at level 50 and 60.
 - b and c: level 100.
@@ -19,6 +19,8 @@ Seven logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0
 - e: five level 100 pulls, then synced content at level 50 and 60.
 - f: eleven level 100 pulls of an extreme trial, then synced content at level 64. The first level 100 Dancer and Gunbreaker in PvE.
 - g: a level 100 alliance raid, then synced content at level 50, 58 and 70. The first level 100 Bard, Ninja and Viper in PvE.
+- h: synced content at level 50, 60 and 64, then five short clears of old extreme trials at level 100.
+- i: thirteen level 100 raid clears with 17 different jobs, and one fight in an open zone. The first level 100 Summoner in PvE.
 
 ## Reading and fights
 
@@ -115,6 +117,30 @@ Every comparison above was repeated on these two files: 0 mismatches and 0 rejec
 Scored windows of the rules these logs verified: Dancer's Technical Finish 24, Gunbreaker's No Mercy 4, Ninja's Kunai's Bane 10, Viper's Reawaken 64 and Serpent's Ire 21, and for Bard the burst 3, Army's Muse 8, Raging Strikes 11, Battle Voice 8 and Radiant Finale 9.
 
 Kunai's Bane puts its debuff on the enemy, so its windows open at the cast. The debuff was removed 16.26 to 16.27 seconds after the cast whenever a single target outlived it, so a window lasts 16.25 seconds.
+
+## Logs h and i
+
+Every comparison above was repeated on these two files, with 0 mismatches. The only rejected line is one in h that ACT wrote without its first characters. Mneme skips it, and the separate script calls the same line broken.
+
+| Check                     | Result (h / i)                                                                |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| Lines, fights             | 168,915 / 324,684 lines, 14 / 14 fights                                       |
+| Clear or wipe             | 7 clears, 7 unknown / 13 clears, 1 unknown                                    |
+| Ability and status lines  | 14,127 / 27,332 hits, 10,601 / 28,144 status lines                            |
+| Damage                    | 9,291 / 16,394 hits counted (175 / 264 through an owner) from 29 / 45 players |
+| Deaths in a fight, raises | 0 / 26 deaths, 0 / 22 raises                                                  |
+| Raidwides per player      | 44 / 65 raidwides hit 552 / 493 players, 403 / 368 with mitigation on         |
+| GCD idle                  | 197 / 105 rows, 334 / 419 gaps                                                |
+| Job buff windows          | 23 / 388 windows                                                              |
+| Gauge gains with a marker | 17 / 2,928, all of them on a cast that has the game's marker                  |
+
+- The first fight of h is the only one in the nine logs that a zone change ended. The log gives one player level 100 again in the same millisecond as the zone change, but after it. Mneme rightly shows level 64 for the fight.
+- ACT was restarted during that fight, so about two and a half minutes of it are missing from the log. Its DPS is too low, because the fight's length includes that time.
+- Dancer and Summoner have party buff windows from other jobs for the first time, 17 and 2. The cooldown rule left out 2 of Dancer's, and 16 of the other 17 were met.
+- Summoner's Searing Light has 1 scored window and 1 cut short by the end of the fight, so it is not marked verified. No other buff window check reached the standard for the first time.
+- Eight fights in i have two players of one job who share a party buff: Reapers in five, and Pictomancers, Monks and Dancers in one each. A buff now counts only for the player who gave it. Before, 5 scored buff windows belonged to the other player, and others started too early or ended too late.
+- For the same reason, 5 party buff windows in those fights are now missed instead of met, because only the other player's buff was up in them: 2 of a Pictomancer, 2 of Reapers and 1 of a Dancer.
+- The separate scripts now read who gave each buff from the log's own lines, and agree on every window. In all nine logs, the player pressed the action for every scored window of a party buff, except one Reaper window in g that was already open when the fight started.
 
 ## In the browser
 

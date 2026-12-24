@@ -8,7 +8,7 @@ export const VERIFIED = Object.freeze([
     region: "TraditionalChinese",
     version: "7.3",
     plugin: "3.0.3.7",
-    samples: 7,
+    samples: 9,
   }),
 ]);
 
