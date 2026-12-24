@@ -479,7 +479,8 @@ DRG.battleLitany DRG.lanceCharge DRG.lifeOfTheDragon
 RPR.arcaneCircle RPR.enshroud SAM.meikyoShisui SGE.zoe RDM.manafication
 WHM.tincture WAR.tincture DRK.bloodWeapon DRK.delirium
 MNK.riddleOfFire MNK.brotherhood PCT.starryMuse GNB.noMercy
-DNC.technicalFinish NIN.kunaisBane VPR.reawaken VPR.serpentsIre
+DNC.technicalFinish NIN.kunaisBane VPR.reawaken VPR.serpentsIre VPR.tincture
+SMN.searingLight MCH.tincture
 BRD.burst BRD.armysMuse BRD.ragingStrikes BRD.battleVoice BRD.radiantFinale
 `
     .trim()

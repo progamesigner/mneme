@@ -11,7 +11,7 @@ A match proves Mneme follows its rules. It does not prove the numbers equal what
 
 ## Sample logs
 
-Nine logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 853 MB and 6.78 million lines in total. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The other four have their own sections: f (12-20) and g (12-22) in [Logs f and g](#logs-f-and-g), h (12-23) and i (12-24) in [Logs h and i](#logs-h-and-i).
+Nine logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 922 MB and 7.15 million lines in total. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The other four have their own sections: f (12-20) and g (12-22) in [Logs f and g](#logs-f-and-g), h (12-23) and i (12-24) in [Logs h and i](#logs-h-and-i).
 
 - a: mostly synced content at level 50 and 60.
 - b and c: level 100.
@@ -20,7 +20,7 @@ Nine logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.
 - f: eleven level 100 pulls of an extreme trial, then synced content at level 64. The first level 100 Dancer and Gunbreaker in PvE.
 - g: a level 100 alliance raid, then synced content at level 50, 58 and 70. The first level 100 Bard, Ninja and Viper in PvE.
 - h: synced content at level 50, 60 and 64, then five short clears of old extreme trials at level 100.
-- i: thirteen level 100 raid clears with 17 different jobs, and one fight in an open zone. The first level 100 Summoner in PvE.
+- i: a full day at level 100. Thirteen raid clears with 17 different jobs, one fight in an open zone, then fifteen pulls of old trials, six of them of an unreal trial and about 11 minutes long at most. The first level 100 Summoner in PvE.
 
 ## Reading and fights
 
@@ -95,7 +95,7 @@ Players at level 70 to 99 in d, nearly all of them in its 37 pulls synced to lev
 
 These pulls cover eight jobs, mostly at one level. The other jobs, and levels 71 to 99, follow the game data and are tested on synthetic logs only. The report JSON is unchanged, because the level and the game version are applied when the page shows a report.
 
-Buff window checks: 28 of 37 meet the standard in [how-it-works.md](how-it-works.md), with 3 to 281 scored windows each, and each caught its deliberate mistake. SGE Tincture has one scored window and is not marked verified. The rest have no scored window in these logs and are covered by synthetic tests only.
+Buff window checks: 31 of 37 meet the standard in [how-it-works.md](how-it-works.md) with all nine logs, with at least 3 scored windows each, and each caught its deliberate mistake. SGE Tincture has one scored window and is not marked verified. The rest have no scored window in these logs and are covered by synthetic tests only.
 
 PvP: d's PvP match is the only fight in the five files with PvP-only actions, so it is the only one where job checks, gauges, burst alignment and defensives are skipped. The report JSON of all five files is unchanged by this.
 
@@ -124,20 +124,21 @@ Every comparison above was repeated on these two files, with 0 mismatches. The o
 
 | Check                     | Result (h / i)                                                                |
 | ------------------------- | ----------------------------------------------------------------------------- |
-| Lines, fights             | 168,915 / 324,684 lines, 14 / 14 fights                                       |
-| Clear or wipe             | 7 clears, 7 unknown / 13 clears, 1 unknown                                    |
-| Ability and status lines  | 14,127 / 27,332 hits, 10,601 / 28,144 status lines                            |
-| Damage                    | 9,291 / 16,394 hits counted (175 / 264 through an owner) from 29 / 45 players |
-| Deaths in a fight, raises | 0 / 26 deaths, 0 / 22 raises                                                  |
-| Raidwides per player      | 44 / 65 raidwides hit 552 / 493 players, 403 / 368 with mitigation on         |
-| GCD idle                  | 197 / 105 rows, 334 / 419 gaps                                                |
-| Job buff windows          | 23 / 388 windows                                                              |
-| Gauge gains with a marker | 17 / 2,928, all of them on a cast that has the game's marker                  |
+| Lines, fights             | 168,915 / 692,324 lines, 14 / 29 fights                                       |
+| Clear or wipe             | 7 clears, 7 unknown / 22 clears, 6 wipes, 1 unknown                           |
+| Ability and status lines  | 14,127 / 68,518 hits, 10,601 / 71,320 status lines                            |
+| Damage                    | 9,291 / 41,271 hits counted (175 / 541 through an owner) from 29 / 52 players |
+| Deaths in a fight, raises | 0 / 67 deaths, 0 / 45 raises                                                  |
+| Raidwides per player      | 44 / 345 raidwides hit 552 / 2,554 players, 403 / 2,169 with mitigation on    |
+| GCD idle                  | 197 / 207 rows, 334 / 1,100 gaps                                              |
+| Job buff windows          | 23 / 999 windows                                                              |
+| Gauge gains with a marker | 17 / 5,392, all of them on a cast that has the game's marker                  |
 
 - The first fight of h is the only one in the nine logs that a zone change ended. The log gives one player level 100 again in the same millisecond as the zone change, but after it. Mneme rightly shows level 64 for the fight.
 - ACT was restarted during that fight, so about two and a half minutes of it are missing from the log. Its DPS is too low, because the fight's length includes that time.
-- Dancer and Summoner have party buff windows from other jobs for the first time, 17 and 2. The cooldown rule left out 2 of Dancer's, and 16 of the other 17 were met.
-- Summoner's Searing Light has 1 scored window and 1 cut short by the end of the fight, so it is not marked verified. No other buff window check reached the standard for the first time.
+- Dancer and Summoner have party buff windows from other jobs for the first time, 58 and 9. The cooldown rule left out 6 of Dancer's. Of the rest, Summoner met all 9 and Dancer 30 of 52. Nearly all of Dancer's misses are in the unreal trial, where the second Technical Finish came at about 200 seconds and the other party buffs at about 130.
+- Three buff window checks reached the standard for the first time: the Tinctures of Viper (14 scored windows) and Machinist (10), and Summoner's Searing Light (8). Each caught its own deliberate mistake.
+- Twelve White Mage heals in i were cast with the Blood Lily already full. The game gave them no gauge marker, and the replay adds nothing for them either.
 - Eight fights in i have two players of one job who share a party buff: Reapers in five, and Pictomancers, Monks and Dancers in one each. A buff now counts only for the player who gave it. Before, 5 scored buff windows belonged to the other player, and others started too early or ended too late.
 - For the same reason, 5 party buff windows in those fights are now missed instead of met, because only the other player's buff was up in them: 2 of a Pictomancer, 2 of Reapers and 1 of a Dancer.
 - The separate scripts now read who gave each buff from the log's own lines, and agree on every window. In all nine logs, the player pressed the action for every scored window of a party buff, except one Reaper window in g that was already open when the fight started.
