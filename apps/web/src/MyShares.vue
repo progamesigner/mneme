@@ -201,6 +201,11 @@ li {
   li {
     grid-template-columns: 44px minmax(0, 1fr) auto;
     row-gap: 8px;
+    padding-inline: 12px;
+  }
+  /* The bar gives way first, so the days left stay clear of the buttons. */
+  .left :deep(.track) {
+    min-width: 0;
   }
   .meta {
     grid-column: 2;
