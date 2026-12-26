@@ -11,10 +11,10 @@
     "deploy": "cf build --mode production && cf deploy --prebuilt --mode production"
   },
   "devDependencies": {
-    "@cloudflare/config": "^1.3.0",
-    "@cloudflare/vite-plugin": "^2.2.0",
-    "@cloudflare/vitest-plugin": "^1.13.0",
-    "cf": "^1.2.0",
-    "vite": "^8.4.4"
+    "@cloudflare/config": "^1.3.1",
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "cf": "^1.3.0",
+    "vite": "^8.4.5"
   }
 }
