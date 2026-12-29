@@ -77,9 +77,9 @@ npm run check    # lint、型別檢查、測試和正式建置
 
 Mneme 自己的程式碼採用 [MIT 授權](LICENSE)。第三方內容沿用各自的授權：
 
-- cactbot，[Apache-2.0](third-party/cactbot/LICENSE)：[職業縮寫表](packages/source-act/src/job-abbreviations.ts)和[團隊增益表](packages/source-act/src/party-buffs.ts)。檔頭保留著作權聲明、來源和 Mneme 做的修改。
-- xivanalysis，[MIT](third-party/xivanalysis/LICENSE)：冷卻、量譜和職業規則的資料。
+- cactbot，[Apache-2.0](licenses/cactbot/LICENSE)：[職業縮寫表](packages/source-act/src/job-abbreviations.ts)和[團隊增益表](packages/source-act/src/party-buffs.ts)。檔頭保留著作權聲明、來源和 Mneme 做的修改。
+- xivanalysis，[MIT](licenses/xivanalysis/LICENSE)：冷卻、量譜和職業規則的資料。
 
-《FINAL FANTASY XIV》的遊戲資料與素材（包括技能名稱、圖示、冷卻時間和充能次數）不在 MIT 授權範圍內。詳見[資料來源與素材使用規範](third-party/xivapi/README.md)。
+《FINAL FANTASY XIV》的遊戲資料與素材（包括技能名稱、圖示、冷卻時間和充能次數）不在 MIT 授權範圍內。詳見[資料來源與素材使用規範](docs/game-data.md)。
 
 © SQUARE ENIX

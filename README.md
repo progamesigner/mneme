@@ -77,9 +77,9 @@ npm run check    # lint, type checks, tests and production build
 
 Mneme's own code is under the [MIT License](LICENSE). Third-party content keeps its own license:
 
-- cactbot, [Apache-2.0](third-party/cactbot/LICENSE): the [job abbreviation table](packages/source-act/src/job-abbreviations.ts) and the [party buff table](packages/source-act/src/party-buffs.ts). Their file headers keep the copyright notice, the source and the changes made.
-- xivanalysis, [MIT](third-party/xivanalysis/LICENSE): cooldown, gauge and job rule data.
+- cactbot, [Apache-2.0](licenses/cactbot/LICENSE): the [job abbreviation table](packages/source-act/src/job-abbreviations.ts) and the [party buff table](packages/source-act/src/party-buffs.ts). Their file headers keep the copyright notice, the source and the changes made.
+- xivanalysis, [MIT](licenses/xivanalysis/LICENSE): cooldown, gauge and job rule data.
 
-FINAL FANTASY XIV game data and assets, including action names, icons, recast times and charges, are not covered by the MIT License. See [data sources and asset use](third-party/xivapi/README.md).
+FINAL FANTASY XIV game data and assets, including action names, icons, recast times and charges, are not covered by the MIT License. See [data sources and asset use](docs/game-data.md).
 
 © SQUARE ENIX

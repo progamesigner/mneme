@@ -3,7 +3,7 @@
 // ui/jobs/buff_tracker.ts entry with partyOnly: true, as the status ids of its gainEffect, resolved through
 // resources/effect_id.ts, with the entry's name as group and in that file's order.
 // Source: https://github.com/OverlayPlugin/cactbot at commit 36b206c78a6615bbedfaa9e0b74be24e0d2a9175.
-// License: Apache-2.0, Copyright 2017-2024 https://github.com/OverlayPlugin/cactbot (third-party/cactbot/LICENSE).
+// License: Apache-2.0, Copyright 2017-2024 https://github.com/OverlayPlugin/cactbot (licenses/cactbot/LICENSE).
 // Changes: kept only the partyOnly entries' gainEffect ids and the entry keys. Retrieved: 2026-12-14.
 // Debuffs that cactbot tracks on enemies (chain, mug, dokumori) are not player statuses and have no group.
 // The values are from the game's action tooltips (XIVAPI v2 ActionTransient at 7.38, version 3309dd1cf84f989d,

@@ -426,7 +426,13 @@
   "noSkillData": "No player damage was recorded in this window (the log has no player damage lines 21/22, for example a cutscene or a stretch without action).",
   "invalid": "This window lacks a valid start or end time, so DPS cannot be calculated.",
   "footer": {
+    "licenses": "Licensing information",
     "sources": "Data sources"
+  },
+  "licenses": {
+    "title": "Third-party software licences",
+    "loading": "Loading licence notices…",
+    "failed": "Licence notices could not be loaded."
   },
   "sources": {
     "xivapi": "Skill names, icons, recast times, and charge counts.",

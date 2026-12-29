@@ -2,7 +2,7 @@
 // game icon stands for it on the page. Of actions with an icon (icon-data.ts): the action of the same English name, the
 // player's over a pet's (Fey Illumination), then the one that applies the status; else the first action
 // xivanalysis lists as applying it (Galvanize: Adloquium); else one of APPLIED_BY, statuses xivanalysis does not list.
-// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE), statuses and actions with patch layers applied.
+// Source: xivanalysis (MIT, licenses/xivanalysis/LICENSE), statuses and actions with patch layers applied.
 // Usage: node scripts/gen-mitigation-icons.mjs <xivanalysis dir> <game patch> <commit> YYYY-MM-DD
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,6 +1,6 @@
 // Job code to English abbreviation, copied from cactbot resources/util.ts (nameToJobEnum).
 // Source: https://github.com/OverlayPlugin/cactbot at commit 36b206c78a6615bbedfaa9e0b74be24e0d2a9175.
-// License: Apache-2.0, Copyright 2017-2024 https://github.com/OverlayPlugin/cactbot (third-party/cactbot/LICENSE).
+// License: Apache-2.0, Copyright 2017-2024 https://github.com/OverlayPlugin/cactbot (licenses/cactbot/LICENSE).
 // Changes: kept codes 1-43 only (dropped NONE: 0), reformatted as a frozen TypeScript table.
 // Retrieved: 2026-12-14. No NOTICE file exists in that commit.
 export const jobAbbreviations: Readonly<Record<number, string>> = Object.freeze(

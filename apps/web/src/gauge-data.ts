@@ -1,7 +1,7 @@
 import type { GaugeRule, GaugeSpec, GaugeValues, Trigger } from "./gauges";
 import type { Versioned } from "./patch-data";
 
-// Job gauge rules per job abbreviation, from xivanalysis gauge modules (MIT, commit 9ff56fb; see third-party/xivanalysis)
+// Job gauge rules per job abbreviation, from xivanalysis gauge modules (MIT, commit 9ff56fb; see licenses/xivanalysis)
 // read for patch 7.3, plus own designs for Aetherflow and Astrologian cards. Ids are 7.3 action and status ids.
 
 export type JobGauges = Readonly<{

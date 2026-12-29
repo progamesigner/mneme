@@ -3,6 +3,7 @@ import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createI18n } from "vue-i18n";
 import AboutSheet from "./AboutSheet.vue";
+import { ABOUT, aboutOf, aboutPanel } from "./about";
 import en from "./locales/en.json";
 import {
   createNav,
@@ -38,6 +39,21 @@ it("shows calculation methods expanded without collapsible details", async () =>
   expect(html).not.toContain("<details");
   expect(html).toContain(en.method.fights.title);
   expect(html).toContain(en.method.statuses.text);
+});
+
+it("keeps old explanation addresses and maps their sections to three panels", () => {
+  expect(ABOUT).toEqual(["method", "privacy", "licenses"]);
+  for (const [hash, topic, panel] of [
+    ["#method", "method", "method"],
+    ["#support", "support", "method"],
+    ["#privacy", "privacy", "privacy"],
+    ["#sources", "sources", "licenses"],
+    ["#licenses", "licenses", "licenses"],
+  ] as const) {
+    expect(aboutOf(hash)).toBe(topic);
+    expect(aboutPanel(topic)).toBe(panel);
+  }
+  expect(aboutOf("#unrelated")).toBeUndefined();
 });
 
 // An in-memory history with a cursor, like the browser's session history.

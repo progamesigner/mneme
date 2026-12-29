@@ -1,6 +1,6 @@
 // Writes apps/web/src/defensive-data.ts: per combat job, the defensive actions xivanalysis tracks (its Defensives or
 // Mitigation module of the job, plus the role actions of parser/core/modules/Defensives.tsx), with English names.
-// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE): its src directory; actions with patch layers (xa-data.mjs).
+// Source: xivanalysis (MIT, licenses/xivanalysis/LICENSE): its src directory; actions with patch layers (xa-data.mjs).
 // Usage: node scripts/gen-defensive-data.mjs <xivanalysis src dir> <game patch> <commit> YYYY-MM-DD
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

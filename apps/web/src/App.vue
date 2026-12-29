@@ -12,7 +12,8 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import AboutSheet, { type AboutTopic } from "./AboutSheet.vue";
+import AboutSheet from "./AboutSheet.vue";
+import { ABOUT, type AboutTopic, aboutOf, OPEN_ABOUT } from "./about";
 import { ANALYSIS_VERSION } from "./analysis-version";
 import { gameOf } from "./detect";
 import { addFiles, type Entry, fileKey, openSavedIn, settled } from "./entry";
@@ -878,17 +879,11 @@ async function openRoute(route: Route | undefined) {
     await arrived();
   }
 }
-// The path bar: the logs shown, the fight and pull, the member.
-// The footer's explanations, also opened by their old addresses (#method, #support, #privacy).
-const ABOUT: readonly AboutTopic[] = [
-  "method",
-  "support",
-  "privacy",
-  "sources",
-];
-const aboutOf = (hash: string) =>
-  ABOUT.find((k) => `#${k}` === hash) as AboutTopic | undefined;
 const about = ref<AboutTopic | undefined>(aboutOf(startHash));
+const openAbout = (topic: AboutTopic) => {
+  about.value = topic;
+};
+provide(OPEN_ABOUT, openAbout);
 const closeAbout = () => {
   about.value = undefined;
   if (aboutOf(location.hash))
@@ -963,6 +958,7 @@ const onPop = async (event: PopStateEvent) => {
     about.value = topic;
     return;
   }
+  about.value = undefined;
   const entry = nav.restore(event.state);
   if (!entry || !restorable(entry.place)) {
     if (!viewing) await openRoute(parseRoute(location.pathname));
@@ -1221,9 +1217,9 @@ useListeners(() => [
         v-for="k in ABOUT"
         :key="k"
         :href="`#${k}`"
-        @click.prevent="about = k"
+        @click.prevent="openAbout(k)"
         >{{
-          t(k === "sources" ? "footer.sources" : `home.${k}`)
+          t(k === "licenses" ? "footer.licenses" : `home.${k}`)
         }}</a
       >
     </p>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
+import { OPEN_ABOUT } from "../about";
 import { REGIONS } from "../entry";
 import { useFormat } from "../format";
 import type { Support } from "../support";
@@ -18,6 +19,12 @@ const TONES = {
   unverified: "warn",
 } as const;
 const { t } = useI18n();
+const openAbout = inject(OPEN_ABOUT, undefined);
+function showSupport(event: MouseEvent) {
+  if (!openAbout) return;
+  event.preventDefault();
+  openAbout("support");
+}
 const { list } = useFormat();
 const regionText = (region: string | undefined) =>
   region === undefined
@@ -45,5 +52,14 @@ const why = computed(() =>
   >
     <template #icon><VerifyIcon :level="support.level" /></template>
     {{ why }}
+    <p class="support-link">
+      <a href="#support" @click="showSupport">{{ t("home.support") }}</a>
+    </p>
   </MarkTip>
 </template>
+
+<style scoped>
+.support-link {
+  margin-top: 8px;
+}
+</style>

@@ -1,6 +1,6 @@
 // Writes apps/web/src/burst-data.ts: per combat job, the statuses of its xivanalysis buff windows (job modules that extend
 // BuffWindow, RaidBuffWindow or MuseBuffWindow; their buffStatus), plus Medicated (core Tincture) for every job.
-// Source: xivanalysis (MIT, third-party/xivanalysis/LICENSE). Input: a checkout with src/parser and src/data;
+// Source: xivanalysis (MIT, licenses/xivanalysis/LICENSE). Input: a checkout with src/parser and src/data;
 // statuses and actions come with patch layers applied (xa-data.mjs).
 // Usage: node scripts/gen-burst-data.mjs <xivanalysis dir> <game patch> <commit> YYYY-MM-DD
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";

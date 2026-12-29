@@ -86,6 +86,9 @@ test("the verify mark shows only the exception, and is itself the button that sa
       missing: [],
     },
   };
+  expect(await html(VerifyMark, { ...ok, place: "title" })).toContain(
+    'href="#support"',
+  );
   const no = {
     support: {
       level: "unverified",
@@ -108,7 +111,7 @@ test("the verify mark shows only the exception, and is itself the button that sa
   expect(title.match(/<button/g)).toHaveLength(1);
   expect(title).toContain('aria-label="Verified, see why"');
   expect(title).toContain("<svg");
-  expect(text(title)).toBe("Verified (Global 7.2)");
+  expect(text(title)).toBe(`Verified (Global 7.2) ${en.home.support}`);
 });
 
 test("a supported log says so without the warning colour", async () => {

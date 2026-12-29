@@ -228,7 +228,9 @@ test("a row marks only a log that is not verified, with an icon that says why", 
     "<a",
     "<select",
     "<button",
+    "<a",
     "<button",
+    "<a",
     "<select",
   ]);
 });

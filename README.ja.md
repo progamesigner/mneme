@@ -77,9 +77,9 @@ npm run check    # lint、型チェック、テスト、本番ビルド
 
 Mneme 独自のコードは [MIT ライセンス](LICENSE)です。第三者のコンテンツはそれぞれのライセンスに従います。
 
-- cactbot、[Apache-2.0](third-party/cactbot/LICENSE)：[ジョブ略称表](packages/source-act/src/job-abbreviations.ts)と[パーティバフ表](packages/source-act/src/party-buffs.ts)。ファイル冒頭に著作権表示、取得元、Mneme による変更点を残しています。
-- xivanalysis、[MIT](third-party/xivanalysis/LICENSE)：リキャスト、ゲージ、ジョブ別ルールのデータ。
+- cactbot、[Apache-2.0](licenses/cactbot/LICENSE)：[ジョブ略称表](packages/source-act/src/job-abbreviations.ts)と[パーティバフ表](packages/source-act/src/party-buffs.ts)。ファイル冒頭に著作権表示、取得元、Mneme による変更点を残しています。
+- xivanalysis、[MIT](licenses/xivanalysis/LICENSE)：リキャスト、ゲージ、ジョブ別ルールのデータ。
 
-『ファイナルファンタジーXIV』のゲームデータと素材（アクション名、アイコン、リキャスト時間、チャージ数を含む）は MIT ライセンスの対象外です。詳しくは[データソースと素材の利用について](third-party/xivapi/README.md)をご覧ください。
+『ファイナルファンタジーXIV』のゲームデータと素材（アクション名、アイコン、リキャスト時間、チャージ数を含む）は MIT ライセンスの対象外です。詳しくは[データソースと素材の利用について](docs/game-data.md)をご覧ください。
 
 © SQUARE ENIX

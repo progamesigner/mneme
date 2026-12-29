@@ -3,7 +3,7 @@ import type { Versioned } from "../patch-data";
 import type { AdjustInput, Group, WindowRule } from "./windows";
 
 // Buff window rules per job abbreviation, transcribed from xivanalysis job modules (MIT,
-// third-party/xivanalysis/LICENSE). Ids are xivanalysis ACTIONS and STATUSES ids.
+// licenses/xivanalysis/LICENSE). Ids are xivanalysis ACTIONS and STATUSES ids.
 
 type Rest = Omit<WindowRule, "key" | "actionId" | "statuses" | "durationMs">;
 // A window of a status on the player: its key, the action and status, how many seconds it lasts, and what it should hold.
