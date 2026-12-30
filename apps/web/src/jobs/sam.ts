@@ -63,5 +63,5 @@ export const SAM = jobRules(
     [samSen, 70],
     [tinctureOf("SAM"), 70],
   ],
-  "fugetsu fuka sen",
+  "fugetsu fuka sen tincture",
 );

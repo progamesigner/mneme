@@ -10,9 +10,9 @@ The page decides this from `VERIFIED` and `SUPPORTED` in `apps/web/src/support.t
 
 ## Verified
 
-| Region              | Game version | ACT FFXIV plugin | Sample logs                         |
-| ------------------- | ------------ | ---------------- | ----------------------------------- |
-| Traditional Chinese | 7.3          | 3.0.3.7          | 9 files, 922 MB, 7.15 million lines |
+| Region              | Game version | ACT FFXIV plugin | Sample logs                           |
+| ------------------- | ------------ | ---------------- | ------------------------------------- |
+| Traditional Chinese | 7.3          | 3.0.3.7          | 13 files, 1.21 GB, 8.77 million lines |
 
 Every analysis matched the independent scripts exactly on these logs. The numbers are in [verification.md](verification.md).
 

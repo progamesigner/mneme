@@ -11,7 +11,7 @@ A match proves Mneme follows its rules. It does not prove the numbers equal what
 
 ## Sample logs
 
-Nine logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.3.7: 922 MB and 7.15 million lines in total. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The other four have their own sections: f (12-20) and g (12-22) in [Logs f and g](#logs-f-and-g), h (12-23) and i (12-24) in [Logs h and i](#logs-h-and-i).
+The 13 logs from the Traditional Chinese server total 1.21 GB and 8.77 million lines. All use game version 7.3 and ACT plugin 3.0.3.7. Below, "a / b / c / d / e" means the first five files in date order (12-07, 12-10, 12-11, 12-16, 12-17). The remaining logs have their own sections, f (12-20) and g (12-22) in [Logs f and g](#logs-f-and-g), h (12-23) and i (12-24) in [Logs h and i](#logs-h-and-i), and j through m (12-26 to 12-29) in [Logs j through m](#logs-j-through-m).
 
 - a: mostly synced content at level 50 and 60.
 - b and c: level 100.
@@ -21,6 +21,10 @@ Nine logs from the Traditional Chinese server, game version 7.3, ACT plugin 3.0.
 - g: a level 100 alliance raid, then synced content at level 50, 58 and 70. The first level 100 Bard, Ninja and Viper in PvE.
 - h: synced content at level 50, 60 and 64, then five short clears of old extreme trials at level 100.
 - i: a full day at level 100. Thirteen raid clears with 17 different jobs, one fight in an open zone, then fifteen pulls of old trials, six of them of an unreal trial and about 11 minutes long at most. The first level 100 Summoner in PvE.
+- j: synced content at levels 60, 68 and 70, plus level 100 pulls of older trials and raids.
+- k: synced content at levels 50 and 60.
+- l: 28 pulls at level 100, including 21 clears and 7 wipes.
+- m: 20 pulls across two level 100 alliance raids.
 
 ## Reading and fights
 
@@ -93,9 +97,9 @@ Players at level 70 to 99 in d, nearly all of them in its 37 pulls synced to lev
 | Job gauges, game marker | Every Warrior, Astrologian and Reaper gain has the game's marker. Four Spinning Scythes that hit nothing have none, and the replay adds no Soul for them |
 | Burst alignment         | Every burst status the players had is one the page checks at that level                                                                                  |
 
-These pulls cover eight jobs, mostly at one level. The other jobs, and levels 71 to 99, follow the game data and are tested on synthetic logs only. The report JSON is unchanged, because the level and the game version are applied when the page shows a report.
+These pulls cover eight jobs, mostly at one level. [Log j](#logs-j-through-m) adds seven more jobs at level 70. The report JSON is unchanged, because the level and the game version are applied when the page shows a report.
 
-Buff window checks: 31 of 37 meet the standard in [how-it-works.md](how-it-works.md) with all nine logs, with at least 3 scored windows each, and each caught its deliberate mistake. SGE Tincture has one scored window and is not marked verified. The rest have no scored window in these logs and are covered by synthetic tests only.
+Buff window checks: 31 of 37 meet the standard in [how-it-works.md](how-it-works.md) across all 13 logs, with at least 3 scored windows each, and each caught its deliberate mistake. SGE Tincture has one scored window and is not marked verified. The rest have no scored window in these logs and are covered by synthetic tests only.
 
 PvP: d's PvP match is the only fight in the five files with PvP-only actions, so it is the only one where job checks, gauges, burst alignment and defensives are skipped. The report JSON of all five files is unchanged by this.
 
@@ -142,6 +146,28 @@ Every comparison above was repeated on these two files, with 0 mismatches. The o
 - Eight fights in i have two players of one job who share a party buff: Reapers in five, and Pictomancers, Monks and Dancers in one each. A buff now counts only for the player who gave it. Before, 5 scored buff windows belonged to the other player, and others started too early or ended too late.
 - For the same reason, 5 party buff windows in those fights are now missed instead of met, because only the other player's buff was up in them: 2 of a Pictomancer, 2 of Reapers and 1 of a Dancer.
 - The separate scripts now read who gave each buff from the log's own lines, and agree on every window. In all nine logs, the player pressed the action for every scored window of a party buff, except one Reaper window in g that was already open when the fight started.
+
+## Logs j through m
+
+The four logs contain 110 fights. Mneme identified 51 clears and 9 wipes. The logs did not establish the outcome of the other 50. All 561 comparisons passed.
+
+At level 100, 49 more job checks matched the independent scripts across 1,707 goals and findings. Both slice sizes gave the same results. Changing one expected value at a time gave exactly one mismatch for each of the 49 checks.
+
+| Job         | Checks | Goals and findings |
+| ----------- | -----: | -----------------: |
+| Dancer      |      8 |                144 |
+| Dark Knight |      1 |                  4 |
+| Gunbreaker  |      4 |                 25 |
+| Ninja       |      7 |                 18 |
+| Reaper      |      1 |                  1 |
+| Samurai     |      1 |                106 |
+| Summoner    |     11 |                925 |
+| Viper       |     16 |                484 |
+
+- In m, one Rabbit Medium during Kassatsu accounts for two findings. It was the first example of either finding in the sample logs.
+- All six Gunbreaker cartridge goals showed zero waste. The Dancer, Gunbreaker and Summoner potion counts were also zero. These samples check the zero case only.
+- Of 2,003 buff windows, 1,891 scored across 21 rules. No additional rule reached the three-window threshold.
+- At level 70, j adds Black Mage, Machinist, Monk, Ninja, Samurai, Scholar and White Mage. Both slice sizes matched on 277 job rows (Black Mage 10, Machinist 118, Samurai 95, Scholar 54) and 315 shared rows. The other three jobs had only shared checks at this level.
 
 ## In the browser
 

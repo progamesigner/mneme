@@ -34,9 +34,8 @@ export const ammo = gaugeWaste(
 );
 export const tincture = tinctureOf("GNB");
 
-export const GNB = jobRules("GNB", [
-  [gnashingFang, 70],
-  [lionHeart],
-  [ammo, 70],
-  [tincture, 70],
-]);
+export const GNB = jobRules(
+  "GNB",
+  [[gnashingFang, 70], [lionHeart], [ammo, 70], [tincture, 70]],
+  "ammo gnashingFang lionHeart tincture",
+);

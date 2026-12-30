@@ -144,10 +144,8 @@ export const slipstream: JobModule = (i: JobInput) => {
 };
 export const tincture = tinctureOf("SMN");
 
-export const SMN = jobRules("SMN", [
-  [summons],
-  [aetherflow],
-  [physick, 70],
-  [slipstream],
-  [tincture, 70],
-]);
+export const SMN = jobRules(
+  "SMN",
+  [[summons], [aetherflow], [physick, 70], [slipstream], [tincture, 70]],
+  "aetherflow demiFlow demiGcds enkindle filler mountainBuster physick ruin4 ruin4Demi slipstream tincture",
+);

@@ -114,5 +114,5 @@ export const DRK = jobRules(
     [bloodGauge, 70],
     [tincture, 70],
   ],
-  "darkside saltAndDarkness bloodGauge tincture",
+  "darkside darkArtsLost saltAndDarkness bloodGauge tincture",
 );

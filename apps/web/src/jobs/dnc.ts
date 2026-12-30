@@ -147,11 +147,15 @@ export const closedPosition = danced("closedPosition", 1823);
 export const tincture = tinctureOf("DNC");
 
 // Dance correctness (steps, finishes that missed) is in rotation/dnc.ts. Not ported: Gauge (random feathers and Esprit).
-export const DNC = jobRules("DNC", [
-  [devilment, 70],
-  [pooledFeathers],
-  [lateStandard],
-  [standardFinish, 70],
-  [closedPosition, 70],
-  [tincture, 70],
-]);
+export const DNC = jobRules(
+  "DNC",
+  [
+    [devilment, 70],
+    [pooledFeathers],
+    [lateStandard],
+    [standardFinish, 70],
+    [closedPosition, 70],
+    [tincture, 70],
+  ],
+  "closedPosition devilment devilmentLate devilmentOutside lateStandard pooledFeathers standardFinish tincture",
+);

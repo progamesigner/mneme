@@ -88,4 +88,8 @@ export const vprVices = followUps("vice", "Vices.tsx", [
   [[34624, 34625], [34638, 34639], 1],
 ]);
 
-export const VPR = jobRules("VPR", [[vprBuffs, 70], [vprTail], [vprVices]]);
+export const VPR = jobRules(
+  "VPR",
+  [[vprBuffs, 70], [vprTail], [vprVices]],
+  "huntersInstinct swiftscaled tail34634 tail34635 tail34640 tail34641 tail34642 tail34643 vice34621 vice34622 vice34624 vice34625 vice34636 vice34637 vice34638 vice34639",
+);

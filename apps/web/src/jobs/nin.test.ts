@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { OwnStatus } from "../report";
 import { effect, skills } from "../rotation/test-fixtures";
 import { jobInputOf } from "./fixture";
-import { kassatsu, kunaisBane, ninjutsu, raiju } from "./nin";
+import { kassatsu, kunaisBane, NIN, ninjutsu, raiju } from "./nin";
 
 const KB = 36958;
 const KASSATSU = 497;
@@ -201,8 +201,16 @@ test("the wrong ninjutsu under Kassatsu is reported by kind", () => {
       severity: "medium",
     }),
   );
-  const rabbit = kassatsu(under([[10000, 25000]], [[RABBIT, 12000]]));
-  expect(rabbit.findings[0]?.key).toBe("job.NIN.kassatsuRabbit");
+  expect(NIN.verified).not.toContain("job.NIN.kassatsuSuiton");
+});
+
+test("one Rabbit Medium under Kassatsu produces two independently checked findings", () => {
+  const input = under([[10000, 25000]], [[RABBIT, 12000]]);
+  const keys = [...kassatsu(input).findings, ...ninjutsu(input).findings].map(
+    (f) => f.key,
+  );
+  expect(keys).toEqual(["job.NIN.kassatsuRabbit", "job.NIN.rabbit"]);
+  expect(NIN.verified).toEqual(expect.arrayContaining(keys));
 });
 
 test("ninjutsu outside Kassatsu is not a Kassatsu finding", () => {

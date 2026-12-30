@@ -218,5 +218,5 @@ export const RPR = jobRules(
     [rprHarvestMoon, 82],
     [rprReaver, 70],
   ],
-  "deathsDesign gluttonyDrift executioner harvestMoon reaver",
+  "deathsDesign deathsDesignMissing gluttonyDrift executioner harvestMoon reaver",
 );

@@ -178,9 +178,8 @@ export const raiju: JobModule = (i) => {
   };
 };
 
-export const NIN = jobRules("NIN", [
-  [kunaisBane],
-  [kassatsu],
-  [ninjutsu],
-  [raiju],
-]);
+export const NIN = jobRules(
+  "NIN",
+  [[kunaisBane], [kassatsu], [ninjutsu], [raiju]],
+  "doton kassatsu kassatsuRabbit kunaisBane kunaisBaneNone rabbit raiju",
+);

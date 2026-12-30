@@ -225,7 +225,9 @@ Below level 70, gauges, burst alignment and job checks are skipped, because more
 
 A fight is a PvP match when any player in it uses an action that the game data marks as PvP-only. Those actions cannot be used outside PvP, and no PvE fight in the sample logs has one. In a PvP match, gauges, burst alignment, defensives and job checks are skipped, and the page says why: PvP jobs have their own actions, gauges and buffs, which these rules do not describe. Damage, deaths and healing are shown as usual.
 
-A buff window check counts as verified when real level 100 PvE fights in the sample logs give it at least 3 scored windows (not cut short by death or the end of the fight), when a separate script agrees with Mneme on every window, also with the file read in pieces of two different sizes, and when that script catches a deliberate mistake in its expected results for that check. One player is enough, because the comparison checks Mneme against the rule, not the player. Other checks are tested on synthetic logs and marked as not verified on the page. See [support.md](support.md) for the verified game version and region.
+For a job goal or finding, Mneme removes the unverified label at level 100 once an independent script matches that check on real level 100 PvE logs at both slice sizes and catches a deliberate error. An estimate keeps its estimate label. Synced checks keep the unverified label because the sample logs cover only some jobs and levels.
+
+A buff window check counts as verified when real level 100 PvE fights in the sample logs give it at least 3 scored windows (not cut short by death or the end of the fight), when a separate script agrees with Mneme on every window, also with the file read in pieces of two different sizes, and when that script catches a deliberate mistake in its expected results for that check. One player is enough, because the comparison checks Mneme against the rule, not the player. Buff window checks that fall short keep the unverified label. See [support.md](support.md) for the verified game version and region.
 
 ## Names, icons and languages
 
